@@ -1,3 +1,4 @@
+export * from "./SummaryAnalysisTab";
 export * from "./SummaryBarsCard";
 export * from "./SummaryPlanCard";
 export * from "./SummaryRecurringCard";

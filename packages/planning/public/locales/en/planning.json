@@ -1464,8 +1464,26 @@
         "empty": "Nothing recurring this month.",
         "open": "Open Recurring",
         "received": "Received"
-        }
       },
+      "tabs": {
+        "overview": "Overview",
+        "analysis": "Analysis"
+      },
+      "analysis": {
+        "rangeLabel": "Range",
+        "lastMonths_one": "Last {{count}} month",
+        "lastMonths_other": "Last {{count}} months",
+        "empty": {
+          "title": "No transactions in this range",
+          "description": "Import a bank statement or add a transaction, and its analysis shows up here.",
+          "open": "Open Transactions"
+        },
+        "offline": {
+          "title": "This range is not available offline",
+          "description": "Some months of {{range}} are not on this device yet. Connect to the internet to load them."
+        }
+      }
+    },
     "categories": {
       "expenseTitle": "Expense categories",
       "incomeTitle": "Income categories",
