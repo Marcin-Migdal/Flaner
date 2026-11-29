@@ -1481,6 +1481,32 @@
         "offline": {
           "title": "This range is not available offline",
           "description": "Some months of {{range}} are not on this device yet. Connect to the internet to load them."
+        },
+        "category": {
+          "title": "Category analysis",
+          "description": "{{category}} · {{range}}",
+          "label": "Category",
+          "expense": "Expenses",
+          "income": "Income",
+          "subcategoryName": "{{category}} / {{subcategory}}",
+          "soFar": "{{month}} so far",
+          "dayOf": "Day {{day}} of {{days}}",
+          "previous": {
+            "label": "vs {{month}}",
+            "more": "more than {{month}}",
+            "less": "less than {{month}}",
+            "same": "same as {{month}}"
+          },
+          "average": {
+            "label": "vs average",
+            "more": "more than average",
+            "less": "less than average",
+            "same": "same as average"
+          },
+          "chartLabel": "{{category}} per month, {{range}}",
+          "averageCaption": "Average {{amount}} a month, {{months}}. The current month joins the average once it ends.",
+          "noAverage": "No full month before this one in the range yet, so there is no average. The current month joins the average once it ends.",
+          "empty": "No amounts in {{category}} in this range."
         }
       }
     },

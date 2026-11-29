@@ -6,12 +6,15 @@ import type { BudgetMonth } from "../../../../api/budget";
 import {
   useGetBudgetAccountsQuery,
   useGetBudgetCategoriesQuery,
+  useGetBudgetProfileQuery,
   useGetBudgetRecurringQuery,
   useGetBudgetTransactionsMonthsQuery,
 } from "../../../../hooks/api/query";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
-import { buildMonthLedger } from "../../../../utils/monthLedger";
+import { buildRangeLedgers } from "../../../../utils/budgetAnalysis";
+import { todayDay } from "../../../../utils/repeatRules";
 import { transactionsHref } from "../../summaryHrefs";
+import { SummaryCategoryCard } from "../SummaryCategoryCard";
 import { summaryAnalysisTabStyles as styles } from "./SummaryAnalysisTab.styles";
 
 export type SummaryAnalysisTabProps = {
@@ -26,21 +29,24 @@ export type SummaryAnalysisTabProps = {
 /** Summary's Analysis tab: a range of months ending on the current month, loaded with the same queries as Overview. */
 export const SummaryAnalysisTab = ({ months, currentMonth, rangeLabel }: SummaryAnalysisTabProps) => {
   const { t } = usePlanningTranslations();
+  const profile = useGetBudgetProfileQuery();
   const accounts = useGetBudgetAccountsQuery();
   const categories = useGetBudgetCategoriesQuery();
   const recurring = useGetBudgetRecurringQuery();
   const transactions = useGetBudgetTransactionsMonthsQuery(months);
 
-  const hasCounted = useMemo(() => {
-    if (!accounts.data || !transactions.data) return false;
-    const input = { transactions: transactions.data, accounts: accounts.data };
-    return months.some((month) => buildMonthLedger({ ...input, month }).entries.length > 0);
-  }, [months, transactions.data, accounts.data]);
+  const range = useMemo(
+    () =>
+      accounts.data && transactions.data
+        ? buildRangeLedgers({ months, transactions: transactions.data, accounts: accounts.data })
+        : [],
+    [months, transactions.data, accounts.data],
+  );
 
   // No partial analysis: one month of the range missing offline hides the whole range
   const isPaused =
     transactions.isPaused ||
-    [accounts, categories, recurring].some((query) => query.isPending && query.fetchStatus === "paused");
+    [profile, accounts, categories, recurring].some((query) => query.isPending && query.fetchStatus === "paused");
   if (isPaused) {
     return (
       <EmptyState
@@ -51,7 +57,7 @@ export const SummaryAnalysisTab = ({ months, currentMonth, rangeLabel }: Summary
       />
     );
   }
-  if (accounts.isPending || categories.isPending || recurring.isPending || transactions.isPending) {
+  if (profile.isPending || accounts.isPending || categories.isPending || recurring.isPending || transactions.isPending) {
     return (
       <div className={styles.root}>
         <Skeleton className={styles.categorySkeleton} />
@@ -62,10 +68,18 @@ export const SummaryAnalysisTab = ({ months, currentMonth, rangeLabel }: Summary
       </div>
     );
   }
-  if (accounts.isError || categories.isError || recurring.isError || transactions.isError) {
+  if (
+    profile.isError ||
+    accounts.isError ||
+    categories.isError ||
+    recurring.isError ||
+    transactions.isError ||
+    !profile.data ||
+    !categories.data
+  ) {
     return <EmptyState title={t("errors.fetchError", { ns: "common" })} />;
   }
-  if (!hasCounted) {
+  if (!range.some(({ ledger }) => ledger.entries.length > 0)) {
     return (
       <EmptyState
         variant="card"
@@ -84,7 +98,13 @@ export const SummaryAnalysisTab = ({ months, currentMonth, rangeLabel }: Summary
 
   return (
     <div className={styles.root}>
-      {/* Slot: Category analysis (full width) */}
+      <SummaryCategoryCard
+        range={range}
+        categories={categories.data}
+        rangeLabel={rangeLabel}
+        today={todayDay()}
+        mainCurrency={profile.data.mainCurrency}
+      />
       <div className={styles.bottom}>
         {/* Slots: Largest one-off expenses, Top payees */}
       </div>

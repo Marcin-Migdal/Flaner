@@ -1527,6 +1527,32 @@
         "offline": {
           "title": "Ten zakres nie jest dostępny offline",
           "description": "Część miesięcy z zakresu {{range}} nie ma jeszcze na tym urządzeniu. Połącz się z internetem, aby je wczytać."
+        },
+        "category": {
+          "title": "Analiza kategorii",
+          "description": "{{category}} · {{range}}",
+          "label": "Kategoria",
+          "expense": "Wydatki",
+          "income": "Przychody",
+          "subcategoryName": "{{category}} / {{subcategory}}",
+          "soFar": "{{month}} do tej pory",
+          "dayOf": "Dzień {{day}} z {{days}}",
+          "previous": {
+            "label": "Względem poprzedniego",
+            "more": "więcej niż poprzednio ({{month}})",
+            "less": "mniej niż poprzednio ({{month}})",
+            "same": "tyle samo co poprzednio ({{month}})"
+          },
+          "average": {
+            "label": "Względem średniej",
+            "more": "więcej niż średnio",
+            "less": "mniej niż średnio",
+            "same": "tyle samo co średnio"
+          },
+          "chartLabel": "{{category}} w kolejnych miesiącach, {{range}}",
+          "averageCaption": "Średnio {{amount}} miesięcznie, {{months}}. Bieżący miesiąc dołączy do średniej, gdy się skończy.",
+          "noAverage": "W tym zakresie nie ma jeszcze pełnego miesiąca przed bieżącym, więc nie ma średniej. Bieżący miesiąc dołączy do średniej, gdy się skończy.",
+          "empty": "Brak kwot w kategorii {{category}} w tym zakresie."
         }
       }
     },
