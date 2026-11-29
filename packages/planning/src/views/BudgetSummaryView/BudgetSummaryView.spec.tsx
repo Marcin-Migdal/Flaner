@@ -341,6 +341,131 @@ describe("BudgetSummaryView", () => {
       expect(screen.queryByRole("heading", { name: "No transactions in this range" })).not.toBeInTheDocument();
     });
 
+    describe("Category analysis", () => {
+      const analysisData = [
+        tx({ date: "2026-09-10", categoryId: "groceries", amountMain: 10000 }),
+        tx({ date: "2026-10-10", categoryId: "food", amountMain: 20000 }),
+        tx({ date: "2026-11-10", categoryId: "coffee", amountMain: 24000 }),
+        tx({ date: "2026-11-11", categoryId: "home", amountMain: 30000 }),
+        tx({ date: "2026-11-12", categoryId: "home", amountMain: 90000, excluded: true }),
+        tx({ date: "2026-10-01", type: "income", categoryId: "salary", amountMain: 500000 }),
+        tx({ date: "2026-11-01", type: "income", categoryId: "salary", amountMain: 600000 }),
+      ];
+      const card = async () => {
+        const heading = await screen.findByRole("heading", { name: "Category analysis" });
+        const element = heading.closest("[data-slot=chart-container]");
+        if (!(element instanceof HTMLElement)) throw new Error("no category card");
+        return element;
+      };
+
+      it("opens on the largest expense category with its bars, changes and average", async () => {
+        setUp({ transactions: analysisData });
+        renderView("/planning/budget/summary?tab=analysis&range=6");
+
+        const element = await card();
+        expect(within(element).getByText("Food · Jun – Nov 2026")).toBeInTheDocument();
+        expect(within(element).getByText("November so far").parentElement).toHaveTextContent(
+          /^November so farPLN\s240\.00Day 15 of 30$/,
+        );
+        expect(within(element).getByText(/^\+PLN\s40\.00$/)).toBeInTheDocument();
+        // Spending more is bad: the danger colour, and the words say it
+        expect(within(element).getByText("+20% · more than October")).toHaveClass("text-danger-text");
+        expect(within(element).getByText(/^\+PLN\s90\.00$/)).toBeInTheDocument();
+        expect(within(element).getByText("+60% · more than average")).toBeInTheDocument();
+        // The average starts at the first counted month (September), not June
+        expect(
+          within(element).getByText(
+            /^Average PLN\s150\.00 a month, Sep – Oct 2026\. The current month joins the average once it ends\.$/,
+          ),
+        ).toBeInTheDocument();
+        const chart = within(element).getByRole("graphics-document", { name: /^Food per month, Jun\s–\sNov 2026$/ });
+        expect(within(chart).getAllByRole("graphics-object")).toHaveLength(6);
+      });
+
+      it("switches to an income category, where earning more is good", async () => {
+        setUp({ transactions: analysisData });
+        renderView("/planning/budget/summary?tab=analysis&range=6");
+
+        const element = await card();
+        fireEvent.keyDown(within(element).getByRole("combobox", { name: "Category" }), { key: "ArrowDown" });
+        expect(await screen.findByText("Food / Coffee")).toBeInTheDocument();
+        await userEvent.click(screen.getByText("Salary"));
+
+        expect(within(element).getByText("Salary · Jun – Nov 2026")).toBeInTheDocument();
+        expect(within(element).getByText("November so far").parentElement).toHaveTextContent(/PLN\s6,000\.00/);
+        expect(within(element).getByText("+20% · more than October")).toHaveClass("text-success-text");
+      });
+
+      it("opens on a category with amounts when the range has only income", async () => {
+        setUp({ transactions: [tx({ date: "2026-11-01", type: "income", categoryId: "salary", amountMain: 5000 })] });
+        renderView("/planning/budget/summary?tab=analysis&range=3");
+
+        expect(within(await card()).getByText("Salary · Sep – Nov 2026")).toBeInTheDocument();
+      });
+
+      it("says so when the category has no amount in the range", async () => {
+        setUp({ transactions: [tx({ date: "2026-11-05", categoryId: "home" })] });
+        renderView("/planning/budget/summary?tab=analysis&range=3");
+
+        const element = await card();
+        fireEvent.keyDown(within(element).getByRole("combobox", { name: "Category" }), { key: "ArrowDown" });
+        await userEvent.click(await screen.findByText("Food / Groceries"));
+
+        expect(within(element).getByText("No amounts in Food / Groceries in this range.")).toBeInTheDocument();
+        expect(within(element).queryByRole("graphics-document")).not.toBeInTheDocument();
+      });
+    });
+
+    it("lists the largest one-off expenses and top payees without recurring payments", async () => {
+      const rent = tx({ date: "2026-10-01", categoryId: "home", payee: "Landlord", amountMain: 200000 });
+      setUp({
+        transactions: [
+          rent,
+          tx({ date: "2026-09-12", categoryId: "home", payee: "IKEA", amountMain: 124590 }),
+          tx({ date: "2026-11-03", payee: "BIEDRONKA", amountMain: 4000 }),
+          tx({ date: "2026-11-08", payee: "Biedronka ", amountMain: 6000 }),
+          tx({ date: "2026-11-09", type: "income", categoryId: "salary", payee: "Employer", amountMain: 900000 }),
+        ],
+        recurring: [
+          {
+            id: "rent",
+            accountId: "main",
+            type: "expense",
+            payee: "Landlord",
+            categoryId: "home",
+            amount: 200000,
+            currency: "PLN",
+            amountMain: 200000,
+            rule: { pattern: { frequency: "monthly", interval: 1, day: 1 }, start: "2026-01-01", end: { type: "never" } },
+            occurrences: {
+              "2026-10-01": { transactionId: rent.id, date: "2026-10-01", amount: 200000, amountMain: 200000 },
+            },
+            createdAt: 1,
+          },
+        ],
+      });
+      renderView("/planning/budget/summary?tab=analysis&range=6");
+
+      expect(await screen.findByRole("heading", { name: "Largest one-off expenses" })).toBeInTheDocument();
+      expect(
+        screen.getByText("Jun – Nov 2026 · rent, loan instalments and subscriptions are left out"),
+      ).toBeInTheDocument();
+      const largest = screen.getAllByRole("link").filter((link) => link.closest("ol"));
+      expect(largest.map((link) => link.textContent)).toEqual([
+        expect.stringMatching(/^1IKEAHome · Sep 12, 2026PLN\s1,245\.90$/),
+        expect.stringMatching(/^2Biedronka Groceries · Nov 8, 2026PLN\s60\.00$/),
+        expect.stringMatching(/^3BIEDRONKAGroceries · Nov 3, 2026PLN\s40\.00$/),
+      ]);
+
+      const payees = screen.getByRole("list", { name: "Top payees" });
+      expect(within(payees).getByText("IKEA · 1 payment")).toBeInTheDocument();
+      expect(within(payees).getByText("Biedronka · 2 payments")).toBeInTheDocument();
+      expect(within(payees).queryByText(/Landlord|Employer/)).not.toBeInTheDocument();
+
+      await userEvent.click(largest[0]);
+      expect(location()).toHaveTextContent("/planning/budget/transactions?month=2026-09");
+    });
+
     it("says the range is not available offline when some month never loaded", async () => {
       onlineManager.setOnline(false);
       renderView("/planning/budget/summary?tab=analysis");
