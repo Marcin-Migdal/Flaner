@@ -1,4 +1,14 @@
-import { EmptyState, LoadingFallback, PageHeader } from "@flaner/ui-components";
+import { useIsMobile } from "@flaner/shared/hooks";
+import {
+  EmptyState,
+  LoadingFallback,
+  PageHeader,
+  Select,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
 import { WifiOff } from "lucide-react";
 import { useMemo } from "react";
@@ -30,6 +40,7 @@ import { buildPlannerMonth } from "../../utils/plannerMonth";
 import { buildMonthLedger } from "../../utils/monthLedger";
 import { todayDay } from "../../utils/repeatRules";
 import {
+  SummaryAnalysisTab,
   SummaryBarsCard,
   SummaryPlanCard,
   SummaryRecurringCard,
@@ -41,13 +52,32 @@ import { plannerHref, transactionsHref } from "./summaryHrefs";
 import { budgetSummaryViewStyles as styles } from "./BudgetSummaryView.styles";
 
 const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
+const TABS = ["overview", "analysis"] as const;
+type SummaryTab = (typeof TABS)[number];
+const RANGES = [3, 6, 12] as const;
+const DEFAULT_RANGE = 6;
 
-/** `/planning/budget/summary?month=YYYY-MM`: the month at a glance in the main currency (layout B). */
+const isSummaryTab = (value: string): value is SummaryTab => TABS.some((tab) => tab === value);
+
+/**
+ * `/planning/budget/summary?month=YYYY-MM&tab=analysis&range=3|6|12`: tabs Overview (the month at a glance in the main
+ * currency, layout B) | Analysis (a range of months ending on the current month). Each tab has one date control.
+ */
 export const BudgetSummaryView = () => {
   const { t, i18n } = usePlanningTranslations();
+  const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
   const monthParam = searchParams.get("month") ?? "";
-  const month: BudgetMonth = MONTH_PARAM.test(monthParam) ? monthParam : format(new Date(), "yyyy-MM");
+  const currentMonth = format(new Date(), "yyyy-MM");
+  const month: BudgetMonth = MONTH_PARAM.test(monthParam) ? monthParam : currentMonth;
+  const tabParam = searchParams.get("tab") ?? "";
+  const tab: SummaryTab = isSummaryTab(tabParam) ? tabParam : "overview";
+  const range = RANGES.find((value) => String(value) === searchParams.get("range")) ?? DEFAULT_RANGE;
+  const analysisMonths = useMemo(() => monthsEndingOn(currentMonth, range), [currentMonth, range]);
+  const rangeLabel = new Intl.DateTimeFormat(i18n.language, { month: "short", year: "numeric" }).formatRange(
+    parseISO(`${analysisMonths[0]}-01`),
+    parseISO(`${currentMonth}-01`),
+  );
   const monthLabel = new Intl.DateTimeFormat(i18n.language, { month: "long", year: "numeric" }).format(
     parseISO(`${month}-01`),
   );
@@ -59,7 +89,8 @@ export const BudgetSummaryView = () => {
   const categories = useGetBudgetCategoriesQuery();
   const plan = useGetBudgetPlanQuery(month);
   const recurring = useGetBudgetRecurringQuery();
-  const transactions = useGetBudgetTransactionsMonthsQuery(months);
+  // Analysis loads its own range: Overview's months (around `?month`) are read only on Overview
+  const transactions = useGetBudgetTransactionsMonthsQuery(tab === "overview" ? months : []);
 
   const summary = useMemo(() => {
     if (!categories.data || !accounts.data || !transactions.data) return null;
@@ -80,14 +111,33 @@ export const BudgetSummaryView = () => {
     };
   }, [month, months, transactions.data, accounts.data, categories.data, plan.data, recurring.data]);
 
-  const setMonth = (next: BudgetMonth) =>
+  // Each tab's parameters stay in the URL while the other tab is open
+  const setParam = (name: string, value: string | null) =>
     setSearchParams(
       (params) => {
-        params.set("month", next);
+        if (value === null) params.delete(name);
+        else params.set(name, value);
         return params;
       },
       { preventScrollReset: true },
     );
+  const setMonth = (next: BudgetMonth) => setParam("month", next);
+
+  const rangeOptions = RANGES.map((value) => ({
+    value: String(value),
+    label: t("budget.summary.analysis.lastMonths", { count: value }),
+  }));
+  const monthSwitcher = <BudgetMonthSwitcher month={month} onChange={setMonth} />;
+  const rangeSelect = (
+    <Select
+      aria-label={t("budget.summary.analysis.rangeLabel")}
+      options={rangeOptions}
+      value={rangeOptions.find((option) => option.value === String(range))}
+      onChange={(option) => option && setParam("range", option.value)}
+      isSearchable={false}
+      containerClassName={styles.rangeSelect}
+    />
+  );
 
   const renderContent = () => {
     // A month never opened before cannot load offline: its queries wait paused for the connection
@@ -154,12 +204,36 @@ export const BudgetSummaryView = () => {
 
   return (
     <div className={styles.root}>
-      <PageHeader title={t("nav.budgetSummary")} />
+      <PageHeader
+        title={t("nav.budgetSummary")}
+        actions={isMobile ? undefined : tab === "overview" ? monthSwitcher : rangeSelect}
+      />
       {!isOnline && <BudgetOfflineBanner />}
-      <div className={styles.monthBar}>
-        <BudgetMonthSwitcher month={month} onChange={setMonth} />
-      </div>
-      {renderContent()}
+      <Tabs
+        value={tab}
+        onValueChange={(next) => isSummaryTab(next) && setParam("tab", next === "overview" ? null : next)}
+      >
+        <TabsList className={styles.tabsList}>
+          {TABS.map((value) => (
+            <TabsTrigger key={value} value={value}>
+              {t(`budget.summary.tabs.${value}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="overview" className={styles.tab}>
+          {isMobile && <div className={styles.monthBar}>{monthSwitcher}</div>}
+          {renderContent()}
+        </TabsContent>
+        <TabsContent value="analysis" className={styles.tab}>
+          {isMobile && (
+            <div className={styles.rangeBar}>
+              <span className={styles.rangeLabel}>{rangeLabel}</span>
+              {rangeSelect}
+            </div>
+          )}
+          <SummaryAnalysisTab months={analysisMonths} currentMonth={currentMonth} rangeLabel={rangeLabel} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 };

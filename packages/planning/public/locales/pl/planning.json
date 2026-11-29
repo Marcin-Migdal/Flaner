@@ -1508,8 +1508,28 @@
         "empty": "Brak cyklicznych w tym miesiącu.",
         "open": "Otwórz cykliczne",
         "received": "Otrzymano"
-        }
       },
+      "tabs": {
+        "overview": "Podgląd",
+        "analysis": "Analiza"
+      },
+      "analysis": {
+        "rangeLabel": "Zakres",
+        "lastMonths_one": "Ostatni miesiąc",
+        "lastMonths_few": "Ostatnie {{count}} miesiące",
+        "lastMonths_many": "Ostatnie {{count}} miesięcy",
+        "lastMonths_other": "Ostatnie {{count}} miesiąca",
+        "empty": {
+          "title": "Brak transakcji w tym zakresie",
+          "description": "Zaimportuj wyciąg bankowy lub dodaj transakcję, a jej analiza pojawi się tutaj.",
+          "open": "Otwórz Transakcje"
+        },
+        "offline": {
+          "title": "Ten zakres nie jest dostępny offline",
+          "description": "Część miesięcy z zakresu {{range}} nie ma jeszcze na tym urządzeniu. Połącz się z internetem, aby je wczytać."
+        }
+      }
+    },
     "categories": {
       "expenseTitle": "Kategorie wydatków",
       "incomeTitle": "Kategorie przychodów",

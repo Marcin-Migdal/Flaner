@@ -1,4 +1,5 @@
-import { screen, within } from "@testing-library/react";
+import { onlineManager } from "@tanstack/react-query";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, type ReactNode } from "react";
 import { Route, Routes, useLocation } from "react-router";
@@ -101,20 +102,28 @@ const LocationProbe = () => {
   return <output aria-label="location">{`${location.pathname}${location.search}${location.hash}`}</output>;
 };
 
-const renderView = () =>
+const renderView = (entry = "/planning/budget/summary?month=2026-11") =>
   renderWithProviders(
     <BudgetProvider>
       <Unlocked>
         <Routes>
           <Route path="/planning/budget">
-            <Route path="summary" element={<BudgetSummaryView />} />
+            <Route
+              path="summary"
+              element={
+                <>
+                  <BudgetSummaryView />
+                  <LocationProbe />
+                </>
+              }
+            />
             <Route path="transactions" element={<LocationProbe />} />
             <Route path="planner" element={<LocationProbe />} />
           </Route>
         </Routes>
       </Unlocked>
     </BudgetProvider>,
-    { i18nInstance: i18n, initialEntries: ["/planning/budget/summary?month=2026-11"], user },
+    { i18nInstance: i18n, initialEntries: [entry], user },
   );
 
 
@@ -246,5 +255,99 @@ describe("BudgetSummaryView", () => {
     expect(await screen.findByText(/^1 of 2 done · -PLN\s45\.00 still expected$/)).toBeInTheDocument();
     expect(screen.getByText("Rent")).toBeInTheDocument();
     expect(screen.getByText("Netflix")).toBeInTheDocument();
+  });
+
+  describe("tabs", () => {
+    // Analysis ranges end on the current month: pin "today" to 15 November 2026
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-15T12:00:00"));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      onlineManager.setOnline(true);
+      window.innerWidth = 1024;
+    });
+
+    const location = () => screen.getByRole("status", { name: "location" });
+    const pickRange = async (label: string) => {
+      fireEvent.keyDown(screen.getByRole("combobox", { name: "Range" }), { key: "ArrowDown" });
+      await userEvent.click(await screen.findByText(label));
+    };
+
+    it("opens on Overview with its month switcher", async () => {
+      renderView();
+
+      expect(await screen.findByRole("heading", { name: "Month totals" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByRole("button", { name: "Previous month" })).toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Range" })).not.toBeInTheDocument();
+    });
+
+    it("keeps the tab and the range in the URL", async () => {
+      setUp({ transactions: [tx({ date: "2026-11-05" })] });
+      renderView("/planning/budget/summary?month=2026-10");
+
+      await userEvent.click(await screen.findByRole("tab", { name: "Analysis" }));
+      expect(location()).toHaveTextContent("/planning/budget/summary?month=2026-10&tab=analysis");
+      expect(await screen.findByText("Last 6 months")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Previous month" })).not.toBeInTheDocument();
+
+      await pickRange("Last 3 months");
+      expect(location()).toHaveTextContent("/planning/budget/summary?month=2026-10&tab=analysis&range=3");
+
+      await userEvent.click(screen.getByRole("tab", { name: "Overview" }));
+      expect(location()).toHaveTextContent("/planning/budget/summary?month=2026-10&range=3");
+      expect(await screen.findByRole("heading", { name: "Month totals" })).toBeInTheDocument();
+    });
+
+    it("falls back to Overview and to 6 months on invalid parameters", async () => {
+      const { unmount } = renderView("/planning/budget/summary?tab=charts");
+      expect(await screen.findByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+      unmount();
+
+      renderView("/planning/budget/summary?tab=analysis&range=7");
+      expect(await screen.findByRole("tab", { name: "Analysis" })).toHaveAttribute("aria-selected", "true");
+      expect(await screen.findByText("Last 6 months")).toBeInTheDocument();
+    });
+
+    it("shows the range's months under full-width tabs on a phone", async () => {
+      window.innerWidth = 375;
+      setUp({ transactions: [tx({ date: "2026-11-05" })] });
+      renderView("/planning/budget/summary?tab=analysis&range=6");
+
+      expect(await screen.findByText("Jun – Nov 2026")).toBeInTheDocument();
+      expect(screen.getByRole("combobox", { name: "Range" })).toBeInTheDocument();
+    });
+
+    it("shows an empty state with a way to Transactions when the range has no counted transactions", async () => {
+      // Excluded, and outside the 3 months
+      setUp({ transactions: [tx({ date: "2026-11-05", excluded: true }), tx({ date: "2026-07-05" })] });
+      renderView("/planning/budget/summary?tab=analysis&range=3");
+
+      expect(await screen.findByRole("heading", { name: "No transactions in this range" })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("link", { name: "Open Transactions" }));
+      expect(location()).toHaveTextContent("/planning/budget/transactions?month=2026-11");
+    });
+
+    it("shows the analysis when the range has counted transactions", async () => {
+      setUp({ transactions: [tx({ date: "2026-07-05" })] });
+      renderView("/planning/budget/summary?tab=analysis&range=6");
+
+      expect(await screen.findByRole("tabpanel", { name: "Analysis" })).toBeInTheDocument();
+      await vi.waitFor(() => expect(document.querySelector("[data-slot=skeleton]")).toBeNull());
+      // Only the range's 6 months are read, not Overview's 12
+      expect(budgetApi.getBudgetTransactions).toHaveBeenCalledTimes(6);
+      expect(screen.queryByRole("heading", { name: "No transactions in this range" })).not.toBeInTheDocument();
+    });
+
+    it("says the range is not available offline when some month never loaded", async () => {
+      onlineManager.setOnline(false);
+      renderView("/planning/budget/summary?tab=analysis");
+
+      expect(
+        await screen.findByRole("heading", { name: "This range is not available offline" }),
+      ).toBeInTheDocument();
+    });
   });
 });
