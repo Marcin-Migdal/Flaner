@@ -13,6 +13,7 @@ import {
   type AnalysisCategory,
   type RangeMonth,
 } from "../../../../utils/budgetAnalysis";
+import { monthOfDate } from "../../../../utils/monthLedger";
 import { UNCATEGORIZED_FILTER } from "../../../../utils/transactionFilters";
 import { summaryCategoryCardStyles as styles } from "./SummaryCategoryCard.styles";
 
@@ -84,9 +85,15 @@ export const SummaryCategoryCard = ({ range, categories, rangeLabel, today, main
     [categories, t],
   );
   const choices = groups.flatMap((group) => group.choices);
-  const [selectedValue, setSelectedValue] = useState(() =>
-    valueOf(defaultAnalysisCategory(range, categories) ?? { type: "expense", id: UNCATEGORIZED_FILTER }),
-  );
+  // No expenses in the range: the first category with any amount (e.g. income), else the first one
+  const [selectedValue, setSelectedValue] = useState(() => {
+    const largest = defaultAnalysisCategory(range, categories);
+    if (largest) return valueOf(largest);
+    const withAmounts = choices.find((choice) =>
+      categorySeries(range, categories, choice.category).some((point) => point.amount > 0),
+    );
+    return (withAmounts ?? choices[0]).value;
+  });
   // A category deleted meanwhile falls back to the first choice
   const selected = choices.find((choice) => choice.value === selectedValue) ?? choices[0];
   const series = categorySeries(range, categories, selected.category);
@@ -110,7 +117,7 @@ export const SummaryCategoryCard = ({ range, categories, rangeLabel, today, main
 
   const monthName = (month: string, options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(i18n.language, options).format(parseISO(`${month}-01`));
-  const currentMonth = series.at(-1)?.month ?? today.slice(0, 7);
+  const currentMonth = series.at(-1)?.month ?? monthOfDate(today);
   const previousMonth = series.at(-2)?.month ?? currentMonth;
   const percent = new Intl.NumberFormat(i18n.language, {
     style: "percent",
@@ -132,7 +139,9 @@ export const SummaryCategoryCard = ({ range, categories, rangeLabel, today, main
         <span className={styles.statValue}>{signed(amount)}</span>
         <span className={cn(styles.statSub, tone)}>
           <Arrow aria-hidden="true" />
-          {base > 0 ? `${percent.format(amount / base)} · ${words}` : words}
+          {base > 0
+            ? t("budget.summary.analysis.category.changeWithPercent", { percent: percent.format(amount / base), words })
+            : words}
         </span>
       </div>
     );

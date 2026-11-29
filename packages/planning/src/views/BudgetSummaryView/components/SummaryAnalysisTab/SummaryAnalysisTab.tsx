@@ -11,10 +11,12 @@ import {
   useGetBudgetTransactionsMonthsQuery,
 } from "../../../../hooks/api/query";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
-import { buildRangeLedgers } from "../../../../utils/budgetAnalysis";
+import { buildRangeLedgers, largestOneOffExpenses, topPayees } from "../../../../utils/budgetAnalysis";
 import { todayDay } from "../../../../utils/repeatRules";
 import { transactionsHref } from "../../summaryHrefs";
 import { SummaryCategoryCard } from "../SummaryCategoryCard";
+import { SummaryLargestCard } from "../SummaryLargestCard";
+import { SummaryPayeesCard } from "../SummaryPayeesCard";
 import { summaryAnalysisTabStyles as styles } from "./SummaryAnalysisTab.styles";
 
 export type SummaryAnalysisTabProps = {
@@ -75,7 +77,8 @@ export const SummaryAnalysisTab = ({ months, currentMonth, rangeLabel }: Summary
     recurring.isError ||
     transactions.isError ||
     !profile.data ||
-    !categories.data
+    !categories.data ||
+    !recurring.data
   ) {
     return <EmptyState title={t("errors.fetchError", { ns: "common" })} />;
   }
@@ -106,7 +109,17 @@ export const SummaryAnalysisTab = ({ months, currentMonth, rangeLabel }: Summary
         mainCurrency={profile.data.mainCurrency}
       />
       <div className={styles.bottom}>
-        {/* Slots: Largest one-off expenses, Top payees */}
+        <SummaryLargestCard
+          expenses={largestOneOffExpenses(range, recurring.data)}
+          categories={categories.data}
+          rangeLabel={rangeLabel}
+          mainCurrency={profile.data.mainCurrency}
+        />
+        <SummaryPayeesCard
+          payees={topPayees(range, recurring.data)}
+          rangeLabel={rangeLabel}
+          mainCurrency={profile.data.mainCurrency}
+        />
       </div>
     </div>
   );

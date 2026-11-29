@@ -3,10 +3,12 @@ import type {
   BudgetCategoryTree,
   BudgetCategoryType,
   BudgetMonth,
+  BudgetRecurring,
   BudgetTransaction,
 } from "../../api/budget";
 import { buildSpendingBreakdown } from "../budgetSummary";
 import { buildMonthLedger, resolveTransactionCategory, type MonthLedger } from "../monthLedger";
+import { countedAmountMain } from "../splitOffs";
 import { UNCATEGORIZED_FILTER } from "../transactionFilters";
 
 /**
@@ -93,4 +95,66 @@ export const defaultAnalysisCategory = (range: RangeMonth[], tree: BudgetCategor
     tree,
   ).top[0];
   return largest ? { type: "expense", id: largest.id } : null;
+};
+
+/** Largest one-off expenses and Top payees list this many. */
+export const ANALYSIS_TOP_COUNT = 5;
+
+/**
+ * The range's counted expenses (whole transactions, newest first) that are not matched to any recurring
+ * transaction's occurrence: rent, loan instalments and subscriptions would always top both lists.
+ */
+const oneOffExpenses = (range: RangeMonth[], recurring: BudgetRecurring[]) => {
+  const matched = new Set(
+    recurring.flatMap((item) => Object.values(item.occurrences).map((match) => match.transactionId)),
+  );
+  return range
+    .flatMap(({ ledger }) => ledger.days.flatMap((day) => day.transactions))
+    .filter((transaction) => transaction.type === "expense" && !matched.has(transaction.id))
+    .map((transaction) => ({ transaction, amount: countedAmountMain(transaction) }))
+    // A fully refunded purchase spent nothing
+    .filter(({ amount }) => amount > 0)
+    .sort((a, b) => b.transaction.date.localeCompare(a.transaction.date));
+};
+
+export type OneOffExpense = {
+  transaction: BudgetTransaction;
+  /** `amountMain` without excluded split-offs (a linked refund lowers it). */
+  amount: number;
+};
+
+/** The largest one-off expenses of the range; ties keep the newer date first. */
+export const largestOneOffExpenses = (range: RangeMonth[], recurring: BudgetRecurring[]): OneOffExpense[] =>
+  oneOffExpenses(range, recurring)
+    // `sort` is stable: equal amounts stay newest first
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, ANALYSIS_TOP_COUNT);
+
+export type TopPayee = {
+  /** The counterparty's account number, else the normalised payee. */
+  id: string;
+  /** The group's most recent payee text. */
+  name: string;
+  total: number;
+  count: number;
+};
+
+/**
+ * One-off expenses by counterparty: its account number when the statement gives one, else the payee lowercased,
+ * trimmed and with runs of whitespace collapsed. Largest total first.
+ */
+export const topPayees = (range: RangeMonth[], recurring: BudgetRecurring[]): TopPayee[] => {
+  const payees = new Map<string, TopPayee>();
+  for (const { transaction, amount } of oneOffExpenses(range, recurring)) {
+    // Prefixed: an account number never merges with a payee spelled like one
+    const id = transaction.counterpartyAccount
+      ? `account:${transaction.counterpartyAccount}`
+      : `payee:${transaction.payee.trim().toLowerCase().replace(/\s+/g, " ")}`;
+    // Newest first, so the first one seen names the group
+    const payee = payees.get(id) ?? { id, name: transaction.payee.trim(), total: 0, count: 0 };
+    payee.total += amount;
+    payee.count += 1;
+    payees.set(id, payee);
+  }
+  return [...payees.values()].sort((a, b) => b.total - a.total).slice(0, ANALYSIS_TOP_COUNT);
 };

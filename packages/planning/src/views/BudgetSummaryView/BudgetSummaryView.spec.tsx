@@ -396,6 +396,13 @@ describe("BudgetSummaryView", () => {
         expect(within(element).getByText("+20% · more than October")).toHaveClass("text-success-text");
       });
 
+      it("opens on a category with amounts when the range has only income", async () => {
+        setUp({ transactions: [tx({ date: "2026-11-01", type: "income", categoryId: "salary", amountMain: 5000 })] });
+        renderView("/planning/budget/summary?tab=analysis&range=3");
+
+        expect(within(await card()).getByText("Salary · Sep – Nov 2026")).toBeInTheDocument();
+      });
+
       it("says so when the category has no amount in the range", async () => {
         setUp({ transactions: [tx({ date: "2026-11-05", categoryId: "home" })] });
         renderView("/planning/budget/summary?tab=analysis&range=3");
@@ -407,6 +414,56 @@ describe("BudgetSummaryView", () => {
         expect(within(element).getByText("No amounts in Food / Groceries in this range.")).toBeInTheDocument();
         expect(within(element).queryByRole("graphics-document")).not.toBeInTheDocument();
       });
+    });
+
+    it("lists the largest one-off expenses and top payees without recurring payments", async () => {
+      const rent = tx({ date: "2026-10-01", categoryId: "home", payee: "Landlord", amountMain: 200000 });
+      setUp({
+        transactions: [
+          rent,
+          tx({ date: "2026-09-12", categoryId: "home", payee: "IKEA", amountMain: 124590 }),
+          tx({ date: "2026-11-03", payee: "BIEDRONKA", amountMain: 4000 }),
+          tx({ date: "2026-11-08", payee: "Biedronka ", amountMain: 6000 }),
+          tx({ date: "2026-11-09", type: "income", categoryId: "salary", payee: "Employer", amountMain: 900000 }),
+        ],
+        recurring: [
+          {
+            id: "rent",
+            accountId: "main",
+            type: "expense",
+            payee: "Landlord",
+            categoryId: "home",
+            amount: 200000,
+            currency: "PLN",
+            amountMain: 200000,
+            rule: { pattern: { frequency: "monthly", interval: 1, day: 1 }, start: "2026-01-01", end: { type: "never" } },
+            occurrences: {
+              "2026-10-01": { transactionId: rent.id, date: "2026-10-01", amount: 200000, amountMain: 200000 },
+            },
+            createdAt: 1,
+          },
+        ],
+      });
+      renderView("/planning/budget/summary?tab=analysis&range=6");
+
+      expect(await screen.findByRole("heading", { name: "Largest one-off expenses" })).toBeInTheDocument();
+      expect(
+        screen.getByText("Jun – Nov 2026 · rent, loan instalments and subscriptions are left out"),
+      ).toBeInTheDocument();
+      const largest = screen.getAllByRole("link").filter((link) => link.closest("ol"));
+      expect(largest.map((link) => link.textContent)).toEqual([
+        expect.stringMatching(/^1IKEAHome · Sep 12, 2026PLN\s1,245\.90$/),
+        expect.stringMatching(/^2Biedronka Groceries · Nov 8, 2026PLN\s60\.00$/),
+        expect.stringMatching(/^3BIEDRONKAGroceries · Nov 3, 2026PLN\s40\.00$/),
+      ]);
+
+      const payees = screen.getByRole("list", { name: "Top payees" });
+      expect(within(payees).getByText("IKEA · 1 payment")).toBeInTheDocument();
+      expect(within(payees).getByText("Biedronka · 2 payments")).toBeInTheDocument();
+      expect(within(payees).queryByText(/Landlord|Employer/)).not.toBeInTheDocument();
+
+      await userEvent.click(largest[0]);
+      expect(location()).toHaveTextContent("/planning/budget/transactions?month=2026-09");
     });
 
     it("says the range is not available offline when some month never loaded", async () => {

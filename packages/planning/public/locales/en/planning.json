@@ -1506,7 +1506,21 @@
           "chartLabel": "{{category}} per month, {{range}}",
           "averageCaption": "Average {{amount}} a month, {{months}}. The current month joins the average once it ends.",
           "noAverage": "No full month before this one in the range yet, so there is no average. The current month joins the average once it ends.",
-          "empty": "No amounts in {{category}} in this range."
+          "empty": "No amounts in {{category}} in this range.",
+          "changeWithPercent": "{{percent}} · {{words}}"
+        },
+        "largest": {
+          "title": "Largest one-off expenses",
+          "description": "{{range}} · rent, loan instalments and subscriptions are left out",
+          "empty": "No one-off expenses in this range.",
+          "meta": "{{category}} · {{date}}"
+        },
+        "payees": {
+          "title": "Top payees",
+          "description": "{{range}} · total and number of payments, recurring left out",
+          "empty": "No one-off expenses in this range.",
+          "item_one": "{{name}} · {{count}} payment",
+          "item_other": "{{name}} · {{count}} payments"
         }
       }
     },
