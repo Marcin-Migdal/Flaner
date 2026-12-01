@@ -190,6 +190,11 @@ export class BudgetTransactionsPage {
     });
   }
 
+  /** The import preview's checkbox that includes the row of `payee` in the import. */
+  importRowCheckbox(payee: string): Locator {
+    return this.importSheet.getByRole("checkbox", { name: new RegExp(`^(import|importuj) ${payee}$`, "i") });
+  }
+
   /** Clicks the preview's Import button for `count` rows (`countLabelPl`: its Polish plural of "transakcja"). */
   async importRows(count: number, countLabelPl: string) {
     await this.importSheet

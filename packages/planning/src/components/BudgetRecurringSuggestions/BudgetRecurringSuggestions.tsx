@@ -2,14 +2,14 @@ import { useMoneyFormatter } from "@flaner/shared/hooks";
 import { cn } from "@flaner/shared/utils";
 import { Badge, Button, Skeleton } from "@flaner/ui-components";
 import { differenceInCalendarDays, parseISO } from "date-fns";
-import { ChevronDown, CircleHelp, Plus, X } from "lucide-react";
+import { ChevronDown, CircleHelp, Plus, Repeat, X } from "lucide-react";
 import { useState } from "react";
 import type { BudgetAccount, BudgetCategoryTree } from "../../api/budget";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { useRepeatRuleText } from "../../hooks/useRepeatRuleText";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../utils/budgetCategoryIcons";
 import { resolveTransactionCategory, signedAmount } from "../../utils/monthLedger";
-import type { RecurringSuggestion } from "../../utils/recurringSuggestions";
+import { SUGGESTION_AMOUNT_TOLERANCE, type RecurringSuggestion } from "../../utils/recurringSuggestions";
 import { budgetRecurringSuggestionsStyles as styles } from "./BudgetRecurringSuggestions.styles";
 
 const SKELETON_ROWS = 2;
@@ -90,9 +90,12 @@ export const BudgetRecurringSuggestions = ({
     const money = formatMoney(signedAmount(suggestion.type, suggestion.amount), suggestion.currency);
     const expanded = expandedKey === suggestion.key;
     const detailsId = `suggestion-${suggestion.key}`;
+    const chevron = (className: string) => (
+      <ChevronDown aria-hidden="true" className={cn(styles.chevron, className, expanded && styles.chevronOpen)} />
+    );
 
     return (
-      <li key={suggestion.key}>
+      <li key={suggestion.key} className={cn(expanded && styles.itemOpen)}>
         <div className={styles.row}>
           <button
             type="button"
@@ -109,24 +112,39 @@ export const BudgetRecurringSuggestions = ({
             </span>
             <span className={styles.body}>
               <span className={styles.payee}>
-                {[suggestion.counterparty, newest.description].filter(Boolean).join(" · ")}
+                {suggestion.counterparty}
+                {newest.description && <span className={styles.memo}> · {newest.description}</span>}
               </span>
               <span className={styles.meta}>{evidence}</span>
-              <span className={styles.meta}>{rule}</span>
+              <span className={styles.meta}>
+                <Repeat aria-hidden="true" className={styles.ruleIcon} />
+                {rule}
+              </span>
             </span>
             <span className={styles.amounts}>
               <span className={cn(styles.amount, suggestion.type === "income" && styles.income)}>
                 {suggestion.amountsVary ? t("budget.recurring.suggestions.approxAmount", { amount: money }) : money}
               </span>
             </span>
-            <ChevronDown aria-hidden="true" className={cn(styles.chevron, expanded && styles.chevronOpen)} />
+            {chevron(styles.chevronPhone)}
           </button>
           <div className={styles.actions}>{renderActions(suggestion)}</div>
+          {/* Desktop: the chevron ends the row; a click on it reaches the summary's stretched hit area */}
+          {chevron(styles.chevronDesktop)}
         </div>
 
         {expanded && (
           <div id={detailsId} className={styles.details}>
-            <p className={styles.reason}>{t("budget.recurring.suggestions.reason", { rule })}</p>
+            <p className={styles.reason}>
+              {t("budget.recurring.suggestions.reason", {
+                count: suggestion.transactions.length,
+                account: accountNames.get(suggestion.accountId),
+                apart: t(`budget.recurring.suggestions.apart.${suggestion.pattern.frequency}`, {
+                  count: suggestion.pattern.interval,
+                }),
+                tolerance: SUGGESTION_AMOUNT_TOLERANCE * 100,
+              })}
+            </p>
             <ul className={styles.transactions}>
               {suggestion.transactions.map(({ transaction, dueDate }) => {
                 const shift = differenceInCalendarDays(parseISO(transaction.date), parseISO(dueDate));
@@ -161,6 +179,9 @@ export const BudgetRecurringSuggestions = ({
             {suggestions.length}
           </Badge>
         )}
+        <p className={styles.hint}>
+          {t(suggestions ? "budget.recurring.suggestions.hint" : "budget.recurring.suggestions.loading")}
+        </p>
       </header>
       <ul className={styles.rows}>
         {suggestions
