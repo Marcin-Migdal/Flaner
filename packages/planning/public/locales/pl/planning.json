@@ -1410,7 +1410,23 @@
         "description": "{{payee}} i historia płatności zostaną usunięte. Same transakcje zostają.",
         "confirm": "Usuń"
       },
-      "overdueSince": "Zaległa od {{date}}"
+      "overdueSince": "Zaległa od {{date}}",
+      "suggestions": {
+        "title": "Sugestie",
+        "evidence": "{{count}}× od {{date}}",
+        "approxAmount": "≈ {{amount}}",
+        "reason": "Te transakcje się powtarzają: {{rule}}",
+        "late_one": "{{count}} dzień później",
+        "late_few": "{{count}} dni później",
+        "late_many": "{{count}} dni później",
+        "late_other": "{{count}} dnia później",
+        "early_one": "{{count}} dzień wcześniej",
+        "early_few": "{{count}} dni wcześniej",
+        "early_many": "{{count}} dni wcześniej",
+        "early_other": "{{count}} dnia wcześniej",
+        "add": "Dodaj jako cykliczną",
+        "dismiss": "Nie jest cykliczna"
+      }
     },
     "splitOff": {
       "title": "Wydziel część",

@@ -54,8 +54,10 @@ test.describe("Budget import template", () => {
 
     await expect(transactions.importFilter(/new|nowe/, 3)).toBeVisible();
     await expect(transactions.importFilter(/errors|błędy/, 0)).toBeVisible();
-    await transactions.importAndClose(3, "transakcje");
+    // The file's rows are from November 2026: the imported month, not the current one, lists them
+    await transactions.importAndShowImported(3, "transakcje");
     await expect(transactions.importSheet).toBeHidden();
+    await expect(page).toHaveURL(/month=2026-11/);
     await expect(transactions.row("Salon Meblowy")).toBeVisible();
 
     // The same kind of file again: recognized by the saved template, no mapping asked, every row a duplicate
