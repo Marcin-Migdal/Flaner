@@ -129,6 +129,13 @@ test.describe("Budget statement import", () => {
     await transactions.importRecurringToggle(false).click();
     await expect(transactions.importRecurringToggle(true)).toHaveAttribute("aria-pressed", "true");
     await expect(transactions.importRecurringToggle(true)).toContainText(/(every month|co miesiąc)/i);
+    // An unchecked row loses the toggle (2 months left); checked again, the toggle is back off
+    await transactions.importRowCheckbox("Streamly").click();
+    await expect(transactions.importRecurringToggle(false)).toHaveCount(0);
+    await expect(transactions.importRecurringToggle(true)).toHaveCount(0);
+    await transactions.importRowCheckbox("Streamly").click();
+    await expect(transactions.importRecurringToggle(false)).toHaveAttribute("aria-pressed", "false");
+    await transactions.importRecurringToggle(false).click();
     await transactions.importRows(1, "transakcję");
     await expect(transactions.importResultItem(/recurring transactions added|dodane transakcje cykliczne/, 1)).toBeVisible();
     await transactions.showImported();

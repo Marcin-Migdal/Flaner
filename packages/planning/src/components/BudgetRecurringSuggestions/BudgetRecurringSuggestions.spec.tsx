@@ -52,7 +52,9 @@ describe("BudgetRecurringSuggestions", () => {
 
     const section = screen.getByRole("region", { name: "Suggestions" });
     expect(within(section).getByText("1")).toBeInTheDocument();
-    expect(within(section).getByText("Orange · Invoice mar")).toBeInTheDocument();
+    expect(within(section).getByText("Orange")).toBeInTheDocument();
+    expect(within(section).getByText("· Invoice mar")).toBeInTheDocument();
+    expect(within(section).getByText(/^Found in the last 12 months/)).toBeInTheDocument();
     expect(within(section).getByText(/^3× since/)).toBeInTheDocument();
     expect(within(section).getByText("Every month on day 10")).toBeInTheDocument();
     expect(within(section).getByText(/^≈ /)).toBeInTheDocument();
@@ -66,6 +68,9 @@ describe("BudgetRecurringSuggestions", () => {
     await user.click(row);
     expect(screen.getByText("Invoice feb")).toBeInTheDocument();
     expect(screen.getByText("2 days late")).toBeInTheDocument();
+    expect(
+      screen.getByText("3 transactions on mBank to the same payee, about a month apart · amounts within ±15% of the median"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Invoice jan")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { expanded: true }));
@@ -84,7 +89,8 @@ describe("BudgetRecurringSuggestions", () => {
     renderSuggestions({ suggestions: null });
 
     expect(screen.getByRole("region", { name: "Suggestions" })).toHaveAttribute("aria-busy", "true");
-    expect(screen.queryByText("Orange · Invoice mar")).not.toBeInTheDocument();
+    expect(screen.getByText("Looking through the last 12 months…")).toBeInTheDocument();
+    expect(screen.queryByText("Orange")).not.toBeInTheDocument();
   });
 
   it("is hidden when there are no suggestions", () => {

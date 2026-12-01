@@ -332,14 +332,21 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
           categories={categories}
           accounts={accounts}
           mainCurrency={profile.mainCurrency}
-          onToggle={(id, checked) =>
+          onToggle={(id, checked) => {
             setSelected((current) => {
               const next = new Set(current);
               if (checked) next.add(id);
               else next.delete(id);
               return next;
-            })
-          }
+            });
+            // An unchecked row loses its Recurring? choice, so checking it again shows the toggle off
+            if (!checked)
+              setRecurringOn((current) => {
+                const next = new Set(current);
+                next.delete(id);
+                return next;
+              });
+          }}
           recurringPatterns={recurringPatterns}
           recurringOn={recurringOn}
           onToggleRecurring={(id, on) =>
