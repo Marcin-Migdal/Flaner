@@ -122,6 +122,7 @@
       "planSaveError": "Nie udało się zapisać planu. Spróbuj ponownie.",
       "ruleSaveError": "Nie udało się zapisać reguły. Spróbuj ponownie.",
       "recurringMade": "Utworzono transakcję cykliczną",
+      "suggestionDismissed": "Odrzucono sugestię",
       "recurringSaved": "Zapisano regułę powtarzania",
       "recurringStopped": "Zatrzymano transakcję cykliczną",
       "recurringDeleted": "Usunięto transakcję cykliczną",
@@ -1336,6 +1337,7 @@
       "title": "Ustaw jako cykliczną",
       "editTitle": "Edytuj regułę powtarzania",
       "description": "{{payee}} z {{date}} staje się pierwszym wystąpieniem.",
+      "suggestionDescription": "{{payee}}: transakcje od {{date}} stają się jej opłaconymi wystąpieniami.",
       "editDescription": "{{payee}}: nowa reguła obowiązuje od dziś. Wcześniejsze płatności zostają bez zmian.",
       "frequency": "Powtarzanie",
       "frequencies": {

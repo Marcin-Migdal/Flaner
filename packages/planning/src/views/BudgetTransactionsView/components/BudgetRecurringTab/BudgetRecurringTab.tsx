@@ -6,11 +6,16 @@ import type { BudgetRecurring } from "../../../../api/budget";
 import { BudgetRecurringList } from "../../../../components/BudgetRecurringList";
 import { BudgetRecurringSuggestions } from "../../../../components/BudgetRecurringSuggestions";
 import { RecurringRuleDialog } from "../../../../components/RecurringRuleDialog";
-import { useDeleteBudgetRecurringMutation, useStopBudgetRecurringMutation } from "../../../../hooks/api/mutation";
+import {
+  useDeleteBudgetRecurringMutation,
+  useDismissBudgetRecurringSuggestionMutation,
+  useStopBudgetRecurringMutation,
+} from "../../../../hooks/api/mutation";
 import {
   useGetBudgetAccountsQuery,
   useGetBudgetCategoriesQuery,
   useGetBudgetProfileQuery,
+  useGetBudgetRecurringDismissedKeysQuery,
   useGetBudgetRecurringQuery,
   useGetBudgetTransactionsMonthsQuery,
 } from "../../../../hooks/api/query";
@@ -18,7 +23,7 @@ import { useBudgetWriteErrorToast } from "../../../../hooks/useBudgetWriteErrorT
 import { useIsOnline } from "../../../../hooks/useIsOnline";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { monthsEndingOn } from "../../../../utils/budgetSummary";
-import { findRecurringSuggestions } from "../../../../utils/recurringSuggestions";
+import { findRecurringSuggestions, type RecurringSuggestion } from "../../../../utils/recurringSuggestions";
 
 /** How many months of history (ending with the current one) Recurring suggestions are found in. */
 const SUGGESTION_MONTHS = 12;
@@ -37,13 +42,16 @@ export const BudgetRecurringTab = () => {
   const accounts = useGetBudgetAccountsQuery();
   const categories = useGetBudgetCategoriesQuery();
   const recurring = useGetBudgetRecurringQuery();
+  const dismissedKeys = useGetBudgetRecurringDismissedKeysQuery();
   const months = useMemo(() => monthsEndingOn(format(new Date(), "yyyy-MM"), SUGGESTION_MONTHS), []);
   const history = useGetBudgetTransactionsMonthsQuery(months);
   const [editing, setEditing] = useState<BudgetRecurring | null>(null);
+  const [adding, setAdding] = useState<RecurringSuggestion | null>(null);
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
   const { mutateAsync: stopRecurring, isPending: isStopping } = useStopBudgetRecurringMutation();
   const { mutateAsync: deleteRecurring, isPending: isDeleting } = useDeleteBudgetRecurringMutation();
+  const { mutateAsync: dismissSuggestion } = useDismissBudgetRecurringSuggestionMutation();
 
   const confirm = async (action: PendingAction) => {
     try {
@@ -59,18 +67,30 @@ export const BudgetRecurringTab = () => {
     }
   };
 
+  const dismiss = async (suggestion: RecurringSuggestion) => {
+    try {
+      await dismissSuggestion({ accountId: suggestion.accountId, key: suggestion.key });
+    } catch (error) {
+      if (error instanceof Error) {
+        showWriteError(error, {
+          retry: () => void dismiss(suggestion),
+          fallbackKey: "toasts.budget.saveError",
+        });
+      }
+    }
+  };
+
   const suggestions = useMemo(
     () =>
-      history.data && accounts.data && recurring.data
-        ? // Dismissed keys come with the Not recurring action (#225)
-          findRecurringSuggestions({
+      history.data && accounts.data && recurring.data && dismissedKeys.data
+        ? findRecurringSuggestions({
             transactions: history.data,
             accounts: accounts.data,
             recurring: recurring.data,
-            dismissedKeys: [],
+            dismissedKeys: dismissedKeys.data,
           })
         : null,
-    [history.data, accounts.data, recurring.data],
+    [history.data, accounts.data, recurring.data, dismissedKeys.data],
   );
 
   if (recurring.isPending || profile.isPending || accounts.isPending || categories.isPending) return <LoadingFallback />;
@@ -87,6 +107,12 @@ export const BudgetRecurringTab = () => {
           categories={categories.data}
           accounts={accounts.data}
           actionsDisabled={!isOnline}
+          onAdd={(suggestion) => {
+            setEditing(null);
+            setAdding(suggestion);
+            setIsRuleDialogOpen(true);
+          }}
+          onDismiss={(suggestion) => void dismiss(suggestion)}
         />
       )}
 
@@ -104,6 +130,7 @@ export const BudgetRecurringTab = () => {
           mainCurrency={profile.data.mainCurrency}
           actionsDisabled={!isOnline}
           onEditRule={(item) => {
+            setAdding(null);
             setEditing(item);
             setIsRuleDialogOpen(true);
           }}
@@ -116,6 +143,7 @@ export const BudgetRecurringTab = () => {
         open={isRuleDialogOpen}
         onOpenChange={setIsRuleDialogOpen}
         recurring={editing}
+        suggestion={adding}
         saveDisabled={!isOnline}
       />
 

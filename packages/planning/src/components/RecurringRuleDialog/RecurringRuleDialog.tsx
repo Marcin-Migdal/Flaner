@@ -24,11 +24,17 @@ import {
   type BudgetTransaction,
   type IsoWeekday,
   type RepeatPattern,
+  type RepeatRule,
 } from "../../api/budget";
-import { useMakeBudgetRecurringMutation, useUpdateBudgetRecurringRuleMutation } from "../../hooks/api/mutation";
+import {
+  useAddBudgetRecurringFromSuggestionMutation,
+  useMakeBudgetRecurringMutation,
+  useUpdateBudgetRecurringRuleMutation,
+} from "../../hooks/api/mutation";
 import { useBudgetWriteErrorToast } from "../../hooks/useBudgetWriteErrorToast";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { useRepeatRuleText, useWeekdayNames } from "../../hooks/useRepeatRuleText";
+import type { RecurringSuggestion } from "../../utils/recurringSuggestions";
 import { occurrences, resolveRepeatEnd, todayDay } from "../../utils/repeatRules";
 import { getBudgetRecurringSchema, toRepeatRuleInput, type BudgetRecurringFormData } from "../../utils/schemas";
 import { recurringRuleDialogStyles as styles } from "./RecurringRuleDialog.styles";
@@ -43,6 +49,8 @@ export type RecurringRuleDialogProps = {
   transaction?: BudgetTransaction | null;
   /** Edit rule: the new rule applies from today. */
   recurring?: BudgetRecurring | null;
+  /** Add as recurring: prefilled with the guessed rule; the suggestion's transactions become the occurrences. */
+  suggestion?: RecurringSuggestion | null;
   /** Disables saving (e.g. offline). */
   saveDisabled?: boolean;
 };
@@ -50,7 +58,7 @@ export type RecurringRuleDialogProps = {
 const isFrequency = (value: string): value is BudgetRecurringFormData["frequency"] =>
   REPEAT_FREQUENCIES.some((frequency) => frequency === value);
 
-const defaultValues = (start: Date, recurring?: BudgetRecurring | null): BudgetRecurringFormData => {
+const defaultValues = (start: Date, rule?: Pick<RepeatRule, "pattern" | "end">): BudgetRecurringFormData => {
   const fromStart: BudgetRecurringFormData = {
     frequency: "monthly",
     interval: 1,
@@ -62,9 +70,9 @@ const defaultValues = (start: Date, recurring?: BudgetRecurring | null): BudgetR
     endDate: null,
     endCount: null,
   };
-  if (!recurring) return fromStart;
+  if (!rule) return fromStart;
 
-  const { pattern, end } = recurring.rule;
+  const { pattern, end } = rule;
   const patternValues = (rule: RepeatPattern): Partial<BudgetRecurringFormData> => {
     if (rule.frequency === "weekly") return { weekdays: rule.weekdays };
     if (rule.frequency === "monthly") return { monthDay: rule.day };
@@ -81,30 +89,50 @@ const defaultValues = (start: Date, recurring?: BudgetRecurring | null): BudgetR
   };
 };
 
-/** The repeat rule editor: Make recurring (from a transaction) or Edit rule (of a recurring transaction). */
-export const RecurringRuleDialog = ({ open, onOpenChange, transaction, recurring, saveDisabled }: RecurringRuleDialogProps) => {
+/**
+ * The repeat rule editor: Make recurring (from a transaction), Add as recurring (from a Recurring suggestion) or Edit
+ * rule (of a recurring transaction).
+ */
+export const RecurringRuleDialog = ({
+  open,
+  onOpenChange,
+  transaction,
+  recurring,
+  suggestion,
+  saveDisabled,
+}: RecurringRuleDialogProps) => {
   const { t, i18n } = usePlanningTranslations();
   const showWriteError = useBudgetWriteErrorToast();
   const describeRule = useRepeatRuleText();
   const weekdayName = useWeekdayNames();
   const { mutateAsync: makeRecurring, isPending: isMaking } = useMakeBudgetRecurringMutation();
   const { mutateAsync: updateRule, isPending: isUpdating } = useUpdateBudgetRecurringRuleMutation();
-  const isPending = isMaking || isUpdating;
+  const { mutateAsync: addFromSuggestion, isPending: isAdding } = useAddBudgetRecurringFromSuggestionMutation();
+  const isPending = isMaking || isUpdating || isAdding;
 
-  // A new rule starts on the transaction's date; an edited one today
-  const startDay = transaction?.date ?? todayDay();
+  // A new rule starts on the transaction's date (a suggestion's oldest one, or its due date when paid late); an edited one today
+  const oldest = suggestion?.transactions[0];
+  const startDay =
+    transaction?.date ??
+    (oldest && (oldest.dueDate < oldest.transaction.date ? oldest.dueDate : oldest.transaction.date)) ??
+    todayDay();
   const start = useMemo(() => parseISO(startDay), [startDay]);
+  const initialRule = useMemo((): Pick<RepeatRule, "pattern" | "end"> | undefined => {
+    if (recurring) return recurring.rule;
+    if (suggestion) return { pattern: suggestion.pattern, end: { type: "never" } };
+    return undefined;
+  }, [recurring, suggestion]);
   const schema = useMemo(() => getBudgetRecurringSchema(t, start), [t, start]);
 
   const methods = useForm<BudgetRecurringFormData>({
     resolver: zodResolver(schema),
-    defaultValues: defaultValues(start, recurring),
+    defaultValues: defaultValues(start, initialRule),
   });
   const { control, setValue, reset, handleSubmit } = methods;
 
   useEffect(() => {
-    if (open) reset(defaultValues(start, recurring));
-  }, [open, start, recurring, reset]);
+    if (open) reset(defaultValues(start, initialRule));
+  }, [open, start, initialRule, reset]);
 
   const values = useWatch({ control });
   const { field: weekdaysField, fieldState: weekdaysState } = useController({ control, name: "weekdays" });
@@ -141,6 +169,9 @@ export const RecurringRuleDialog = ({ open, onOpenChange, transaction, recurring
     try {
       if (recurring) await updateRule({ recurring, rule });
       else if (transaction) await makeRecurring({ transaction, rule });
+      else if (suggestion) {
+        await addFromSuggestion({ transactions: suggestion.transactions.map((item) => item.transaction), rule });
+      }
       onOpenChange(false);
     } catch (error) {
       if (error instanceof Error) {
@@ -158,9 +189,16 @@ export const RecurringRuleDialog = ({ open, onOpenChange, transaction, recurring
         <DialogHeader className={styles.header}>
           <DialogTitle>{t(recurring ? "budget.recurringForm.editTitle" : "budget.recurringForm.title")}</DialogTitle>
           <DialogDescription>
-            {recurring
-              ? t("budget.recurringForm.editDescription", { payee: recurring.payee })
-              : t("budget.recurringForm.description", {
+            {recurring && t("budget.recurringForm.editDescription", { payee: recurring.payee })}
+            {!recurring &&
+              suggestion &&
+              t("budget.recurringForm.suggestionDescription", {
+                payee: suggestion.counterparty,
+                date: dateFormat.format(parseISO(suggestion.transactions[0].transaction.date)),
+              })}
+            {!recurring &&
+              !suggestion &&
+              t("budget.recurringForm.description", {
                   payee: transaction?.payee ?? "",
                   date: dateFormat.format(start),
                 })}

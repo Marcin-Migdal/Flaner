@@ -37,6 +37,8 @@ export * from "./useDeleteBudgetRuleMutation";
 export * from "./useRememberFileAccountMappingsMutation";
 export * from "./useSaveImportTemplateMutation";
 export * from "./useMakeBudgetRecurringMutation";
+export * from "./useAddBudgetRecurringFromSuggestionMutation";
+export * from "./useDismissBudgetRecurringSuggestionMutation";
 export * from "./useUpdateBudgetRecurringRuleMutation";
 export * from "./useStopBudgetRecurringMutation";
 export * from "./useDeleteBudgetRecurringMutation";

@@ -41,6 +41,8 @@ import {
   getBudgetProfile,
   getBudgetRules,
   getBudgetRecurring,
+  addBudgetRecurringFromSuggestion,
+  dismissBudgetRecurringSuggestion,
   getAccountTransactions,
   getBudgetTransactions,
   getLastBudgetPlanBefore,
@@ -1060,7 +1062,9 @@ describe("budget recurring transactions", () => {
   };
 
   const matchedIds = async (budget: UnlockedBudget) => {
-    const [recurring] = await getBudgetRecurring(budget);
+    const {
+      recurring: [recurring],
+    } = await getBudgetRecurring(budget);
     return Object.fromEntries(
       Object.entries(recurring.occurrences).map(([dueDate, match]) => [dueDate, match.transactionId]),
     );
@@ -1122,25 +1126,67 @@ describe("budget recurring transactions", () => {
 
     const on20th: RepeatRuleInput = { pattern: { frequency: "monthly", interval: 1, day: 20 }, end: { type: "after", count: 3 } };
     await updateBudgetRecurringRule(budget, recurring, on20th);
-    const [edited] = await getBudgetRecurring(budget);
+    const {
+      recurring: [edited],
+    } = await getBudgetRecurring(budget);
     expect(edited.rule).toEqual(expect.objectContaining({ pattern: on20th.pattern, start: today }));
     expect(edited.rule.end).toEqual(expect.objectContaining({ type: "after", count: 3 }));
     expect(edited.occurrences[dayIn(-2, 10)].transactionId).toBe(first.id);
 
     await stopBudgetRecurring(budget, recurring);
-    const [stopped] = await getBudgetRecurring(budget);
+    const {
+      recurring: [stopped],
+    } = await getBudgetRecurring(budget);
     expect(stopped.rule.end.type).toBe("until");
     // Stop never moves an earlier end later
     await updateBudgetRecurringRule(budget, recurring, { pattern: on20th.pattern, end: { type: "until", date: dayIn(-1, 1) } });
     await stopBudgetRecurring(budget, recurring);
-    expect((await getBudgetRecurring(budget))[0].rule.end).toEqual({ type: "until", date: dayIn(-1, 1) });
+    expect((await getBudgetRecurring(budget)).recurring[0].rule.end).toEqual({ type: "until", date: dayIn(-1, 1) });
     expect(stopped.occurrences[dayIn(-2, 10)].transactionId).toBe(first.id);
 
     await deleteBudgetRecurring(budget, recurring);
-    expect(await getBudgetRecurring(budget)).toEqual([]);
+    expect((await getBudgetRecurring(budget)).recurring).toEqual([]);
     expect(await read(`budget_recurring/${accountId}`)).toBeUndefined();
     // The transaction stays
     expect(await getBudgetTransactions(budget, { from: "2000-01", to: "2100-12" })).toEqual([first]);
+  });
+
+  it("dismisses a suggestion without a recurring document and keeps dismissals after the last recurring transaction goes", async () => {
+    const { budget, accountId } = await setUp();
+    const key = `${accountId}|expense|payee:secret landlord`;
+
+    await dismissBudgetRecurringSuggestion(budget, { accountId, key });
+    await dismissBudgetRecurringSuggestion(budget, { accountId, key });
+    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: { [accountId]: [key] } });
+    expect(JSON.stringify(await read(`budget_recurring/${accountId}`))).not.toContain("landlord");
+
+    const first = await addBudgetTransaction(budget, rent(accountId, dayIn(-2, 10)));
+    const recurring = await makeBudgetTransactionRecurring(budget, first, monthlyOn10th);
+    expect((await getBudgetRecurring(budget)).dismissedKeys).toEqual({ [accountId]: [key] });
+
+    await deleteBudgetRecurring(budget, recurring);
+    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: { [accountId]: [key] } });
+  });
+
+  it("adds a recurring transaction from a suggestion: oldest starts it, newest gives the category, all are occurrences", async () => {
+    const { budget, accountId } = await setUp();
+    const oldest = await addBudgetTransaction(budget, { ...rent(accountId, dayIn(-3, 12)), categoryId: null });
+    const middle = await addBudgetTransaction(budget, { ...rent(accountId, dayIn(-2, 9)), categoryId: null });
+    const newest = await addBudgetTransaction(budget, rent(accountId, dayIn(-1, 10)));
+
+    const recurring = await addBudgetRecurringFromSuggestion(budget, [newest, oldest, middle], monthlyOn10th);
+
+    expect(recurring).toEqual(
+      expect.objectContaining({ accountId, categoryId: "cat-food", rule: expect.objectContaining({ start: dayIn(-3, 10) }) }),
+    );
+    const expected = { [dayIn(-3, 10)]: oldest.id, [dayIn(-2, 10)]: middle.id, [dayIn(-1, 10)]: newest.id };
+    expect(await matchedIds(budget)).toEqual(expected);
+    // Automatic re-matching around them (another category) keeps them
+    await addBudgetTransaction(budget, { ...rent(accountId, dayIn(-2, 11)), payee: "Someone else" });
+    expect(await matchedIds(budget)).toEqual(expected);
+    await expect(addBudgetRecurringFromSuggestion(budget, [oldest, middle, newest], monthlyOn10th)).rejects.toThrow(
+      "planning:errors.budget.alreadyRecurring",
+    );
   });
 
   it("links an unpaid occurrence by hand and unlinks a paid one; both stick through automatic re-matching", async () => {
@@ -1195,7 +1241,7 @@ describe("budget recurring transactions", () => {
     const recurring = await makeBudgetTransactionRecurring(budget, first, monthlyOn10th);
 
     await signInAs(OTHER);
-    await expect(getBudgetRecurring({ ...budget, uid: OTHER })).resolves.toEqual([]);
+    await expect(getBudgetRecurring({ ...budget, uid: OTHER })).resolves.toEqual({ recurring: [], dismissedKeys: {} });
     await expect(getBudgetRecurring(budget)).rejects.toMatchObject(DENIED);
     await expect(deleteBudgetRecurring(budget, recurring)).rejects.toMatchObject(DENIED);
   });
@@ -1373,7 +1419,9 @@ describe("budget category tree", () => {
       splitOffs: [{ ...lamp, categoryId: "sub-rent" }],
     });
     expect(await byId(budget, other.id)).toMatchObject({ categoryId: "sub-rent" });
-    const [recurring] = await getBudgetRecurring(budget);
+    const {
+      recurring: [recurring],
+    } = await getBudgetRecurring(budget);
     expect(recurring).toMatchObject({ categoryId: "sub-rent", occurrences: { [today]: { transactionId: monthly.id } } });
     expect((await getBudgetRules(budget)).map(({ key, categoryId }) => [key, categoryId])).toEqual(
       expect.arrayContaining([
@@ -1403,7 +1451,9 @@ describe("budget category tree", () => {
     await deleteBudgetCategory(budget, { type: "expense", categoryId: "cat-food", replacementId: null });
     expect((await byId(budget, split.id))?.splitOffs).toEqual([{ ...lamp, categoryId: null }]);
     expect(await byId(budget, split.id)).toMatchObject({ categoryId: "cat-home", confirmed: true });
-    const [recurring] = await getBudgetRecurring(budget);
+    const {
+      recurring: [recurring],
+    } = await getBudgetRecurring(budget);
     expect(recurring).toMatchObject({ categoryId: null, occurrences: { [today]: { transactionId: monthly.id } } });
   });
 

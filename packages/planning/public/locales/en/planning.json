@@ -122,6 +122,7 @@
       "planSaveError": "Couldn't save the plan. Try again.",
       "ruleSaveError": "Couldn't save the rule. Try again.",
       "recurringMade": "Recurring transaction created",
+      "suggestionDismissed": "Suggestion dismissed",
       "recurringSaved": "Repeat rule saved",
       "recurringStopped": "Recurring transaction stopped",
       "recurringDeleted": "Recurring transaction deleted",
@@ -1302,6 +1303,7 @@
       "title": "Make recurring",
       "editTitle": "Edit repeat rule",
       "description": "{{payee}} on {{date}} becomes the first occurrence.",
+      "suggestionDescription": "{{payee}}: the transactions since {{date}} become its paid occurrences.",
       "editDescription": "{{payee}}: the new rule applies from today. Earlier payments stay as they are.",
       "frequency": "Repeats",
       "frequencies": {

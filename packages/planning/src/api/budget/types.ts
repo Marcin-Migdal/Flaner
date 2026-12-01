@@ -362,6 +362,12 @@ export type BudgetOccurrenceLinkInput = {
   transaction: Pick<BudgetTransaction, "id" | "date">;
 };
 
+/** Every recurring transaction (oldest first) and, per account id, its dismissed Recurring suggestion keys. */
+export type BudgetRecurringData = {
+  recurring: BudgetRecurring[];
+  dismissedKeys: Record<string, string[]>;
+};
+
 /** A rule from the editor; the API sets its `start` (the transaction's date, or the day of an edit). */
 export type RepeatRuleInput = { pattern: RepeatPattern; end: RepeatEndInput };
 
@@ -431,7 +437,10 @@ export type BudgetMonthPayload = {
   transactions: Omit<BudgetTransaction, "accountId">[];
 };
 
-/** `budget_recurring/{accountId}`: one per account with recurring transactions. `payload`: `BudgetRecurringPayload` (account key). */
+/**
+ * `budget_recurring/{accountId}`: one per account with recurring transactions or dismissed Recurring suggestions.
+ * `payload`: `BudgetRecurringPayload` (account key).
+ */
 export type BudgetRecurringDoc = {
   accountId: string;
   memberIds: string[];
@@ -440,6 +449,8 @@ export type BudgetRecurringDoc = {
 
 export type BudgetRecurringPayload = {
   recurring: Omit<BudgetRecurring, "accountId">[];
+  /** Grouping keys of the Recurring suggestions marked Not recurring (#225). */
+  dismissedKeys?: string[];
 };
 
 /** `budget_plans/{uid}_{YYYY-MM}`: one per planned month. `payload`: `BudgetPlanPayload` (user key). */

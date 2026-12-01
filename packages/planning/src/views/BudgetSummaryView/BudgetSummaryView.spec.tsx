@@ -88,7 +88,7 @@ const setUp = ({
     transactions.filter((transaction) => transaction.date.startsWith(from)),
   );
   vi.mocked(budgetApi.getBudgetPlan).mockResolvedValue(plan);
-  vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue(recurring);
+  vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue({ recurring: recurring, dismissedKeys: {} });
 };
 
 const Unlocked = ({ children }: { children: ReactNode }) => {

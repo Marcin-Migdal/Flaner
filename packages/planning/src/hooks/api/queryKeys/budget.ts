@@ -114,7 +114,7 @@ export const budgetInvalidation = {
     budgetKeys.allTransactions(uid),
     budgetKeys.recurring(uid),
   ],
-  /** Make recurring, edit rule, stop, delete: only the recurring list changes. */
+  /** Make recurring, add from / dismiss a suggestion, edit rule, stop, delete: only the recurring data changes. */
   recurringChanged: ({ uid }: UserType) => [budgetKeys.recurring(uid)],
   /** A limit or planned income changes its month's plan only. */
   planChanged: ({ uid }: UserType, { month }: { month: BudgetMonth }) => [

@@ -2,7 +2,7 @@ import { onlineManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FirebaseError } from "firebase/app";
-import { format } from "date-fns";
+import { format, setDate, subMonths } from "date-fns";
 import { useEffect, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
@@ -40,6 +40,8 @@ vi.mock("../../api/budget", async (importOriginal) => ({
   updateBudgetTransactions: vi.fn(),
   getBudgetRecurring: vi.fn(),
   makeBudgetTransactionRecurring: vi.fn(),
+  addBudgetRecurringFromSuggestion: vi.fn(),
+  dismissBudgetRecurringSuggestion: vi.fn(),
   stopBudgetRecurring: vi.fn(),
 }));
 vi.mock("../../api/exchangeRates", () => ({ getExchangeRate: vi.fn() }));
@@ -113,7 +115,7 @@ const setUp = ({
   vi.mocked(budgetApi.deleteBudgetTransaction).mockResolvedValue(undefined);
   vi.mocked(budgetApi.deleteBudgetTransactions).mockResolvedValue(undefined);
   vi.mocked(budgetApi.updateBudgetTransactions).mockResolvedValue([]);
-  vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue(recurring);
+  vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue({ recurring: recurring, dismissedKeys: {} });
   vi.mocked(budgetApi.stopBudgetRecurring).mockResolvedValue(undefined);
 };
 
@@ -546,7 +548,7 @@ describe("BudgetTransactionsView", () => {
         occurrences: { "2026-11-10": { transactionId: "rent", date: "2026-11-10", amount: 1250, amountMain: 1250 } },
         createdAt: 1,
       };
-      vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue([made]);
+      vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue({ recurring: [made], dismissedKeys: {} });
       return made;
     });
     const userEvents = userEvent.setup();
@@ -567,6 +569,66 @@ describe("BudgetTransactionsView", () => {
     );
     expect(await screen.findByText("Recurring", { selector: ".sr-only" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Make recurring" })).not.toBeInTheDocument();
+  });
+
+  describe("Recurring suggestions (#225)", () => {
+    const monthDay = (monthsAgo: number) => format(setDate(subMonths(new Date(), monthsAgo), 10), "yyyy-MM-dd");
+    const history = [3, 2, 1].map((monthsAgo) =>
+      tx({ id: `n${monthsAgo}`, payee: "Netflix", date: monthDay(monthsAgo), rateDate: monthDay(monthsAgo) }),
+    );
+    const showSuggestion = async () => {
+      setUp({ transactions: history });
+      vi.mocked(budgetApi.getBudgetTransactions).mockImplementation(async (_, { from }) =>
+        history.filter(({ date }) => date.startsWith(from)),
+      );
+      renderView("/planning/budget/transactions#recurring");
+      return screen.findByRole("region", { name: "Suggestions" });
+    };
+
+    it("adds a suggestion as recurring through the prefilled Make recurring dialog", async () => {
+      vi.mocked(budgetApi.addBudgetRecurringFromSuggestion).mockImplementation(async (_, transactions, rule) => ({
+        id: "r1",
+        accountId: "main",
+        type: "expense",
+        payee: "Netflix",
+        categoryId: "groceries",
+        amount: 1250,
+        currency: "PLN",
+        amountMain: 1250,
+        rule: { ...rule, start: transactions[0].date, end: { type: "never" } },
+        occurrences: {},
+        createdAt: 1,
+      }));
+      const userEvents = userEvent.setup();
+      const region = await showSuggestion();
+
+      await userEvents.click(within(region).getByRole("button", { name: "Add as recurring" }));
+      const dialog = await screen.findByRole("dialog", { name: "Make recurring" });
+      expect(within(dialog).getByText("Every month on day 10")).toBeInTheDocument();
+      await userEvents.click(within(dialog).getByRole("button", { name: "Make recurring" }));
+
+      await waitFor(() =>
+        expect(budgetApi.addBudgetRecurringFromSuggestion).toHaveBeenCalledWith(budget, history, {
+          pattern: { frequency: "monthly", interval: 1, day: 10 },
+          end: { type: "never" },
+        }),
+      );
+    });
+
+    it("dismisses a suggestion with Not recurring", async () => {
+      vi.mocked(budgetApi.dismissBudgetRecurringSuggestion).mockResolvedValue(undefined);
+      const userEvents = userEvent.setup();
+      const region = await showSuggestion();
+
+      await userEvents.click(within(region).getByRole("button", { name: "Not recurring" }));
+
+      await waitFor(() =>
+        expect(budgetApi.dismissBudgetRecurringSuggestion).toHaveBeenCalledWith(budget, {
+          accountId: "main",
+          key: "main|expense|payee:netflix",
+        }),
+      );
+    });
   });
 
   it("lists recurring transactions on the Recurring tab and stops one after confirmation", async () => {

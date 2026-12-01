@@ -1,6 +1,6 @@
-import type { BudgetAccount, BudgetRecurring, BudgetTransaction } from "../../api/budget";
+import type { BudgetAccount, BudgetRecurring, BudgetTransaction, RepeatRuleInput } from "../../api/budget";
 import type { ImportPreviewRow } from "../statementImport";
-import { findRecurringSuggestions, type RecurringSuggestionsInput } from "./recurringSuggestions";
+import { findRecurringSuggestions, recurringFromGroup, type RecurringSuggestionsInput } from "./recurringSuggestions";
 
 let nextId = 0;
 const tx = (date: string, overrides: Partial<BudgetTransaction> = {}): BudgetTransaction => ({
@@ -323,5 +323,66 @@ describe("findRecurringSuggestions", () => {
       "acc|expense|payee:spotify",
       "acc|expense|payee:netflix",
     ]);
+  });
+});
+
+describe("recurringFromGroup", () => {
+  const monthly10: RepeatRuleInput = { pattern: { frequency: "monthly", interval: 1, day: 10 }, end: { type: "never" } };
+  const made = (transactions: BudgetTransaction[], rule: RepeatRuleInput = monthly10) =>
+    recurringFromGroup(transactions, rule, { id: "r1", createdAt: 1 });
+
+  it("starts on the oldest transaction and stores every transaction as a manual occurrence at its nearest due date", () => {
+    const oldest = tx("2026-01-08", { amount: 4900, amountMain: 4900, categoryId: "old" });
+    const middle = tx("2026-02-11", { categoryId: "old" });
+    const newest = tx("2026-03-10", { payee: "NETFLIX.COM", categoryId: "subscriptions" });
+
+    expect(made([newest, oldest, middle])).toEqual({
+      id: "r1",
+      accountId: "acc",
+      type: "expense",
+      payee: "NETFLIX.COM",
+      categoryId: "subscriptions",
+      amount: 4900,
+      currency: "PLN",
+      amountMain: 4900,
+      rule: { ...monthly10, start: "2026-01-08" },
+      occurrences: {
+        "2026-01-10": { transactionId: oldest.id, date: oldest.date, amount: 4900, amountMain: 4900, manual: true },
+        "2026-02-10": { transactionId: middle.id, date: middle.date, amount: 5000, amountMain: 5000, manual: true },
+        "2026-03-10": { transactionId: newest.id, date: newest.date, amount: 5000, amountMain: 5000, manual: true },
+      },
+      createdAt: 1,
+    });
+  });
+
+  it("starts on the oldest transaction's due date when it was paid late", () => {
+    const recurring = made([tx("2026-01-12"), tx("2026-02-10"), tx("2026-03-10")]);
+
+    expect(recurring.rule.start).toBe("2026-01-10");
+    expect(Object.keys(recurring.occurrences)).toEqual(["2026-01-10", "2026-02-10", "2026-03-10"]);
+  });
+
+  it("follows an edited rule and leaves out a transaction with no occurrence of its own", () => {
+    const weekly: RepeatRuleInput = { pattern: { frequency: "weekly", interval: 1, weekdays: [1] }, end: { type: "never" } };
+    // Mondays 2026-03-02 and 2026-03-09 are taken; the Sunday between them has no free Monday within 7 days
+    const transactions = [tx("2026-03-02"), tx("2026-03-09"), tx("2026-03-08")];
+    const recurring = made(transactions, weekly);
+
+    expect(Object.values(recurring.occurrences).map(({ transactionId }) => transactionId)).toEqual([
+      transactions[0].id,
+      transactions[1].id,
+    ]);
+  });
+
+  it("fails when the oldest transaction gets no occurrence within 7 days", () => {
+    const yearly: RepeatRuleInput = { pattern: { frequency: "yearly", interval: 1, month: 6, day: 1 }, end: { type: "never" } };
+    expect(() => made([tx("2026-01-10"), tx("2026-02-10"), tx("2026-06-02")], yearly)).toThrow(
+      "planning:errors.budget.recurringFirstTooFar",
+    );
+  });
+
+  it("fails when the rule ends before its first occurrence", () => {
+    const ended: RepeatRuleInput = { pattern: monthly10.pattern, end: { type: "until", date: "2026-01-09" } };
+    expect(() => made([tx("2026-01-10")], ended)).toThrow("planning:errors.budget.recurringNoOccurrence");
   });
 });
