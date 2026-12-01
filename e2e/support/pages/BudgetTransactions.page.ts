@@ -73,16 +73,17 @@ export class BudgetTransactionsPage {
     await this.importSheet.getByRole("button", { name: /^(preview|podgląd)$/i }).click();
   }
 
-  /** Imports the checked preview rows and closes the wizard from the Result step. */
-  async importAndClose(count: number, countLabelPl: string) {
+  /** Imports the checked preview rows and opens the imported month from the Result step (the wizard closes). */
+  async importAndShowImported(count: number, countLabelPl: string) {
     await this.importSheet
       .getByRole("button", { name: new RegExp(`^(import ${count} transactions|importuj ${count} ${countLabelPl})$`, "i") })
       .click();
     await this.importSheet
       .getByText(new RegExp(`^(${count} transactions imported|zaimportowano ${count} ${countLabelPl})$`, "i"))
       .waitFor();
-    // The Result step's own Close, not the sheet's corner button
-    await this.importSheet.getByRole("button", { name: /^(close|zamknij)$/i }).last().click();
+    await this.importSheet
+      .getByRole("button", { name: /^(show imported transactions|pokaż zaimportowane transakcje)$/i })
+      .click();
   }
 
   /** A status filter tab of the import preview, with its count. */
