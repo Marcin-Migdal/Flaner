@@ -122,6 +122,7 @@
       "planSaveError": "Nie udało się zapisać planu. Spróbuj ponownie.",
       "ruleSaveError": "Nie udało się zapisać reguły. Spróbuj ponownie.",
       "recurringMade": "Utworzono transakcję cykliczną",
+      "suggestionDismissed": "Odrzucono sugestię",
       "recurringSaved": "Zapisano regułę powtarzania",
       "recurringStopped": "Zatrzymano transakcję cykliczną",
       "recurringDeleted": "Usunięto transakcję cykliczną",
@@ -163,6 +164,7 @@
       "recurringMissing": "Ta transakcja cykliczna już nie istnieje. Odśwież listę.",
       "recurringTooLarge": "To konto ma zbyt wiele transakcji cyklicznych, by zapisać kolejne.",
       "recurringFirstTooFar": "Pierwszy termin reguły wypada ponad 7 dni po tej transakcji. Wybierz regułę zaczynającą się blisko jej daty.",
+      "recurringGroupMismatch": "Ta reguła nie daje każdej transakcji z sugestii terminu w odległości do 7 dni. Zostaw sugerowaną regułę lub ją popraw.",
       "linkedLocked": "Ta transakcja należy do powiązanego zwrotu: jej kwota, typ, data i konto są zablokowane. Najpierw odłącz zwrot.",
       "splitOffsTooLarge": "Wydzielone części muszą być mniejsze niż kwota transakcji.",
       "splitOffMissing": "Ta wydzielona część już nie istnieje. Odśwież stronę.",
@@ -1336,6 +1338,7 @@
       "title": "Ustaw jako cykliczną",
       "editTitle": "Edytuj regułę powtarzania",
       "description": "{{payee}} z {{date}} staje się pierwszym wystąpieniem.",
+      "suggestionDescription": "{{payee}}: transakcje od {{date}} stają się jej opłaconymi wystąpieniami.",
       "editDescription": "{{payee}}: nowa reguła obowiązuje od dziś. Wcześniejsze płatności zostają bez zmian.",
       "frequency": "Powtarzanie",
       "frequencies": {

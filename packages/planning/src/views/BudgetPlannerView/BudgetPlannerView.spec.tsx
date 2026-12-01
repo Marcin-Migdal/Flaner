@@ -101,7 +101,7 @@ const setUp = ({
   recurring?: BudgetRecurring[];
   lastPlan?: BudgetPlan | null;
 } = {}) => {
-  vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue(recurring);
+  vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue({ recurring: recurring, dismissedKeys: {} });
   vi.mocked(budgetApi.getLastBudgetPlanBefore).mockResolvedValue(lastPlan);
   vi.mocked(budgetApi.startBudgetPlan).mockImplementation(async (_, started) => started);
   vi.mocked(budgetApi.dismissBudgetPlanRecurring).mockImplementation(async (_, { month }) => ({

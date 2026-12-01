@@ -51,6 +51,7 @@ import {
   rematchRecurring,
   toMatch,
 } from "../../utils/recurringTransactions";
+import { recurringFromGroup } from "../../utils/recurringSuggestions";
 import { endOfNextMonth, nextOccurrence, resolveRepeatEnd, shiftDay, todayDay } from "../../utils/repeatRules";
 import { withImportTemplate } from "../../utils/statementImport/importTemplate";
 import type {
@@ -85,6 +86,8 @@ import type {
   BudgetRulesPayload,
   BudgetRecurring,
   BudgetRecurringDoc,
+  BudgetRecurringData,
+  BudgetRecurringDismissInput,
   BudgetRecurringPayload,
   BudgetRecurringRef,
   BudgetOccurrenceLinkInput,
@@ -1299,39 +1302,49 @@ export const unlinkBudgetRefund = async (budget: UnlockedBudget, refund: BudgetL
 // Recurring transactions: one encrypted document per account, its matches kept in step with its months
 // ---------------------------------------------------------------------------
 
+/** An account's `budget_recurring` document, decrypted: its recurring transactions and dismissed suggestion keys. */
+type RecurringState = { list: BudgetRecurring[]; dismissedKeys: string[] };
+
 const decryptRecurring = async (
   budget: UnlockedBudget,
   accountId: string,
   data: BudgetRecurringDoc,
-): Promise<BudgetRecurring[]> => {
+): Promise<RecurringState> => {
   const accountKey = await getAccountKey(budget, accountId);
-  const { recurring } = await decryptJson<BudgetRecurringPayload>(
+  const { recurring, dismissedKeys = [] } = await decryptJson<BudgetRecurringPayload>(
     data.payload.toUint8Array(),
     accountKey,
     paths.recurring(accountId),
   );
-  return recurring.map((stored) => ({ ...stored, accountId }));
+  return { list: recurring.map((stored) => ({ ...stored, accountId })), dismissedKeys };
 };
 
-const readRecurring = async (transaction: Transaction, budget: UnlockedBudget, accountId: string) => {
+/** The account's state; empty when it has no document yet. */
+const readRecurring = async (transaction: Transaction, budget: UnlockedBudget, accountId: string): Promise<RecurringState> => {
   const data = (await transaction.get(refs.recurring(accountId))).data();
-  return data ? decryptRecurring(budget, accountId, data) : [];
+  return data ? decryptRecurring(budget, accountId, data) : { list: [], dismissedKeys: [] };
 };
 
-/** Encrypts and writes an account's recurring transactions (deletes the document once the last one is gone). */
+/**
+ * Encrypts and writes an account's recurring transactions with its dismissed suggestion keys (deletes the document
+ * once it holds neither).
+ */
 const writeRecurring = async (
   transaction: Transaction,
   budget: UnlockedBudget,
   accountId: string,
-  list: BudgetRecurring[],
+  { list, dismissedKeys }: RecurringState,
 ) => {
   const ref = refs.recurring(accountId);
-  if (list.length === 0) {
+  if (list.length === 0 && dismissedKeys.length === 0) {
     transaction.delete(ref);
     return;
   }
 
-  const payload: BudgetRecurringPayload = { recurring: list.map(({ accountId: _accountId, ...stored }) => stored) };
+  const payload: BudgetRecurringPayload = {
+    recurring: list.map(({ accountId: _accountId, ...stored }) => stored),
+    ...(dismissedKeys.length > 0 && { dismissedKeys }),
+  };
   const sealed = await encryptJson(payload, await getAccountKey(budget, accountId), paths.recurring(accountId));
   // Same 1 MiB document limit as a month
   if (sealed.byteLength > MAX_MONTH_PAYLOAD_BYTES) throw new Error("planning:errors.budget.recurringTooLarge");
@@ -1340,10 +1353,10 @@ const writeRecurring = async (
   transaction.set(ref, recurringDoc);
 };
 
-type RecurringList = { accountId: string; list: BudgetRecurring[] };
+type RecurringList = RecurringState & { accountId: string };
 
 const writeRecurringLists = (transaction: Transaction, budget: UnlockedBudget, lists: RecurringList[]) =>
-  Promise.all(lists.map(({ accountId, list }) => writeRecurring(transaction, budget, accountId, list)));
+  Promise.all(lists.map(({ accountId, ...state }) => writeRecurring(transaction, budget, accountId, state)));
 
 /**
  * Re-matches the account's occurrences due in `window` against its transactions dated within 7 days of it: the
@@ -1388,7 +1401,7 @@ const syncRecurring = async (
 
   const lists = await Promise.all(
     [...daysByAccount].map(async ([accountId, days]): Promise<RecurringList | null> => {
-      const list = await readRecurring(transaction, budget, accountId);
+      const { list, dismissedKeys } = await readRecurring(transaction, budget, accountId);
       if (list.length === 0) return null;
 
       const sorted = [...days].sort();
@@ -1397,22 +1410,30 @@ const syncRecurring = async (
         to: shiftDay(sorted[sorted.length - 1], MATCH_WINDOW_DAYS),
       };
       const next = await rematchAccount(transaction, budget, months, accountId, list, window);
-      return JSON.stringify(next) === JSON.stringify(list) ? null : { accountId, list: next };
+      return JSON.stringify(next) === JSON.stringify(list) ? null : { accountId, list: next, dismissedKeys };
     }),
   );
   return lists.filter((list): list is RecurringList => list !== null);
 };
 
-/** Every recurring transaction of the user's accounts, oldest first. */
-export const getBudgetRecurring = async (budget: UnlockedBudget): Promise<BudgetRecurring[]> => {
+/**
+ * Every recurring transaction of the user's accounts, oldest first, and each account's dismissed Recurring suggestion
+ * keys (detection input).
+ */
+export const getBudgetRecurring = async (budget: UnlockedBudget): Promise<BudgetRecurringData> => {
   const snapshot = await getDocs(query(refs.allRecurring(), where("memberIds", "array-contains", budget.uid)));
-  const lists = await Promise.all(
-    snapshot.docs.map((recurringDoc) => {
+  const states = await Promise.all(
+    snapshot.docs.map(async (recurringDoc) => {
       const data = recurringDoc.data();
-      return decryptRecurring(budget, data.accountId, data);
+      return { accountId: data.accountId, ...(await decryptRecurring(budget, data.accountId, data)) };
     }),
   );
-  return lists.flat().sort((a, b) => a.createdAt - b.createdAt);
+  return {
+    recurring: states.flatMap(({ list }) => list).sort((a, b) => a.createdAt - b.createdAt),
+    dismissedKeys: Object.fromEntries(
+      states.filter(({ dismissedKeys }) => dismissedKeys.length > 0).map(({ accountId, dismissedKeys }) => [accountId, dismissedKeys]),
+    ),
+  };
 };
 
 /**
@@ -1447,19 +1468,60 @@ export const makeBudgetTransactionRecurring = async (
     createdAt: Date.now(),
   };
 
-  return runTransaction(fb.firestore, async (transaction) => {
-    const list = await readRecurring(transaction, budget, source.accountId);
-    if (recurringTransactionIds(list).has(source.id)) throw new Error("planning:errors.budget.alreadyRecurring");
+  return addRecurring(budget, created, [source.id]);
+};
 
-    const from = shiftDay(firstDue, 1);
-    const next = await rematchAccount(transaction, budget, new Map(), source.accountId, [...list, created], {
+/**
+ * Stores `created` in its account's list (one transaction): fails with `errors.budget.alreadyRecurring` when one of
+ * `transactionIds` already belongs to a recurring transaction, and matches the account's transactions after its last
+ * stored occurrence up to the end of next month at once.
+ */
+const addRecurring = (budget: UnlockedBudget, created: BudgetRecurring, transactionIds: string[]): Promise<BudgetRecurring> =>
+  runTransaction(fb.firestore, async (transaction) => {
+    const { list, dismissedKeys } = await readRecurring(transaction, budget, created.accountId);
+    const taken = recurringTransactionIds(list);
+    if (transactionIds.some((id) => taken.has(id))) throw new Error("planning:errors.budget.alreadyRecurring");
+
+    const lastDue = Object.keys(created.occurrences).sort().at(-1) ?? created.rule.start;
+    const from = shiftDay(lastDue, 1);
+    const next = await rematchAccount(transaction, budget, new Map(), created.accountId, [...list, created], {
       from,
       to: endOfNextMonth(from > todayDay() ? from : todayDay()),
     });
-    await writeRecurring(transaction, budget, source.accountId, next);
+    await writeRecurring(transaction, budget, created.accountId, { list: next, dismissedKeys });
     return next[next.length - 1];
   });
-};
+
+/**
+ * Recurring tab → Add as recurring: a recurring transaction from a Recurring suggestion's transactions
+ * (`recurringFromGroup`: the oldest one starts the rule, the newest one gives the category, each is stored as the
+ * occurrence nearest to it), then the account's later transactions are matched as in Make recurring. Fails with
+ * `errors.budget.alreadyRecurring`, `errors.budget.recurringNoOccurrence` or `errors.budget.recurringFirstTooFar`.
+ */
+export const addBudgetRecurringFromSuggestion = (
+  budget: UnlockedBudget,
+  transactions: BudgetTransaction[],
+  rule: RepeatRuleInput,
+): Promise<BudgetRecurring> =>
+  addRecurring(
+    budget,
+    recurringFromGroup(transactions, rule, { id: crypto.randomUUID(), createdAt: Date.now() }),
+    transactions.map(({ id }) => id),
+  );
+
+/**
+ * Recurring tab → Not recurring: stores the suggestion's grouping key in its account's `budget_recurring` document
+ * (created when the account has none yet), so the suggestion never comes back.
+ */
+export const dismissBudgetRecurringSuggestion = (
+  budget: UnlockedBudget,
+  { accountId, key }: BudgetRecurringDismissInput,
+): Promise<void> =>
+  runTransaction(fb.firestore, async (transaction) => {
+    const { list, dismissedKeys } = await readRecurring(transaction, budget, accountId);
+    if (dismissedKeys.includes(key)) return;
+    await writeRecurring(transaction, budget, accountId, { list, dismissedKeys: [...dismissedKeys, key] });
+  });
 
 /** Reads the account's list, applies `change` to the recurring transaction `ref` and writes the result. */
 const changeRecurring = (
@@ -1468,10 +1530,10 @@ const changeRecurring = (
   change: (recurring: BudgetRecurring, list: BudgetRecurring[], transaction: Transaction) => Promise<BudgetRecurring[]>,
 ): Promise<void> =>
   runTransaction(fb.firestore, async (transaction) => {
-    const list = await readRecurring(transaction, budget, accountId);
+    const { list, dismissedKeys } = await readRecurring(transaction, budget, accountId);
     const recurring = list.find((candidate) => candidate.id === id);
     if (!recurring) throw new Error("planning:errors.budget.recurringMissing");
-    await writeRecurring(transaction, budget, accountId, await change(recurring, list, transaction));
+    await writeRecurring(transaction, budget, accountId, { list: await change(recurring, list, transaction), dismissedKeys });
   });
 
 /**
@@ -1509,7 +1571,10 @@ export const stopBudgetRecurring = (budget: UnlockedBudget, ref: BudgetRecurring
     );
   });
 
-/** Deletes the recurring transaction; its matched transactions stay as they are. */
+/**
+ * Deletes the recurring transaction; its matched transactions stay as they are. The document is deleted with the
+ * last one unless it still holds dismissed suggestion keys.
+ */
 export const deleteBudgetRecurring = (budget: UnlockedBudget, ref: BudgetRecurringRef): Promise<void> =>
   changeRecurring(budget, ref, async (_recurring, list) => list.filter((candidate) => candidate.id !== ref.id));
 
@@ -1731,7 +1796,7 @@ const reassignAccount = (
       budget,
       months.map((month) => ({ accountId, month })),
     );
-    const recurring = await readRecurring(transaction, budget, accountId);
+    const { list: recurring, dismissedKeys } = await readRecurring(transaction, budget, accountId);
 
     const changed: LoadedMonths = new Map();
     for (const [id, month] of loaded) {
@@ -1748,7 +1813,7 @@ const reassignAccount = (
       const next = recurring.map((item) =>
         isOneOf(deletedIds, item.categoryId) ? { ...item, categoryId: replacementId } : item,
       );
-      await writeRecurring(transaction, budget, accountId, next);
+      await writeRecurring(transaction, budget, accountId, { list: next, dismissedKeys });
     }
   });
 

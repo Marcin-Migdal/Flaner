@@ -3,11 +3,15 @@ import type {
   BudgetAccount,
   BudgetCategoryType,
   BudgetRecurring,
+  BudgetRecurringMatch,
   BudgetTransaction,
   IsoWeekday,
   RepeatPattern,
+  RepeatRule,
+  RepeatRuleInput,
 } from "../../api/budget";
-import { recurringTransactionIds } from "../recurringTransactions";
+import { daysApart, MATCH_WINDOW_DAYS, recurringTransactionIds, toMatch } from "../recurringTransactions";
+import { occurrencesBetween, resolveRepeatEnd, shiftDay } from "../repeatRules";
 import type { ImportPreviewRow } from "../statementImport";
 
 /**
@@ -238,4 +242,70 @@ export const findRecurringSuggestions = ({
         (b.transactions.at(-1)?.transaction.date ?? "").localeCompare(a.transactions.at(-1)?.transaction.date ?? "") ||
         a.key.localeCompare(b.key),
     );
+};
+
+/**
+ * Where a rule made from a group starts: the oldest transaction's date, or its due date under `pattern` when it was
+ * paid up to 7 days late (so that day stays the first occurrence).
+ */
+export const groupRuleStart = (pattern: RepeatPattern, oldestDate: string): string => {
+  const due = nearestDueDate(pattern, oldestDate);
+  return due < oldestDate && daysApart(due, oldestDate) <= MATCH_WINDOW_DAYS ? due : oldestDate;
+};
+
+/**
+ * Add as recurring (and the import's Recurring? toggle): the recurring transaction a suggestion's `transactions`
+ * become under `rule` (the guessed one, possibly edited). The rule starts at `groupRuleStart`; account, type, amount and
+ * currency come from the oldest transaction, payee and category from the newest (the latest decision wins). Every
+ * transaction is stored as an occurrence matched by hand (`manual`, so automatic re-matching keeps it whatever its
+ * category or payee): each takes the occurrence nearest to it, within 7 days, closest pairs first. Pure (no reads or writes), so an import can run it inside its own transaction.
+ * Throws `errors.budget.recurringNoOccurrence` when the rule has no occurrence near the transactions and
+ * `errors.budget.recurringFirstTooFar` when the oldest transaction gets none and `errors.budget.recurringGroupMismatch`
+ * when another one gets none (an edited rule that no longer fits the suggestion).
+ */
+export const recurringFromGroup = (
+  transactions: BudgetTransaction[],
+  { pattern, end }: RepeatRuleInput,
+  { id, createdAt }: Pick<BudgetRecurring, "id" | "createdAt">,
+): BudgetRecurring => {
+  const sorted = [...transactions].sort(byDateThenId);
+  const oldest = sorted[0];
+  const newest = sorted[sorted.length - 1];
+  if (!oldest || !newest) throw new Error("planning:errors.budget.recurringNoOccurrence");
+
+  const start = groupRuleStart(pattern, oldest.date);
+  const rule: RepeatRule = { pattern, start, end: resolveRepeatEnd(pattern, start, end) };
+  const dueDates = occurrencesBetween(rule, start, shiftDay(newest.date, MATCH_WINDOW_DAYS));
+  if (dueDates.length === 0) throw new Error("planning:errors.budget.recurringNoOccurrence");
+
+  const pairs = dueDates
+    .flatMap((dueDate) =>
+      sorted
+        .map((transaction) => ({ dueDate, transaction, distance: daysApart(transaction.date, dueDate) }))
+        .filter(({ distance }) => distance <= MATCH_WINDOW_DAYS),
+    )
+    .sort((a, b) => a.distance - b.distance || a.dueDate.localeCompare(b.dueDate) || byDateThenId(a.transaction, b.transaction));
+  const matched = new Map<string, BudgetRecurringMatch>();
+  const used = new Set<string>();
+  for (const { dueDate, transaction } of pairs) {
+    if (matched.has(dueDate) || used.has(transaction.id)) continue;
+    matched.set(dueDate, { ...toMatch(transaction), manual: true });
+    used.add(transaction.id);
+  }
+  if (!used.has(oldest.id)) throw new Error("planning:errors.budget.recurringFirstTooFar");
+  if (used.size < sorted.length) throw new Error("planning:errors.budget.recurringGroupMismatch");
+
+  return {
+    id,
+    accountId: oldest.accountId,
+    type: oldest.type,
+    payee: newest.payee,
+    categoryId: newest.categoryId,
+    amount: oldest.amount,
+    currency: oldest.currency,
+    amountMain: oldest.amountMain,
+    rule,
+    occurrences: Object.fromEntries([...matched].sort(([a], [b]) => a.localeCompare(b))),
+    createdAt,
+  };
 };

@@ -122,6 +122,7 @@
       "planSaveError": "Couldn't save the plan. Try again.",
       "ruleSaveError": "Couldn't save the rule. Try again.",
       "recurringMade": "Recurring transaction created",
+      "suggestionDismissed": "Suggestion dismissed",
       "recurringSaved": "Repeat rule saved",
       "recurringStopped": "Recurring transaction stopped",
       "recurringDeleted": "Recurring transaction deleted",
@@ -163,6 +164,7 @@
       "recurringMissing": "This recurring transaction no longer exists. Refresh the list.",
       "recurringTooLarge": "This account has too many recurring transactions to save more.",
       "recurringFirstTooFar": "The rule's first date is more than 7 days after this transaction. Pick a rule that starts near its date.",
+      "recurringGroupMismatch": "This rule doesn't give every transaction of the suggestion a date within 7 days. Keep the suggested rule or adjust it.",
       "linkedLocked": "This transaction is part of a linked refund: its amount, type, date and account are locked. Unlink the refund first.",
       "splitOffsTooLarge": "Split-offs must stay below the transaction's amount.",
       "splitOffMissing": "This split-off no longer exists. Reload the page.",
@@ -1302,6 +1304,7 @@
       "title": "Make recurring",
       "editTitle": "Edit repeat rule",
       "description": "{{payee}} on {{date}} becomes the first occurrence.",
+      "suggestionDescription": "{{payee}}: the transactions since {{date}} become its paid occurrences.",
       "editDescription": "{{payee}}: the new rule applies from today. Earlier payments stay as they are.",
       "frequency": "Repeats",
       "frequencies": {
