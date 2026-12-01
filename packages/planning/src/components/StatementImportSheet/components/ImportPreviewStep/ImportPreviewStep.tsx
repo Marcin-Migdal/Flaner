@@ -2,11 +2,13 @@ import { Badge, Button, ShadcnCheckbox, Tabs, TabsList, TabsTrigger } from "@fla
 import { parseISO } from "date-fns";
 import { Pencil, Tags } from "lucide-react";
 import { useMemo, useState } from "react";
-import type { BudgetAccount, BudgetCategoryTree, BudgetTransaction } from "../../../../api/budget";
+import type { BudgetAccount, BudgetCategoryTree, BudgetTransaction, RepeatPattern } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
+import { useRepeatRuleText } from "../../../../hooks/useRepeatRuleText";
 import { buildMonthLedger, monthOfDate } from "../../../../utils/monthLedger";
 import type { ImportPreviewRow, ImportPreviewStatus, StatementErrorRow } from "../../../../utils/statementImport";
 import { BudgetTransactionList } from "../../../BudgetTransactionList";
+import { ImportRecurringToggle } from "../ImportRecurringToggle";
 import { importPreviewStepStyles as styles } from "./ImportPreviewStep.styles";
 
 const FILTERS = ["all", "new", "duplicate", "error", "pending", "unselected"] as const;
@@ -26,6 +28,11 @@ export type ImportPreviewStepProps = {
   accounts: BudgetAccount[];
   mainCurrency: string;
   onToggle: (transactionId: string, checked: boolean) => void;
+  /** Rows carrying the Recurring? toggle (the newest file row of a Recurring suggestion) and their guessed rule. */
+  recurringPatterns: ReadonlyMap<string, RepeatPattern>;
+  /** Ids of the rows toggled Recurring?. */
+  recurringOn: Set<string>;
+  onToggleRecurring: (transactionId: string, on: boolean) => void;
   onEdit: (transaction: BudgetTransaction) => void;
   onSetCategory: () => void;
   onBack: () => void;
@@ -46,6 +53,9 @@ export const ImportPreviewStep = ({
   accounts,
   mainCurrency,
   onToggle,
+  recurringPatterns,
+  recurringOn,
+  onToggleRecurring,
   onEdit,
   onSetCategory,
   onBack,
@@ -55,6 +65,7 @@ export const ImportPreviewStep = ({
 }: ImportPreviewStepProps) => {
   const { t, i18n } = usePlanningTranslations();
   const [filter, setFilter] = useState<PreviewFilter>("all");
+  const describeRule = useRepeatRuleText();
 
   const rowsById = useMemo(() => new Map(rows.map((row) => [row.transaction.id, row])), [rows]);
   const isSelectable = (row: ImportPreviewRow) => row.status !== "pending";
@@ -81,11 +92,20 @@ export const ImportPreviewStep = ({
   const months = [...new Set(visibleRows.map((row) => monthOfDate(row.transaction.date)))];
   const monthFormat = new Intl.DateTimeFormat(i18n.language, { month: "long", year: "numeric" });
   // Phones show the status and edit action on a second line (`rowFooter`), so the payee keeps its width
-  const renderStatus = (transaction: BudgetTransaction, className: string) => {
+  const renderStatus = (transaction: BudgetTransaction, className: string, isDesktop: boolean) => {
     const row = rowsById.get(transaction.id);
     if (!row) return null;
+    const pattern = recurringPatterns.get(transaction.id);
     return (
       <span className={className}>
+        {pattern && (
+          <ImportRecurringToggle
+            rule={describeRule({ pattern, start: transaction.date, end: { type: "never" } })}
+            pressed={recurringOn.has(transaction.id)}
+            showRule={isDesktop}
+            onPressedChange={(on) => onToggleRecurring(transaction.id, on)}
+          />
+        )}
         <Badge variant={STATUS_BADGE[row.status]}>{t(`budget.import.preview.status.${row.status}`)}</Badge>
         {isSelectable(row) && (
           <Button
@@ -176,8 +196,8 @@ export const ImportPreviewStep = ({
                   />
                 );
               }}
-              renderRowEnd={(transaction) => renderStatus(transaction, styles.rowEnd)}
-              renderRowFooter={(transaction) => renderStatus(transaction, styles.rowFooter)}
+              renderRowEnd={(transaction) => renderStatus(transaction, styles.rowEnd, true)}
+              renderRowFooter={(transaction) => renderStatus(transaction, styles.rowFooter, false)}
             />
           </section>
         );

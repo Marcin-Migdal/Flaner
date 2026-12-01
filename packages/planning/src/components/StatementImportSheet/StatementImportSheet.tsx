@@ -1,13 +1,15 @@
 import { Sheet, SidePanel, Stepper } from "@flaner/ui-components";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type {
   BudgetAccount,
   BudgetCategoryTree,
   BudgetCategoryType,
+  BudgetImportRecurringInput,
   BudgetMonth,
   BudgetProfile,
   BudgetTransaction,
   BudgetTransactionInput,
+  RepeatPattern,
 } from "../../api/budget";
 import { useGetBudgetRulesQuery } from "../../hooks/api/query";
 import {
@@ -18,10 +20,12 @@ import {
 import { useBudgetWriteErrorToast } from "../../hooks/useBudgetWriteErrorToast";
 import { useImportPreview } from "../../hooks/useImportPreview";
 import { useIsOnline } from "../../hooks/useIsOnline";
+import { useRecurringSuggestions } from "../../hooks/useRecurringSuggestions";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { guessCategory } from "../../utils/categorizationRules";
 import { hasUnconfirmedCategory } from "../../utils/transactionEdits";
 import { monthOfDate } from "../../utils/monthLedger";
+import type { RecurringSuggestion } from "../../utils/recurringSuggestions";
 import { CUSTOM_MAPPING, SKIP_FILE_ACCOUNT, type ImportSettingsFormData } from "../../utils/schemas";
 import {
   findImportTemplate,
@@ -112,6 +116,29 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
   const [editing, setEditing] = useState<BudgetTransaction | null>(null);
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [recurringOn, setRecurringOn] = useState<Set<string>>(new Set());
+
+  // Recurring?: suggestions over the last 12 months plus the file rows that will be imported (an unchecked row drops
+  // out, so the toggle moves to the group's newest checked row); loaded once the file is read, so ready by the Preview
+  const importedRows = useMemo(
+    () => rows.filter((row) => row.status === "new" && selected.has(row.transaction.id)),
+    [rows, selected],
+  );
+  const { suggestions } = useRecurringSuggestions({ accounts, fileRows: importedRows, enabled: step !== "file" });
+  // Row id → the suggestion whose newest file row it is (the row carrying the toggle)
+  const suggestionsByRow = useMemo(() => {
+    const rowIds = new Map(importedRows.map((row) => [row.rowNumber, row.transaction.id]));
+    return new Map(
+      (suggestions ?? []).flatMap((suggestion): [string, RecurringSuggestion][] => {
+        const rowId = suggestion.newestFileRowNumber === null ? undefined : rowIds.get(suggestion.newestFileRowNumber);
+        return rowId ? [[rowId, suggestion]] : [];
+      }),
+    );
+  }, [suggestions, importedRows]);
+  const recurringPatterns = useMemo(
+    () => new Map([...suggestionsByRow].map(([rowId, { pattern }]): [string, RepeatPattern] => [rowId, pattern])),
+    [suggestionsByRow],
+  );
 
   const mainAccount = accounts.find((account) => account.id === profile.mainAccountId) ?? accounts[0];
 
@@ -164,6 +191,7 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
     setErrors(built.errors);
     setSkipped(built.skipped);
     setSelected(new Set(built.rows.filter((row) => row.status === "new").map((row) => row.transaction.id)));
+    setRecurringOn(new Set());
     setStep("preview");
   };
 
@@ -196,10 +224,27 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
       return selected.has(transaction.id) && categoryId ? withCategory(transaction, categoryId) : null;
     });
 
+  /**
+   * Toggled rows that are imported: each suggestion's group is its stored history plus its file rows checked for
+   * import (an unchecked toggled row creates nothing).
+   */
+  const recurringToCreate = (toImport: ImportPreviewRow[]): BudgetImportRecurringInput[] => {
+    const inputIndexes = new Map(toImport.map((row, index) => [row.transaction.id, index]));
+    const fileRowIds = new Set(rows.map((row) => row.transaction.id));
+    return [...suggestionsByRow]
+      .filter(([rowId]) => recurringOn.has(rowId) && inputIndexes.has(rowId))
+      .map(([, { pattern, transactions }]) => ({
+        rule: { pattern, end: { type: "never" } },
+        history: transactions.map(({ transaction }) => transaction).filter(({ id }) => !fileRowIds.has(id)),
+        inputIndexes: transactions.flatMap(({ transaction }) => inputIndexes.get(transaction.id) ?? []),
+      }));
+  };
+
   const runImport = async () => {
     const toImport = rows.filter(isChecked);
+    const recurringInputs = recurringToCreate(toImport);
     try {
-      const added = await importTransactions(toImport.map(toInput));
+      const added = await importTransactions({ inputs: toImport.map(toInput), recurring: recurringInputs });
       const newest = added.reduce<string | null>((max, { date }) => (max && max > date ? max : date), null);
       // Best effort: the transactions are in; a mapping that fails to save is just asked again next time
       rememberMappings(targets);
@@ -209,6 +254,7 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
           accountName: accounts.find((account) => account.id === accountId)?.name ?? "",
           count: added.filter((transaction) => transaction.accountId === accountId).length,
         })),
+        recurring: recurringInputs.length,
         skipped,
         duplicates: rows.filter((row) => row.status === "duplicate" && !isChecked(row)).length,
         pending: rows.filter((row) => row.status === "pending").length,
@@ -290,6 +336,16 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
             setSelected((current) => {
               const next = new Set(current);
               if (checked) next.add(id);
+              else next.delete(id);
+              return next;
+            })
+          }
+          recurringPatterns={recurringPatterns}
+          recurringOn={recurringOn}
+          onToggleRecurring={(id, on) =>
+            setRecurringOn((current) => {
+              const next = new Set(current);
+              if (on) next.add(id);
               else next.delete(id);
               return next;
             })

@@ -23,6 +23,9 @@ export const ImportResultStep = ({ result, onOpenMonth, onClose }: ImportResultS
       label: t("budget.import.result.importedTo", { account: accountName }),
       value: count,
     })),
+    ...(result.recurring > 0
+      ? [{ key: "recurring", label: t("budget.import.result.recurringAdded"), value: result.recurring }]
+      : []),
     // Only a multi-account file can skip a bank account
     ...(result.skipped > 0
       ? [{ key: "skipped", label: t("budget.import.result.skippedAccounts"), value: result.skipped }]

@@ -371,6 +371,16 @@ export type BudgetRecurringData = {
 /** Not recurring: a Recurring suggestion's grouping key and the account whose document stores it. */
 export type BudgetRecurringDismissInput = { accountId: string; key: string };
 
+/**
+ * Import → Recurring?: a toggled row's Recurring suggestion to create in the import's write. Its group is `history`
+ * (stored transactions) plus the imported inputs at `inputIndexes`; `rule` is the guessed one.
+ */
+export type BudgetImportRecurringInput = {
+  rule: RepeatRuleInput;
+  history: BudgetTransaction[];
+  inputIndexes: number[];
+};
+
 /** A rule from the editor; the API sets its `start` (the transaction's date, or the day of an edit). */
 export type RepeatRuleInput = { pattern: RepeatPattern; end: RepeatEndInput };
 

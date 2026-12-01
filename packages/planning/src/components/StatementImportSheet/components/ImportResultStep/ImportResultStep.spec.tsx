@@ -9,6 +9,7 @@ const i18n = createTestI18n({ en: { planning: en } });
 
 const result = (overrides: Partial<ImportResult> = {}): ImportResult => ({
   imported: [{ accountName: "Main", count: 26 }],
+  recurring: 0,
   skipped: 0,
   duplicates: 0,
   pending: 0,
@@ -50,5 +51,14 @@ describe("ImportResultStep", () => {
     renderStep(result());
 
     expect(screen.queryByText("Rows of skipped bank accounts")).not.toBeInTheDocument();
+  });
+
+  it("counts the recurring transactions added, only when there are any", () => {
+    const { unmount } = renderStep(result({ recurring: 2 }));
+    expect(summaryItem("Recurring transactions added")).toHaveTextContent("2");
+    unmount();
+
+    renderStep(result());
+    expect(screen.queryByText("Recurring transactions added")).not.toBeInTheDocument();
   });
 });
