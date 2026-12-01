@@ -368,6 +368,9 @@ export type BudgetRecurringData = {
   dismissedKeys: Record<string, string[]>;
 };
 
+/** Not recurring: a Recurring suggestion's grouping key and the account whose document stores it. */
+export type BudgetRecurringDismissInput = { accountId: string; key: string };
+
 /** A rule from the editor; the API sets its `start` (the transaction's date, or the day of an edit). */
 export type RepeatRuleInput = { pattern: RepeatPattern; end: RepeatEndInput };
 

@@ -87,6 +87,7 @@ import type {
   BudgetRecurring,
   BudgetRecurringDoc,
   BudgetRecurringData,
+  BudgetRecurringDismissInput,
   BudgetRecurringPayload,
   BudgetRecurringRef,
   BudgetOccurrenceLinkInput,
@@ -1514,7 +1515,7 @@ export const addBudgetRecurringFromSuggestion = (
  */
 export const dismissBudgetRecurringSuggestion = (
   budget: UnlockedBudget,
-  { accountId, key }: { accountId: string; key: string },
+  { accountId, key }: BudgetRecurringDismissInput,
 ): Promise<void> =>
   runTransaction(fb.firestore, async (transaction) => {
     const { list, dismissedKeys } = await readRecurring(transaction, budget, accountId);

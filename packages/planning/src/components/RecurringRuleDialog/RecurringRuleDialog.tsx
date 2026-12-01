@@ -34,7 +34,7 @@ import {
 import { useBudgetWriteErrorToast } from "../../hooks/useBudgetWriteErrorToast";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { useRepeatRuleText, useWeekdayNames } from "../../hooks/useRepeatRuleText";
-import type { RecurringSuggestion } from "../../utils/recurringSuggestions";
+import { groupRuleStart, type RecurringSuggestion } from "../../utils/recurringSuggestions";
 import { occurrences, resolveRepeatEnd, todayDay } from "../../utils/repeatRules";
 import { getBudgetRecurringSchema, toRepeatRuleInput, type BudgetRecurringFormData } from "../../utils/schemas";
 import { recurringRuleDialogStyles as styles } from "./RecurringRuleDialog.styles";
@@ -110,12 +110,10 @@ export const RecurringRuleDialog = ({
   const { mutateAsync: addFromSuggestion, isPending: isAdding } = useAddBudgetRecurringFromSuggestionMutation();
   const isPending = isMaking || isUpdating || isAdding;
 
-  // A new rule starts on the transaction's date (a suggestion's oldest one, or its due date when paid late); an edited one today
-  const oldest = suggestion?.transactions[0];
+  // A new rule starts on the transaction's date (or where a suggestion's group starts); an edited one today
   const startDay =
     transaction?.date ??
-    (oldest && (oldest.dueDate < oldest.transaction.date ? oldest.dueDate : oldest.transaction.date)) ??
-    todayDay();
+    (suggestion ? groupRuleStart(suggestion.pattern, suggestion.transactions[0].transaction.date) : todayDay());
   const start = useMemo(() => parseISO(startDay), [startDay]);
   const initialRule = useMemo((): Pick<RepeatRule, "pattern" | "end"> | undefined => {
     if (recurring) return recurring.rule;

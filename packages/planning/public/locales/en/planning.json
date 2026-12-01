@@ -164,6 +164,7 @@
       "recurringMissing": "This recurring transaction no longer exists. Refresh the list.",
       "recurringTooLarge": "This account has too many recurring transactions to save more.",
       "recurringFirstTooFar": "The rule's first date is more than 7 days after this transaction. Pick a rule that starts near its date.",
+      "recurringGroupMismatch": "This rule doesn't give every transaction of the suggestion a date within 7 days. Keep the suggested rule or adjust it.",
       "linkedLocked": "This transaction is part of a linked refund: its amount, type, date and account are locked. Unlink the refund first.",
       "splitOffsTooLarge": "Split-offs must stay below the transaction's amount.",
       "splitOffMissing": "This split-off no longer exists. Reload the page.",

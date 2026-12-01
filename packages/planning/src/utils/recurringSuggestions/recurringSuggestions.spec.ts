@@ -362,16 +362,11 @@ describe("recurringFromGroup", () => {
     expect(Object.keys(recurring.occurrences)).toEqual(["2026-01-10", "2026-02-10", "2026-03-10"]);
   });
 
-  it("follows an edited rule and leaves out a transaction with no occurrence of its own", () => {
+  it("fails when an edited rule leaves a transaction without an occurrence of its own", () => {
     const weekly: RepeatRuleInput = { pattern: { frequency: "weekly", interval: 1, weekdays: [1] }, end: { type: "never" } };
     // Mondays 2026-03-02 and 2026-03-09 are taken; the Sunday between them has no free Monday within 7 days
     const transactions = [tx("2026-03-02"), tx("2026-03-09"), tx("2026-03-08")];
-    const recurring = made(transactions, weekly);
-
-    expect(Object.values(recurring.occurrences).map(({ transactionId }) => transactionId)).toEqual([
-      transactions[0].id,
-      transactions[1].id,
-    ]);
+    expect(() => made(transactions, weekly)).toThrow("planning:errors.budget.recurringGroupMismatch");
   });
 
   it("fails when the oldest transaction gets no occurrence within 7 days", () => {

@@ -245,15 +245,23 @@ export const findRecurringSuggestions = ({
 };
 
 /**
+ * Where a rule made from a group starts: the oldest transaction's date, or its due date under `pattern` when it was
+ * paid up to 7 days late (so that day stays the first occurrence).
+ */
+export const groupRuleStart = (pattern: RepeatPattern, oldestDate: string): string => {
+  const due = nearestDueDate(pattern, oldestDate);
+  return due < oldestDate && daysApart(due, oldestDate) <= MATCH_WINDOW_DAYS ? due : oldestDate;
+};
+
+/**
  * Add as recurring (and the import's Recurring? toggle): the recurring transaction a suggestion's `transactions`
- * become under `rule` (the guessed one, possibly edited). The rule starts on the oldest transaction's date (on its
- * due date when it was paid up to 7 days late, so that day stays the first occurrence); account, type, amount and
+ * become under `rule` (the guessed one, possibly edited). The rule starts at `groupRuleStart`; account, type, amount and
  * currency come from the oldest transaction, payee and category from the newest (the latest decision wins). Every
  * transaction is stored as an occurrence matched by hand (`manual`, so automatic re-matching keeps it whatever its
- * category or payee): each takes the occurrence nearest to it, within 7 days, closest pairs first; one with no free
- * occurrence left is not stored. Pure (no reads or writes), so an import can run it inside its own transaction.
+ * category or payee): each takes the occurrence nearest to it, within 7 days, closest pairs first. Pure (no reads or writes), so an import can run it inside its own transaction.
  * Throws `errors.budget.recurringNoOccurrence` when the rule has no occurrence near the transactions and
- * `errors.budget.recurringFirstTooFar` when the oldest transaction gets none.
+ * `errors.budget.recurringFirstTooFar` when the oldest transaction gets none and `errors.budget.recurringGroupMismatch`
+ * when another one gets none (an edited rule that no longer fits the suggestion).
  */
 export const recurringFromGroup = (
   transactions: BudgetTransaction[],
@@ -265,8 +273,7 @@ export const recurringFromGroup = (
   const newest = sorted[sorted.length - 1];
   if (!oldest || !newest) throw new Error("planning:errors.budget.recurringNoOccurrence");
 
-  const due = nearestDueDate(pattern, oldest.date);
-  const start = due < oldest.date && daysApart(due, oldest.date) <= MATCH_WINDOW_DAYS ? due : oldest.date;
+  const start = groupRuleStart(pattern, oldest.date);
   const rule: RepeatRule = { pattern, start, end: resolveRepeatEnd(pattern, start, end) };
   const dueDates = occurrencesBetween(rule, start, shiftDay(newest.date, MATCH_WINDOW_DAYS));
   if (dueDates.length === 0) throw new Error("planning:errors.budget.recurringNoOccurrence");
@@ -286,6 +293,7 @@ export const recurringFromGroup = (
     used.add(transaction.id);
   }
   if (!used.has(oldest.id)) throw new Error("planning:errors.budget.recurringFirstTooFar");
+  if (used.size < sorted.length) throw new Error("planning:errors.budget.recurringGroupMismatch");
 
   return {
     id,

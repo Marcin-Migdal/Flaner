@@ -1,17 +1,15 @@
 import type { UseMutationOptions } from "@tanstack/react-query";
 import { useUserMutation } from "@flaner/shared/hooks";
-import { dismissBudgetRecurringSuggestion } from "../../../../api/budget";
+import { dismissBudgetRecurringSuggestion, type BudgetRecurringDismissInput } from "../../../../api/budget";
 import { useUnlockedBudget } from "../../../../context/BudgetContext";
 import { budgetInvalidation } from "../../queryKeys";
 
-export type DismissBudgetRecurringSuggestionVariables = { accountId: string; key: string };
-
 /** Not recurring: the suggestion never comes back. Errors are left to the caller. */
 export const useDismissBudgetRecurringSuggestionMutation = (
-  options?: UseMutationOptions<void, Error, DismissBudgetRecurringSuggestionVariables>,
+  options?: UseMutationOptions<void, Error, BudgetRecurringDismissInput>,
 ) => {
   const budget = useUnlockedBudget();
-  return useUserMutation<void, DismissBudgetRecurringSuggestionVariables>(
+  return useUserMutation<void, BudgetRecurringDismissInput>(
     {
       mutationKey: ["dismissBudgetRecurringSuggestion"],
       mutationFn: (input) => dismissBudgetRecurringSuggestion(budget, input),
