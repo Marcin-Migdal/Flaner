@@ -257,8 +257,8 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
         recurring: recurringInputs.length,
         skipped,
         duplicates: rows.filter((row) => row.status === "duplicate" && !isChecked(row)).length,
-        pending: rows.filter((row) => row.status === "pending").length,
-        errors: errors.length,
+        pending: rows.filter((row) => row.status === "pending").map((row) => row.transaction.payee),
+        errors,
         unconfirmed: added.filter(hasUnconfirmedCategory).length,
         newestMonth: newest ? monthOfDate(newest) : null,
       });

@@ -12,8 +12,8 @@ const result = (overrides: Partial<ImportResult> = {}): ImportResult => ({
   recurring: 0,
   skipped: 0,
   duplicates: 0,
-  pending: 0,
-  errors: 0,
+  pending: [],
+  errors: [],
   unconfirmed: 0,
   newestMonth: "2026-10",
   ...overrides,
@@ -30,7 +30,7 @@ const summaryItem = (label: string) =>
     .closest("li");
 
 describe("ImportResultStep", () => {
-  it("counts the rows imported to each Flaner account and the skipped bank accounts' rows", () => {
+  it("counts the imported rows in one line, with each Flaner account's count, and the skipped bank accounts' rows", () => {
     renderStep(
       result({
         imported: [
@@ -42,8 +42,8 @@ describe("ImportResultStep", () => {
     );
 
     expect(screen.getByText("24 transactions imported")).toBeInTheDocument();
-    expect(summaryItem("Imported to Main")).toHaveTextContent("20");
-    expect(summaryItem("Imported to Savings")).toHaveTextContent("4");
+    expect(summaryItem("Imported")).toHaveTextContent("Main 20 · Savings 4");
+    expect(summaryItem("Imported")).toHaveTextContent(/24$/);
     expect(summaryItem("Rows of skipped bank accounts")).toHaveTextContent("6");
   });
 
@@ -60,5 +60,33 @@ describe("ImportResultStep", () => {
 
     renderStep(result());
     expect(screen.queryByText("Recurring transactions added")).not.toBeInTheDocument();
+  });
+
+  it("explains the duplicates, the pending holds by payee and the first error row", () => {
+    renderStep(
+      result({
+        duplicates: 2,
+        pending: ["Uber", "Starbucks", "Uber"],
+        errors: [
+          { status: "error", rowNumber: 14, reason: "amount" },
+          { status: "error", rowNumber: 20, reason: "date" },
+        ],
+      }),
+    );
+
+    expect(summaryItem("Duplicates skipped")).toHaveTextContent("already in Transactions");
+    expect(summaryItem("Pending card holds (not imported)")).toHaveTextContent(
+      "Uber, Starbucks · posted ones come with a later statement",
+    );
+    expect(summaryItem("Pending card holds (not imported)")).toHaveTextContent(/3$/);
+    expect(summaryItem("Rows with errors")).toHaveTextContent("Row 14: unreadable amount");
+    expect(summaryItem("Rows with errors")).toHaveTextContent(/2$/);
+  });
+
+  it("leaves the explanation out of a row with nothing in it", () => {
+    renderStep(result());
+
+    expect(screen.queryByText("already in Transactions")).not.toBeInTheDocument();
+    expect(screen.queryByText(/posted ones come with a later statement/)).not.toBeInTheDocument();
   });
 });
