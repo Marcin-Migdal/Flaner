@@ -1,4 +1,4 @@
-import { addMonths, differenceInCalendarDays, format, getDaysInMonth, getISODay, parseISO } from "date-fns";
+import { differenceInCalendarDays, format, getDaysInMonth, getISODay, parseISO } from "date-fns";
 import type {
   BudgetAccount,
   BudgetCategoryType,
@@ -87,11 +87,11 @@ const toDay = (date: Date) => format(date, "yyyy-MM-dd");
 const daysBetween = (from: string, to: string) => differenceInCalendarDays(parseISO(to), parseISO(from));
 
 /** Lowercased, trimmed, without trailing digits and spaces ("NETFLIX.COM 123" → "netflix.com"). */
-const normalizePayee = (payee: string) => payee.toLocaleLowerCase().trim().replace(/[\d\s]+$/, "");
+const normalizeCounterpartyPayee = (payee: string) => payee.toLocaleLowerCase().trim().replace(/[\d\s]+$/, "");
 
 const counterpartyOf = (transaction: BudgetTransaction) => {
   if (transaction.counterpartyAccount) return `account:${transaction.counterpartyAccount}`;
-  const payee = normalizePayee(transaction.payee);
+  const payee = normalizeCounterpartyPayee(transaction.payee);
   return payee ? `payee:${payee}` : null;
 };
 
@@ -101,20 +101,19 @@ const median = (values: number[]) => {
   return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2);
 };
 
-const fitsRhythm = ({ frequency, interval }: Rhythm, from: string, to: string) => {
-  const expected = frequency === "weekly" ? 7 * interval : daysBetween(from, toDay(addMonths(parseISO(from), interval)));
-  return Math.abs(daysBetween(from, to) - expected) <= TOLERANCE_DAYS[frequency];
-};
-
 const isLastDayOfMonth = (day: string) => {
   const date = parseISO(day);
   return date.getDate() === getDaysInMonth(date);
 };
 
-/** The most common day of month (`"last"` for a month's last day); a tie goes to the newest transaction's. */
+/**
+ * `"last"` when every transaction sits on its month's last day on different day numbers (31, 28, 30…); otherwise the
+ * most common day of month, a tie going to the newest transaction's (a steady 30th stays 30, also in April).
+ */
 const guessMonthDay = (dates: string[]): number | "last" => {
-  const days = dates.map((date) => (isLastDayOfMonth(date) ? "last" : parseISO(date).getDate()));
-  const counts = new Map<number | "last", number>();
+  const days = dates.map((date) => parseISO(date).getDate());
+  if (dates.every(isLastDayOfMonth) && new Set(days).size > 1) return "last";
+  const counts = new Map<number, number>();
   for (const day of days) counts.set(day, (counts.get(day) ?? 0) + 1);
   const top = Math.max(...counts.values());
   return [...days].reverse().find((day) => counts.get(day) === top) ?? days[days.length - 1];
@@ -137,6 +136,7 @@ const nearestDueDate = (pattern: RepeatPattern, date: string): string => {
     const offset = (((pattern.weekdays[0] ?? getISODay(day)) - getISODay(day) + 10) % 7) - 3;
     return toDay(new Date(day.getFullYear(), day.getMonth(), day.getDate() + offset));
   }
+  // Never guessed (no yearly rhythm); narrows the pattern to monthly
   if (pattern.frequency === "yearly") return date;
   const candidates = [-1, 0, 1].map((shift) => {
     const month = new Date(day.getFullYear(), day.getMonth() + shift, 1);
@@ -148,13 +148,30 @@ const nearestDueDate = (pattern: RepeatPattern, date: string): string => {
   );
 };
 
+const monthIndex = (day: string) => {
+  const date = parseISO(day);
+  return date.getFullYear() * 12 + date.getMonth();
+};
+
+/** Each transaction lies within the rhythm's tolerance of its due date, and the due dates step by exactly its interval. */
+const fitsRhythm = ({ frequency, interval }: Rhythm, dates: string[], dueDates: string[]) =>
+  dates.every((date, index) => Math.abs(daysBetween(dueDates[index], date)) <= TOLERANCE_DAYS[frequency]) &&
+  dueDates
+    .slice(1)
+    .every((due, index) =>
+      frequency === "weekly"
+        ? daysBetween(dueDates[index], due) === 7 * interval
+        : monthIndex(due) - monthIndex(dueDates[index]) === interval,
+    );
+
 const byDateThenId = (a: BudgetTransaction, b: BudgetTransaction) =>
   a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
 
 /**
  * The current recurring suggestions, newest activity first. Left out before grouping: excluded transactions, hidden
  * accounts' transactions and transactions already matched to a recurring transaction. A group drops transactions
- * outside ±15% of its median amount, then needs at least 3 transactions whose consecutive gaps all fit one rhythm.
+ * outside ±15% of its median amount, then needs at least 3 transactions that each lie within the rhythm's tolerance
+ * of the guessed rule's consecutive due dates (no skipped or extra due date).
  */
 export const findRecurringSuggestions = ({
   transactions,
@@ -192,12 +209,12 @@ export const findRecurringSuggestions = ({
       if (kept.length < MIN_SUGGESTION_TRANSACTIONS) return [];
 
       const dates = kept.map((transaction) => transaction.date);
-      const rhythm = RHYTHMS.find((candidate) =>
-        dates.slice(1).every((date, index) => fitsRhythm(candidate, dates[index], date)),
-      );
-      if (!rhythm) return [];
+      const match = RHYTHMS.map((rhythm) => {
+        const pattern = guessPattern(rhythm, dates);
+        return { rhythm, pattern, dueDates: dates.map((date) => nearestDueDate(pattern, date)) };
+      }).find(({ rhythm, dueDates }) => fitsRhythm(rhythm, dates, dueDates));
+      if (!match) return [];
 
-      const pattern = guessPattern(rhythm, dates);
       const newest = kept[kept.length - 1];
       const newestFileRow = [...kept].reverse().find((transaction) => fileRowNumbers.has(transaction.id));
       return [
@@ -206,8 +223,8 @@ export const findRecurringSuggestions = ({
           accountId: newest.accountId,
           type: newest.type,
           counterparty: newest.payee.trim() || newest.counterpartyAccount || "",
-          transactions: kept.map((transaction) => ({ transaction, dueDate: nearestDueDate(pattern, transaction.date) })),
-          pattern,
+          transactions: kept.map((transaction, index) => ({ transaction, dueDate: match.dueDates[index] })),
+          pattern: match.pattern,
           amount: median(kept.map((transaction) => transaction.amount)),
           currency: newest.currency,
           amountMain: median(kept.map((transaction) => transaction.amountMain)),

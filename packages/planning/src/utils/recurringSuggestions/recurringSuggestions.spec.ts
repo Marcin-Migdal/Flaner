@@ -99,6 +99,23 @@ describe("findRecurringSuggestions", () => {
       });
     });
 
+    it("measures the tolerance from the due date, not from the previous payment", () => {
+      // Due on the 10th: 3 days late, then 3 days early (a 25-day gap)
+      expect(patternOf([tx("2026-01-10"), tx("2026-02-13"), tx("2026-03-07"), tx("2026-04-10")])).toEqual({
+        frequency: "monthly",
+        interval: 1,
+        day: 10,
+      });
+    });
+
+    it("rejects payments drifting later every month", () => {
+      expect(find([tx("2026-01-01"), tx("2026-02-04"), tx("2026-03-07"), tx("2026-04-10")])).toEqual([]);
+    });
+
+    it("rejects a skipped month in a monthly rhythm", () => {
+      expect(find([tx("2026-01-10"), tx("2026-02-10"), tx("2026-04-10")])).toEqual([]);
+    });
+
     it("rejects a monthly payment four days late", () => {
       expect(find([tx("2026-01-10"), tx("2026-02-14"), tx("2026-03-10")])).toEqual([]);
     });
@@ -129,6 +146,12 @@ describe("findRecurringSuggestions", () => {
       expect(patternOf([tx("2026-01-31"), tx("2026-02-28"), tx("2026-03-31")])).toMatchObject({ day: "last" });
     });
 
+    it("keeps a steady 30th as day 30, also when the newest is 30 April", () => {
+      expect(patternOf([tx("2026-01-30"), tx("2026-02-28"), tx("2026-03-30"), tx("2026-04-30")])).toMatchObject({
+        day: 30,
+      });
+    });
+
     it("keeps a plain day 28 that is the last day only in February", () => {
       expect(patternOf([tx("2026-01-28"), tx("2026-02-28"), tx("2026-03-28")])).toMatchObject({ day: 28 });
     });
@@ -145,7 +168,7 @@ describe("findRecurringSuggestions", () => {
 
     it("puts a due date in the previous month when that is nearest", () => {
       const [suggestion] = find([tx("2026-01-31"), tx("2026-03-02"), tx("2026-03-31")]);
-      expect(suggestion.pattern).toMatchObject({ day: "last" });
+      expect(suggestion.pattern).toMatchObject({ day: 31 });
       expect(suggestion.transactions[1].dueDate).toBe("2026-02-28");
     });
   });

@@ -112,17 +112,16 @@ export const BudgetRecurringSuggestions = ({
                 {[suggestion.counterparty, newest.description].filter(Boolean).join(" · ")}
               </span>
               <span className={styles.meta}>{evidence}</span>
-              <span className={styles.ruleMobile}>{rule}</span>
+              <span className={styles.meta}>{rule}</span>
             </span>
             <span className={styles.amounts}>
               <span className={cn(styles.amount, suggestion.type === "income" && styles.income)}>
                 {suggestion.amountsVary ? t("budget.recurring.suggestions.approxAmount", { amount: money }) : money}
               </span>
-              <span className={styles.rule}>{rule}</span>
             </span>
             <ChevronDown aria-hidden="true" className={cn(styles.chevron, expanded && styles.chevronOpen)} />
           </button>
-          <div className={styles.rowActions}>{renderActions(suggestion)}</div>
+          <div className={styles.actions}>{renderActions(suggestion)}</div>
         </div>
 
         {expanded && (
@@ -147,7 +146,6 @@ export const BudgetRecurringSuggestions = ({
                 );
               })}
             </ul>
-            <div className={styles.detailsActions}>{renderActions(suggestion)}</div>
           </div>
         )}
       </li>

@@ -80,8 +80,8 @@ export const BudgetRecurringTab = () => {
 
   return (
     <>
-      {/* A history that failed to load only hides the suggestions: the recurring list works without it */}
-      {!history.isError && (
+      {/* A history that failed (or waits offline) only hides the suggestions: the recurring list works without it */}
+      {!history.isError && !history.isPaused && (
         <BudgetRecurringSuggestions
           suggestions={suggestions}
           categories={categories.data}

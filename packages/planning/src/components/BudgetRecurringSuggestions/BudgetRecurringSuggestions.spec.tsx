@@ -54,7 +54,7 @@ describe("BudgetRecurringSuggestions", () => {
     expect(within(section).getByText("1")).toBeInTheDocument();
     expect(within(section).getByText("Orange · Invoice mar")).toBeInTheDocument();
     expect(within(section).getByText(/^3× since/)).toBeInTheDocument();
-    expect(within(section).getAllByText("Every month on day 10").length).toBeGreaterThan(0);
+    expect(within(section).getByText("Every month on day 10")).toBeInTheDocument();
     expect(within(section).getByText(/^≈ /)).toBeInTheDocument();
   });
 
