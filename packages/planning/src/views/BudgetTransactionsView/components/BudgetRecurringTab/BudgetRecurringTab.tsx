@@ -1,8 +1,10 @@
 import { ConfirmationPopup, EmptyState, LoadingFallback } from "@flaner/ui-components";
+import { format } from "date-fns";
 import { Repeat } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { BudgetRecurring } from "../../../../api/budget";
 import { BudgetRecurringList } from "../../../../components/BudgetRecurringList";
+import { BudgetRecurringSuggestions } from "../../../../components/BudgetRecurringSuggestions";
 import { RecurringRuleDialog } from "../../../../components/RecurringRuleDialog";
 import { useDeleteBudgetRecurringMutation, useStopBudgetRecurringMutation } from "../../../../hooks/api/mutation";
 import {
@@ -10,14 +12,23 @@ import {
   useGetBudgetCategoriesQuery,
   useGetBudgetProfileQuery,
   useGetBudgetRecurringQuery,
+  useGetBudgetTransactionsMonthsQuery,
 } from "../../../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../../../hooks/useBudgetWriteErrorToast";
 import { useIsOnline } from "../../../../hooks/useIsOnline";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
+import { monthsEndingOn } from "../../../../utils/budgetSummary";
+import { findRecurringSuggestions } from "../../../../utils/recurringSuggestions";
+
+/** How many months of history (ending with the current one) Recurring suggestions are found in. */
+const SUGGESTION_MONTHS = 12;
 
 type PendingAction = { kind: "stop" | "delete"; recurring: BudgetRecurring };
 
-/** Transactions → Recurring (`#recurring`): the list with Edit rule, Stop and Delete. */
+/**
+ * Transactions → Recurring (`#recurring`): the Recurring suggestions over the last 12 months (loaded only while this
+ * tab is mounted, through Summary's per-month cache) and the list with Edit rule, Stop and Delete.
+ */
 export const BudgetRecurringTab = () => {
   const { t } = usePlanningTranslations();
   const isOnline = useIsOnline();
@@ -26,6 +37,8 @@ export const BudgetRecurringTab = () => {
   const accounts = useGetBudgetAccountsQuery();
   const categories = useGetBudgetCategoriesQuery();
   const recurring = useGetBudgetRecurringQuery();
+  const months = useMemo(() => monthsEndingOn(format(new Date(), "yyyy-MM"), SUGGESTION_MONTHS), []);
+  const history = useGetBudgetTransactionsMonthsQuery(months);
   const [editing, setEditing] = useState<BudgetRecurring | null>(null);
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
@@ -46,35 +59,58 @@ export const BudgetRecurringTab = () => {
     }
   };
 
+  const suggestions = useMemo(
+    () =>
+      history.data && accounts.data && recurring.data
+        ? // Dismissed keys come with the Not recurring action (#225)
+          findRecurringSuggestions({
+            transactions: history.data,
+            accounts: accounts.data,
+            recurring: recurring.data,
+            dismissedKeys: [],
+          })
+        : null,
+    [history.data, accounts.data, recurring.data],
+  );
+
   if (recurring.isPending || profile.isPending || accounts.isPending || categories.isPending) return <LoadingFallback />;
   if (!recurring.data || !profile.data || !accounts.data || !categories.data) {
     return <EmptyState title={t("errors.fetchError", { ns: "common" })} />;
   }
-  if (recurring.data.length === 0) {
-    return (
-      <EmptyState
-        icon={<Repeat aria-hidden="true" />}
-        title={t("budget.recurring.empty.title")}
-        description={t("budget.recurring.empty.description")}
-      />
-    );
-  }
 
   return (
     <>
-      <BudgetRecurringList
-        recurring={recurring.data}
-        categories={categories.data}
-        accounts={accounts.data}
-        mainCurrency={profile.data.mainCurrency}
-        actionsDisabled={!isOnline}
-        onEditRule={(item) => {
-          setEditing(item);
-          setIsRuleDialogOpen(true);
-        }}
-        onStop={(item) => setPending({ kind: "stop", recurring: item })}
-        onDelete={(item) => setPending({ kind: "delete", recurring: item })}
-      />
+      {/* A history that failed to load only hides the suggestions: the recurring list works without it */}
+      {!history.isError && (
+        <BudgetRecurringSuggestions
+          suggestions={suggestions}
+          categories={categories.data}
+          accounts={accounts.data}
+          actionsDisabled={!isOnline}
+        />
+      )}
+
+      {recurring.data.length === 0 ? (
+        <EmptyState
+          icon={<Repeat aria-hidden="true" />}
+          title={t("budget.recurring.empty.title")}
+          description={t("budget.recurring.empty.description")}
+        />
+      ) : (
+        <BudgetRecurringList
+          recurring={recurring.data}
+          categories={categories.data}
+          accounts={accounts.data}
+          mainCurrency={profile.data.mainCurrency}
+          actionsDisabled={!isOnline}
+          onEditRule={(item) => {
+            setEditing(item);
+            setIsRuleDialogOpen(true);
+          }}
+          onStop={(item) => setPending({ kind: "stop", recurring: item })}
+          onDelete={(item) => setPending({ kind: "delete", recurring: item })}
+        />
+      )}
 
       <RecurringRuleDialog
         open={isRuleDialogOpen}

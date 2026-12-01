@@ -21,4 +21,5 @@ export * from "./statementImport";
 export * from "./categorizationRules";
 export * from "./repeatRules";
 export * from "./recurringTransactions";
+export * from "./recurringSuggestions";
 export * from "./categoryTree";
