@@ -88,6 +88,7 @@ import type {
   BudgetRecurringDoc,
   BudgetRecurringData,
   BudgetRecurringDismissInput,
+  BudgetImportRecurringInput,
   BudgetRecurringPayload,
   BudgetRecurringRef,
   BudgetOccurrenceLinkInput,
@@ -841,12 +842,20 @@ export const addBudgetTransaction = async (
  * Adds an import's transactions in one transaction: every affected month is read, then written. An import that
  * would push any month over the size guard fails as a whole with `errors.budget.importTooLarge`. Rows whose category
  * was set or changed in the preview (confirmed) teach rules; guesses left untouched (unconfirmed) do not.
+ * `recurring` (Recurring? toggles): each becomes a recurring transaction in the same write, as in Add as recurring
+ * (`recurringFromGroup` over its history plus its imported rows).
  */
 export const importBudgetTransactions = async (
   budget: UnlockedBudget,
   inputs: BudgetTransactionInput[],
+  recurring: BudgetImportRecurringInput[] = [],
 ): Promise<BudgetTransaction[]> => {
   const added = inputs.map((input): BudgetTransaction => ({ id: crypto.randomUUID(), ...input }));
+  const createdAt = Date.now();
+  const toCreate = recurring.map(({ rule, history, inputIndexes }) => {
+    const group = [...history, ...inputIndexes.flatMap((index) => added[index] ?? [])];
+    return { created: recurringFromGroup(group, rule, { id: crypto.randomUUID(), createdAt }), group };
+  });
 
   const lessons = lessonsFromNew(inputs);
 
@@ -856,7 +865,8 @@ export const importBudgetTransactions = async (
     for (const { accountId, ...stored } of added) {
       months.get(slotId(slotOf({ accountId, date: stored.date })))?.transactions.push(stored);
     }
-    const recurring = await syncRecurring(transaction, budget, months, added);
+    const synced = await syncRecurring(transaction, budget, months, added);
+    const lists = await withCreatedRecurring(transaction, budget, months, synced, toCreate);
     const rules = lessons.length > 0 ? await readRules(transaction, budget) : [];
     try {
       await writeMonths(transaction, budget, months);
@@ -866,7 +876,7 @@ export const importBudgetTransactions = async (
       }
       throw error;
     }
-    await writeRecurringLists(transaction, budget, recurring);
+    await writeRecurringLists(transaction, budget, lists);
     await teachRules(transaction, budget, rules, lessons);
   });
 
@@ -1478,19 +1488,56 @@ export const makeBudgetTransactionRecurring = async (
  */
 const addRecurring = (budget: UnlockedBudget, created: BudgetRecurring, transactionIds: string[]): Promise<BudgetRecurring> =>
   runTransaction(fb.firestore, async (transaction) => {
-    const { list, dismissedKeys } = await readRecurring(transaction, budget, created.accountId);
-    const taken = recurringTransactionIds(list);
-    if (transactionIds.some((id) => taken.has(id))) throw new Error("planning:errors.budget.alreadyRecurring");
-
-    const lastDue = Object.keys(created.occurrences).sort().at(-1) ?? created.rule.start;
-    const from = shiftDay(lastDue, 1);
-    const next = await rematchAccount(transaction, budget, new Map(), created.accountId, [...list, created], {
-      from,
-      to: endOfNextMonth(from > todayDay() ? from : todayDay()),
-    });
-    await writeRecurring(transaction, budget, created.accountId, { list: next, dismissedKeys });
-    return next[next.length - 1];
+    const state = await readRecurring(transaction, budget, created.accountId);
+    const list = await appendRecurring(transaction, budget, new Map(), state.list, created, transactionIds);
+    await writeRecurring(transaction, budget, created.accountId, { list, dismissedKeys: state.dismissedKeys });
+    return list[list.length - 1];
   });
+
+/**
+ * `list` with `created` appended (reads only): fails with `errors.budget.alreadyRecurring` when one of `transactionIds`
+ * already belongs to a recurring transaction, and matches the account's transactions after `created`'s last stored
+ * occurrence up to the end of next month (`months`: the ones this write already holds).
+ */
+const appendRecurring = async (
+  transaction: Transaction,
+  budget: UnlockedBudget,
+  months: LoadedMonths,
+  list: BudgetRecurring[],
+  created: BudgetRecurring,
+  transactionIds: string[],
+): Promise<BudgetRecurring[]> => {
+  const taken = recurringTransactionIds(list);
+  if (transactionIds.some((id) => taken.has(id))) throw new Error("planning:errors.budget.alreadyRecurring");
+
+  const lastDue = Object.keys(created.occurrences).sort().at(-1) ?? created.rule.start;
+  const from = shiftDay(lastDue, 1);
+  return rematchAccount(transaction, budget, months, created.accountId, [...list, created], {
+    from,
+    to: endOfNextMonth(from > todayDay() ? from : todayDay()),
+  });
+};
+
+/**
+ * Import → Recurring?: the changed lists (`synced`) with each `created` recurring transaction appended to its
+ * account's list (reads only, one account after another so two of the same account both land).
+ */
+const withCreatedRecurring = async (
+  transaction: Transaction,
+  budget: UnlockedBudget,
+  months: LoadedMonths,
+  synced: RecurringList[],
+  toCreate: { created: BudgetRecurring; group: BudgetTransaction[] }[],
+): Promise<RecurringList[]> => {
+  const lists = new Map(synced.map((state) => [state.accountId, state]));
+  for (const { created, group } of toCreate) {
+    const { accountId } = created;
+    const state = lists.get(accountId) ?? { accountId, ...(await readRecurring(transaction, budget, accountId)) };
+    const ids = group.map(({ id }) => id);
+    lists.set(accountId, { ...state, list: await appendRecurring(transaction, budget, months, state.list, created, ids) });
+  }
+  return [...lists.values()];
+};
 
 /**
  * Recurring tab → Add as recurring: a recurring transaction from a Recurring suggestion's transactions

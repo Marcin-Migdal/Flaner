@@ -85,7 +85,7 @@ export const budgetInvalidation = {
     budgetKeys.rules(user.uid),
   ],
   /** An import changes every month it adds to, and teaches from the rows changed in the preview. */
-  transactionsImported: ({ uid }: UserType, inputs: { date: string }[]) => [
+  transactionsImported: ({ uid }: UserType, { inputs }: { inputs: { date: string }[] }) => [
     ...[...new Set(inputs.map(({ date }) => monthOfDate(date)))].map((month) => budgetKeys.transactions(uid, month)),
     budgetKeys.accountsWithTransactions(uid),
     budgetKeys.rules(uid),

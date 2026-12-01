@@ -7,6 +7,7 @@ import { addMonths, format, setDate } from "date-fns";
 import { Bytes, collection, doc, setDoc } from "firebase/firestore";
 import { encryptJson, generateDataKey, generateRecoveryKey, wrapDataKey } from "../../utils/budgetCrypto";
 import { addCategory, addSubcategory, reorderCategories } from "../../utils/categoryTree";
+import { monthOfDate } from "../../utils/monthLedger";
 import {
   buildImportPreview,
   decodeStatementFile,
@@ -1187,6 +1188,54 @@ describe("budget recurring transactions", () => {
     await expect(addBudgetRecurringFromSuggestion(budget, [oldest, middle, newest], monthlyOn10th)).rejects.toThrow(
       "planning:errors.budget.alreadyRecurring",
     );
+  });
+
+  it("an import creates the toggled suggestion's recurring transaction in the same write, from history and imported rows", async () => {
+    const { budget, accountId } = await setUp();
+    const oldest = await addBudgetTransaction(budget, { ...rent(accountId, dayIn(-3, 12)), categoryId: null });
+    const middle = await addBudgetTransaction(budget, rent(accountId, dayIn(-2, 9)));
+
+    const [imported, other] = await importBudgetTransactions(
+      budget,
+      [rent(accountId, dayIn(-1, 10)), { ...rent(accountId, dayIn(-1, 15)), payee: "Shop" }],
+      [{ rule: monthlyOn10th, history: [oldest, middle], inputIndexes: [0] }],
+    );
+
+    const {
+      recurring: [recurring],
+    } = await getBudgetRecurring(budget);
+    expect(recurring).toEqual(
+      expect.objectContaining({ accountId, categoryId: "cat-food", rule: expect.objectContaining({ start: dayIn(-3, 10) }) }),
+    );
+    expect(await matchedIds(budget)).toEqual({
+      [dayIn(-3, 10)]: oldest.id,
+      [dayIn(-2, 10)]: middle.id,
+      [dayIn(-1, 10)]: imported.id,
+    });
+    expect(Object.values(recurring.occurrences).map(({ transactionId }) => transactionId)).not.toContain(other.id);
+  });
+
+  it("an import without toggled rows creates no recurring transaction; a failing import creates none either", async () => {
+    const { budget, accountId } = await setUp();
+    const oldest = await addBudgetTransaction(budget, rent(accountId, dayIn(-3, 10)));
+    const middle = await addBudgetTransaction(budget, rent(accountId, dayIn(-2, 10)));
+
+    await importBudgetTransactions(budget, [rent(accountId, dayIn(-1, 10))]);
+    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: {} });
+
+    // The recurring transaction and the months are one write: a group already recurring fails the whole import
+    await addBudgetRecurringFromSuggestion(budget, [oldest, middle], monthlyOn10th);
+    await expect(
+      importBudgetTransactions(
+        budget,
+        [{ ...rent(accountId, dayIn(0, 10)), payee: "Not stored" }],
+        [{ rule: monthlyOn10th, history: [oldest, middle], inputIndexes: [0] }],
+      ),
+    ).rejects.toThrow("planning:errors.budget.alreadyRecurring");
+    expect((await getBudgetRecurring(budget)).recurring).toHaveLength(1);
+    const month = monthOfDate(dayIn(0, 10));
+    const stored = await getBudgetTransactions(budget, { from: month, to: month });
+    expect(stored.map(({ payee }) => payee)).not.toContain("Not stored");
   });
 
   it("links an unpaid occurrence by hand and unlinks a paid one; both stick through automatic re-matching", async () => {

@@ -1110,7 +1110,14 @@
         "import_one": "Importuj {{count}} transakcję",
         "import_few": "Importuj {{count}} transakcje",
         "import_many": "Importuj {{count}} transakcji",
-        "import_other": "Importuj {{count}} transakcji"
+        "import_other": "Importuj {{count}} transakcji",
+        "recurring": {
+          "off": "Cykliczna?",
+          "on": "Cykliczna",
+          "onWithRule": "Cykliczna · {{rule}}",
+          "add": "Dodaj jako cykliczną: {{rule}}",
+          "willAdd": "Zostanie dodana jako cykliczna: {{rule}}"
+        }
       },
       "rowErrors": {
         "columns": "nieprawidłowa liczba kolumn",
@@ -1142,7 +1149,8 @@
         "unconfirmed": "Niepotwierdzone kategorie",
         "close": "Zamknij",
         "openMonth": "Pokaż zaimportowane transakcje",
-        "skippedAccounts": "Wiersze pominiętych rachunków"
+        "skippedAccounts": "Wiersze pominiętych rachunków",
+        "recurringAdded": "Dodane transakcje cykliczne"
       },
       "mapping": {
         "title": "Przypisanie kolumn",

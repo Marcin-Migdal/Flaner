@@ -171,4 +171,69 @@ export class BudgetTransactionsPage {
   confirmCategoryButton(payee: string): Locator {
     return this.row(payee).getByRole("button", { name: /^(confirm category|potwierdź kategorię)/i });
   }
+
+  /** Serves every exchange rate locally (the main currency follows the browser locale). */
+  async serveRates(rate = 0.25) {
+    await this.page.route("https://api.frankfurter.dev/**", async (route) => {
+      const url = new URL(route.request().url());
+      const date = url.searchParams.get("date") ?? "";
+      await route.fulfill({ json: [{ date, base: url.searchParams.get("base"), quote: url.searchParams.get("quotes"), rate }] });
+    });
+  }
+
+  /** The import preview's Recurring? toggle: off ("Add as recurring: …") or on ("Will be added as recurring: …"). */
+  importRecurringToggle(pressed: boolean): Locator {
+    return this.importSheet.getByRole("button", {
+      name: pressed
+        ? /^(will be added as recurring|zostanie dodana jako cykliczna): /i
+        : /^(add as recurring|dodaj jako cykliczną): /i,
+    });
+  }
+
+  /** Clicks the preview's Import button for `count` rows (`countLabelPl`: its Polish plural of "transakcja"). */
+  async importRows(count: number, countLabelPl: string) {
+    await this.importSheet
+      .getByRole("button", { name: new RegExp(`^(import ${count} transactions?|importuj ${count} ${countLabelPl})$`, "i") })
+      .click();
+  }
+
+  /** A row of the Result step's summary, found by its label, with its count. */
+  importResultItem(label: RegExp, count: number): Locator {
+    return this.importSheet
+      .getByRole("list", { name: /^(import summary|podsumowanie importu)$/i })
+      .getByRole("listitem")
+      .filter({ hasText: new RegExp(`^(${label.source})\\s*${count}$`, "i") });
+  }
+
+  async showImported() {
+    await this.importSheet
+      .getByRole("button", { name: /^(show imported transactions|pokaż zaimportowane transakcje)$/i })
+      .click();
+  }
+
+  async openRecurringTab() {
+    await this.page.getByRole("tab", { name: /^(recurring|cykliczne)$/i }).click();
+  }
+
+  /** Recurring tab: a recurring transaction of the list, by its payee. */
+  recurringItem(payee: string): Locator {
+    return this.page.getByRole("main").getByText(payee, { exact: true }).first();
+  }
+
+  /** Recurring tab: a row of the Suggestions section, by its payee. */
+  suggestion(payee: string): Locator {
+    return this.page
+      .getByRole("region", { name: /^(suggestions|sugestie)$/i })
+      .getByRole("listitem")
+      .filter({ hasText: payee });
+  }
+
+  async dismissSuggestion(payee: string) {
+    await this.suggestion(payee).getByRole("button", { name: /^(not recurring|nie jest cykliczna)$/i }).click();
+  }
+
+  /** Any text of the view (e.g. a payee that must be gone). */
+  text(value: string): Locator {
+    return this.page.getByText(value);
+  }
 }

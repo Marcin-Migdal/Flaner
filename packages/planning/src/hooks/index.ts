@@ -8,3 +8,4 @@ export * from "./useBudgetWriteErrorToast";
 export * from "./useIsOnline";
 export * from "./useImportPreview";
 export * from "./useRepeatRuleText";
+export * from "./useRecurringSuggestions";

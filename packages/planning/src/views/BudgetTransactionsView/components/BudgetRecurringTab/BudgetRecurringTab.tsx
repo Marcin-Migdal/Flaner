@@ -1,7 +1,6 @@
 import { ConfirmationPopup, EmptyState, LoadingFallback } from "@flaner/ui-components";
-import { format } from "date-fns";
 import { Repeat } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { BudgetRecurring } from "../../../../api/budget";
 import { BudgetRecurringList } from "../../../../components/BudgetRecurringList";
 import { BudgetRecurringSuggestions } from "../../../../components/BudgetRecurringSuggestions";
@@ -15,18 +14,13 @@ import {
   useGetBudgetAccountsQuery,
   useGetBudgetCategoriesQuery,
   useGetBudgetProfileQuery,
-  useGetBudgetRecurringDismissedKeysQuery,
   useGetBudgetRecurringQuery,
-  useGetBudgetTransactionsMonthsQuery,
 } from "../../../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../../../hooks/useBudgetWriteErrorToast";
 import { useIsOnline } from "../../../../hooks/useIsOnline";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
-import { monthsEndingOn } from "../../../../utils/budgetSummary";
-import { findRecurringSuggestions, type RecurringSuggestion } from "../../../../utils/recurringSuggestions";
-
-/** How many months of history (ending with the current one) Recurring suggestions are found in. */
-const SUGGESTION_MONTHS = 12;
+import { useRecurringSuggestions } from "../../../../hooks/useRecurringSuggestions";
+import type { RecurringSuggestion } from "../../../../utils/recurringSuggestions";
 
 type PendingAction = { kind: "stop" | "delete"; recurring: BudgetRecurring };
 
@@ -42,9 +36,7 @@ export const BudgetRecurringTab = () => {
   const accounts = useGetBudgetAccountsQuery();
   const categories = useGetBudgetCategoriesQuery();
   const recurring = useGetBudgetRecurringQuery();
-  const dismissedKeys = useGetBudgetRecurringDismissedKeysQuery();
-  const months = useMemo(() => monthsEndingOn(format(new Date(), "yyyy-MM"), SUGGESTION_MONTHS), []);
-  const history = useGetBudgetTransactionsMonthsQuery(months);
+  const { suggestions, isUnavailable: suggestionsUnavailable } = useRecurringSuggestions({ accounts: accounts.data });
   const [editing, setEditing] = useState<BudgetRecurring | null>(null);
   const [adding, setAdding] = useState<RecurringSuggestion | null>(null);
   const [isRuleDialogOpen, setIsRuleDialogOpen] = useState(false);
@@ -80,19 +72,6 @@ export const BudgetRecurringTab = () => {
     }
   };
 
-  const suggestions = useMemo(
-    () =>
-      history.data && accounts.data && recurring.data && dismissedKeys.data
-        ? findRecurringSuggestions({
-            transactions: history.data,
-            accounts: accounts.data,
-            recurring: recurring.data,
-            dismissedKeys: dismissedKeys.data,
-          })
-        : null,
-    [history.data, accounts.data, recurring.data, dismissedKeys.data],
-  );
-
   if (recurring.isPending || profile.isPending || accounts.isPending || categories.isPending) return <LoadingFallback />;
   if (!recurring.data || !profile.data || !accounts.data || !categories.data) {
     return <EmptyState title={t("errors.fetchError", { ns: "common" })} />;
@@ -101,7 +80,7 @@ export const BudgetRecurringTab = () => {
   return (
     <>
       {/* A history that failed (or waits offline) only hides the suggestions: the recurring list works without it */}
-      {!history.isError && !history.isPaused && (
+      {!suggestionsUnavailable && (
         <BudgetRecurringSuggestions
           suggestions={suggestions}
           categories={categories.data}

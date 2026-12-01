@@ -1090,7 +1090,14 @@
         "edit": "Edit {{payee}}",
         "empty": "No rows to show.",
         "import_one": "Import {{count}} transaction",
-        "import_other": "Import {{count}} transactions"
+        "import_other": "Import {{count}} transactions",
+        "recurring": {
+          "off": "Recurring?",
+          "on": "Recurring",
+          "onWithRule": "Recurring · {{rule}}",
+          "add": "Add as recurring: {{rule}}",
+          "willAdd": "Will be added as recurring: {{rule}}"
+        }
       },
       "rowErrors": {
         "columns": "wrong number of columns",
@@ -1120,7 +1127,8 @@
         "unconfirmed": "Unconfirmed categories",
         "close": "Close",
         "openMonth": "Show imported transactions",
-        "skippedAccounts": "Rows of skipped bank accounts"
+        "skippedAccounts": "Rows of skipped bank accounts",
+        "recurringAdded": "Recurring transactions added"
       },
       "mapping": {
         "title": "Column mapping",
