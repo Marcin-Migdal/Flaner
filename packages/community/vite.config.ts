@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { federation } from '@module-federation/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { sharedFederationConfig, sharedOptimizeDeps } from '../../vite.federation';
+import { sentryPlugins } from '../../vite.sentry';
 
 // Port deliberately avoids 5000 (macOS AirTunes binds it on 0.0.0.0, leading
 // to silent EADDRINUSE on 127.0.0.1). Override `--port` only if 5000+ is free.
@@ -37,5 +38,6 @@ export default defineConfig({
       shared: sharedFederationConfig,
     }),
     react(),
+    sentryPlugins(),
   ],
 });

@@ -86,6 +86,7 @@ export default tseslint.config(
       "packages/shared/src/firebase/firebase.spec.ts", // how firebase.ts initialises the SDK
       "packages/shared/src/context/AuthContext/AuthContext.spec.tsx", // AuthProvider over the Auth SDK (Google popup, auth listener); flows run on the emulator in E2E
       "packages/shared/src/utils/logError/logError.spec.ts", // reads the signed-in uid from fb.auth
+      "packages/core/src/utils/initSentry/initSentry.spec.ts", // sets the Sentry user from the fb.auth listener
     ],
     rules: {
       "no-restricted-syntax": "off",

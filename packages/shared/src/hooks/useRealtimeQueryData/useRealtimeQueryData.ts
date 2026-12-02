@@ -1,3 +1,4 @@
+import { startInactiveSpan } from "@sentry/react";
 import { useQuery, useQueryClient, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { reactQueryMeta } from "../../constants/reactQueryMeta";
@@ -31,7 +32,23 @@ export const useRealtimeQueryData = <T>(queryKey: QueryKey, subscribe: Subscribe
       queryCache.config.onError?.(error, query);
     };
 
-    return subscribe((data) => queryClient.setQueryData(queryKey, data), onError);
+    // Time to the listener's first data (or error); a no-op span until core initialises Sentry
+    const firstData = startInactiveSpan({ name: String(queryKey[0]), op: "firestore.listen", attributes: { operation: keyHash } });
+    const unsubscribe = subscribe(
+      (data) => {
+        firstData.end();
+        queryClient.setQueryData(queryKey, data);
+      },
+      (error) => {
+        firstData.end();
+        onError(error);
+      },
+    );
+
+    return () => {
+      firstData.end();
+      unsubscribe();
+    };
     // keyHash stands for queryKey; subscribe is recreated every render, its inputs are part of the key
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keyHash, enabled, queryClient]);

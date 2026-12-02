@@ -4,6 +4,7 @@ import { federation } from '@module-federation/vite';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
 import { sharedFederationConfig, sharedOptimizeDeps } from '../../vite.federation';
+import { sentryPlugins } from '../../vite.sentry';
 
 const PORT = 4205;
 
@@ -36,5 +37,6 @@ export default defineConfig({
       shared: sharedFederationConfig,
     }),
     react(),
+    sentryPlugins(),
   ],
 });

@@ -1,3 +1,5 @@
+import { logError } from "@flaner/shared/utils";
+import { useEffect } from "react";
 import { useRouteError, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 
@@ -8,6 +10,11 @@ export function MfeRouteErrorBoundary() {
 
   // Dynamically extract the MFE name from the URL path (e.g. /community/friends -> "community")
   const mfeName = location.pathname.split("/")[1] || "mfe";
+
+  // A remote that failed to load arrives here as a RemoteLoadError (see mf.ts)
+  useEffect(() => {
+    if (error instanceof Error) logError("route", error);
+  }, [error]);
 
   return (
     <div className="flex flex-col items-center justify-center p-8 bg-danger-subtle border border-danger/30 rounded-xl text-center max-w-md mx-auto my-12 animate-in fade-in duration-300">
