@@ -69,3 +69,10 @@ Only sessions with an error (`replaysOnErrorSampleRate: 1`, `replaysSessionSampl
 ## Why `@sentry/react` is not a federated shared module
 
 Remotes reach Sentry only through `@flaner/shared/utils` / `hooks`, which are singletons served by the host, so the host's SDK copy is the one that runs. A remote's fallback copy would still report through the same client: the SDK keeps its state on a global carrier keyed by its version, and the monorepo has one version.
+
+## Content Security Policy
+
+`packages/core/vercel.json` (report-only today):
+
+- `connect-src` allows `https://*.ingest.de.sentry.io` (the project is in the EU region).
+- `worker-src` allows `blob:` (Replay compresses in a worker built from a blob URL).
