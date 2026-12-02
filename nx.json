@@ -13,6 +13,7 @@
       "{workspaceRoot}/tsconfig.json",
       "{workspaceRoot}/vitest.base.ts",
       "{workspaceRoot}/vite.federation.ts",
+      "{workspaceRoot}/vite.sentry.ts",
       "{workspaceRoot}/.node-version"
     ]
   },

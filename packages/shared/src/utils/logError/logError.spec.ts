@@ -2,10 +2,37 @@ import { FirebaseError } from "firebase/app";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { logError } from "./logError";
 
+const { captureException } = vi.hoisted(() => ({ captureException: vi.fn() }));
+
+vi.mock("@sentry/react", () => ({ captureException }));
 vi.mock("../../firebase", () => ({ fb: { auth: { auth: { currentUser: { uid: "u1", email: "secret@x.pl" } } } } }));
 
+const silenceConsole = () => {
+  vi.spyOn(console, "groupCollapsed").mockImplementation(() => {});
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "groupEnd").mockImplementation(() => {});
+};
+
 describe("logError", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    captureException.mockClear();
+  });
+
+  it("reports to Sentry once with the scope, operation and Firebase code tags, without the meta or email", () => {
+    silenceConsole();
+    const failure = new FirebaseError("permission-denied", "Missing or insufficient permissions.");
+
+    logError("query", failure, { operation: ["groups", "g1"], meta: { errorMessageKey: "errors.fetchError" } });
+    logError("global", failure);
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    expect(captureException).toHaveBeenCalledWith(failure, {
+      tags: { scope: "query", operation: '["groups","g1"]', code: "permission-denied" },
+    });
+    expect(JSON.stringify(captureException.mock.calls)).not.toContain("secret@x.pl");
+  });
 
   it("logs one collapsed group with the operation, Firebase code and uid, without the email", () => {
     const group = vi.spyOn(console, "groupCollapsed").mockImplementation(() => {});

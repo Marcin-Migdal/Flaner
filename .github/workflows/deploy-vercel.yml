@@ -81,7 +81,15 @@ jobs:
       # Project settings (Root Directory packages/<app>) + env vars of the target environment.
       - run: npx --yes "$VERCEL_CLI" pull --yes --environment="$TARGET" --token="$VERCEL_TOKEN"
       # Runs buildCommand from packages/<app>/vercel.json (`nx run <app>:build`) into .vercel/output.
+      # Sentry source maps (#214): uploaded by @sentry/vite-plugin only when the secret is set, then removed from the output.
+      # A GitHub secret, not a Vercel env var: Sensitive Vercel vars reach a prebuilt CI build as "[SENSITIVE]".
       - run: npx --yes "$VERCEL_CLI" build $PROD_FLAG --token="$VERCEL_TOKEN"
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          # Release of events and source maps: the commit built (on a PR the head, not the merge commit)
+          VITE_SENTRY_RELEASE: ${{ github.event.pull_request.head.sha || github.sha }}
       - id: deploy
         run: |
           url=$(npx --yes "$VERCEL_CLI" deploy --prebuilt $PROD_FLAG --token="$VERCEL_TOKEN")

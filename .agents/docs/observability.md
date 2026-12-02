@@ -1,0 +1,78 @@
+# Observability (Sentry)
+
+Errors, performance and error replays of the whole app (host + every MFE) go to one Sentry project (#214). The Sentry org / project, alerts and uptime monitors are set up by hand (#74).
+
+## Off unless `VITE_SENTRY_DSN` is set
+
+- The SDK starts in the host only (`packages/core/src/sentry.ts` → `utils/initSentry`), before the router is created and before the first render. Remotes run in the same window, so this covers every MFE; MFEs have no Sentry code of their own.
+- Without `VITE_SENTRY_DSN` (local dev, emulators, E2E, unit tests) `initSentry` does nothing: no request goes to Sentry, React keeps its default root error handlers, and every `@sentry/react` call in the code (capture, spans, breadcrumbs) is a no-op.
+- To try Sentry locally, put `VITE_SENTRY_DSN` in your `.env`. Events are still dropped by `allowUrls` unless the page is served from a `flaner*.vercel.app` domain, so a local test mostly means a Preview deployment.
+
+## What is reported
+
+| Source | How |
+| :--- | :--- |
+| Failed query / mutation / listener | Global `QueryCache` / `MutationCache` `onError` → `logError` → `captureException` |
+| `window` `error` / `unhandledrejection` | The host's listeners in `bootstrap.tsx` → `logError` (Sentry's own `GlobalHandlers` integration is off, so nothing is reported twice) |
+| React root errors | `createRoot(..., { onUncaughtError, onCaughtError, onRecoverableError })` → `Sentry.reactErrorHandler` (with the component stack; still printed to the console) |
+| MFE route errors | `MfeRouteErrorBoundary` → `logError("route", …)` (a render error, e.g. a `lazyProvider` remote, is captured first by React's `onCaughtError`; Sentry then skips the repeat, so that event has no `scope` tag) |
+| Remote that fails to load | `RemoteLoadError` (`mf.ts`): message `Failed to load remote module <remote>/<expose>`, field `remote`, the original error as `cause` |
+| Service worker registration failure | `registerSW({ onRegisterError })` → `logError` |
+
+`logError` reports each error object once (a `WeakSet`), and Sentry also skips an exception object it has already captured.
+
+### Tags and user
+
+- `scope` (`query` / `mutation` / `listener` / `route` / `global`), `operation` (query key, mutation key), `code` (Firebase error code): set by `logError`.
+- `mfe` (first path segment if it names an MFE, else `core`) and `route` (`location.pathname`): added to every event in `beforeSend`, so no call site sets them.
+- `environment`: `production` on `flaner.vercel.app`, `development` on `flaner-dev.vercel.app` (and localhost), `preview` elsewhere.
+- `release`: `VITE_SENTRY_RELEASE`, the commit SHA the *Deploy Vercel* workflow builds (a PR's head commit); the source maps are uploaded under the same release.
+- User: `{ id: uid }` only, set on every auth state change.
+
+### Privacy
+
+- `dataCollection` turns off user info, cookies, headers, bodies and query params (SDK v11's replacement for `sendDefaultPii: false`).
+- `beforeSend` / `beforeSendTransaction` scrub the whole event: emails → `[email]`, JWTs and secret URL params (`oobCode`, `apiKey`, `key`, `code`, `token`, `access_token`, `id_token`, `refresh_token`) → `[token]`.
+- Never in Sentry: mutation variables, document contents, emails. Breadcrumbs carry mutation names only.
+
+### Noise filters
+
+- `allowUrls`: `https://flaner*.vercel.app/` (host and remotes, PROD, DEV, Preview).
+- `ignoreErrors`: `ResizeObserver loop`, `auth/popup-closed-by-user`, plain network failures (`Failed to fetch`, `NetworkError when attempting to fetch resource.`, `Load failed`), `AbortError`, Firestore `client is offline`. A failed remote is still reported: it arrives as a `RemoteLoadError`.
+
+## Performance
+
+- `reactRouterBrowserTracingIntegration` (`@sentry/react/react-router`, supports React Router v6-v8) + `wrapCreateBrowserRouter` in `router.tsx` + `wrapUseRoutes` for routes mounted from a remote (`lazyMfeRoutes`): page loads and navigations are named after the matched route, with Web Vitals (LCP, INP, CLS, TTFB).
+- Firestore is WebChannel traffic, invisible to fetch instrumentation, so `createQueryClient` times it once for the whole app: each query fetch is a `firestore.query` span, each mutation a `firestore.mutation` span, named by the key's first segment (whole key in the `operation` attribute).
+- `useRealtimeQueryData`: a `firestore.listen` span until the listener's first data or error.
+- `mf.ts`: an `mf.remote.load` span per remote module load (`remoteEntry.js` + the exposed module).
+- `tracesSampleRate`: 0.2 on production, 1.0 elsewhere. `tracePropagationTargets: []`: no own backend, and tracing headers on Firebase requests could break CORS.
+
+## Replay
+
+Only sessions with an error (`replaysOnErrorSampleRate: 1`, `replaysSessionSampleRate: 0`), with all text masked and media blocked.
+
+## Source maps (CI)
+
+- `vite.sentry.ts` adds `@sentry/vite-plugin` to every app's Vite build, only when `SENTRY_AUTH_TOKEN` is set. It injects debug IDs, turns on hidden source maps, uploads them, and never writes the `.map` files to the output (`deleteSourcemapsAfterUpload: true`, the v11 option behind `filesToDeleteAfterUpload`), so no map is deployed.
+- Builds run in *Deploy Vercel* (GitHub Actions); the `vercel build` step gets the variables below. Local builds and PR builds without the secret build as before.
+
+## Env vars and secrets
+
+| Name | Where | Type |
+| :--- | :--- | :--- |
+| `VITE_SENTRY_DSN` | Vercel, host project `flaner`, Production + Preview | Config (public by design), never Sensitive |
+| `SENTRY_AUTH_TOKEN` | GitHub Actions secret | Secret. Not a Vercel var: Sensitive Vercel vars reach a prebuilt CI build as `[SENSITIVE]` |
+| `SENTRY_ORG`, `SENTRY_PROJECT` | GitHub Actions variables | Plain values |
+| `VITE_SENTRY_RELEASE` | Set by the workflow on the `vercel build` step | Commit SHA, not configured anywhere |
+
+## Why `@sentry/react` is not a federated shared module
+
+Remotes reach Sentry only through `@flaner/shared/utils` / `hooks`, which are singletons served by the host, so the host's SDK copy is the one that runs. A remote's fallback copy would still report through the same client: the SDK keeps its state on a global carrier keyed by its version, and the monorepo has one version.
+
+## Content Security Policy
+
+`packages/core/vercel.json` (report-only today):
+
+- `connect-src` allows `https://*.ingest.de.sentry.io` (the project is in the EU region).
+- `worker-src` allows `blob:` (Replay compresses in a worker built from a blob URL).

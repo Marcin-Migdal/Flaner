@@ -1,5 +1,6 @@
 import { NavigationItem } from "@flaner/shared/types";
 import { loadRemote, registerRemotes } from "@module-federation/runtime";
+import { startSpan, wrapUseRoutes } from "@sentry/react";
 import React, { lazy, type ComponentType } from "react";
 import { type RouteObject } from "react-router";
 import { MFE_REGISTRY } from "./mfeRegistry";
@@ -8,11 +9,32 @@ registerRemotes(
   MFE_REGISTRY.map(({ name, url }) => ({ name, alias: name, entry: `${url}/remoteEntry.js`, type: "module" })),
 );
 
+/** A remote that could not be loaded (`remoteEntry.js` down, version skew): reported as its own error, with the remote name. */
+export class RemoteLoadError extends Error {
+  readonly remote: string;
+
+  constructor(remote: string, exposeName: string, options?: ErrorOptions) {
+    super(`Failed to load remote module ${remote}/${exposeName}`, options);
+    this.name = "RemoteLoadError";
+    this.remote = remote;
+  }
+}
+
+// Timed as its own span (remoteEntry.js + the exposed module)
+const loadRemoteModule = <T>(alias: string, exposeName: string) =>
+  startSpan({ name: `${alias}/${exposeName}`, op: "mf.remote.load" }, async () => {
+    try {
+      return await loadRemote<T>(`${alias}/${exposeName}`);
+    } catch (cause) {
+      throw new RemoteLoadError(alias, exposeName, { cause });
+    }
+  });
+
 export function lazyProvider<Props = unknown>(alias: string, exposeName: string) {
   return lazy(async () => {
-    const mod = await loadRemote<{ default: ComponentType<Props> }>(`${alias}/${exposeName}`);
+    const mod = await loadRemoteModule<{ default: ComponentType<Props> }>(alias, exposeName);
     if (!mod) {
-      throw new Error(`Failed to load remote module ${alias}/${exposeName}`);
+      throw new RemoteLoadError(alias, exposeName);
     }
     return { default: mod.default };
   });
@@ -20,12 +42,13 @@ export function lazyProvider<Props = unknown>(alias: string, exposeName: string)
 
 export function lazyMfeRoutes(alias: string) {
   return async () => {
-    const { loadRemote } = await import("@module-federation/runtime");
     const { useRoutes } = await import("react-router");
-    const { routes } = (await loadRemote<{ routes: RouteObject[] }>(`${alias}/routes`)) ?? { routes: [] };
+    const { routes } = (await loadRemoteModule<{ routes: RouteObject[] }>(alias, "routes")) ?? { routes: [] };
+    // Route transactions get the remote's parameterised route names
+    const useSentryRoutes = wrapUseRoutes(useRoutes);
 
     const Component = () => {
-      const element = useRoutes(routes);
+      const element = useSentryRoutes(routes);
       return element;
     };
 

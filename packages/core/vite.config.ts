@@ -5,6 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
 import { sharedFederationConfig, sharedOptimizeDeps } from '../../vite.federation';
+import { sentryPlugins } from '../../vite.sentry';
 
 const PORT = 4200;
 
@@ -59,5 +60,6 @@ export default defineConfig({
         type: 'module',
       },
     }),
+    sentryPlugins(),
   ],
 });

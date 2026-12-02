@@ -1,5 +1,6 @@
 import { LoadingFallback } from "@flaner/ui-components";
 import React, { Suspense } from "react";
+import { wrapCreateBrowserRouter } from "@sentry/react";
 import { createBrowserRouter, Navigate, Outlet, type RouteObject } from "react-router";
 import { MfeRouteErrorBoundary } from "../../components/MfeRouteErrorBoundary";
 import { ShellLayout } from "../../components/ShellLayout";
@@ -31,7 +32,8 @@ const mfeRoutes: RouteObject[] = MFE_REGISTRY.flatMap(({ name, mount, tiles }) =
     : { path: `/${name}/*`, element: withSuspense(lazyProvider(name, "App")) },
 ]);
 
-export const router = createBrowserRouter([
+// Sentry names route transactions after the matched route (no-op without Sentry; core/sentry.ts runs before this module)
+export const router = wrapCreateBrowserRouter(createBrowserRouter)([
   // Public routes — only accessible when logged out
   {
     element: <PublicRoute />,
