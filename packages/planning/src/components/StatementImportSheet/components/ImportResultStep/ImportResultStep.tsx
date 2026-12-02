@@ -41,6 +41,8 @@ export const ImportResultStep = ({ result, onOpenMonth, onClose }: ImportResultS
       tone: "success",
       label: t("budget.import.result.imported"),
       meta: result.imported
+        // An account that got no new rows (all duplicates) is noise in the meta
+        .filter(({ count }) => count > 0)
         .map(({ accountName, count }) => t("budget.import.result.importedAccount", { account: accountName, count }))
         .join(" · "),
       value: total,

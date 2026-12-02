@@ -47,6 +47,20 @@ describe("ImportResultStep", () => {
     expect(summaryItem("Rows of skipped bank accounts")).toHaveTextContent("6");
   });
 
+  it("leaves an account with nothing imported out of the Imported meta", () => {
+    renderStep(
+      result({
+        imported: [
+          { accountName: "Main", count: 1 },
+          { accountName: "Savings", count: 0 },
+        ],
+      }),
+    );
+
+    expect(summaryItem("Imported")).toHaveTextContent("Main 1");
+    expect(summaryItem("Imported")).not.toHaveTextContent("Savings");
+  });
+
   it("leaves the skipped line out when no bank account was skipped", () => {
     renderStep(result());
 
