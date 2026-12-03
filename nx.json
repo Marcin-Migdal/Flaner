@@ -49,6 +49,14 @@
       "dependsOn": [
         "^build"
       ]
+    },
+    "bundle-size": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "inputs": ["default", "{workspaceRoot}/scripts/bundle-size.mjs"],
+      "options": {
+        "command": "node scripts/bundle-size.mjs {projectRoot}"
+      }
     }
   },
   "generators": {

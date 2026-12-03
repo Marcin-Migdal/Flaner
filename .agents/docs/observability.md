@@ -76,3 +76,26 @@ Remotes reach Sentry only through `@flaner/shared/utils` / `hooks`, which are si
 
 - `connect-src` allows `https://*.ingest.de.sentry.io` (the project is in the EU region).
 - `worker-src` allows `blob:` (Replay compresses in a worker built from a blob URL).
+
+# Bundle size budgets (CI)
+
+Sentry shows real-user performance after a deploy; the bundle size budget catches a regression before merge (#215).
+
+- Every app (`core` + each remote) has a `bundle-size` target. Its budget is in `packages/<app>/project.json` → `targets.bundle-size.options`: `entryKb` and `totalKb`, gzip kB. The command (`scripts/bundle-size.mjs`) and `dependsOn: ["build"]` come from `nx.json` → `targetDefaults`; its `inputs` include the script, so a change to the script re-checks every app.
+- `entry`: what loads first. For a remote that is `remoteEntry.js`, for `core` the JS/CSS that `index.html` references. `total`: every `.js` / `.css` in `dist` (the `@mf-types` bundle excluded). A remote's total includes its fallback copies of the shared libraries (Firebase, React), which the host normally serves.
+- CI: the *Bundle size* job in `ci.yml` runs `nx affected -t bundle-size`, so only affected apps are built and measured. The budget lives in the app's own `project.json`, so raising it makes that app affected and re-runs its check.
+- Run locally: `npx nx run <app>:bundle-size`.
+
+## Reading a failure
+
+The job prints one line per metric, `ok` or `OVER`:
+
+```
+OVER planning total: 843.3 kB gzip (budget 800 kB)
+```
+
+The size is this PR's build; the budget is the last accepted size plus a margin. Find what grew: a new dependency, a heavy import pulled into a shared chunk, or a library that should be a federated singleton (`vite.federation.ts`).
+
+## Raising a budget
+
+Only when the growth is intended. Run `npx nx run <app>:bundle-size`, set the budget in `packages/<app>/project.json` to the new size plus about 10% (rounded up), and say why in the PR. The diff of `project.json` is the reviewed change. Initial budgets (2026-12): `develop` sizes + 10%.

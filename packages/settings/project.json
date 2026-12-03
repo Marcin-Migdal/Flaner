@@ -29,6 +29,12 @@
         "command": "tsc -p tsconfig.json --noEmit",
         "cwd": "packages/settings"
       }
+    },
+    "bundle-size": {
+      "options": {
+        "entryKb": 9,
+        "totalKb": 670
+      }
     }
   }
 }
