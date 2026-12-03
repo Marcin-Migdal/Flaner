@@ -16,7 +16,8 @@ env:
   BASE: ${{ github.event.pull_request.base.sha }}
 
 jobs:
-  # App builds are not here: deploy-vercel.yml builds every affected app (required check "Deploy result").
+  # Deployable builds are not here: deploy-vercel.yml builds every affected app (required check "Deploy result").
+  # The "Bundle size" row builds affected apps again, without Vercel env vars, only to measure them.
   checks:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
@@ -32,6 +33,10 @@ jobs:
           - name: Unit tests
             targets: test
             cache: test
+          # Builds each affected app and checks its gzip size against the budget in its project.json (#215).
+          - name: Bundle size
+            targets: bundle-size
+            cache: bundle-size
     steps:
       - uses: actions/checkout@v5
         with:
@@ -48,10 +53,10 @@ jobs:
           key: nx-${{ matrix.cache }}-${{ github.sha }}
           restore-keys: nx-${{ matrix.cache }}-
       # Design tokens: no raw colours / arbitrary sizes outside theme.css (#61).
-      - if: matrix.targets != 'test'
+      - if: matrix.name == 'Typecheck, lint'
         run: npm run lint:tokens
-      - if: matrix.targets != 'test'
-        run: node --test scripts/check-design-tokens.test.mjs scripts/design-system-export.test.mjs scripts/firestore-schema-check.test.mjs
+      - if: matrix.name == 'Typecheck, lint'
+        run: node --test scripts/bundle-size.test.mjs scripts/check-design-tokens.test.mjs scripts/design-system-export.test.mjs scripts/firestore-schema-check.test.mjs
       # Only projects affected by the PR; build-storybook keeps the ui-components catalogue compiling.
       - run: npx nx affected -t ${{ matrix.targets }} --base=$BASE --head=HEAD
 
