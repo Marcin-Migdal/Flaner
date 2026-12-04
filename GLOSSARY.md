@@ -232,19 +232,19 @@ An account member who is not the Account owner (PL: współwłaściciel). Has fu
 _Avoid_: member, guest, viewer
 
 **Hidden account**:
-An account whose transactions are left out of the transaction list, summaries, the budget and charts. It is not offered in the Accounts filter either; to see its transactions again, the user unhides it. The main account cannot be hidden.
+An account whose transactions are left out of the transaction list, summaries, the budget and charts. It is not offered in the Accounts filter either; to see its transactions again, the user unhides it. The main account cannot be hidden. Hiding a shared account hides it only for the account member who hid it.
 _Avoid_: archived account, inactive account
 
 **Main account**:
-The account preselected for every new or imported transaction; a user creates it before anything else.
+The account preselected for every new or imported transaction; a user creates it before anything else. Each user picks their own, and it may be a shared account.
 _Avoid_: default account, primary account
 
 **Category / Subcategory**:
-The two-level tree a transaction is classified by, e.g. Food / Groceries. Expenses and income have separate trees; each user owns and edits their own copy, seeded from the default list.
+The two-level tree a transaction is classified by, e.g. Food / Groceries. Expenses and income have separate trees; each user owns and edits their own copy, seeded from the default list. A shared account has no tree of its own: each account member classifies its transactions in their own tree, so the same transaction can sit in different categories for different members.
 _Avoid_: tag (a separate, unrelated concept), type
 
 **Main currency**:
-The one currency a user's budget and reports are shown in; a transaction in another currency keeps its original amount and also carries the amount converted at the rate of its date.
+The one currency a user's budget and reports are shown in; a transaction in another currency keeps its original amount and also carries the amount converted at the rate of its date. All account members of a shared account have the same main currency.
 _Avoid_: base currency, default currency
 
 **Split-off**:
@@ -252,11 +252,11 @@ A sub-transaction carved out of a transaction: it takes part of the amount and h
 _Avoid_: transaction part, part, split (that word is for split groups), share, line
 
 **Excluded transaction**:
-A transaction left out of summaries, the budget and charts. It is hidden from the transaction list unless the user asks to see excluded transactions, so the exclusion can be undone. A single split-off can be excluded too; it stays visible, greyed out, under its transaction.
+A transaction left out of summaries, the budget and charts. It is hidden from the transaction list unless the user asks to see excluded transactions, so the exclusion can be undone. A single split-off can be excluded too; it stays visible, greyed out, under its transaction. On a shared account each account member excludes for themselves, except for the exclusions a linked refund makes, which apply to everyone.
 _Avoid_: irrelevant, hidden, ignored
 
 **Unconfirmed transaction**:
-A transaction whose category was guessed by a categorization rule, or that has no category (none yet, or its category was deleted). It becomes confirmed once the user sets or approves its category.
+A transaction whose category was guessed by a categorization rule, or that has no category (none yet, or its category was deleted). It becomes confirmed once the user sets or approves its category. On a shared account each account member confirms it separately.
 _Avoid_: pending, unverified
 
 **Categorization rule**:
@@ -264,7 +264,7 @@ A user's learned link from a counterparty to a category or subcategory, created 
 _Avoid_: auto-category, filter, mapping
 
 **Linked refund**:
-An incoming transaction tied to the expense it refunds. The refund's amount is split off from the expense as an excluded split-off and the refund itself becomes excluded, so the expense costs less and the refund never counts as income.
+An incoming transaction tied to the expense it refunds. The refund's amount is split off from the expense as an excluded split-off and the refund itself becomes excluded, so the expense costs less and the refund never counts as income. On a shared account, the expense and its refund must both be on that account.
 _Avoid_: return, chargeback, reimbursement
 
 **Import template**:
