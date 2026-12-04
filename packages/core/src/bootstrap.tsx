@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './index.css';
 import i18n from './i18n/i18n';
-import { logError, toast } from '@flaner/shared/utils';
+import { LOG_ERROR_PREFIX, logError, toast } from '@flaner/shared/utils';
 
 const toError = (value: Error | string) => (value instanceof Error ? value : new Error(String(value)));
 
@@ -56,7 +56,7 @@ const container = document.getElementById('root');
 if (!container) throw new Error('#root element not found');
 
 // With Sentry on, React's root errors go to it (with the component stack) and still to the console
-const reportReactError = reactErrorHandler((error) => console.error(error));
+const reportReactError = reactErrorHandler((error) => console.error(LOG_ERROR_PREFIX, error));
 const rootOptions = sentryEnabled
   ? { onUncaughtError: reportReactError, onCaughtError: reportReactError, onRecoverableError: reportReactError }
   : {};

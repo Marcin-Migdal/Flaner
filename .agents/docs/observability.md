@@ -32,7 +32,7 @@ Errors, performance and error replays of the whole app (host + every MFE) go to 
 ### Privacy
 
 - `dataCollection` turns off user info, cookies, headers, bodies and query params (SDK v11's replacement for `sendDefaultPii: false`).
-- `beforeSend` / `beforeSendTransaction` scrub the whole event: emails → `[email]`, JWTs and secret URL params (`oobCode`, `apiKey`, `key`, `code`, `token`, `access_token`, `id_token`, `refresh_token`) → `[token]`.
+- `beforeSend` / `beforeSendTransaction` / `beforeSendLog` scrub the whole event or log: emails → `[email]`, JWTs and secret URL params (`oobCode`, `apiKey`, `key`, `code`, `token`, `access_token`, `id_token`, `refresh_token`) → `[token]`.
 - Never in Sentry: mutation variables, document contents, emails. Breadcrumbs carry mutation names only.
 
 ### Noise filters
@@ -51,6 +51,14 @@ Errors, performance and error replays of the whole app (host + every MFE) go to 
 ## Replay
 
 Only sessions with an error (`replaysOnErrorSampleRate: 1`, `replaysSessionSampleRate: 0`), with all text masked and media blocked.
+
+## Logs
+
+- `consoleLoggingIntegration({ levels: ["warn", "error"] })`: every `console.warn` / `console.error` in the window (host and every MFE) also goes to Sentry Logs (#243). The console still prints it; call sites keep plain `console.*` and never import Sentry for this.
+- `beforeSendLog` adds the `mfe` and `route` attributes (same values as the event tags) and runs the same scrub as `beforeSend`.
+- SDK v11 has no `enableLogs` option: adding the integration is what turns Logs on.
+- Skipped: `info`, `log`, `debug` (so `logError`'s `console.info`, which carries `meta` and `uid`, is never sent), and any log whose message starts with `LOG_ERROR_PREFIX` (`[flaner]`, from `logError.ts`). `logError` and the React root error handler in `bootstrap.tsx` print their error as `console.error(LOG_ERROR_PREFIX, error)`: that error is already an Issues event, so it is not duplicated in Logs.
+- Logs count against the plan's own Logs quota (#74).
 
 ## Source maps (CI)
 
