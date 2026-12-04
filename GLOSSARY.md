@@ -219,6 +219,18 @@ _Avoid_: recurring payment, recurring expense, subscription (as the general term
 A place a user's money sits (a bank account, a cash wallet); every transaction belongs to exactly one account. All accounts feed one shared transaction list. An account has a default currency, but may hold transactions in several currencies.
 _Avoid_: wallet, bank account (as the general term)
 
+**Account member**:
+A user with access to a shared account: its Account owner or a Co-owner. An account has at most six.
+_Avoid_: member (that word is for groups), participant (that word is for events and split groups)
+
+**Account owner**:
+The one account member who manages a shared account: invites and removes others, renames it, changes its currency, deletes it and can hand ownership to a Co-owner, becoming a Co-owner. It is the account's creator until ownership is handed over.
+_Avoid_: admin, creator (once ownership can move)
+
+**Co-owner**:
+An account member who is not the Account owner (PL: współwłaściciel). Has full access to the account's transactions, but does not manage the account itself; can leave it at any time.
+_Avoid_: member, guest, viewer
+
 **Hidden account**:
 An account whose transactions are left out of the transaction list, summaries, the budget and charts. It is not offered in the Accounts filter either; to see its transactions again, the user unhides it. The main account cannot be hidden.
 _Avoid_: archived account, inactive account
