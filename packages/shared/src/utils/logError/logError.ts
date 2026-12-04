@@ -16,6 +16,9 @@ export type LogErrorContext = {
 // A failed mutateAsync that nobody catches also rejects as an unhandled promise: the same error object is logged once.
 const loggedErrors = new WeakSet<Error>();
 
+// Marks console output of errors already reported to Sentry as events; core keeps these lines out of Sentry Logs
+export const LOG_ERROR_PREFIX = "[flaner]";
+
 export const logError = (scope: LogErrorScope, error: Error, context: LogErrorContext = {}) => {
   if (loggedErrors.has(error)) return;
   loggedErrors.add(error);
@@ -24,7 +27,7 @@ export const logError = (scope: LogErrorScope, error: Error, context: LogErrorCo
     context.operation === undefined || typeof context.operation === "string" ? context.operation : JSON.stringify(context.operation);
   const code = error instanceof FirebaseError ? error.code : undefined;
 
-  console.groupCollapsed(`[flaner] ${scope} failed: ${operation ?? error.message}${code ? ` (${code})` : ""}`);
+  console.groupCollapsed(`${LOG_ERROR_PREFIX} ${scope} failed: ${operation ?? error.message}${code ? ` (${code})` : ""}`);
   console.info({
     operation,
     code,
@@ -34,7 +37,7 @@ export const logError = (scope: LogErrorScope, error: Error, context: LogErrorCo
     uid: fb.auth.auth.currentUser?.uid,
     build: import.meta.env.VITE_VERCEL_GIT_COMMIT_SHA ?? "dev",
   });
-  console.error(error);
+  console.error(LOG_ERROR_PREFIX, error);
   console.groupEnd();
 
   captureException(error, { tags: { scope, operation, code } });

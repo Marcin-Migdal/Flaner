@@ -1,6 +1,7 @@
 import { fb } from "@flaner/shared/firebase";
 import { MFE_NAMES } from "@flaner/shared/constants";
-import { init, replayIntegration, setUser, type Event } from "@sentry/react";
+import { LOG_ERROR_PREFIX } from "@flaner/shared/utils";
+import { consoleLoggingIntegration, init, replayIntegration, setUser, type Event, type Log } from "@sentry/react";
 import { reactRouterBrowserTracingIntegration } from "@sentry/react/react-router";
 
 const PRODUCTION_HOST = "flaner.vercel.app";
@@ -25,17 +26,27 @@ const getMfe = (pathname: string) => {
   return Object.values(MFE_NAMES).find((name) => name === segment) ?? "core";
 };
 
-// Tags every event with where it happened, then scrubs the whole event (message, exception values, request URL,
-// breadcrumbs, span descriptions) in one pass over its JSON form: no email or token leaves the browser.
-const tagAndScrub = <T extends Event>(event: T): T => {
+const getLocationTags = () => {
   const { pathname } = window.location;
-  const tagged = { ...event, tags: { ...event.tags, mfe: getMfe(pathname), route: pathname } };
-  const json = JSON.stringify(tagged)
-    .replace(EMAIL, "[email]")
-    .replace(JWT, "[token]")
-    .replace(SECRET_PARAM, "$1[token]");
-  return JSON.parse(json);
+  return { mfe: getMfe(pathname), route: pathname };
 };
+
+// Scrubs the whole value (message, exception values, request URL, breadcrumbs, span descriptions, log attributes)
+// in one pass over its JSON form: no email or token leaves the browser.
+const scrub = <T>(value: T): T =>
+  JSON.parse(
+    JSON.stringify(value)
+      .replace(EMAIL, "[email]")
+      .replace(JWT, "[token]")
+      .replace(SECRET_PARAM, "$1[token]"),
+  );
+
+// Tags every event with where it happened, then scrubs it
+const tagAndScrub = <T extends Event>(event: T): T => scrub({ ...event, tags: { ...event.tags, ...getLocationTags() } });
+
+// Lines printed by logError and the React root error handler: already reported as events, not sent again as logs
+const tagAndScrubLog = (log: Log): Log | null =>
+  log.message.startsWith(LOG_ERROR_PREFIX) ? null : scrub({ ...log, attributes: { ...log.attributes, ...getLocationTags() } });
 
 /**
  * Starts Sentry in the host (remotes share the window, so this covers every MFE). Without `VITE_SENTRY_DSN`
@@ -67,6 +78,8 @@ export const initSentry = () => {
       ...defaults.filter((integration) => integration.name !== "GlobalHandlers"),
       reactRouterBrowserTracingIntegration(),
       replayIntegration({ maskAllText: true, blockAllMedia: true }),
+      // console.warn / console.error also go to Sentry Logs; the console still prints them
+      consoleLoggingIntegration({ levels: ["warn", "error"] }),
     ],
     tracesSampleRate: environment === "production" ? 0.2 : 1,
     // No own backend; tracing headers on Firebase requests could break CORS
@@ -75,6 +88,7 @@ export const initSentry = () => {
     replaysOnErrorSampleRate: 1,
     beforeSend: tagAndScrub,
     beforeSendTransaction: tagAndScrub,
+    beforeSendLog: tagAndScrubLog,
   });
 
   fb.auth.auth.onAuthStateChanged((user) => setUser(user ? { id: user.uid } : null));

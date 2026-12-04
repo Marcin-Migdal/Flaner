@@ -1,4 +1,4 @@
-import type { ErrorEvent } from "@sentry/react";
+import type { ErrorEvent, Log } from "@sentry/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initSentry } from "./initSentry";
 
@@ -12,6 +12,7 @@ vi.mock("@sentry/react", () => ({
   init,
   setUser,
   replayIntegration: vi.fn(() => ({ name: "Replay" })),
+  consoleLoggingIntegration: vi.fn((options: { levels: string[] }) => ({ name: "ConsoleLogs", options })),
 }));
 vi.mock("@sentry/react/react-router", () => ({
   reactRouterBrowserTracingIntegration: vi.fn(() => ({ name: "BrowserTracing" })),
@@ -23,6 +24,8 @@ type InitOptions = {
   tracesSampleRate: number;
   tracePropagationTargets: string[];
   beforeSend: (event: ErrorEvent) => ErrorEvent;
+  beforeSendLog: (log: Log) => Log | null;
+  integrations: (defaults: { name: string }[]) => { name: string; options?: { levels: string[] } }[];
 };
 
 const initOptions = (): InitOptions => init.mock.calls[0][0];
@@ -81,6 +84,51 @@ describe("initSentry", () => {
     expect(event.message).toBe("Invite for [email] failed");
     expect(event.request?.url).toBe("https://flaner.vercel.app/__/auth/action?mode=verifyEmail&oobCode=[token]&apiKey=[token]");
     expect(event.breadcrumbs?.[0].message).toBe("Bearer [token]");
+  });
+
+  it("forwards console warnings and errors only to Sentry Logs", () => {
+    vi.stubEnv("VITE_SENTRY_DSN", "https://key@o1.ingest.sentry.io/1");
+    initSentry();
+
+    const integrations = initOptions().integrations([{ name: "GlobalHandlers" }, { name: "Dedupe" }]);
+
+    expect(integrations.map(({ name }) => name)).toEqual(["Dedupe", "BrowserTracing", "Replay", "ConsoleLogs"]);
+    expect(integrations.find(({ name }) => name === "ConsoleLogs")?.options).toEqual({ levels: ["warn", "error"] });
+  });
+
+  it("adds the MFE and route to logs and scrubs emails and tokens", () => {
+    vi.stubEnv("VITE_SENTRY_DSN", "https://key@o1.ingest.sentry.io/1");
+    initSentry();
+    visit("/shopping/lists/l1");
+
+    const log = initOptions().beforeSendLog({
+      level: "warn",
+      message: "Remote shopping unavailable for jan.kowalski@example.com",
+      attributes: {
+        "sentry.origin": "auto.log.console",
+        "sentry.message.parameter.0": "https://flaner.vercel.app/__/auth/action?oobCode=abc123",
+        token: "eyJhbGciOi.eyJzdWIiOi.c2lnbmF0dXJl",
+      },
+    });
+
+    expect(log).toEqual({
+      level: "warn",
+      message: "Remote shopping unavailable for [email]",
+      attributes: {
+        "sentry.origin": "auto.log.console",
+        "sentry.message.parameter.0": "https://flaner.vercel.app/__/auth/action?oobCode=[token]",
+        token: "[token]",
+        mfe: "shopping",
+        route: "/shopping/lists/l1",
+      },
+    });
+  });
+
+  it("drops logError's own console output, already reported as an event", () => {
+    vi.stubEnv("VITE_SENTRY_DSN", "https://key@o1.ingest.sentry.io/1");
+    initSentry();
+
+    expect(initOptions().beforeSendLog({ level: "error", message: "[flaner] FirebaseError: Missing permissions" })).toBeNull();
   });
 
   it("tags host routes as core", () => {

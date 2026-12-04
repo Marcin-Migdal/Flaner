@@ -1,6 +1,6 @@
 import { FirebaseError } from "firebase/app";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { logError } from "./logError";
+import { LOG_ERROR_PREFIX, logError } from "./logError";
 
 const { captureException } = vi.hoisted(() => ({ captureException: vi.fn() }));
 
@@ -54,7 +54,7 @@ describe("logError", () => {
       }),
     );
     expect(JSON.stringify(info.mock.calls)).not.toContain("secret@x.pl");
-    expect(error).toHaveBeenCalledWith(failure);
+    expect(error).toHaveBeenCalledWith(LOG_ERROR_PREFIX, failure);
   });
 
   it("falls back to the error message when there is no operation", () => {
