@@ -96,6 +96,41 @@
       "settlementConfirmError": "Failed to confirm payment",
       "convertSuccess": "Entries converted to group currency",
       "convertError": "Failed to convert entries"
+    },
+    "budget": {
+      "setupSuccess": "Your budget is ready",
+      "setupError": "Couldn't set up the budget. Try again.",
+      "passphraseChangeSuccess": "Budget passphrase changed",
+      "passphraseChangeError": "Couldn't change the passphrase. Try again.",
+      "recoveryKeySuccess": "New recovery key saved. The old one no longer works.",
+      "recoveryKeyError": "Couldn't save the new recovery key. Try again.",
+      "resetSuccess": "Budget reset. You can set it up again.",
+      "resetError": "Couldn't reset the budget. Try again.",
+      "transactionAdded": "Transaction added",
+      "transactionDeleted": "Transaction deleted",
+      "saveError": "Couldn't save the transaction. Try again.",
+      "deleteError": "Couldn't delete the transaction. Try again.",
+      "transactionsDeleted": "Transactions deleted",
+      "importError": "Couldn't import the transactions. Nothing was saved. Try again.",
+      "accountAdded": "Account added",
+      "accountSaved": "Account updated",
+      "mainAccountChanged": "Main account changed",
+      "mainCurrencyChanged": "Main currency changed",
+      "accountDeleted": "Account deleted",
+      "accountSaveError": "Couldn't save the account. Try again.",
+      "accountDeleteError": "Couldn't delete the account. Try again.",
+      "planSaveError": "Couldn't save the plan. Try again.",
+      "ruleSaveError": "Couldn't save the rule. Try again.",
+      "recurringMade": "Recurring transaction created",
+      "suggestionDismissed": "Suggestion dismissed",
+      "recurringSaved": "Repeat rule saved",
+      "recurringStopped": "Recurring transaction stopped",
+      "recurringDeleted": "Recurring transaction deleted",
+      "recurringLinkError": "Couldn't save the link. Try again.",
+      "planStarted": "Plan started",
+      "categorySaveError": "Couldn't save the category. Try again.",
+      "categoryDeleteError": "Couldn't delete the category. Try again.",
+      "categoryDeleted": "Category deleted"
     }
   },
   "errors": {
@@ -107,7 +142,40 @@
     "settlementVersionConflict": "Group balances changed while submitting the settlement. Please refresh and try again.",
     "settlementAmountExceedsDebt": "Settlement amount cannot exceed the current outstanding debt.",
     "noOutstandingDebtToSettle": "No outstanding debt to settle between these members.",
-    "settlementAlreadyPending": "A payment for this debt is already waiting for confirmation."
+    "settlementAlreadyPending": "A payment for this debt is already waiting for confirmation.",
+    "budget": {
+      "wrongPassphrase": "Wrong passphrase. If you forgot it, use your recovery key.",
+      "alreadySetUp": "This budget is already set up. Reload the page and unlock it.",
+      "invalidRecoveryKey": "This is not a valid recovery key.",
+      "accountKeyMissing": "This account's key is missing. It cannot be decrypted on this budget.",
+      "wrongRecoveryKey": "This recovery key doesn't unlock your budget.",
+      "keyChanged": "Your budget was reset on another device. Reload the page.",
+      "monthTooLarge": "This month is full: it cannot hold more transactions for this account.",
+      "rateUnavailable": "Couldn't fetch the exchange rate.",
+      "transactionMissing": "This transaction no longer exists. Reload the page.",
+      "importTooLarge": "This import doesn't fit: one of its months would exceed the size limit for this account. Nothing was imported. Split the file into smaller periods.",
+      "mainAccountLocked": "The main account can't be hidden or deleted. Make another account main first.",
+      "accountHasTransactions": "This account has transactions, so its currency can't be changed.",
+      "hiddenAccountCannotBeMain": "A hidden account can't be the main account. Show it first.",
+      "mainCurrencyLocked": "The main currency is locked because transactions exist.",
+      "accountNotFound": "This account no longer exists. Reload the page.",
+      "alreadyRecurring": "This transaction already belongs to a recurring transaction.",
+      "recurringNoOccurrence": "The rule ends before its first occurrence. Pick another end.",
+      "recurringMissing": "This recurring transaction no longer exists. Refresh the list.",
+      "recurringTooLarge": "This account has too many recurring transactions to save more.",
+      "recurringFirstTooFar": "The rule's first date is more than 7 days after this transaction. Pick a rule that starts near its date.",
+      "recurringGroupMismatch": "This rule doesn't give every transaction of the suggestion a date within 7 days. Keep the suggested rule or adjust it.",
+      "linkedLocked": "This transaction is part of a linked refund: its amount, type, date and account are locked. Unlink the refund first.",
+      "splitOffsTooLarge": "Split-offs must stay below the transaction's amount.",
+      "splitOffMissing": "This split-off no longer exists. Reload the page.",
+      "refundNotAllowed": "This refund can't be linked: it must be relevant income, not linked yet, dated on or after the purchase and smaller than what's left of it.",
+      "splitTypeLocked": "A split transaction can't change between expense and income. Remove its split-offs first.",
+      "occurrenceAlreadyPaid": "This occurrence is already paid. Unlink it first.",
+      "alreadyMatched": "This transaction is already matched to a recurring transaction.",
+      "planAlreadyStarted": "This month already has a plan. It has been reloaded.",
+      "planMissing": "This month has no plan.",
+      "categoryMissing": "This category no longer exists. Reload the page."
+    }
   },
   "splits": {
     "you": "You",
@@ -456,5 +524,1128 @@
     },
     "appliedSuccess": "Added new date slots ({{count}})",
     "allDuplicates": "All generated date slots were already added"
+  },
+  "nav": {
+    "budget": "Budget",
+    "budgetSummary": "Summary",
+    "budgetTransactions": "Transactions",
+    "budgetPlanner": "Planner",
+    "budgetSettings": "Settings"
+  },
+  "budget": {
+    "transactions": {
+      "tabs": {
+        "transactions": "Transactions",
+        "recurring": "Recurring"
+      },
+      "add": "Add transaction",
+      "import": "Import"
+    },
+    "settings": {
+      "tabs": {
+        "accounts": "Accounts & security",
+        "categories": "Categories",
+        "rules": "Rules"
+      }
+    },
+    "defaultCategories": {
+      "expense": {
+        "shopping": {
+          "name": "Shopping",
+          "subcategories": {
+            "groceries": "Groceries",
+            "newspapers": "Newspapers & magazines",
+            "householdChemicals": "Household chemicals",
+            "hobbies": "Hobbies",
+            "clothing": "Clothing & footwear",
+            "electronics": "Electronics",
+            "alcohol": "Alcohol",
+            "other": "Other shopping"
+          }
+        },
+        "kidsEducation": {
+          "name": "Kids & education",
+          "subcategories": {
+            "education": "Education & personal growth",
+            "childcare": "Preschool & childcare",
+            "toys": "Toys",
+            "other": "Other (kids & education)"
+          }
+        },
+        "home": {
+          "name": "Home & garden",
+          "subcategories": {
+            "mortgage": "Mortgage",
+            "furniture": "Furniture & appliances",
+            "garden": "Garden",
+            "renovation": "Renovation",
+            "services": "Home services",
+            "other": "Other (home)"
+          }
+        },
+        "personal": {
+          "name": "Personal",
+          "subcategories": {
+            "cosmetics": "Cosmetics & personal care",
+            "ticketsTaxis": "Tickets & taxis",
+            "sport": "Sport",
+            "barber": "Barber",
+            "spa": "Massage, tanning & spa",
+            "pets": "Pets",
+            "loanRepayment": "Loan repayment",
+            "loanGiven": "Loan given",
+            "lifeInsurance": "Life insurance",
+            "other": "Other personal"
+          }
+        },
+        "taxes": {
+          "name": "Taxes",
+          "subcategories": {
+            "incomeTax": "Income tax",
+            "vat": "VAT",
+            "socialSecurity": "Social security (ZUS)",
+            "capitalGains": "Capital gains tax",
+            "other": "Other taxes & fees"
+          }
+        },
+        "gifts": {
+          "name": "Gifts & donations",
+          "subcategories": {
+            "charity": "Charity",
+            "gift": "Gift"
+          }
+        },
+        "bills": {
+          "name": "Bills & utilities",
+          "subcategories": {
+            "streaming": "Streaming",
+            "electricity": "Electricity",
+            "gas": "Gas",
+            "internet": "Internet",
+            "mobile": "Mobile phone",
+            "landline": "Landline",
+            "tv": "Cable & satellite TV",
+            "water": "Water",
+            "sewage": "Sewage",
+            "homeInsurance": "Home insurance",
+            "rent": "Rent",
+            "bankFees": "Bank fees",
+            "other": "Other bills"
+          }
+        },
+        "entertainment": {
+          "name": "Entertainment",
+          "subcategories": {
+            "concerts": "Concerts",
+            "restaurants": "Restaurants, pubs & clubs",
+            "filmsGames": "Films, games & music",
+            "booksCinema": "Books, cinema & theatre",
+            "trips": "Trips & holidays",
+            "gambling": "Lotteries & gambling",
+            "other": "Other entertainment"
+          }
+        },
+        "car": {
+          "name": "Car",
+          "subcategories": {
+            "carWash": "Car wash",
+            "fuel": "Fuel",
+            "parking": "Parking",
+            "service": "Service & parts",
+            "fees": "Fees",
+            "insurance": "Car insurance",
+            "other": "Other (car)"
+          }
+        },
+        "business": {
+          "name": "Business services",
+          "subcategories": {
+            "marketing": "Marketing",
+            "legal": "Legal & accounting",
+            "hosting": "Hosting & domains",
+            "office": "Office supplies",
+            "goods": "Goods for resale",
+            "other": "Other business services"
+          }
+        },
+        "health": {
+          "name": "Health",
+          "subcategories": {
+            "tests": "Medical tests",
+            "medicines": "Medicines",
+            "dentist": "Dentist",
+            "eyeDoctor": "Eye doctor",
+            "doctor": "Doctor (other)",
+            "insurance": "Health insurance",
+            "other": "Other (health)"
+          }
+        },
+        "savings": {
+          "name": "Savings"
+        }
+      },
+      "income": {
+        "salary": "Salary",
+        "bonus": "Bonus & award",
+        "services": "Payment for services",
+        "sales": "Sales of goods",
+        "giftReceived": "Gift received",
+        "investments": "Investments",
+        "interest": "Bank interest",
+        "refund": "Refund (loan, tax, purchase)",
+        "cashDeposit": "Cash deposit",
+        "other": "Other income"
+      }
+    },
+    "onboarding": {
+      "title": "Set up your Budget",
+      "intro": "Your budget data is encrypted on this device before it is saved. It takes four short steps.",
+      "steps": {
+        "passphrase": "Passphrase",
+        "recoveryKey": "Recovery key",
+        "currency": "Currency",
+        "account": "Main account"
+      },
+      "passphrase": {
+        "title": "Choose a budget passphrase",
+        "notFlanerPassword": "This is not your Flaner password. Flaner never sees it and cannot reset it by email. If you lose both the passphrase and the recovery key, your budget data cannot be recovered.",
+        "label": "Budget passphrase",
+        "confirmLabel": "Repeat the passphrase",
+        "hint": "At least 12 characters. A few unrelated words work well.",
+        "strength": {
+          "level0": "Too short",
+          "level1": "Weak",
+          "level2": "Fair",
+          "level3": "Strong",
+          "level4": "Very strong"
+        }
+      },
+      "recoveryKey": {
+        "title": "Save your recovery key",
+        "description": "If you forget the passphrase, this key unlocks your budget. It is shown only this once, so store it somewhere safe, e.g. in a password manager.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "download": "Download .txt",
+        "fileContent": "Flaner budget recovery key\n\n{{key}}\n\nKeep this key safe. It unlocks your budget if you forget the budget passphrase.",
+        "confirm": "I have saved my recovery key"
+      },
+      "currency": {
+        "title": "Choose your main currency",
+        "description": "All totals and reports are shown in this currency.",
+        "label": "Main currency"
+      },
+      "account": {
+        "title": "Create your main account",
+        "description": "New and imported transactions go here by default. You can add more accounts later.",
+        "nameLabel": "Account name",
+        "namePlaceholder": "e.g. mBank, Cash",
+        "currencyLabel": "Account currency"
+      },
+      "actions": {
+        "back": "Back",
+        "next": "Continue",
+        "finish": "Finish setup"
+      }
+    },
+    "unlock": {
+      "title": "Unlock your Budget",
+      "description": "Enter your budget passphrase to decrypt your budget on this device.",
+      "label": "Budget passphrase",
+      "submit": "Unlock",
+      "remember": "Remember this device",
+      "rememberHint": "The budget opens here without the passphrase until you lock it in Settings.",
+      "useRecoveryKey": "Forgot the passphrase? Use your recovery key",
+      "recovery": {
+        "title": "Unlock with your recovery key",
+        "description": "Enter the recovery key you saved when you set up the budget. You will choose a new passphrase next.",
+        "label": "Recovery key",
+        "hint": "32 letters and digits. Dashes, spaces and capitals are optional.",
+        "usePassphrase": "Use the passphrase instead",
+        "lostBoth": "Lost the recovery key too?"
+      },
+      "newPassphrase": {
+        "title": "Choose a new passphrase",
+        "description": "Your recovery key worked. Set a new budget passphrase; the recovery key stays valid.",
+        "submit": "Save and open the budget"
+      }
+    },
+    "validation": {
+      "passphraseTooShort": "Use at least 12 characters.",
+      "passphraseCommon": "This passphrase is too common. Pick something harder to guess.",
+      "passphraseContainsIdentity": "Don't use your email or username in the passphrase.",
+      "passphraseMismatch": "The passphrases don't match.",
+      "passphraseRequired": "Enter your budget passphrase.",
+      "recoveryKeySaved": "Confirm that you saved the recovery key.",
+      "accountNameRequired": "Enter an account name.",
+      "accountNameMax": "Use at most 60 characters.",
+      "currencyRequired": "Choose a currency.",
+      "recoveryKeyRequired": "Enter your recovery key.",
+      "recoveryKeyInvalid": "A recovery key has 32 letters and digits.",
+      "resetConfirmation": "Type the word exactly as shown.",
+      "amountRequired": "Enter an amount.",
+      "amountPositive": "The amount must be greater than zero.",
+      "amountDecimals": "Use at most two decimal places.",
+      "dateRequired": "Choose a date.",
+      "payeeRequired": "Enter a payee.",
+      "payeeMax": "Use at most 120 characters.",
+      "descriptionMax": "Use at most 500 characters.",
+      "accountRequired": "Choose an account.",
+      "categoryRequired": "Choose a category.",
+      "numberRequired": "Enter a number.",
+      "wholeNumber": "Use a whole number.",
+      "numberRange": "This number is out of range.",
+      "weekdaysRequired": "Choose at least one day.",
+      "endDateAfterStart": "Choose a date on or after the start.",
+      "splitOffTooLarge": "Split-offs must stay below the transaction's amount",
+      "splitOffNoteMax": "The note can have at most 200 characters",
+      "refundRequired": "Pick the refund",
+      "refundTooLarge": "The refund must be smaller than what's left of the purchase",
+      "categoryNameRequired": "Enter a name.",
+      "categoryNameMax": "Use at most 40 characters."
+    },
+    "transactionsEmpty": {
+      "title": "No transactions yet",
+      "description": "Import a bank statement file or add a transaction to get started.",
+      "import": "Import file"
+    },
+    "actions": {
+      "cancel": "Cancel"
+    },
+    "security": {
+      "title": "Security",
+      "changePassphrase": {
+        "title": "Budget passphrase",
+        "description": "Change it with the current passphrase or the recovery key. Your data is not re-encrypted.",
+        "action": "Change passphrase",
+        "dialogTitle": "Change the budget passphrase",
+        "dialogDescription": "Your devices that remember the budget stay unlocked.",
+        "current": {
+          "passphrase": "Current passphrase",
+          "recoveryKey": "Recovery key"
+        },
+        "switchTo": {
+          "passphrase": "Use the current passphrase instead",
+          "recoveryKey": "Forgot it? Use the recovery key"
+        },
+        "newLabel": "New passphrase",
+        "confirmLabel": "Repeat the new passphrase",
+        "submit": "Change passphrase"
+      },
+      "recoveryKey": {
+        "title": "Recovery key",
+        "description": "Generate a new recovery key. The old one stops working.",
+        "action": "New recovery key",
+        "dialogTitle": "New recovery key",
+        "dialogDescription": "Save this key somewhere safe. Once you confirm, your old recovery key stops working.",
+        "passphraseLabel": "Budget passphrase",
+        "submit": "Replace recovery key"
+      },
+      "lock": {
+        "title": "Lock budget",
+        "description": "This device forgets the remembered key and asks for the passphrase next time.",
+        "action": "Lock budget"
+      },
+      "reset": {
+        "title": "Reset budget",
+        "description": "Delete all budget data and start over. Use it only if you lost both the passphrase and the recovery key.",
+        "action": "Reset budget",
+        "dialogTitle": "Reset the budget?",
+        "dialogDescription": "This permanently deletes all your budget data: accounts, transactions, categories, rules and plans. It cannot be undone.",
+        "confirmationWord": "RESET",
+        "confirmationLabel": "Type {{word}} to confirm",
+        "submit": "Delete all budget data"
+      }
+    },
+    "transactionList": {
+      "uncategorized": "Uncategorized",
+      "unconfirmed": "Unconfirmed category",
+      "excluded": "Excluded",
+      "category": "Category of {{payee}}",
+      "select": "Select {{payee}}",
+      "payee": "Payee of {{payee}}",
+      "description": "Description of {{payee}}",
+      "addDescription": "Add a description",
+      "amount": "Amount of {{payee}}",
+      "details": "Details of {{payee}}",
+      "recurring": "Recurring"
+    },
+    "rules": {
+      "title": "Categorization rules",
+      "hint": "Learned from the categories you set. They categorize new transactions only, never the ones you already have.",
+      "search": "Search rules",
+      "noMatches": "No matching rules",
+      "keyword": "Keyword {{keyword}}",
+      "category": "Category for {{counterparty}}",
+      "delete": "Delete the rule for {{counterparty}}",
+      "shortenHint": "Shorten a keyword to match more transactions, e.g. \"biedronka warszawa\" → \"biedronka\".",
+      "kinds": {
+        "keyword": "Keyword",
+        "accountNumber": "Account number"
+      },
+      "empty": {
+        "title": "No rules yet",
+        "description": "Set a category on a transaction and Flaner will remember it for that payee."
+      }
+    },
+    "categoryPicker": {
+      "placeholder": "Choose a category",
+      "noResults": "No matching categories",
+      "confirm": "Confirm category {{category}}",
+      "suggested": "Rule suggestion"
+    },
+    "monthSwitcher": {
+      "previous": "Previous month",
+      "next": "Next month",
+      "pick": "Pick a month",
+      "previousYear": "Previous year",
+      "nextYear": "Next year"
+    },
+    "monthTotals": {
+      "income": "Income",
+      "expenses": "Expenses",
+      "balance": "Balance"
+    },
+    "offline": {
+      "title": "You're offline",
+      "description": "Months you have already opened stay available. Adding and deleting transactions needs a connection.",
+      "noConnection": "No connection. Your change was not saved.",
+      "retry": "Retry",
+      "monthUnavailable": "This month hasn't been opened on this device yet, so it isn't available offline."
+    },
+    "transactionForm": {
+      "title": "Add transaction",
+      "type": "Transaction type",
+      "types": {
+        "expense": "Expense",
+        "income": "Income"
+      },
+      "amount": "Amount",
+      "currency": "Currency",
+      "amountMain": "Amount in {{currency}}",
+      "rateLoading": "Fetching the exchange rate…",
+      "rate": "Rate {{rate}} from {{date}}",
+      "rateMissing": "No exchange rate available. Enter the amount yourself.",
+      "useRate": "Use the exchange rate",
+      "date": "Date",
+      "account": "Account",
+      "payee": "Payee",
+      "description": "Description",
+      "optional": "Optional",
+      "category": "Category",
+      "cancel": "Cancel",
+      "save": "Add transaction",
+      "editTitle": "Edit transaction",
+      "saveEdit": "Save changes",
+      "linkedLocked": "A refund is linked: type, date, account, currency and the refund's amount are locked until you unlink it."
+    },
+    "deleteTransaction": {
+      "title": "Delete this transaction?",
+      "description": "\"{{payee}}\" will be removed from your budget. This cannot be undone.",
+      "confirm": "Delete",
+      "imported": "It was imported, so importing the same file again brings it back: to leave it out for good, exclude it instead.",
+      "splitOffs_one": "Its split-off is deleted with it.",
+      "splitOffs_other": "Its {{count}} split-offs are deleted with it.",
+      "linked": "Its linked refund is unlinked."
+    },
+    "transactionDetails": {
+      "date": "Date",
+      "account": "Account",
+      "source": "Source file",
+      "manual": "Added by hand",
+      "amount": "Amount",
+      "amountAtRate": "{{amount}} = {{amountMain}} at the rate {{rate}} from {{date}}",
+      "amountTyped": "{{amount}} = {{amountMain}} (entered by hand)",
+      "edit": "Edit",
+      "delete": "Delete",
+      "makeRecurring": "Make recurring",
+      "rest": "Counted on the transaction",
+      "refund": "Refund",
+      "refundLinked": "Linked to a purchase, not counted as income"
+    },
+    "transactionFilters": {
+      "label": "Filters",
+      "search": "Search payee or description",
+      "accounts": "Accounts",
+      "allAccounts": "All accounts",
+      "categories": "Categories",
+      "allCategories": "All categories",
+      "uncategorized": "Uncategorized",
+      "type": "Type",
+      "direction": "Direction",
+      "status": "Status",
+      "relevance": "Relevance",
+      "directions": {
+        "all": "All",
+        "income": "Income",
+        "expense": "Expenses"
+      },
+      "statuses": {
+        "all": "All",
+        "confirmed": "Confirmed",
+        "unconfirmed": "Unconfirmed"
+      },
+      "relevances": {
+        "relevant": "Relevant",
+        "excluded": "Excluded",
+        "all": "All"
+      },
+      "clear": "Clear filters",
+      "noMatches": "No transactions match these filters"
+    },
+    "bulkActions": {
+      "label": "Bulk actions",
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected",
+      "setCategory": "Set category",
+      "confirm": "Confirm",
+      "delete": "Delete",
+      "clear": "Clear selection",
+      "mixedTypes": "Select only expenses or only income to set a category",
+      "setCategoryTitle_one": "Set the category of {{count}} transaction",
+      "setCategoryTitle_other": "Set the category of {{count}} transactions",
+      "category": "Category",
+      "save": "Set category",
+      "cancel": "Cancel",
+      "deleteTitle_one": "Delete {{count}} transaction?",
+      "deleteTitle_other": "Delete {{count}} transactions?",
+      "deleteDescription": "They will be removed from the budget. This cannot be undone.",
+      "deleteConfirm": "Delete"
+    },
+    "import": {
+      "title": "Import a statement",
+      "description": "Bring in transactions from your bank's statement file.",
+      "back": "Back",
+      "steps": {
+        "file": "File",
+        "settings": "Settings",
+        "preview": "Preview",
+        "result": "Result"
+      },
+      "banks": {
+        "millennium": "Bank Millennium"
+      },
+      "file": {
+        "drop": "Drop a CSV file here or click to choose one",
+        "hint": "One statement file at a time, in CSV format.",
+        "notCsv": "This is not a CSV file. Export the statement from your bank as CSV and try again.",
+        "empty": "This file has no transactions.",
+        "unreadable": "Couldn't read this file. Make sure it's a CSV statement from your bank.",
+        "recognized": "Recognized automatically: {{banks}}",
+        "templates": "Your import templates: {{templates}}",
+        "otherCsv": "Any other CSV: map its columns in the next step and save them as a template."
+      },
+      "settings": {
+        "bank": "Bank",
+        "bankDetected": "Recognized from the file. Change it if it's wrong.",
+        "bankNotDetected": "This file's layout wasn't recognized. Map its columns, or choose the bank that issued it.",
+        "account": "Import to account",
+        "fallbackCurrency": "Currency for rows without one",
+        "fallbackCurrencyHint": "Used only when a row doesn't state its currency.",
+        "next": "Preview",
+        "previewError": "Couldn't prepare the preview (no connection or exchange rate). Try again.",
+        "fileAccounts": "Bank accounts in this file",
+        "fileAccountsHint": "Choose where each account's transactions go, or skip it. Remembered for the next import.",
+        "fileAccountRows_one": "{{count}} row",
+        "fileAccountRows_other": "{{count}} rows",
+        "skipAccount": "Don't import",
+        "banksGroup": "Banks",
+        "templatesGroup": "Your import templates",
+        "otherGroup": "Other",
+        "customMapping": "Other bank: map columns",
+        "templateSaveError": "Couldn't save the import template (no connection?). Try again."
+      },
+      "validation": {
+        "bankRequired": "Choose a bank.",
+        "templateNameRequired": "Name the template.",
+        "templateNameTooLong": "Use at most 40 characters.",
+        "columns": {
+          "date": "Choose exactly one date column.",
+          "amount": "Choose one amount column, or one debit and one credit column.",
+          "text": "Choose a payee or description column.",
+          "currency": "Choose at most one currency column."
+        }
+      },
+      "preview": {
+        "filtersLabel": "Show rows",
+        "filters": {
+          "all": "All",
+          "new": "New",
+          "duplicate": "Duplicates",
+          "error": "Errors",
+          "pending": "Pending",
+          "unselected": "Not selected"
+        },
+        "selectedCount_one": "{{count}} row selected",
+        "selectedCount_other": "{{count}} rows selected",
+        "setCategory": "Set category",
+        "errorsHeading": "Rows that couldn't be read",
+        "errorRow": "Row {{row}}: {{reason}}",
+        "status": {
+          "new": "New",
+          "duplicate": "Duplicate",
+          "error": "Error",
+          "pending": "Pending card hold"
+        },
+        "select": "Import {{payee}}",
+        "edit": "Edit {{payee}}",
+        "empty": "No rows to show.",
+        "import_one": "Import {{count}} transaction",
+        "import_other": "Import {{count}} transactions",
+        "recurring": {
+          "off": "Recurring?",
+          "on": "Recurring",
+          "onWithRule": "Recurring · {{rule}}",
+          "add": "Add as recurring: {{rule}}",
+          "willAdd": "Will be added as recurring: {{rule}}"
+        }
+      },
+      "rowErrors": {
+        "columns": "wrong number of columns",
+        "date": "unreadable date",
+        "amount": "unreadable amount",
+        "currency": "unreadable currency"
+      },
+      "rowDialog": {
+        "title": "Edit row",
+        "save": "Save"
+      },
+      "categoryDialog": {
+        "title": "Set category",
+        "description": "The category is set on every selected row of its type.",
+        "expense": "Category for expenses",
+        "income": "Category for income",
+        "apply": "Set category"
+      },
+      "result": {
+        "title_one": "{{count}} transaction imported",
+        "title_other": "{{count}} transactions imported",
+        "summary": "Import summary",
+        "imported": "Imported",
+        "importedAccount": "{{account}} {{count}}",
+        "duplicates": "Duplicates skipped",
+        "duplicatesMeta": "already in Transactions",
+        "pending": "Pending card holds (not imported)",
+        "pendingMeta": "posted ones come with a later statement",
+        "errors": "Rows with errors",
+        "unconfirmed": "Unconfirmed categories",
+        "close": "Close",
+        "openMonth": "Show imported transactions",
+        "skippedAccounts": "Rows of skipped bank accounts",
+        "recurringAdded": "Recurring transactions added"
+      },
+      "mapping": {
+        "title": "Column mapping",
+        "hint": "Say what each column holds; the values come from the first rows of the file. Saved as a template, it recognizes the next file of this kind by itself.",
+        "name": "Template name",
+        "nameHint": "For example the bank's name. Saving under an existing name replaces that template.",
+        "dateFormat": "Date format",
+        "decimalSeparator": "Decimal separator",
+        "decimal": {
+          "comma": "Comma (1 234,56)",
+          "dot": "Dot (1,234.56)"
+        },
+        "dateTokens": {
+          "year": "YYYY",
+          "month": "MM",
+          "day": "DD"
+        },
+        "column": "Column {{number}}",
+        "readRows_one": "{{count}} of {{total}} rows read with this mapping",
+        "readRows_other": "{{count}} of {{total}} rows read with this mapping",
+        "roles": {
+          "ignore": "Ignore",
+          "date": "Date",
+          "amount": "Amount (minus = expense)",
+          "debit": "Debit (expense)",
+          "credit": "Credit (income)",
+          "payee": "Payee",
+          "description": "Description",
+          "currency": "Currency"
+        }
+      }
+    },
+    "accounts": {
+      "title": "Accounts",
+      "add": "Add account",
+      "main": "Main",
+      "hidden": "Hidden",
+      "actions": "Actions for {{name}}",
+      "edit": "Edit",
+      "makeMain": "Make main",
+      "hide": "Hide",
+      "show": "Show",
+      "hiddenHint": "A hidden account's transactions are left out of the Transactions list, totals, Planner and charts. Show the account to see them again. You can still import into it and add transactions to it.",
+      "form": {
+        "addTitle": "Add account",
+        "addDescription": "Track another bank account, card or cash.",
+        "addSubmit": "Add account",
+        "editTitle": "Edit account",
+        "editDescription": "Rename the account or change its currency.",
+        "editSubmit": "Save",
+        "name": "Account name",
+        "currency": "Default currency",
+        "currencyLocked": "The currency can't be changed once the account has transactions."
+      },
+      "delete": {
+        "action": "Delete",
+        "title": "Delete {{name}}?",
+        "counting": "Counting the account's transactions…",
+        "countUnavailable": "Couldn't count the account's transactions.",
+        "description_one": "{{name}} and its {{count}} transaction will be deleted. This can't be undone.",
+        "description_other": "{{name}} and its {{count}} transactions will be deleted. This can't be undone.",
+        "hideHint": "To keep its history but leave it out of totals, hide the account instead.",
+        "hideInstead": "Hide instead",
+        "confirm": "Delete account"
+      },
+      "mainCurrency": {
+        "label": "Main currency",
+        "editable": "All totals are shown in this currency. You can change it until the first transaction.",
+        "locked": "All totals are shown in this currency. It is locked because transactions exist."
+      }
+    },
+    "planner": {
+      "monthHeader": {
+        "expenses": "Expenses",
+        "income": "Income",
+        "balance": "Balance",
+        "spentOfLimit": "{{spent}} of {{limit}}",
+        "receivedOfPlanned": "{{received}} of {{planned}}",
+        "actual": "Actual",
+        "planned": "Planned"
+      },
+      "sections": {
+        "expenses": "Expenses",
+        "outside": "Outside the plan",
+        "outsideHint": "Spending with no limit · {{amount}}",
+        "income": "Income",
+        "incomeHint": "Received {{received}} of {{planned}} planned"
+      },
+      "stats": {
+        "spent": "Spent",
+        "limit": "Limit",
+        "received": "Received",
+        "plannedIncome": "Planned income",
+        "recurring": "Recurring"
+      },
+      "addLimit": "Add limit",
+      "addLimitFor": "Add limit: {{name}}",
+      "addPlannedIncome": "Add planned income",
+      "addPlannedIncomeFor": "Add planned income: {{name}}",
+      "reviewInTransactions": "Review in Transactions",
+      "uncategorized": "Uncategorized",
+      "shortOfPlan": "Short of plan · {{amount}}",
+      "outsideTag": "Outside the plan",
+      "noLimits": "No limits this month yet. Add one to a category or subcategory.",
+      "noIncome": "No income planned or received this month.",
+      "limitFor": "Limit for {{name}}",
+      "plannedIncomeFor": "Planned income for {{name}}",
+      "openDetails": "Details of {{name}}",
+      "valueText": "{{value}} of {{max}}",
+      "dialog": {
+        "limitTitle": "Add limit",
+        "incomeTitle": "Add planned income",
+        "description": "{{month}} · a category or a single subcategory",
+        "category": "Category",
+        "limit": "Limit",
+        "plannedIncome": "Planned income",
+        "spentHint": "Already spent this month: {{amount}}",
+        "receivedHint": "Already received this month: {{amount}}",
+        "cancel": "Cancel",
+        "save": "Save"
+      },
+      "details": {
+        "removeLimit": "Remove limit",
+        "removePlannedIncome": "Remove planned income",
+        "left": "{{amount}} left",
+        "over": "{{amount}} over the limit",
+        "transactions": "Transactions this month ({{count}})",
+        "noTransactions": "No transactions this month.",
+        "openInTransactions": "Open in Transactions",
+        "belowRecurring": "The limit is below this month's recurring ({{amount}}).",
+        "setTo": "Set to {{amount}}",
+        "recurring": "Recurring this month ({{count}})",
+        "noRecurring": "No recurring transactions this month.",
+        "due": "Due {{date}}",
+        "link": "Link",
+        "linkFor": "Link {{payee}} due {{date}}",
+        "unlink": "Unlink",
+        "unlinkFor": "Unlink {{payee}} due {{date}}",
+        "linkTitle": "Link {{payee}}",
+        "linkDescription": "Due {{date}} · pick the transaction that paid it",
+        "noCandidates": "No transactions in this category on this account this month.",
+        "alreadyMatched": "Already matched",
+        "cancel": "Cancel",
+        "linkCandidate": "Link {{payee}} of {{date}}"
+      },
+      "recurringValue": "{{paid}} / {{expected}}",
+      "recurringPaidOf": "Recurring: {{paid}} paid of {{expected}} expected",
+      "recurringReceivedOf": "Recurring: {{paid}} received of {{expected}} expected",
+      "outsideRecurring": "Recurring {{amount}}",
+      "start": {
+        "title": "Start planning {{month}}",
+        "description": "This month has no plan yet. Nothing is planned until you choose.",
+        "copy": "Copy from {{month}}",
+        "empty": "Start empty",
+        "adds": "Recurring transactions add:",
+        "addsNone": "Recurring transactions add no limits.",
+        "addsItem": "{{name}} · {{amount}}"
+      },
+      "banner": {
+        "title": "{{payee}} has no limit in {{month}}",
+        "description": "This recurring transaction expects {{amount}} in {{category}}, which has no limit of its own this month.",
+        "create": "Create limit",
+        "createFor": "Create limit for {{payee}}",
+        "dismiss": "Dismiss",
+        "dismissFor": "Dismiss {{payee}} for this month"
+      },
+      "categoryPath": "{{category}} / {{subcategory}}"
+    },
+    "repeatRule": {
+      "weekly_one": "Every week on {{days}}",
+      "weekly_other": "Every {{count}} weeks on {{days}}",
+      "monthlyDay_one": "Every month on day {{day}}",
+      "monthlyDay_other": "Every {{count}} months on day {{day}}",
+      "monthlyLast_one": "Every month on the last day",
+      "monthlyLast_other": "Every {{count}} months on the last day",
+      "yearly_one": "Every year on {{date}}",
+      "yearly_other": "Every {{count}} years on {{date}}",
+      "until": "{{rule}}, until {{date}}"
+    },
+    "recurringForm": {
+      "title": "Make recurring",
+      "editTitle": "Edit repeat rule",
+      "description": "{{payee}} on {{date}} becomes the first occurrence.",
+      "suggestionDescription": "{{payee}}: the transactions since {{date}} become its paid occurrences.",
+      "editDescription": "{{payee}}: the new rule applies from today. Earlier payments stay as they are.",
+      "frequency": "Repeats",
+      "frequencies": {
+        "weekly": "Weekly",
+        "monthly": "Monthly",
+        "yearly": "Yearly"
+      },
+      "interval": "Every",
+      "units": {
+        "weekly_one": "week",
+        "weekly_other": "weeks",
+        "monthly_one": "month",
+        "monthly_other": "months",
+        "yearly_one": "year",
+        "yearly_other": "years"
+      },
+      "weekdays": "On",
+      "monthDay": "Day of the month",
+      "monthDayHint": "Days 29–31 fall on the last day of shorter months.",
+      "lastDay": "Last day",
+      "yearMonth": "Month",
+      "yearDay": "Day",
+      "end": "Ends",
+      "ends": {
+        "never": "Never",
+        "until": "On a date",
+        "after": "After a number of times"
+      },
+      "endDate": "End date",
+      "endCount": "Number of times",
+      "nextDates": "Next: {{dates}}",
+      "noDates": "No dates left with this end.",
+      "cancel": "Cancel",
+      "save": "Make recurring",
+      "saveEdit": "Save rule"
+    },
+    "recurring": {
+      "groups": {
+        "expense": "Expenses",
+        "income": "Income"
+      },
+      "monthlySum": "This month: {{amount}}",
+      "status": {
+        "paid": "Paid",
+        "upcoming": "Upcoming",
+        "overdue": "Overdue"
+      },
+      "next": "Next: {{date}}",
+      "ended": "Ended",
+      "occurrences": "Occurrences",
+      "matched": "{{amount}} on {{date}}",
+      "editRule": "Edit rule",
+      "stop": "Stop",
+      "delete": "Delete",
+      "empty": {
+        "title": "No recurring transactions yet",
+        "description": "Open a transaction on the Transactions tab and choose Make recurring for bills, subscriptions or salary."
+      },
+      "stopConfirm": {
+        "title": "Stop this recurring transaction?",
+        "description": "Nothing more is expected from {{payee}} from today. Paid occurrences stay.",
+        "confirm": "Stop"
+      },
+      "deleteConfirm": {
+        "title": "Delete this recurring transaction?",
+        "description": "{{payee}} and its payment history are removed. The transactions themselves stay.",
+        "confirm": "Delete"
+      },
+      "overdueSince": "Overdue since {{date}}",
+      "suggestions": {
+        "title": "Suggestions",
+        "evidence": "{{count}}× since {{date}}",
+        "approxAmount": "≈ {{amount}}",
+        "hint": "Found in the last 12 months. Check the repeat rule before you add one.",
+        "loading": "Looking through the last 12 months…",
+        "reason_one": "{{count}} transaction on {{account}} to the same payee, {{apart}} · amounts within ±{{tolerance}}% of the median",
+        "reason_other": "{{count}} transactions on {{account}} to the same payee, {{apart}} · amounts within ±{{tolerance}}% of the median",
+        "apart": {
+          "weekly_one": "about a week apart",
+          "weekly_other": "about {{count}} weeks apart",
+          "monthly_one": "about a month apart",
+          "monthly_other": "about {{count}} months apart",
+          "yearly_one": "about a year apart",
+          "yearly_other": "about {{count}} years apart"
+        },
+        "late_one": "{{count}} day late",
+        "late_other": "{{count}} days late",
+        "early_one": "{{count}} day early",
+        "early_other": "{{count}} days early",
+        "add": "Add as recurring",
+        "dismiss": "Not recurring"
+      }
+    },
+    "splitOff": {
+      "title": "Split off",
+      "editTitle": "Edit split-off",
+      "description": "Part of \"{{payee}}\" ({{amount}}) counted under its own category. The transaction keeps the rest.",
+      "amount": "Amount",
+      "amountLocked": "Locked while the refund is linked",
+      "room": "Less than {{amount}}",
+      "category": "Category",
+      "note": "Note",
+      "save": "Split off",
+      "saveEdit": "Save",
+      "action": "Split off",
+      "edit": "Edit",
+      "remove": "Remove",
+      "details": "Details of split-off {{name}}",
+      "label": "Split-off",
+      "of": "of {{amount}}",
+      "list": "Split-offs of {{payee}}"
+    },
+    "refundLink": {
+      "title": "Link a refund",
+      "description": "Pick the incoming refund of \"{{payee}}\". It is split off the purchase (up to {{amount}}) and no longer counted as income.",
+      "candidates": "Incoming transactions",
+      "noCandidates": "No incoming transaction fits: it must not be excluded or linked, be dated on or after the purchase and be smaller than what's left of it.",
+      "amount": "Refunded amount ({{currency}})",
+      "converted": "Converted from {{amount}} through the main-currency amounts. You can change it.",
+      "save": "Link refund",
+      "action": "Link a refund",
+      "unlink": "Unlink refund",
+      "refundBadge": "Refund"
+    },
+    "exclusion": {
+      "exclude": "Exclude",
+      "restore": "Restore"
+    },
+    "summary": {
+      "spending": {
+        "title": "Spending by category",
+        "chartLabel": "Spending by category, {{month}}",
+        "listLabel": "Categories by spending",
+        "spent": "Spent",
+        "allCategories": "All categories",
+        "others": "Others",
+        "othersOf": "Others ({{names}})",
+        "uncategorized": "Uncategorized",
+        "onCategory": "{{name}} · general",
+        "empty": "No spending this month.",
+        "drilledDescription": "{{month}} · {{category}}"
+      },
+      "totals": {
+        "title": "Month totals",
+        "income": "Income",
+        "expenses": "Expenses",
+        "balance": "Balance",
+        "up": "Up {{amount}} vs {{month}}",
+        "down": "Down {{amount}} vs {{month}}",
+        "same": "Same as {{month}}"
+      },
+      "plan": {
+        "title": "Plan",
+        "spentOfLimit": "{{spent}} of {{limit}}",
+        "progressLabel": "Expenses against limits",
+        "daysLeft_one": "{{count}} day left",
+        "daysLeft_other": "{{count}} days left",
+        "monthEnded": "Month ended",
+        "noLimits": "No limits this month yet.",
+        "openPlanner": "Open Planner",
+        "subcategoryName": "{{category}} / {{subcategory}}",
+        "limitsLabel": "Limits",
+        "over": "Over by {{amount}}"
+      },
+      "review": {
+        "title": "To review",
+        "count_one": "{{count}} transaction to review",
+        "count_other": "{{count}} transactions to review",
+        "split": "{{unconfirmed}} unconfirmed · {{uncategorized}} uncategorized",
+        "allClear": "Everything is reviewed.",
+        "open": "Review in Transactions"
+      },
+      "bars": {
+        "title": "Income vs expenses",
+        "chartLabel": "Income vs expenses, 12 months ending {{month}}",
+        "description": "{{month}}: income {{income}} · expenses {{expenses}}",
+        "income": "Income",
+        "expenses": "Expenses"
+      },
+      "recurring": {
+        "title": "Recurring this month",
+        "progress": "{{done}} of {{total}} done · {{amount}} still expected",
+        "empty": "Nothing recurring this month.",
+        "open": "Open Recurring",
+        "received": "Received"
+      },
+      "tabs": {
+        "overview": "Overview",
+        "analysis": "Analysis"
+      },
+      "analysis": {
+        "rangeLabel": "Range",
+        "lastMonths_one": "Last {{count}} month",
+        "lastMonths_other": "Last {{count}} months",
+        "empty": {
+          "title": "No transactions in this range",
+          "description": "Import a bank statement or add a transaction, and its analysis shows up here.",
+          "open": "Open Transactions"
+        },
+        "offline": {
+          "title": "This range is not available offline",
+          "description": "Some months of {{range}} are not on this device yet. Connect to the internet to load them."
+        },
+        "category": {
+          "title": "Category analysis",
+          "description": "{{category}} · {{range}}",
+          "label": "Category",
+          "expense": "Expenses",
+          "income": "Income",
+          "subcategoryName": "{{category}} / {{subcategory}}",
+          "soFar": "{{month}} so far",
+          "dayOf": "Day {{day}} of {{days}}",
+          "previous": {
+            "label": "vs {{month}}",
+            "more": "more than {{month}}",
+            "less": "less than {{month}}",
+            "same": "same as {{month}}"
+          },
+          "average": {
+            "label": "vs average",
+            "more": "more than average",
+            "less": "less than average",
+            "same": "same as average"
+          },
+          "chartLabel": "{{category}} per month, {{range}}",
+          "averageCaption": "Average {{amount}} a month, {{months}}. The current month joins the average once it ends.",
+          "noAverage": "No full month before this one in the range yet, so there is no average. The current month joins the average once it ends.",
+          "empty": "No amounts in {{category}} in this range.",
+          "changeWithPercent": "{{percent}} · {{words}}"
+        },
+        "largest": {
+          "title": "Largest one-off expenses",
+          "description": "{{range}} · rent, loan instalments and subscriptions are left out",
+          "empty": "No one-off expenses in this range.",
+          "meta": "{{category}} · {{date}}"
+        },
+        "payees": {
+          "title": "Top payees",
+          "description": "{{range}} · total and number of payments, recurring left out",
+          "empty": "No one-off expenses in this range.",
+          "item_one": "{{name}} · {{count}} payment",
+          "item_other": "{{name}} · {{count}} payments"
+        }
+      }
+    },
+    "categories": {
+      "expenseTitle": "Expense categories",
+      "incomeTitle": "Income categories",
+      "hint": "Drag the handle to reorder, or focus it and use Space and the arrow keys. Subcategories use their category's icon and colour.",
+      "add": "Add category",
+      "addSubcategory": "Add subcategory",
+      "empty": "No categories yet.",
+      "subcategoryCount_one": "{{count}} subcategory",
+      "subcategoryCount_other": "{{count}} subcategories",
+      "actions": "Actions for {{name}}",
+      "edit": "Edit",
+      "delete": "Delete",
+      "expand": "Show subcategories of {{name}}",
+      "collapse": "Hide subcategories of {{name}}",
+      "move": "Move {{name}}",
+      "drag": {
+        "instructions": "To reorder, press Space or Enter on the handle, move with the arrow keys, then press Space or Enter to drop, or Escape to cancel.",
+        "start": "Picked up {{name}}.",
+        "over": "{{name}} is at position {{position}} of {{total}}.",
+        "end": "{{name}} dropped at position {{position}} of {{total}}.",
+        "cancel": "Moving {{name}} was cancelled."
+      },
+      "form": {
+        "addTitle": "Add category",
+        "addSubTitle": "Add subcategory to {{parent}}",
+        "editTitle": "Edit category",
+        "editSubTitle": "Edit subcategory",
+        "description": "Pick a name, an icon and a colour. Its subcategories use the same icon and colour.",
+        "subDescription": "A subcategory uses its category's icon and colour.",
+        "name": "Name",
+        "namePlaceholder": "e.g. Groceries",
+        "icon": "Icon",
+        "color": "Colour",
+        "colorOption": "Colour {{index}}",
+        "preview": "Preview",
+        "addSubmit": "Add",
+        "editSubmit": "Save"
+      },
+      "deleteDialog": {
+        "title": "Delete {{name}}?",
+        "subcategories_one": "Its {{count}} subcategory is deleted with it.",
+        "subcategories_other": "Its {{count}} subcategories are deleted with it.",
+        "counting": "Counting the transactions that use it…",
+        "countUnavailable": "Couldn't count the transactions that use it.",
+        "usage_one": "{{count}} transaction uses it.",
+        "usage_other": "{{count}} transactions use it.",
+        "replacement": "Move their transactions to",
+        "noReplacement": "Don't move · they become Uncategorized",
+        "hint": "With a replacement, its transactions, split-offs, recurring transactions and rules move to it. Without one, its transactions become Uncategorized and unconfirmed and its rules are deleted. Its limits drop out of a plan when that plan is next saved.",
+        "confirm": "Yes, delete"
+      },
+      "icons": {
+        "shopping-bag": "Shopping bag",
+        "smile": "Smile",
+        "house": "House",
+        "user": "Person",
+        "landmark": "Government building",
+        "gift": "Gift",
+        "receipt": "Receipt",
+        "music": "Music",
+        "car": "Car",
+        "briefcase": "Briefcase",
+        "heart-pulse": "Health",
+        "piggy-bank": "Piggy bank",
+        "wallet": "Wallet",
+        "award": "Award",
+        "handshake": "Handshake",
+        "tag": "Tag",
+        "trending-up": "Rising chart",
+        "percent": "Percent",
+        "undo-2": "Return",
+        "banknote": "Banknote",
+        "circle-ellipsis": "Other",
+        "utensils": "Cutlery",
+        "plane": "Plane",
+        "bus": "Bus",
+        "graduation-cap": "Graduation cap",
+        "dumbbell": "Dumbbell",
+        "paw-print": "Paw print",
+        "shirt": "Shirt",
+        "baby": "Baby",
+        "coffee": "Coffee",
+        "book-open": "Book",
+        "gamepad-2": "Gamepad"
+      }
+    }
   }
 }

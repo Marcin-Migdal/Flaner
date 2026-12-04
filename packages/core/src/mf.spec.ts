@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { loadRemote, registerRemotes } from "@module-federation/runtime";
-import { lazyMfeRoutes, lazyProvider, loadMfeNavigation } from "./mf";
+import { lazyMfeRoutes, lazyProvider, loadMfeNavigation, RemoteLoadError } from "./mf";
+
+const { startSpan } = vi.hoisted(() => ({
+  startSpan: vi.fn(<T,>(_options: { name: string; op: string }, callback: () => T) => callback()),
+}));
+
+vi.mock("@sentry/react", () => ({ startSpan, wrapUseRoutes: <T,>(useRoutes: T) => useRoutes }));
 
 vi.mock("@module-federation/runtime", () => ({
   registerRemotes: vi.fn(),
@@ -40,6 +46,7 @@ describe("module federation utilities (mf.ts)", () => {
 
       expect(await screen.findByText("Loaded Remote Content")).toBeInTheDocument();
       expect(loadRemote).toHaveBeenCalledWith("settings/App");
+      expect(startSpan).toHaveBeenCalledWith({ name: "settings/App", op: "mf.remote.load" }, expect.any(Function));
     });
 
     it("throws error when remote module fails to load", async () => {
@@ -75,6 +82,20 @@ describe("module federation utilities (mf.ts)", () => {
       );
 
       expect(await screen.findByText("MFE Route Element")).toBeInTheDocument();
+    });
+  });
+
+  it("lazyMfeRoutes rejects with a RemoteLoadError when the remote is down", async () => {
+    vi.mocked(loadRemote).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    const error = await lazyMfeRoutes("community")().catch((reason) => reason);
+
+    expect(error).toBeInstanceOf(RemoteLoadError);
+    expect(error).toMatchObject({
+      name: "RemoteLoadError",
+      remote: "community",
+      message: "Failed to load remote module community/routes",
+      cause: expect.any(TypeError),
     });
   });
 

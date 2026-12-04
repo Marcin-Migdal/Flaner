@@ -37,6 +37,48 @@
         }
       ],
       "density": "SPARSE_ALL"
+    },
+    {
+      "collectionGroup": "budget_months",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "arrayConfig": "CONTAINS",
+          "fieldPath": "memberIds"
+        },
+        {
+          "fieldPath": "month",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "budget_months",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "arrayConfig": "CONTAINS",
+          "fieldPath": "memberIds"
+        },
+        {
+          "fieldPath": "accountId",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "budget_plans",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "ownerId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "month",
+          "order": "DESCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [

@@ -1,6 +1,7 @@
 {
   "loading": "Ładowanie...",
   "confirm": "Potwierdź",
+  "close": "Zamknij",
   "cancel": "Anuluj",
   "select": {
     "create": "Utwórz \"{{value}}\""
@@ -71,5 +72,18 @@
     "selectDate": "Wybierz datę"
   },
   "clear": "Wyczyść",
-  "collapse": "Zwiń"
+  "collapse": "Zwiń",
+  "chart": {
+    "back": "Wstecz",
+    "total": "Razem",
+    "table": {
+      "item": "Pozycja",
+      "value": "Wartość",
+      "share": "Udział"
+    }
+  },
+  "textField": {
+    "increment": "Zwiększ",
+    "decrement": "Zmniejsz"
+  }
 }

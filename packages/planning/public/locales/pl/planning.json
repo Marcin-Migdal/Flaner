@@ -96,6 +96,41 @@
       "settlementConfirmError": "Nie udało się potwierdzić spłaty",
       "convertSuccess": "Przeliczono wpisy na walutę grupy",
       "convertError": "Nie udało się przeliczyć wpisów"
+    },
+    "budget": {
+      "setupSuccess": "Budżet jest gotowy",
+      "setupError": "Nie udało się skonfigurować budżetu. Spróbuj ponownie.",
+      "passphraseChangeSuccess": "Hasło budżetu zmienione",
+      "passphraseChangeError": "Nie udało się zmienić hasła. Spróbuj ponownie.",
+      "recoveryKeySuccess": "Nowy klucz odzyskiwania zapisany. Stary już nie działa.",
+      "recoveryKeyError": "Nie udało się zapisać nowego klucza odzyskiwania. Spróbuj ponownie.",
+      "resetSuccess": "Budżet zresetowany. Możesz go skonfigurować od nowa.",
+      "resetError": "Nie udało się zresetować budżetu. Spróbuj ponownie.",
+      "transactionAdded": "Dodano transakcję",
+      "transactionDeleted": "Usunięto transakcję",
+      "saveError": "Nie udało się zapisać transakcji. Spróbuj ponownie.",
+      "deleteError": "Nie udało się usunąć transakcji. Spróbuj ponownie.",
+      "transactionsDeleted": "Transakcje usunięte",
+      "importError": "Nie udało się zaimportować transakcji. Nic nie zapisano. Spróbuj ponownie.",
+      "accountAdded": "Konto dodane",
+      "accountSaved": "Konto zaktualizowane",
+      "mainAccountChanged": "Zmieniono konto główne",
+      "mainCurrencyChanged": "Zmieniono walutę główną",
+      "accountDeleted": "Konto usunięte",
+      "accountSaveError": "Nie udało się zapisać konta. Spróbuj ponownie.",
+      "accountDeleteError": "Nie udało się usunąć konta. Spróbuj ponownie.",
+      "planSaveError": "Nie udało się zapisać planu. Spróbuj ponownie.",
+      "ruleSaveError": "Nie udało się zapisać reguły. Spróbuj ponownie.",
+      "recurringMade": "Utworzono transakcję cykliczną",
+      "suggestionDismissed": "Odrzucono sugestię",
+      "recurringSaved": "Zapisano regułę powtarzania",
+      "recurringStopped": "Zatrzymano transakcję cykliczną",
+      "recurringDeleted": "Usunięto transakcję cykliczną",
+      "recurringLinkError": "Nie udało się zapisać połączenia. Spróbuj ponownie.",
+      "planStarted": "Plan rozpoczęty",
+      "categorySaveError": "Nie udało się zapisać kategorii. Spróbuj ponownie.",
+      "categoryDeleteError": "Nie udało się usunąć kategorii. Spróbuj ponownie.",
+      "categoryDeleted": "Kategoria usunięta"
     }
   },
   "errors": {
@@ -107,7 +142,40 @@
     "settlementVersionConflict": "Salda w grupie uległy zmianie w trakcie rejestrowania spłaty. Odśwież dane i spróbuj ponownie.",
     "settlementAmountExceedsDebt": "Kwota spłaty nie może być wyższa niż aktualne zadłużenie.",
     "noOutstandingDebtToSettle": "Brak zaległego zadłużenia do spłaty między tymi uczestnikami.",
-    "settlementAlreadyPending": "Spłata tego długu czeka już na potwierdzenie."
+    "settlementAlreadyPending": "Spłata tego długu czeka już na potwierdzenie.",
+    "budget": {
+      "wrongPassphrase": "Nieprawidłowe hasło. Jeśli go nie pamiętasz, użyj klucza odzyskiwania.",
+      "alreadySetUp": "Ten budżet jest już skonfigurowany. Odśwież stronę i go odblokuj.",
+      "invalidRecoveryKey": "To nie jest prawidłowy klucz odzyskiwania.",
+      "accountKeyMissing": "Brakuje klucza tego konta. Nie da się go odszyfrować w tym budżecie.",
+      "wrongRecoveryKey": "Ten klucz odzyskiwania nie odblokowuje budżetu.",
+      "keyChanged": "Budżet został zresetowany na innym urządzeniu. Odśwież stronę.",
+      "monthTooLarge": "Ten miesiąc jest pełny: nie zmieści więcej transakcji tego konta.",
+      "rateUnavailable": "Nie udało się pobrać kursu waluty.",
+      "transactionMissing": "Ta transakcja już nie istnieje. Odśwież stronę.",
+      "importTooLarge": "Ten import się nie mieści: jeden z jego miesięcy przekroczyłby limit rozmiaru dla tego konta. Nic nie zaimportowano. Podziel plik na krótsze okresy.",
+      "mainAccountLocked": "Konta głównego nie można ukryć ani usunąć. Najpierw ustaw inne konto jako główne.",
+      "accountHasTransactions": "To konto ma transakcje, więc nie można zmienić jego waluty.",
+      "hiddenAccountCannotBeMain": "Ukryte konto nie może być głównym. Najpierw je pokaż.",
+      "mainCurrencyLocked": "Waluta główna jest zablokowana, bo istnieją transakcje.",
+      "accountNotFound": "To konto już nie istnieje. Odśwież stronę.",
+      "alreadyRecurring": "Ta transakcja należy już do transakcji cyklicznej.",
+      "recurringNoOccurrence": "Reguła kończy się przed pierwszym wystąpieniem. Wybierz inny koniec.",
+      "recurringMissing": "Ta transakcja cykliczna już nie istnieje. Odśwież listę.",
+      "recurringTooLarge": "To konto ma zbyt wiele transakcji cyklicznych, by zapisać kolejne.",
+      "recurringFirstTooFar": "Pierwszy termin reguły wypada ponad 7 dni po tej transakcji. Wybierz regułę zaczynającą się blisko jej daty.",
+      "recurringGroupMismatch": "Ta reguła nie daje każdej transakcji z sugestii terminu w odległości do 7 dni. Zostaw sugerowaną regułę lub ją popraw.",
+      "linkedLocked": "Ta transakcja należy do powiązanego zwrotu: jej kwota, typ, data i konto są zablokowane. Najpierw odłącz zwrot.",
+      "splitOffsTooLarge": "Wydzielone części muszą być mniejsze niż kwota transakcji.",
+      "splitOffMissing": "Ta wydzielona część już nie istnieje. Odśwież stronę.",
+      "refundNotAllowed": "Nie można powiązać tego zwrotu: musi to być uwzględniany wpływ, jeszcze niepowiązany, z datą nie wcześniejszą niż zakup i mniejszy niż pozostała kwota zakupu.",
+      "splitTypeLocked": "Podzielona transakcja nie może zmienić typu (wydatek / wpływ). Najpierw usuń wydzielone części.",
+      "occurrenceAlreadyPaid": "To wystąpienie jest już opłacone. Najpierw je rozłącz.",
+      "alreadyMatched": "Ta transakcja jest już dopasowana do transakcji cyklicznej.",
+      "planAlreadyStarted": "Ten miesiąc ma już plan. Został wczytany ponownie.",
+      "planMissing": "Ten miesiąc nie ma planu.",
+      "categoryMissing": "Ta kategoria już nie istnieje. Odśwież stronę."
+    }
   },
   "splits": {
     "you": "Ty",
@@ -462,5 +530,1188 @@
     },
     "appliedSuccess": "Dodano nowe terminy ({{count}})",
     "allDuplicates": "Wszystkie wygenerowane terminy zostały już wcześniej dodane"
+  },
+  "nav": {
+    "budget": "Budżet",
+    "budgetSummary": "Podsumowanie",
+    "budgetTransactions": "Transakcje",
+    "budgetPlanner": "Planer",
+    "budgetSettings": "Ustawienia"
+  },
+  "budget": {
+    "transactions": {
+      "tabs": {
+        "transactions": "Transakcje",
+        "recurring": "Cykliczne"
+      },
+      "add": "Dodaj transakcję",
+      "import": "Importuj"
+    },
+    "settings": {
+      "tabs": {
+        "accounts": "Konta i bezpieczeństwo",
+        "categories": "Kategorie",
+        "rules": "Reguły"
+      }
+    },
+    "defaultCategories": {
+      "expense": {
+        "shopping": {
+          "name": "Zakupy",
+          "subcategories": {
+            "groceries": "Spożywcze",
+            "newspapers": "Gazety i czasopisma",
+            "householdChemicals": "Chemia",
+            "hobbies": "Hobby",
+            "clothing": "Odzież i obuwie",
+            "electronics": "Elektronika",
+            "alcohol": "Alkohol",
+            "other": "Inne zakupy"
+          }
+        },
+        "kidsEducation": {
+          "name": "Dzieci i edukacja",
+          "subcategories": {
+            "education": "Edukacja i rozwój osobisty",
+            "childcare": "Przedszkole i opiekunka",
+            "toys": "Zabawki",
+            "other": "Inne (dzieci i edukacja)"
+          }
+        },
+        "home": {
+          "name": "Mieszkanie, dom i ogród",
+          "subcategories": {
+            "mortgage": "Kredyt hipoteczny",
+            "furniture": "Meble, sprzęt, wyposażenie",
+            "garden": "Ogród",
+            "renovation": "Remont i rozbudowa",
+            "services": "Usługi dla mieszkania, domu",
+            "other": "Inne (mieszkanie, dom)"
+          }
+        },
+        "personal": {
+          "name": "Osobiste",
+          "subcategories": {
+            "cosmetics": "Kosmetyki i higiena osobista",
+            "ticketsTaxis": "Bilety i taksówki",
+            "sport": "Sport",
+            "barber": "Barber",
+            "spa": "Masaż, solarium, spa",
+            "pets": "Zwierzęta",
+            "loanRepayment": "Spłata pożyczki",
+            "loanGiven": "Udzielenie pożyczki",
+            "lifeInsurance": "Ubezpieczenie na życie",
+            "other": "Inne osobiste"
+          }
+        },
+        "taxes": {
+          "name": "Podatki",
+          "subcategories": {
+            "incomeTax": "Podatek dochodowy",
+            "vat": "VAT",
+            "socialSecurity": "ZUS",
+            "capitalGains": "Podatek \"Belki\"",
+            "other": "Inne podatki i opłaty"
+          }
+        },
+        "gifts": {
+          "name": "Prezenty i darowizny",
+          "subcategories": {
+            "charity": "Charytatywne",
+            "gift": "Prezent"
+          }
+        },
+        "bills": {
+          "name": "Rachunki i media",
+          "subcategories": {
+            "streaming": "Streaming media",
+            "electricity": "Prąd",
+            "gas": "Gaz",
+            "internet": "Internet",
+            "mobile": "Komórka",
+            "landline": "Telefon stacjonarny",
+            "tv": "Kablówka i satelita",
+            "water": "Woda",
+            "sewage": "Kanalizacja",
+            "homeInsurance": "Ubezpieczenie mieszkania, domu",
+            "rent": "Czynsz i wynajem",
+            "bankFees": "Opłaty i prowizje bankowe",
+            "other": "Inne rachunki"
+          }
+        },
+        "entertainment": {
+          "name": "Rozrywka",
+          "subcategories": {
+            "concerts": "Koncerty",
+            "restaurants": "Restauracje, puby, kluby",
+            "filmsGames": "Filmy, gry, płyty",
+            "booksCinema": "Książki, kino, teatr",
+            "trips": "Wyjazdy, podróże, wakacje",
+            "gambling": "Loterie, kasyna, hazard",
+            "other": "Inne formy rozrywki"
+          }
+        },
+        "car": {
+          "name": "Samochód",
+          "subcategories": {
+            "carWash": "Myjnia",
+            "fuel": "Paliwo",
+            "parking": "Parkowanie",
+            "service": "Serwis i części",
+            "fees": "Opłaty",
+            "insurance": "OC / AC",
+            "other": "Inne (samochód)"
+          }
+        },
+        "business": {
+          "name": "Usługi biznesowe",
+          "subcategories": {
+            "marketing": "Marketing",
+            "legal": "Prawne i księgowe",
+            "hosting": "Internet, serwery, domeny",
+            "office": "Zaopatrzenie biura",
+            "goods": "Zakup towarów",
+            "other": "Inne usługi biznesowe"
+          }
+        },
+        "health": {
+          "name": "Zdrowie",
+          "subcategories": {
+            "tests": "Badania",
+            "medicines": "Lekarstwa",
+            "dentist": "Dentysta",
+            "eyeDoctor": "Okulista",
+            "doctor": "Lekarz (inny)",
+            "insurance": "Ubezpieczenie zdrowotne",
+            "other": "Inne (zdrowie)"
+          }
+        },
+        "savings": {
+          "name": "Oszczędności"
+        }
+      },
+      "income": {
+        "salary": "Pensja",
+        "bonus": "Premia, nagroda",
+        "services": "Zapłata za usługę",
+        "sales": "Sprzedaż towarów",
+        "giftReceived": "Otrzymany prezent",
+        "investments": "Inwestycje finansowe",
+        "interest": "Odsetki bankowe",
+        "refund": "Zwrot (pożyczki, podatku, zakupu)",
+        "cashDeposit": "Wpłata gotówki",
+        "other": "Inne przychody"
+      }
+    },
+    "onboarding": {
+      "title": "Skonfiguruj Budżet",
+      "intro": "Dane budżetu są szyfrowane na tym urządzeniu, zanim zostaną zapisane. To tylko cztery krótkie kroki.",
+      "steps": {
+        "passphrase": "Hasło",
+        "recoveryKey": "Klucz odzyskiwania",
+        "currency": "Waluta",
+        "account": "Konto główne"
+      },
+      "passphrase": {
+        "title": "Ustaw hasło budżetu",
+        "notFlanerPassword": "To nie jest hasło do Flanera. Flaner go nie zna i nie może go zresetować mailem. Jeśli stracisz hasło i klucz odzyskiwania, danych budżetu nie da się odzyskać.",
+        "label": "Hasło budżetu",
+        "confirmLabel": "Powtórz hasło",
+        "hint": "Co najmniej 12 znaków. Dobrze sprawdza się kilka niepowiązanych słów.",
+        "strength": {
+          "level0": "Za krótkie",
+          "level1": "Słabe",
+          "level2": "Średnie",
+          "level3": "Silne",
+          "level4": "Bardzo silne"
+        }
+      },
+      "recoveryKey": {
+        "title": "Zapisz klucz odzyskiwania",
+        "description": "Jeśli zapomnisz hasła, ten klucz odblokuje budżet. Pokazujemy go tylko ten jeden raz, więc zapisz go w bezpiecznym miejscu, np. w menedżerze haseł.",
+        "copy": "Kopiuj",
+        "copied": "Skopiowano",
+        "download": "Pobierz .txt",
+        "fileContent": "Klucz odzyskiwania budżetu Flaner\n\n{{key}}\n\nPrzechowuj go bezpiecznie. Odblokuje budżet, jeśli zapomnisz hasła budżetu.",
+        "confirm": "Zapisałem(-am) klucz odzyskiwania"
+      },
+      "currency": {
+        "title": "Wybierz walutę główną",
+        "description": "W tej walucie pokazujemy wszystkie sumy i raporty.",
+        "label": "Waluta główna"
+      },
+      "account": {
+        "title": "Utwórz konto główne",
+        "description": "Tu domyślnie trafiają nowe i importowane transakcje. Kolejne konta dodasz później.",
+        "nameLabel": "Nazwa konta",
+        "namePlaceholder": "np. mBank, Gotówka",
+        "currencyLabel": "Waluta konta"
+      },
+      "actions": {
+        "back": "Wstecz",
+        "next": "Dalej",
+        "finish": "Zakończ konfigurację"
+      }
+    },
+    "unlock": {
+      "title": "Odblokuj Budżet",
+      "description": "Wpisz hasło budżetu, aby odszyfrować budżet na tym urządzeniu.",
+      "label": "Hasło budżetu",
+      "submit": "Odblokuj",
+      "remember": "Zapamiętaj to urządzenie",
+      "rememberHint": "Budżet otworzy się tutaj bez hasła, dopóki nie zablokujesz go w Ustawieniach.",
+      "useRecoveryKey": "Nie pamiętasz hasła? Użyj klucza odzyskiwania",
+      "recovery": {
+        "title": "Odblokuj kluczem odzyskiwania",
+        "description": "Wpisz klucz odzyskiwania zapisany podczas konfiguracji budżetu. Potem ustawisz nowe hasło.",
+        "label": "Klucz odzyskiwania",
+        "hint": "32 litery i cyfry. Myślniki, spacje i wielkie litery są opcjonalne.",
+        "usePassphrase": "Użyj hasła",
+        "lostBoth": "Zgubiłeś też klucz odzyskiwania?"
+      },
+      "newPassphrase": {
+        "title": "Ustaw nowe hasło",
+        "description": "Klucz odzyskiwania zadziałał. Ustaw nowe hasło budżetu; klucz odzyskiwania pozostaje ważny.",
+        "submit": "Zapisz i otwórz budżet"
+      }
+    },
+    "validation": {
+      "passphraseTooShort": "Użyj co najmniej 12 znaków.",
+      "passphraseCommon": "To hasło jest zbyt popularne. Wybierz coś trudniejszego do odgadnięcia.",
+      "passphraseContainsIdentity": "Nie używaj w haśle swojego adresu e-mail ani nazwy użytkownika.",
+      "passphraseMismatch": "Hasła się różnią.",
+      "passphraseRequired": "Wpisz hasło budżetu.",
+      "recoveryKeySaved": "Potwierdź, że zapisałeś(-aś) klucz odzyskiwania.",
+      "accountNameRequired": "Wpisz nazwę konta.",
+      "accountNameMax": "Użyj najwyżej 60 znaków.",
+      "currencyRequired": "Wybierz walutę.",
+      "recoveryKeyRequired": "Wpisz klucz odzyskiwania.",
+      "recoveryKeyInvalid": "Klucz odzyskiwania ma 32 litery i cyfry.",
+      "resetConfirmation": "Wpisz słowo dokładnie tak, jak pokazano.",
+      "amountRequired": "Wpisz kwotę.",
+      "amountPositive": "Kwota musi być większa od zera.",
+      "amountDecimals": "Użyj najwyżej dwóch miejsc po przecinku.",
+      "dateRequired": "Wybierz datę.",
+      "payeeRequired": "Wpisz odbiorcę lub nadawcę.",
+      "payeeMax": "Użyj najwyżej 120 znaków.",
+      "descriptionMax": "Użyj najwyżej 500 znaków.",
+      "accountRequired": "Wybierz konto.",
+      "categoryRequired": "Wybierz kategorię.",
+      "numberRequired": "Wpisz liczbę.",
+      "wholeNumber": "Użyj liczby całkowitej.",
+      "numberRange": "Ta liczba jest poza zakresem.",
+      "weekdaysRequired": "Wybierz co najmniej jeden dzień.",
+      "endDateAfterStart": "Wybierz datę nie wcześniejszą niż początek.",
+      "splitOffTooLarge": "Wydzielone części muszą być mniejsze niż kwota transakcji",
+      "splitOffNoteMax": "Notatka może mieć najwyżej 200 znaków",
+      "refundRequired": "Wybierz zwrot",
+      "refundTooLarge": "Zwrot musi być mniejszy niż pozostała kwota zakupu",
+      "categoryNameRequired": "Podaj nazwę.",
+      "categoryNameMax": "Użyj najwyżej 40 znaków."
+    },
+    "transactionsEmpty": {
+      "title": "Brak transakcji",
+      "description": "Zaimportuj plik z wyciągiem bankowym albo dodaj transakcję, żeby zacząć.",
+      "import": "Importuj plik"
+    },
+    "actions": {
+      "cancel": "Anuluj"
+    },
+    "security": {
+      "title": "Bezpieczeństwo",
+      "changePassphrase": {
+        "title": "Hasło budżetu",
+        "description": "Zmień je, podając obecne hasło lub klucz odzyskiwania. Dane nie są szyfrowane od nowa.",
+        "action": "Zmień hasło",
+        "dialogTitle": "Zmień hasło budżetu",
+        "dialogDescription": "Urządzenia, które pamiętają budżet, pozostają odblokowane.",
+        "current": {
+          "passphrase": "Obecne hasło",
+          "recoveryKey": "Klucz odzyskiwania"
+        },
+        "switchTo": {
+          "passphrase": "Użyj obecnego hasła",
+          "recoveryKey": "Nie pamiętasz? Użyj klucza odzyskiwania"
+        },
+        "newLabel": "Nowe hasło",
+        "confirmLabel": "Powtórz nowe hasło",
+        "submit": "Zmień hasło"
+      },
+      "recoveryKey": {
+        "title": "Klucz odzyskiwania",
+        "description": "Wygeneruj nowy klucz odzyskiwania. Stary przestanie działać.",
+        "action": "Nowy klucz odzyskiwania",
+        "dialogTitle": "Nowy klucz odzyskiwania",
+        "dialogDescription": "Zapisz ten klucz w bezpiecznym miejscu. Po potwierdzeniu stary klucz odzyskiwania przestanie działać.",
+        "passphraseLabel": "Hasło budżetu",
+        "submit": "Zastąp klucz odzyskiwania"
+      },
+      "lock": {
+        "title": "Zablokuj budżet",
+        "description": "To urządzenie zapomni zapamiętany klucz i następnym razem zapyta o hasło.",
+        "action": "Zablokuj budżet"
+      },
+      "reset": {
+        "title": "Zresetuj budżet",
+        "description": "Usuń wszystkie dane budżetu i zacznij od nowa. Tylko jeśli zgubiłeś i hasło, i klucz odzyskiwania.",
+        "action": "Zresetuj budżet",
+        "dialogTitle": "Zresetować budżet?",
+        "dialogDescription": "Wszystkie dane budżetu zostaną trwale usunięte: konta, transakcje, kategorie, reguły i plany. Tego nie można cofnąć.",
+        "confirmationWord": "RESETUJ",
+        "confirmationLabel": "Wpisz {{word}}, aby potwierdzić",
+        "submit": "Usuń wszystkie dane budżetu"
+      }
+    },
+    "transactionList": {
+      "uncategorized": "Bez kategorii",
+      "unconfirmed": "Niepotwierdzona kategoria",
+      "excluded": "Wykluczona",
+      "category": "Kategoria: {{payee}}",
+      "select": "Zaznacz: {{payee}}",
+      "payee": "Odbiorca / nadawca: {{payee}}",
+      "description": "Opis: {{payee}}",
+      "addDescription": "Dodaj opis",
+      "amount": "Kwota: {{payee}}",
+      "details": "Szczegóły: {{payee}}",
+      "recurring": "Cykliczna"
+    },
+    "rules": {
+      "title": "Reguły kategoryzacji",
+      "hint": "Uczą się z kategorii, które ustawiasz. Kategoryzują tylko nowe transakcje, nigdy te, które już masz.",
+      "search": "Szukaj reguł",
+      "noMatches": "Brak pasujących reguł",
+      "keyword": "Słowo kluczowe {{keyword}}",
+      "category": "Kategoria dla {{counterparty}}",
+      "delete": "Usuń regułę dla {{counterparty}}",
+      "shortenHint": "Skróć słowo kluczowe, by pasowało do większej liczby transakcji, np. \"biedronka warszawa\" → \"biedronka\".",
+      "kinds": {
+        "keyword": "Słowo kluczowe",
+        "accountNumber": "Numer konta"
+      },
+      "empty": {
+        "title": "Brak reguł",
+        "description": "Ustaw kategorię transakcji, a Flaner zapamięta ją dla tego odbiorcy."
+      }
+    },
+    "categoryPicker": {
+      "placeholder": "Wybierz kategorię",
+      "noResults": "Brak pasujących kategorii",
+      "confirm": "Potwierdź kategorię {{category}}",
+      "suggested": "Sugestia reguły"
+    },
+    "monthSwitcher": {
+      "previous": "Poprzedni miesiąc",
+      "next": "Następny miesiąc",
+      "pick": "Wybierz miesiąc",
+      "previousYear": "Poprzedni rok",
+      "nextYear": "Następny rok"
+    },
+    "monthTotals": {
+      "income": "Wpływy",
+      "expenses": "Wydatki",
+      "balance": "Bilans"
+    },
+    "offline": {
+      "title": "Jesteś offline",
+      "description": "Otwarte wcześniej miesiące są nadal dostępne. Dodawanie i usuwanie transakcji wymaga połączenia.",
+      "noConnection": "Brak połączenia. Zmiana nie została zapisana.",
+      "retry": "Ponów",
+      "monthUnavailable": "Ten miesiąc nie był jeszcze otwierany na tym urządzeniu, więc nie jest dostępny offline."
+    },
+    "transactionForm": {
+      "title": "Dodaj transakcję",
+      "type": "Rodzaj transakcji",
+      "types": {
+        "expense": "Wydatek",
+        "income": "Wpływ"
+      },
+      "amount": "Kwota",
+      "currency": "Waluta",
+      "amountMain": "Kwota w {{currency}}",
+      "rateLoading": "Pobieranie kursu waluty…",
+      "rate": "Kurs {{rate}} z {{date}}",
+      "rateMissing": "Brak kursu waluty. Wpisz kwotę samodzielnie.",
+      "useRate": "Użyj kursu waluty",
+      "date": "Data",
+      "account": "Konto",
+      "payee": "Odbiorca / nadawca",
+      "description": "Opis",
+      "optional": "Opcjonalnie",
+      "category": "Kategoria",
+      "cancel": "Anuluj",
+      "save": "Dodaj transakcję",
+      "editTitle": "Edytuj transakcję",
+      "saveEdit": "Zapisz zmiany",
+      "linkedLocked": "Powiązano zwrot: typ, data, konto, waluta i kwota zwrotu są zablokowane do czasu odłączenia."
+    },
+    "deleteTransaction": {
+      "title": "Usunąć tę transakcję?",
+      "description": "„{{payee}}” zostanie usunięta z budżetu. Tej operacji nie można cofnąć.",
+      "confirm": "Usuń",
+      "imported": "Ta transakcja pochodzi z importu, więc ponowny import tego pliku ją przywróci: aby trwale ją pominąć, wyklucz ją zamiast usuwać.",
+      "splitOffs_one": "Jej wydzielona część zostanie usunięta razem z nią.",
+      "splitOffs_few": "Jej {{count}} wydzielone części zostaną usunięte razem z nią.",
+      "splitOffs_many": "Jej {{count}} wydzielonych części zostanie usuniętych razem z nią.",
+      "splitOffs_other": "Jej {{count}} wydzielonych części zostanie usuniętych razem z nią.",
+      "linked": "Powiązany zwrot zostanie odłączony."
+    },
+    "transactionDetails": {
+      "date": "Data",
+      "account": "Konto",
+      "source": "Plik źródłowy",
+      "manual": "Dodana ręcznie",
+      "amount": "Kwota",
+      "amountAtRate": "{{amount}} = {{amountMain}} po kursie {{rate}} z {{date}}",
+      "amountTyped": "{{amount}} = {{amountMain}} (wpisane ręcznie)",
+      "edit": "Edytuj",
+      "delete": "Usuń",
+      "makeRecurring": "Ustaw jako cykliczną",
+      "rest": "Liczone na transakcji",
+      "refund": "Zwrot",
+      "refundLinked": "Powiązany z zakupem, nie liczy się jako wpływ"
+    },
+    "transactionFilters": {
+      "label": "Filtry",
+      "search": "Szukaj odbiorcy lub opisu",
+      "accounts": "Konta",
+      "allAccounts": "Wszystkie konta",
+      "categories": "Kategorie",
+      "allCategories": "Wszystkie kategorie",
+      "uncategorized": "Bez kategorii",
+      "type": "Typ",
+      "direction": "Kierunek",
+      "status": "Status",
+      "relevance": "Uwzględnianie",
+      "directions": {
+        "all": "Wszystkie",
+        "income": "Wpływy",
+        "expense": "Wydatki"
+      },
+      "statuses": {
+        "all": "Wszystkie",
+        "confirmed": "Potwierdzone",
+        "unconfirmed": "Niepotwierdzone"
+      },
+      "relevances": {
+        "relevant": "Uwzględniane",
+        "excluded": "Wykluczone",
+        "all": "Wszystkie"
+      },
+      "clear": "Wyczyść filtry",
+      "noMatches": "Żadna transakcja nie pasuje do filtrów"
+    },
+    "bulkActions": {
+      "label": "Akcje zbiorcze",
+      "selected_one": "Zaznaczono {{count}}",
+      "selected_few": "Zaznaczono {{count}}",
+      "selected_many": "Zaznaczono {{count}}",
+      "selected_other": "Zaznaczono {{count}}",
+      "setCategory": "Ustaw kategorię",
+      "confirm": "Potwierdź",
+      "delete": "Usuń",
+      "clear": "Odznacz wszystko",
+      "mixedTypes": "Zaznacz same wydatki albo same wpływy, aby ustawić kategorię",
+      "setCategoryTitle_one": "Ustaw kategorię {{count}} transakcji",
+      "setCategoryTitle_few": "Ustaw kategorię {{count}} transakcji",
+      "setCategoryTitle_many": "Ustaw kategorię {{count}} transakcji",
+      "setCategoryTitle_other": "Ustaw kategorię {{count}} transakcji",
+      "category": "Kategoria",
+      "save": "Ustaw kategorię",
+      "cancel": "Anuluj",
+      "deleteTitle_one": "Usunąć {{count}} transakcję?",
+      "deleteTitle_few": "Usunąć {{count}} transakcje?",
+      "deleteTitle_many": "Usunąć {{count}} transakcji?",
+      "deleteTitle_other": "Usunąć {{count}} transakcji?",
+      "deleteDescription": "Zostaną usunięte z budżetu. Tej operacji nie można cofnąć.",
+      "deleteConfirm": "Usuń"
+    },
+    "import": {
+      "title": "Import wyciągu",
+      "description": "Dodaj transakcje z pliku wyciągu z banku.",
+      "back": "Wstecz",
+      "steps": {
+        "file": "Plik",
+        "settings": "Ustawienia",
+        "preview": "Podgląd",
+        "result": "Wynik"
+      },
+      "banks": {
+        "millennium": "Bank Millennium"
+      },
+      "file": {
+        "drop": "Upuść tutaj plik CSV lub kliknij, aby go wybrać",
+        "hint": "Jeden plik wyciągu naraz, w formacie CSV.",
+        "notCsv": "To nie jest plik CSV. Wyeksportuj wyciąg z banku jako CSV i spróbuj ponownie.",
+        "empty": "W tym pliku nie ma transakcji.",
+        "unreadable": "Nie udało się odczytać pliku. Upewnij się, że to wyciąg CSV z banku.",
+        "recognized": "Rozpoznawane automatycznie: {{banks}}",
+        "templates": "Twoje szablony importu: {{templates}}",
+        "otherCsv": "Każdy inny plik CSV: w następnym kroku przypiszesz jego kolumny i zapiszesz je jako szablon."
+      },
+      "settings": {
+        "bank": "Bank",
+        "bankDetected": "Rozpoznany z pliku. Zmień, jeśli się nie zgadza.",
+        "bankNotDetected": "Nie rozpoznano układu pliku. Przypisz jego kolumny albo wybierz bank, który go wystawił.",
+        "account": "Importuj na konto",
+        "fallbackCurrency": "Waluta dla wierszy bez waluty",
+        "fallbackCurrencyHint": "Używana tylko wtedy, gdy wiersz nie podaje waluty.",
+        "next": "Podgląd",
+        "previewError": "Nie udało się przygotować podglądu (brak połączenia lub kursu walut). Spróbuj ponownie.",
+        "fileAccounts": "Rachunki w tym pliku",
+        "fileAccountsHint": "Wybierz, dokąd trafią transakcje każdego rachunku, albo go pomiń. Zapamiętamy to przy kolejnym imporcie.",
+        "fileAccountRows_one": "{{count}} wiersz",
+        "fileAccountRows_few": "{{count}} wiersze",
+        "fileAccountRows_many": "{{count}} wierszy",
+        "fileAccountRows_other": "{{count}} wiersza",
+        "skipAccount": "Nie importuj",
+        "banksGroup": "Banki",
+        "templatesGroup": "Twoje szablony importu",
+        "otherGroup": "Inne",
+        "customMapping": "Inny bank: przypisz kolumny",
+        "templateSaveError": "Nie udało się zapisać szablonu importu (brak połączenia?). Spróbuj ponownie."
+      },
+      "validation": {
+        "bankRequired": "Wybierz bank.",
+        "templateNameRequired": "Nazwij szablon.",
+        "templateNameTooLong": "Użyj najwyżej 40 znaków.",
+        "columns": {
+          "date": "Wybierz dokładnie jedną kolumnę z datą.",
+          "amount": "Wybierz jedną kolumnę z kwotą albo jedną kolumnę obciążeń i jedną uznań.",
+          "text": "Wybierz kolumnę z odbiorcą lub opisem.",
+          "currency": "Wybierz najwyżej jedną kolumnę z walutą."
+        }
+      },
+      "preview": {
+        "filtersLabel": "Pokaż wiersze",
+        "filters": {
+          "all": "Wszystkie",
+          "new": "Nowe",
+          "duplicate": "Duplikaty",
+          "error": "Błędy",
+          "pending": "Oczekujące",
+          "unselected": "Niezaznaczone"
+        },
+        "selectedCount_one": "Zaznaczono {{count}} wiersz",
+        "selectedCount_few": "Zaznaczono {{count}} wiersze",
+        "selectedCount_many": "Zaznaczono {{count}} wierszy",
+        "selectedCount_other": "Zaznaczono {{count}} wiersza",
+        "setCategory": "Ustaw kategorię",
+        "errorsHeading": "Wiersze, których nie udało się odczytać",
+        "errorRow": "Wiersz {{row}}: {{reason}}",
+        "status": {
+          "new": "Nowa",
+          "duplicate": "Duplikat",
+          "error": "Błąd",
+          "pending": "Blokada karty"
+        },
+        "select": "Importuj {{payee}}",
+        "edit": "Edytuj {{payee}}",
+        "empty": "Brak wierszy do pokazania.",
+        "import_one": "Importuj {{count}} transakcję",
+        "import_few": "Importuj {{count}} transakcje",
+        "import_many": "Importuj {{count}} transakcji",
+        "import_other": "Importuj {{count}} transakcji",
+        "recurring": {
+          "off": "Cykliczna?",
+          "on": "Cykliczna",
+          "onWithRule": "Cykliczna · {{rule}}",
+          "add": "Dodaj jako cykliczną: {{rule}}",
+          "willAdd": "Zostanie dodana jako cykliczna: {{rule}}"
+        }
+      },
+      "rowErrors": {
+        "columns": "nieprawidłowa liczba kolumn",
+        "date": "nieczytelna data",
+        "amount": "nieczytelna kwota",
+        "currency": "nieczytelna waluta"
+      },
+      "rowDialog": {
+        "title": "Edytuj wiersz",
+        "save": "Zapisz"
+      },
+      "categoryDialog": {
+        "title": "Ustaw kategorię",
+        "description": "Kategoria zostanie ustawiona na każdym zaznaczonym wierszu danego typu.",
+        "expense": "Kategoria dla wydatków",
+        "income": "Kategoria dla wpływów",
+        "apply": "Ustaw kategorię"
+      },
+      "result": {
+        "title_one": "Zaimportowano {{count}} transakcję",
+        "title_few": "Zaimportowano {{count}} transakcje",
+        "title_many": "Zaimportowano {{count}} transakcji",
+        "title_other": "Zaimportowano {{count}} transakcji",
+        "summary": "Podsumowanie importu",
+        "imported": "Zaimportowane",
+        "importedAccount": "{{account}} {{count}}",
+        "duplicates": "Pominięte duplikaty",
+        "duplicatesMeta": "już są w Transakcjach",
+        "pending": "Blokady karty (niezaimportowane)",
+        "pendingMeta": "zaksięgowane przyjdą z kolejnym wyciągiem",
+        "errors": "Wiersze z błędami",
+        "unconfirmed": "Niepotwierdzone kategorie",
+        "close": "Zamknij",
+        "openMonth": "Pokaż zaimportowane transakcje",
+        "skippedAccounts": "Wiersze pominiętych rachunków",
+        "recurringAdded": "Dodane transakcje cykliczne"
+      },
+      "mapping": {
+        "title": "Przypisanie kolumn",
+        "hint": "Wskaż, co zawiera każda kolumna; wartości pochodzą z pierwszych wierszy pliku. Po zapisaniu szablonu kolejny taki plik zostanie rozpoznany automatycznie.",
+        "name": "Nazwa szablonu",
+        "nameHint": "Na przykład nazwa banku. Zapis pod istniejącą nazwą zastępuje ten szablon.",
+        "dateFormat": "Format daty",
+        "decimalSeparator": "Separator dziesiętny",
+        "decimal": {
+          "comma": "Przecinek (1 234,56)",
+          "dot": "Kropka (1,234.56)"
+        },
+        "dateTokens": {
+          "year": "RRRR",
+          "month": "MM",
+          "day": "DD"
+        },
+        "column": "Kolumna {{number}}",
+        "readRows_one": "Odczytano {{count}} z {{total}} wierszy z tym przypisaniem",
+        "readRows_few": "Odczytano {{count}} z {{total}} wierszy z tym przypisaniem",
+        "readRows_many": "Odczytano {{count}} z {{total}} wierszy z tym przypisaniem",
+        "readRows_other": "Odczytano {{count}} z {{total}} wierszy z tym przypisaniem",
+        "roles": {
+          "ignore": "Pomiń",
+          "date": "Data",
+          "amount": "Kwota (minus = wydatek)",
+          "debit": "Obciążenie (wydatek)",
+          "credit": "Uznanie (przychód)",
+          "payee": "Odbiorca",
+          "description": "Opis",
+          "currency": "Waluta"
+        }
+      }
+    },
+    "accounts": {
+      "title": "Konta",
+      "add": "Dodaj konto",
+      "main": "Główne",
+      "hidden": "Ukryte",
+      "actions": "Akcje dla {{name}}",
+      "edit": "Edytuj",
+      "makeMain": "Ustaw jako główne",
+      "hide": "Ukryj",
+      "show": "Pokaż",
+      "hiddenHint": "Transakcje ukrytego konta nie są wliczane do listy transakcji, sum, Planera ani wykresów. Pokaż konto, aby znów je zobaczyć. Nadal możesz do niego importować i dodawać transakcje.",
+      "form": {
+        "addTitle": "Dodaj konto",
+        "addDescription": "Śledź kolejne konto bankowe, kartę lub gotówkę.",
+        "addSubmit": "Dodaj konto",
+        "editTitle": "Edytuj konto",
+        "editDescription": "Zmień nazwę konta lub jego walutę.",
+        "editSubmit": "Zapisz",
+        "name": "Nazwa konta",
+        "currency": "Domyślna waluta",
+        "currencyLocked": "Waluty nie można zmienić, gdy konto ma transakcje."
+      },
+      "delete": {
+        "action": "Usuń",
+        "title": "Usunąć {{name}}?",
+        "counting": "Liczenie transakcji konta…",
+        "countUnavailable": "Nie udało się policzyć transakcji konta.",
+        "description_one": "Konto {{name}} i jego {{count}} transakcja zostaną usunięte. Tego nie można cofnąć.",
+        "description_few": "Konto {{name}} i jego {{count}} transakcje zostaną usunięte. Tego nie można cofnąć.",
+        "description_many": "Konto {{name}} i jego {{count}} transakcji zostaną usunięte. Tego nie można cofnąć.",
+        "description_other": "Konto {{name}} i jego {{count}} transakcji zostaną usunięte. Tego nie można cofnąć.",
+        "hideHint": "Aby zachować historię, ale nie wliczać jej do sum, ukryj konto.",
+        "hideInstead": "Ukryj zamiast tego",
+        "confirm": "Usuń konto"
+      },
+      "mainCurrency": {
+        "label": "Waluta główna",
+        "editable": "Wszystkie sumy są pokazywane w tej walucie. Możesz ją zmienić do pierwszej transakcji.",
+        "locked": "Wszystkie sumy są pokazywane w tej walucie. Jest zablokowana, bo istnieją transakcje."
+      }
+    },
+    "planner": {
+      "monthHeader": {
+        "expenses": "Wydatki",
+        "income": "Przychody",
+        "balance": "Bilans",
+        "spentOfLimit": "{{spent}} z {{limit}}",
+        "receivedOfPlanned": "{{received}} z {{planned}}",
+        "actual": "Faktyczny",
+        "planned": "Planowany"
+      },
+      "sections": {
+        "expenses": "Wydatki",
+        "outside": "Poza planem",
+        "outsideHint": "Wydatki bez limitu · {{amount}}",
+        "income": "Przychody",
+        "incomeHint": "Otrzymano {{received}} z {{planned}} planowanych"
+      },
+      "stats": {
+        "spent": "Wydane",
+        "limit": "Limit",
+        "received": "Otrzymane",
+        "plannedIncome": "Planowany przychód",
+        "recurring": "Cykliczne"
+      },
+      "addLimit": "Dodaj limit",
+      "addLimitFor": "Dodaj limit: {{name}}",
+      "addPlannedIncome": "Dodaj planowany przychód",
+      "addPlannedIncomeFor": "Dodaj planowany przychód: {{name}}",
+      "reviewInTransactions": "Przejrzyj w Transakcjach",
+      "uncategorized": "Bez kategorii",
+      "shortOfPlan": "Poniżej planu · {{amount}}",
+      "outsideTag": "Poza planem",
+      "noLimits": "W tym miesiącu nie ma jeszcze limitów. Dodaj limit do kategorii lub podkategorii.",
+      "noIncome": "Brak planowanych i otrzymanych przychodów w tym miesiącu.",
+      "limitFor": "Limit dla: {{name}}",
+      "plannedIncomeFor": "Planowany przychód dla: {{name}}",
+      "openDetails": "Szczegóły: {{name}}",
+      "valueText": "{{value}} z {{max}}",
+      "dialog": {
+        "limitTitle": "Dodaj limit",
+        "incomeTitle": "Dodaj planowany przychód",
+        "description": "{{month}} · kategoria lub pojedyncza podkategoria",
+        "category": "Kategoria",
+        "limit": "Limit",
+        "plannedIncome": "Planowany przychód",
+        "spentHint": "Wydano już w tym miesiącu: {{amount}}",
+        "receivedHint": "Otrzymano już w tym miesiącu: {{amount}}",
+        "cancel": "Anuluj",
+        "save": "Zapisz"
+      },
+      "details": {
+        "removeLimit": "Usuń limit",
+        "removePlannedIncome": "Usuń planowany przychód",
+        "left": "Zostało {{amount}}",
+        "over": "{{amount}} ponad limit",
+        "transactions": "Transakcje w tym miesiącu ({{count}})",
+        "noTransactions": "Brak transakcji w tym miesiącu.",
+        "openInTransactions": "Otwórz w Transakcjach",
+        "belowRecurring": "Limit jest niższy niż transakcje cykliczne w tym miesiącu ({{amount}}).",
+        "setTo": "Ustaw {{amount}}",
+        "recurring": "Cykliczne w tym miesiącu ({{count}})",
+        "noRecurring": "Brak transakcji cyklicznych w tym miesiącu.",
+        "due": "Termin {{date}}",
+        "link": "Połącz",
+        "linkFor": "Połącz {{payee}} z terminem {{date}}",
+        "unlink": "Rozłącz",
+        "unlinkFor": "Rozłącz {{payee}} z terminem {{date}}",
+        "linkTitle": "Połącz {{payee}}",
+        "linkDescription": "Termin {{date}} · wybierz transakcję, która to opłaciła",
+        "noCandidates": "Brak transakcji w tej kategorii na tym koncie w tym miesiącu.",
+        "alreadyMatched": "Już dopasowana",
+        "cancel": "Anuluj",
+        "linkCandidate": "Połącz {{payee}} z dnia {{date}}"
+      },
+      "recurringValue": "{{paid}} / {{expected}}",
+      "recurringPaidOf": "Cykliczne: zapłacono {{paid}} z oczekiwanych {{expected}}",
+      "recurringReceivedOf": "Cykliczne: otrzymano {{paid}} z oczekiwanych {{expected}}",
+      "outsideRecurring": "Cykliczne {{amount}}",
+      "start": {
+        "title": "Zacznij planować {{month}}",
+        "description": "Ten miesiąc nie ma jeszcze planu. Nic nie zostanie zaplanowane, dopóki nie wybierzesz.",
+        "copy": "Skopiuj plan: {{month}}",
+        "empty": "Zacznij od zera",
+        "adds": "Transakcje cykliczne dodadzą:",
+        "addsNone": "Transakcje cykliczne nie dodadzą limitów.",
+        "addsItem": "{{name}} · {{amount}}"
+      },
+      "banner": {
+        "title": "{{payee}} nie ma limitu w {{month}}",
+        "description": "Ta transakcja cykliczna oczekuje {{amount}} w kategorii {{category}}, która nie ma w tym miesiącu własnego limitu.",
+        "create": "Utwórz limit",
+        "createFor": "Utwórz limit dla: {{payee}}",
+        "dismiss": "Odrzuć",
+        "dismissFor": "Odrzuć {{payee}} w tym miesiącu"
+      },
+      "categoryPath": "{{category}} / {{subcategory}}"
+    },
+    "repeatRule": {
+      "weekly_one": "Co tydzień: {{days}}",
+      "weekly_few": "Co {{count}} tygodnie: {{days}}",
+      "weekly_many": "Co {{count}} tygodni: {{days}}",
+      "weekly_other": "Co {{count}} tygodnia: {{days}}",
+      "monthlyDay_one": "Co miesiąc, {{day}}. dnia",
+      "monthlyDay_few": "Co {{count}} miesiące, {{day}}. dnia",
+      "monthlyDay_many": "Co {{count}} miesięcy, {{day}}. dnia",
+      "monthlyDay_other": "Co {{count}} miesiąca, {{day}}. dnia",
+      "monthlyLast_one": "Co miesiąc, ostatniego dnia",
+      "monthlyLast_few": "Co {{count}} miesiące, ostatniego dnia",
+      "monthlyLast_many": "Co {{count}} miesięcy, ostatniego dnia",
+      "monthlyLast_other": "Co {{count}} miesiąca, ostatniego dnia",
+      "yearly_one": "Co roku, {{date}}",
+      "yearly_few": "Co {{count}} lata, {{date}}",
+      "yearly_many": "Co {{count}} lat, {{date}}",
+      "yearly_other": "Co {{count}} roku, {{date}}",
+      "until": "{{rule}}, do {{date}}"
+    },
+    "recurringForm": {
+      "title": "Ustaw jako cykliczną",
+      "editTitle": "Edytuj regułę powtarzania",
+      "description": "{{payee}} z {{date}} staje się pierwszym wystąpieniem.",
+      "suggestionDescription": "{{payee}}: transakcje od {{date}} stają się jej opłaconymi wystąpieniami.",
+      "editDescription": "{{payee}}: nowa reguła obowiązuje od dziś. Wcześniejsze płatności zostają bez zmian.",
+      "frequency": "Powtarzanie",
+      "frequencies": {
+        "weekly": "Co tydzień",
+        "monthly": "Co miesiąc",
+        "yearly": "Co rok"
+      },
+      "interval": "Co",
+      "units": {
+        "weekly_one": "tydzień",
+        "weekly_few": "tygodnie",
+        "weekly_many": "tygodni",
+        "weekly_other": "tygodnia",
+        "monthly_one": "miesiąc",
+        "monthly_few": "miesiące",
+        "monthly_many": "miesięcy",
+        "monthly_other": "miesiąca",
+        "yearly_one": "rok",
+        "yearly_few": "lata",
+        "yearly_many": "lat",
+        "yearly_other": "roku"
+      },
+      "weekdays": "W dni",
+      "monthDay": "Dzień miesiąca",
+      "monthDayHint": "Dni 29–31 w krótszych miesiącach wypadają w ostatni dzień.",
+      "lastDay": "Ostatni dzień",
+      "yearMonth": "Miesiąc",
+      "yearDay": "Dzień",
+      "end": "Koniec",
+      "ends": {
+        "never": "Nigdy",
+        "until": "W dniu",
+        "after": "Po liczbie powtórzeń"
+      },
+      "endDate": "Data końca",
+      "endCount": "Liczba powtórzeń",
+      "nextDates": "Najbliższe: {{dates}}",
+      "noDates": "Przy tym końcu nie zostały żadne terminy.",
+      "cancel": "Anuluj",
+      "save": "Ustaw jako cykliczną",
+      "saveEdit": "Zapisz regułę"
+    },
+    "recurring": {
+      "groups": {
+        "expense": "Wydatki",
+        "income": "Przychody"
+      },
+      "monthlySum": "W tym miesiącu: {{amount}}",
+      "status": {
+        "paid": "Opłacone",
+        "upcoming": "Nadchodzące",
+        "overdue": "Zaległe"
+      },
+      "next": "Następna: {{date}}",
+      "ended": "Zakończona",
+      "occurrences": "Wystąpienia",
+      "matched": "{{amount}}, {{date}}",
+      "editRule": "Edytuj regułę",
+      "stop": "Zatrzymaj",
+      "delete": "Usuń",
+      "empty": {
+        "title": "Nie masz jeszcze transakcji cyklicznych",
+        "description": "Rozwiń transakcję na karcie Transakcje i wybierz Ustaw jako cykliczną dla rachunków, subskrypcji czy pensji."
+      },
+      "stopConfirm": {
+        "title": "Zatrzymać tę transakcję cykliczną?",
+        "description": "Od dziś nic więcej nie jest oczekiwane od {{payee}}. Opłacone wystąpienia zostają.",
+        "confirm": "Zatrzymaj"
+      },
+      "deleteConfirm": {
+        "title": "Usunąć tę transakcję cykliczną?",
+        "description": "{{payee}} i historia płatności zostaną usunięte. Same transakcje zostają.",
+        "confirm": "Usuń"
+      },
+      "overdueSince": "Zaległa od {{date}}",
+      "suggestions": {
+        "title": "Sugestie",
+        "evidence": "{{count}}× od {{date}}",
+        "approxAmount": "≈ {{amount}}",
+        "hint": "Znalezione w ostatnich 12 miesiącach. Sprawdź regułę powtarzania, zanim ją dodasz.",
+        "loading": "Przeglądam ostatnie 12 miesięcy…",
+        "reason_one": "{{count}} transakcja na koncie {{account}} do tego samego odbiorcy, {{apart}} · kwoty w granicach ±{{tolerance}}% mediany",
+        "reason_few": "{{count}} transakcje na koncie {{account}} do tego samego odbiorcy, {{apart}} · kwoty w granicach ±{{tolerance}}% mediany",
+        "reason_many": "{{count}} transakcji na koncie {{account}} do tego samego odbiorcy, {{apart}} · kwoty w granicach ±{{tolerance}}% mediany",
+        "reason_other": "{{count}} transakcji na koncie {{account}} do tego samego odbiorcy, {{apart}} · kwoty w granicach ±{{tolerance}}% mediany",
+        "apart": {
+          "weekly_one": "mniej więcej co tydzień",
+          "weekly_few": "mniej więcej co {{count}} tygodnie",
+          "weekly_many": "mniej więcej co {{count}} tygodni",
+          "weekly_other": "mniej więcej co {{count}} tygodnia",
+          "monthly_one": "mniej więcej co miesiąc",
+          "monthly_few": "mniej więcej co {{count}} miesiące",
+          "monthly_many": "mniej więcej co {{count}} miesięcy",
+          "monthly_other": "mniej więcej co {{count}} miesiąca",
+          "yearly_one": "mniej więcej co rok",
+          "yearly_few": "mniej więcej co {{count}} lata",
+          "yearly_many": "mniej więcej co {{count}} lat",
+          "yearly_other": "mniej więcej co {{count}} roku"
+        },
+        "late_one": "{{count}} dzień później",
+        "late_few": "{{count}} dni później",
+        "late_many": "{{count}} dni później",
+        "late_other": "{{count}} dnia później",
+        "early_one": "{{count}} dzień wcześniej",
+        "early_few": "{{count}} dni wcześniej",
+        "early_many": "{{count}} dni wcześniej",
+        "early_other": "{{count}} dnia wcześniej",
+        "add": "Dodaj jako cykliczną",
+        "dismiss": "Nie jest cykliczna"
+      }
+    },
+    "splitOff": {
+      "title": "Wydziel część",
+      "editTitle": "Edytuj wydzieloną część",
+      "description": "Część „{{payee}}” ({{amount}}) liczona we własnej kategorii. Transakcja zachowuje resztę.",
+      "amount": "Kwota",
+      "amountLocked": "Zablokowana, dopóki zwrot jest powiązany",
+      "room": "Mniej niż {{amount}}",
+      "category": "Kategoria",
+      "note": "Notatka",
+      "save": "Wydziel",
+      "saveEdit": "Zapisz",
+      "action": "Wydziel część",
+      "edit": "Edytuj",
+      "remove": "Usuń",
+      "details": "Szczegóły wydzielonej części: {{name}}",
+      "label": "Wydzielona część",
+      "of": "z {{amount}}",
+      "list": "Wydzielone części: {{payee}}"
+    },
+    "refundLink": {
+      "title": "Powiąż zwrot",
+      "description": "Wybierz wpływ będący zwrotem za „{{payee}}”. Zostanie wydzielony z zakupu (do {{amount}}) i przestanie liczyć się jako wpływ.",
+      "candidates": "Wpływy",
+      "noCandidates": "Żaden wpływ nie pasuje: nie może być wykluczony ani powiązany, musi mieć datę nie wcześniejszą niż zakup i być mniejszy niż pozostała kwota zakupu.",
+      "amount": "Zwrócona kwota ({{currency}})",
+      "converted": "Przeliczone z {{amount}} przez kwoty w walucie głównej. Możesz ją zmienić.",
+      "save": "Powiąż zwrot",
+      "action": "Powiąż zwrot",
+      "unlink": "Odłącz zwrot",
+      "refundBadge": "Zwrot"
+    },
+    "exclusion": {
+      "exclude": "Wyklucz",
+      "restore": "Przywróć"
+    },
+    "summary": {
+      "spending": {
+        "title": "Wydatki według kategorii",
+        "chartLabel": "Wydatki według kategorii, {{month}}",
+        "listLabel": "Kategorie według wydatków",
+        "spent": "Wydano",
+        "allCategories": "Wszystkie kategorie",
+        "others": "Pozostałe",
+        "othersOf": "Pozostałe ({{names}})",
+        "uncategorized": "Bez kategorii",
+        "onCategory": "{{name}} · ogólne",
+        "empty": "Brak wydatków w tym miesiącu.",
+        "drilledDescription": "{{month}} · {{category}}"
+      },
+      "totals": {
+        "title": "Podsumowanie miesiąca",
+        "income": "Przychody",
+        "expenses": "Wydatki",
+        "balance": "Saldo",
+        "up": "Więcej o {{amount}} niż poprzednio ({{month}})",
+        "down": "Mniej o {{amount}} niż poprzednio ({{month}})",
+        "same": "Tyle samo co poprzednio ({{month}})"
+      },
+      "plan": {
+        "title": "Plan",
+        "spentOfLimit": "{{spent}} z {{limit}}",
+        "progressLabel": "Wydatki względem limitów",
+        "daysLeft_one": "Został {{count}} dzień",
+        "daysLeft_few": "Zostały {{count}} dni",
+        "daysLeft_many": "Zostało {{count}} dni",
+        "daysLeft_other": "Zostało {{count}} dni",
+        "monthEnded": "Miesiąc zakończony",
+        "noLimits": "Brak limitów w tym miesiącu.",
+        "openPlanner": "Otwórz planer",
+        "subcategoryName": "{{category}} / {{subcategory}}",
+        "limitsLabel": "Limity",
+        "over": "Przekroczono o {{amount}}"
+      },
+      "review": {
+        "title": "Do przejrzenia",
+        "count_one": "{{count}} transakcja do przejrzenia",
+        "count_few": "{{count}} transakcje do przejrzenia",
+        "count_many": "{{count}} transakcji do przejrzenia",
+        "count_other": "{{count}} transakcji do przejrzenia",
+        "split": "{{unconfirmed}} niepotwierdzonych · {{uncategorized}} bez kategorii",
+        "allClear": "Wszystko przejrzane.",
+        "open": "Przejrzyj w transakcjach"
+      },
+      "bars": {
+        "title": "Przychody i wydatki",
+        "chartLabel": "Przychody i wydatki, 12 miesięcy do {{month}}",
+        "description": "{{month}}: przychody {{income}} · wydatki {{expenses}}",
+        "income": "Przychody",
+        "expenses": "Wydatki"
+      },
+      "recurring": {
+        "title": "Cykliczne w tym miesiącu",
+        "progress": "{{done}} z {{total}} gotowe · jeszcze {{amount}}",
+        "empty": "Brak cyklicznych w tym miesiącu.",
+        "open": "Otwórz cykliczne",
+        "received": "Otrzymano"
+      },
+      "tabs": {
+        "overview": "Podgląd",
+        "analysis": "Analiza"
+      },
+      "analysis": {
+        "rangeLabel": "Zakres",
+        "lastMonths_one": "Ostatni miesiąc",
+        "lastMonths_few": "Ostatnie {{count}} miesiące",
+        "lastMonths_many": "Ostatnie {{count}} miesięcy",
+        "lastMonths_other": "Ostatnie {{count}} miesiąca",
+        "empty": {
+          "title": "Brak transakcji w tym zakresie",
+          "description": "Zaimportuj wyciąg bankowy lub dodaj transakcję, a jej analiza pojawi się tutaj.",
+          "open": "Otwórz Transakcje"
+        },
+        "offline": {
+          "title": "Ten zakres nie jest dostępny offline",
+          "description": "Część miesięcy z zakresu {{range}} nie ma jeszcze na tym urządzeniu. Połącz się z internetem, aby je wczytać."
+        },
+        "category": {
+          "title": "Analiza kategorii",
+          "description": "{{category}} · {{range}}",
+          "label": "Kategoria",
+          "expense": "Wydatki",
+          "income": "Przychody",
+          "subcategoryName": "{{category}} / {{subcategory}}",
+          "soFar": "{{month}} do tej pory",
+          "dayOf": "Dzień {{day}} z {{days}}",
+          "previous": {
+            "label": "Względem poprzedniego",
+            "more": "więcej niż poprzednio ({{month}})",
+            "less": "mniej niż poprzednio ({{month}})",
+            "same": "tyle samo co poprzednio ({{month}})"
+          },
+          "average": {
+            "label": "Względem średniej",
+            "more": "więcej niż średnio",
+            "less": "mniej niż średnio",
+            "same": "tyle samo co średnio"
+          },
+          "chartLabel": "{{category}} w kolejnych miesiącach, {{range}}",
+          "averageCaption": "Średnio {{amount}} miesięcznie, {{months}}. Bieżący miesiąc dołączy do średniej, gdy się skończy.",
+          "noAverage": "W tym zakresie nie ma jeszcze pełnego miesiąca przed bieżącym, więc nie ma średniej. Bieżący miesiąc dołączy do średniej, gdy się skończy.",
+          "empty": "Brak kwot w kategorii {{category}} w tym zakresie.",
+          "changeWithPercent": "{{percent}} · {{words}}"
+        },
+        "largest": {
+          "title": "Największe jednorazowe wydatki",
+          "description": "{{range}} · bez czynszu, rat kredytu i subskrypcji",
+          "empty": "Brak jednorazowych wydatków w tym zakresie.",
+          "meta": "{{category}} · {{date}}"
+        },
+        "payees": {
+          "title": "Najczęstsi odbiorcy",
+          "description": "{{range}} · suma i liczba płatności, bez cyklicznych",
+          "empty": "Brak jednorazowych wydatków w tym zakresie.",
+          "item_one": "{{name}} · {{count}} płatność",
+          "item_few": "{{name}} · {{count}} płatności",
+          "item_many": "{{name}} · {{count}} płatności",
+          "item_other": "{{name}} · {{count}} płatności"
+        }
+      }
+    },
+    "categories": {
+      "expenseTitle": "Kategorie wydatków",
+      "incomeTitle": "Kategorie przychodów",
+      "hint": "Przeciągnij uchwyt, aby zmienić kolejność, albo ustaw na nim fokus i użyj spacji oraz strzałek. Podkategorie mają ikonę i kolor swojej kategorii.",
+      "add": "Dodaj kategorię",
+      "addSubcategory": "Dodaj podkategorię",
+      "empty": "Brak kategorii.",
+      "subcategoryCount_one": "{{count}} podkategoria",
+      "subcategoryCount_few": "{{count}} podkategorie",
+      "subcategoryCount_many": "{{count}} podkategorii",
+      "subcategoryCount_other": "{{count}} podkategorii",
+      "actions": "Akcje dla {{name}}",
+      "edit": "Edytuj",
+      "delete": "Usuń",
+      "expand": "Pokaż podkategorie {{name}}",
+      "collapse": "Ukryj podkategorie {{name}}",
+      "move": "Przenieś {{name}}",
+      "drag": {
+        "instructions": "Aby zmienić kolejność, naciśnij spację lub Enter na uchwycie, przesuwaj strzałkami, a potem upuść spacją lub Enterem albo anuluj klawiszem Escape.",
+        "start": "Podniesiono {{name}}.",
+        "over": "{{name}} jest na pozycji {{position}} z {{total}}.",
+        "end": "Upuszczono {{name}} na pozycji {{position}} z {{total}}.",
+        "cancel": "Anulowano przenoszenie {{name}}."
+      },
+      "form": {
+        "addTitle": "Dodaj kategorię",
+        "addSubTitle": "Dodaj podkategorię do {{parent}}",
+        "editTitle": "Edytuj kategorię",
+        "editSubTitle": "Edytuj podkategorię",
+        "description": "Wybierz nazwę, ikonę i kolor. Podkategorie mają tę samą ikonę i kolor.",
+        "subDescription": "Podkategoria ma ikonę i kolor swojej kategorii.",
+        "name": "Nazwa",
+        "namePlaceholder": "np. Spożywcze",
+        "icon": "Ikona",
+        "color": "Kolor",
+        "colorOption": "Kolor {{index}}",
+        "preview": "Podgląd",
+        "addSubmit": "Dodaj",
+        "editSubmit": "Zapisz"
+      },
+      "deleteDialog": {
+        "title": "Usunąć {{name}}?",
+        "subcategories_one": "Jej {{count}} podkategoria zostanie usunięta razem z nią.",
+        "subcategories_few": "Jej {{count}} podkategorie zostaną usunięte razem z nią.",
+        "subcategories_many": "Jej {{count}} podkategorii zostanie usuniętych razem z nią.",
+        "subcategories_other": "Jej {{count}} podkategorii zostanie usuniętych razem z nią.",
+        "counting": "Liczenie transakcji, które jej używają…",
+        "countUnavailable": "Nie udało się policzyć transakcji, które jej używają.",
+        "usage_one": "Używa jej {{count}} transakcja.",
+        "usage_few": "Używają jej {{count}} transakcje.",
+        "usage_many": "Używa jej {{count}} transakcji.",
+        "usage_other": "Używa jej {{count}} transakcji.",
+        "replacement": "Przenieś ich transakcje do",
+        "noReplacement": "Nie przenoś · trafią do „Bez kategorii”",
+        "hint": "Z zamiennikiem jej transakcje, wydzielone części, transakcje cykliczne i reguły przechodzą do niego. Bez zamiennika jej transakcje trafiają do „Bez kategorii” jako niepotwierdzone, a jej reguły zostają usunięte. Jej limity znikają z planu przy jego najbliższym zapisie.",
+        "confirm": "Tak, usuń"
+      },
+      "icons": {
+        "shopping-bag": "Torba na zakupy",
+        "smile": "Uśmiech",
+        "house": "Dom",
+        "user": "Osoba",
+        "landmark": "Urząd",
+        "gift": "Prezent",
+        "receipt": "Rachunek",
+        "music": "Muzyka",
+        "car": "Samochód",
+        "briefcase": "Teczka",
+        "heart-pulse": "Zdrowie",
+        "piggy-bank": "Skarbonka",
+        "wallet": "Portfel",
+        "award": "Nagroda",
+        "handshake": "Uścisk dłoni",
+        "tag": "Metka",
+        "trending-up": "Wykres w górę",
+        "percent": "Procent",
+        "undo-2": "Zwrot",
+        "banknote": "Banknot",
+        "circle-ellipsis": "Inne",
+        "utensils": "Sztućce",
+        "plane": "Samolot",
+        "bus": "Autobus",
+        "graduation-cap": "Biret",
+        "dumbbell": "Hantel",
+        "paw-print": "Łapa",
+        "shirt": "Koszulka",
+        "baby": "Dziecko",
+        "coffee": "Kawa",
+        "book-open": "Książka",
+        "gamepad-2": "Pad do gier"
+      }
+    }
   }
 }

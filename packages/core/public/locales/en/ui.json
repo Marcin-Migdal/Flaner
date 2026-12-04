@@ -1,6 +1,7 @@
 {
   "loading": "Loading...",
   "confirm": "Confirm",
+  "close": "Close",
   "cancel": "Cancel",
   "select": {
     "create": "Create \"{{value}}\""
@@ -71,5 +72,18 @@
     "selectDate": "Select date"
   },
   "clear": "Clear",
-  "collapse": "Collapse"
+  "collapse": "Collapse",
+  "chart": {
+    "back": "Back",
+    "total": "Total",
+    "table": {
+      "item": "Item",
+      "value": "Value",
+      "share": "Share"
+    }
+  },
+  "textField": {
+    "increment": "Increase",
+    "decrement": "Decrease"
+  }
 }

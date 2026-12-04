@@ -4,7 +4,8 @@ import { federation } from '@module-federation/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
-import { sharedFederationConfig } from '../../vite.federation';
+import { sharedFederationConfig, sharedOptimizeDeps } from '../../vite.federation';
+import { sentryPlugins } from '../../vite.sentry';
 
 const PORT = 4200;
 
@@ -20,6 +21,10 @@ export default defineConfig({
     strictPort: true,
     host: '0.0.0.0',
     cors: true,
+    // The MF dts plugin extracts remote types here (~850 dirs) while the remotes start; watching
+    // them leaves the watcher rescanning nonstop, pegs the CPU and slows every request (#219).
+    // Nothing imports them at runtime.
+    watch: { ignored: ['**/@mf-types/**'] },
     headers: {
       // Set to unsafe-none to completely bypass COOP restrictions on localhost,
       // which eliminates the browser console error regarding window.closed.
@@ -28,9 +33,7 @@ export default defineConfig({
   },
   preview: { port: PORT, strictPort: true, host: '0.0.0.0', cors: true },
   build: { target: 'chrome89' },
-  optimizeDeps: {
-    exclude: ['@flaner/ui-components'],
-  },
+  optimizeDeps: sharedOptimizeDeps,
   plugins: [
     tailwindcss(),
     federation({
@@ -57,5 +60,6 @@ export default defineConfig({
         type: 'module',
       },
     }),
+    sentryPlugins(),
   ],
 });

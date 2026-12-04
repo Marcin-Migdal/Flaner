@@ -77,6 +77,202 @@ service cloud.firestore {
     }
 
     // ==========================================
+    // BUDŻET: KONTA (BUDGET_ACCOUNTS)
+    // ==========================================
+    match /budget_accounts/{accountId} {
+      // A2 + A3: single member (the caller), fixed envelope
+      function isValidBudgetAccount() {
+        let data = request.resource.data;
+        let me = request.auth.uid;
+        return request.resource.data.keys().hasOnly([
+          'memberIds', 'defaultCurrency', 'hidden', 'wrappedKeys', 'payload', 'createdAt'
+        ]) &&
+        data.keys().hasAll(['memberIds', 'defaultCurrency', 'hidden', 'wrappedKeys', 'payload', 'createdAt']) &&
+        data.memberIds == [me] &&
+        data.defaultCurrency is string && data.defaultCurrency.size() == 3 &&
+        data.hidden is bool &&
+        data.wrappedKeys is map && data.wrappedKeys.keys().hasOnly([me]) && data.wrappedKeys.keys().hasAll([me]) &&
+        data.wrappedKeys[me] is bytes && data.wrappedKeys[me].size() <= 128 &&
+        data.payload is bytes && data.payload.size() <= 4096 &&
+        data.createdAt is number;
+      }
+
+      allow read, delete: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
+      allow create: if isAuthenticated() && isValidBudgetAccount();
+      allow update: if isAuthenticated() && request.auth.uid in resource.data.memberIds && isValidBudgetAccount() &&
+        request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    // ==========================================
+    // BUDŻET: KATEGORIE (BUDGET_CATEGORIES)
+    // ==========================================
+    match /budget_categories/{uid} {
+      function isValidBudgetCategories() {
+        let data = request.resource.data;
+        return request.resource.data.keys().hasOnly(['payload', 'updatedAt']) &&
+          data.keys().hasAll(['payload', 'updatedAt']) &&
+          data.payload is bytes && data.payload.size() <= 262144 &&
+          data.updatedAt is number;
+      }
+
+      allow read, delete: if isAuthenticated() && request.auth.uid == uid;
+      allow create, update: if isAuthenticated() && request.auth.uid == uid && isValidBudgetCategories();
+    }
+
+    // ==========================================
+    // BUDŻET: KLUCZE (BUDGET_KEYS)
+    // ==========================================
+    match /budget_keys/{uid} {
+      function isValidBudgetKeys() {
+        let data = request.resource.data;
+        return request.resource.data.keys().hasOnly([
+          'salt', 'iterations', 'keyId', 'passphraseWrappedKey', 'recoveryWrappedKey', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasAll([
+          'salt', 'iterations', 'keyId', 'passphraseWrappedKey', 'recoveryWrappedKey', 'createdAt', 'updatedAt'
+        ]) &&
+        data.salt is bytes && data.salt.size() == 16 &&
+        data.iterations is int && data.iterations >= 600000 &&
+        data.keyId is string && data.keyId.size() > 0 && data.keyId.size() <= 64 &&
+        data.passphraseWrappedKey is bytes && data.passphraseWrappedKey.size() <= 128 &&
+        data.recoveryWrappedKey is bytes && data.recoveryWrappedKey.size() <= 128 &&
+        data.createdAt is number && data.updatedAt is number;
+      }
+
+      allow read, delete: if isAuthenticated() && request.auth.uid == uid;
+      // K2: `create` applies only to a missing doc; an existing one is an `update`
+      allow create: if isAuthenticated() && request.auth.uid == uid && isValidBudgetKeys();
+      // K3: re-wrap only
+      allow update: if isAuthenticated() && request.auth.uid == uid && isValidBudgetKeys() &&
+        request.resource.data.keyId == resource.data.keyId &&
+        request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    // ==========================================
+    // BUDŻET: MIESIĄCE TRANSAKCJI (BUDGET_MONTHS)
+    // ==========================================
+    match /budget_months/{monthId} {
+      function isBudgetAccountMember(accountId) {
+        return request.auth.uid in get(/databases/$(database)/documents/budget_accounts/$(accountId)).data.memberIds;
+      }
+
+      // M2 + M3 + M4: single member (the caller) of the month's own account, id == accountId_month, fixed envelope
+      function isValidBudgetMonth() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['accountId', 'memberIds', 'month', 'payload']) &&
+        data.keys().hasAll(['accountId', 'memberIds', 'month', 'payload']) &&
+        data.memberIds == [request.auth.uid] &&
+        data.accountId is string && data.month is string &&
+        data.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') &&
+        monthId == data.accountId + '_' + data.month &&
+        data.payload is bytes && data.payload.size() <= 900000 &&
+        isBudgetAccountMember(data.accountId);
+      }
+
+      // M1: an existing month by its members; a missing one (first transaction of the month) by the account's members
+      allow read: if isAuthenticated() && (
+        (resource == null && isBudgetAccountMember(monthId.split('_')[0])) ||
+        (resource != null && request.auth.uid in resource.data.memberIds)
+      );
+      allow create: if isAuthenticated() && isValidBudgetMonth();
+      allow update: if isAuthenticated() && request.auth.uid in resource.data.memberIds && isValidBudgetMonth();
+      allow delete: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
+    }
+
+    // ==========================================
+    // BUDŻET: PLANY MIESIĘCY (BUDGET_PLANS)
+    // ==========================================
+    match /budget_plans/{planId} {
+      // P2 + P3 + P4: owned by the caller, id == ownerId_month, fixed envelope
+      function isValidBudgetPlan() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['ownerId', 'month', 'payload', 'updatedAt']) &&
+        data.keys().hasAll(['ownerId', 'month', 'payload', 'updatedAt']) &&
+        data.ownerId == request.auth.uid &&
+        data.month is string && data.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') &&
+        planId == data.ownerId + '_' + data.month &&
+        data.payload is bytes && data.payload.size() <= 65536 &&
+        data.updatedAt is number;
+      }
+
+      // P1: an existing plan by its owner; a missing one (first limit of the month) when its id is the caller's
+      allow read: if isAuthenticated() && (
+        (resource == null && planId.matches('^' + request.auth.uid + '_[0-9]{4}-(0[1-9]|1[0-2])$')) ||
+        (resource != null && resource.data.ownerId == request.auth.uid)
+      );
+      allow create: if isAuthenticated() && isValidBudgetPlan();
+      allow update: if isAuthenticated() && resource.data.ownerId == request.auth.uid && isValidBudgetPlan();
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // ==========================================
+    // BUDŻET: PROFIL (BUDGET_PROFILES)
+    // ==========================================
+    match /budget_profiles/{uid} {
+      function isValidBudgetProfile() {
+        let data = request.resource.data;
+        return request.resource.data.keys().hasOnly([
+          'mainCurrency', 'mainAccountId', 'payload', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasAll(['mainCurrency', 'mainAccountId', 'payload', 'createdAt', 'updatedAt']) &&
+        data.mainCurrency is string && data.mainCurrency.size() == 3 &&
+        data.mainAccountId is string && data.mainAccountId.size() > 0 && data.mainAccountId.size() <= 128 &&
+        data.payload is bytes && data.payload.size() <= 262144 &&
+        data.createdAt is number && data.updatedAt is number;
+      }
+
+      allow read, delete: if isAuthenticated() && request.auth.uid == uid;
+      allow create: if isAuthenticated() && request.auth.uid == uid && isValidBudgetProfile();
+      allow update: if isAuthenticated() && request.auth.uid == uid && isValidBudgetProfile() &&
+        request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    // ==========================================
+    // BUDŻET: TRANSAKCJE CYKLICZNE (BUDGET_RECURRING)
+    // ==========================================
+    match /budget_recurring/{recurringId} {
+      function isRecurringAccountMember(accountId) {
+        return request.auth.uid in get(/databases/$(database)/documents/budget_accounts/$(accountId)).data.memberIds;
+      }
+
+      // R2 + R3 + R4: single member (the caller) of its own account, id == accountId, fixed envelope
+      function isValidBudgetRecurring() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['accountId', 'memberIds', 'payload']) &&
+        data.keys().hasAll(['accountId', 'memberIds', 'payload']) &&
+        data.memberIds == [request.auth.uid] &&
+        data.accountId is string && data.accountId == recurringId &&
+        data.payload is bytes && data.payload.size() <= 900000 &&
+        isRecurringAccountMember(data.accountId);
+      }
+
+      // R1: an existing document by its members; a missing one (first recurring transaction) by the account's members
+      allow read: if isAuthenticated() && (
+        (resource == null && isRecurringAccountMember(recurringId)) ||
+        (resource != null && request.auth.uid in resource.data.memberIds)
+      );
+      allow create: if isAuthenticated() && isValidBudgetRecurring();
+      allow update: if isAuthenticated() && request.auth.uid in resource.data.memberIds && isValidBudgetRecurring();
+      allow delete: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
+    }
+
+    // ==========================================
+    // BUDŻET: REGUŁY KATEGORYZACJI (BUDGET_RULES)
+    // ==========================================
+    match /budget_rules/{uid} {
+      function isValidBudgetRules() {
+        let data = request.resource.data;
+        return request.resource.data.keys().hasOnly(['payload', 'updatedAt']) &&
+          data.keys().hasAll(['payload', 'updatedAt']) &&
+          data.payload is bytes && data.payload.size() <= 524288 &&
+          data.updatedAt is number;
+      }
+
+      allow read, delete: if isAuthenticated() && request.auth.uid == uid;
+      allow create, update: if isAuthenticated() && request.auth.uid == uid && isValidBudgetRules();
+    }
+
+    // ==========================================
     // WYDARZENIA (EVENTS)
     // ==========================================
     match /events/{eventId} {

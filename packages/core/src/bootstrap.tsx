@@ -1,9 +1,11 @@
+import { sentryEnabled } from './sentry';
+import { reactErrorHandler } from '@sentry/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './index.css';
 import i18n from './i18n/i18n';
-import { logError, toast } from '@flaner/shared/utils';
+import { LOG_ERROR_PREFIX, logError, toast } from '@flaner/shared/utils';
 
 const toError = (value: Error | string) => (value instanceof Error ? value : new Error(String(value)));
 
@@ -32,9 +34,12 @@ if ('serviceWorker' in navigator) {
     });
   } else {
     // Production: dynamically import the PWA register module
+    // A failed import / update rejects unhandled, so the window listener above reports it
     import('virtual:pwa-register').then(({ registerSW }) => {
       const updateSW = registerSW({
         immediate: true,
+        // registerSW swallows registration failures: report them here
+        onRegisterError: (error: Error) => logError('global', error),
         // Ask instead of reloading: a forced reload mid-use loses unsaved forms.
         onNeedRefresh() {
           toast.message(i18n.t('pwa.updateAvailable'), {
@@ -50,7 +55,13 @@ if ('serviceWorker' in navigator) {
 const container = document.getElementById('root');
 if (!container) throw new Error('#root element not found');
 
-createRoot(container).render(
+// With Sentry on, React's root errors go to it (with the component stack) and still to the console
+const reportReactError = reactErrorHandler((error) => console.error(LOG_ERROR_PREFIX, error));
+const rootOptions = sentryEnabled
+  ? { onUncaughtError: reportReactError, onCaughtError: reportReactError, onRecoverableError: reportReactError }
+  : {};
+
+createRoot(container, rootOptions).render(
   <StrictMode>
     <App />
   </StrictMode>

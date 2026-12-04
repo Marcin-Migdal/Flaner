@@ -204,3 +204,101 @@ The built-in list of known materials, filament types and colours.
 **Custom (material, filament type, colour)**:
 An entry the user added because it is not in the filament catalog.
 _Avoid_: lookup (in prose; it is the storage word)
+
+## Budget
+
+**Transaction**:
+One money movement of a single user, imported from a bank statement file or entered by hand: a date, an amount and who it was with.
+_Avoid_: expense (that word is for split groups), payment, operation
+
+**Recurring transaction**:
+Something the user expects to pay or receive on a regular interval (a subscription, a bill, rent, a loan instalment, a salary), with a repeat rule and a next due date. It is created from a transaction, which becomes its first occurrence; every later transaction matched to it is another occurrence. Deleting one of those transactions does not end it.
+_Avoid_: recurring payment, recurring expense, subscription (as the general term)
+
+**Account**:
+A place a user's money sits (a bank account, a cash wallet); every transaction belongs to exactly one account. All accounts feed one shared transaction list. An account has a default currency, but may hold transactions in several currencies.
+_Avoid_: wallet, bank account (as the general term)
+
+**Hidden account**:
+An account whose transactions are left out of the transaction list, summaries, the budget and charts. It is not offered in the Accounts filter either; to see its transactions again, the user unhides it. The main account cannot be hidden.
+_Avoid_: archived account, inactive account
+
+**Main account**:
+The account preselected for every new or imported transaction; a user creates it before anything else.
+_Avoid_: default account, primary account
+
+**Category / Subcategory**:
+The two-level tree a transaction is classified by, e.g. Food / Groceries. Expenses and income have separate trees; each user owns and edits their own copy, seeded from the default list.
+_Avoid_: tag (a separate, unrelated concept), type
+
+**Main currency**:
+The one currency a user's budget and reports are shown in; a transaction in another currency keeps its original amount and also carries the amount converted at the rate of its date.
+_Avoid_: base currency, default currency
+
+**Split-off**:
+A sub-transaction carved out of a transaction: it takes part of the amount and has its own subcategory and note, while the transaction keeps its own category and the rest (Media Expert 500, split off "headphones" 250, Media Expert keeps 250). Removing a split-off returns its amount to the transaction.
+_Avoid_: transaction part, part, split (that word is for split groups), share, line
+
+**Excluded transaction**:
+A transaction left out of summaries, the budget and charts. It is hidden from the transaction list unless the user asks to see excluded transactions, so the exclusion can be undone. A single split-off can be excluded too; it stays visible, greyed out, under its transaction.
+_Avoid_: irrelevant, hidden, ignored
+
+**Unconfirmed transaction**:
+A transaction whose category was guessed by a categorization rule, or that has no category (none yet, or its category was deleted). It becomes confirmed once the user sets or approves its category.
+_Avoid_: pending, unverified
+
+**Categorization rule**:
+A user's learned link from a counterparty to a category or subcategory, created or replaced whenever the user sets or changes a transaction's category. It recognizes the counterparty by their bank account number when the transaction has one, otherwise by a keyword found in the payee or description. It guesses categories only for new transactions, which stay unconfirmed.
+_Avoid_: auto-category, filter, mapping
+
+**Linked refund**:
+An incoming transaction tied to the expense it refunds. The refund's amount is split off from the expense as an excluded split-off and the refund itself becomes excluded, so the expense costs less and the refund never counts as income.
+_Avoid_: return, chargeback, reimbursement
+
+**Import template**:
+A user's saved description of a bank statement file Flaner does not recognize by itself: which column holds the date, amount, payee and description, and how dates and amounts are written. Once saved, the same kind of file is recognized automatically on the next import.
+_Avoid_: preset, mapping profile, bank format
+
+**Planner**:
+The part of the Budget where a user plans a calendar month: the limits per category and how the month's transactions measure up against them.
+_Avoid_: Planning (the whole area that holds the Scheduler, Splits and the Budget), Scheduler, budget (as the name of this part)
+
+**Limit**:
+The most a user plans to spend in one expense category or subcategory in one calendar month. A category and its subcategories each have their own limit or none, independently. A subcategory without a limit is outside the plan even when its category has one. Money left unspent never carries over to the next month, and neither does overspending.
+_Avoid_: budget (as a single amount), cap, allowance
+
+**Outside the plan**:
+The Planner group of every expense category or subcategory that has spending (or recurring occurrences) in the month but no limit of its own, plus uncategorized spending. Adding a limit moves it into the plan.
+_Avoid_: unplanned, unbudgeted, other
+
+**Planned income**:
+The income a user expects in one income category or subcategory in one calendar month.
+_Avoid_: income limit, income target
+
+**Recurring occurrence**:
+One expected appearance of a recurring transaction in a given month, derived from its repeat rule. It is paid once a real transaction is matched to it; until then it is upcoming, and overdue after its due date.
+_Avoid_: instalment, scheduled transaction, planned payment
+
+**Recurring suggestion**:
+A group of past transactions with the same account, type and counterparty that repeat at a regular interval, from which the app guesses a repeat rule. It is not a recurring transaction until the user confirms it; a dismissed suggestion never comes back.
+_Avoid_: detected recurring, recurring candidate
+
+**Budget passphrase**:
+A second secret, separate from the Flaner login, that unlocks a user's Budget data. Flaner never stores or sees it, so it cannot be reset by email.
+_Avoid_: budget password, PIN, master password
+
+**Recovery key**:
+A long random code shown once when the budget passphrase is set, kept by the user. It unlocks the Budget when the passphrase is forgotten; losing both leaves only resetting the Budget.
+_Avoid_: backup code, recovery phrase
+
+**Remembered device**:
+A browser where the user ticked "Remember this device" while unlocking: it keeps a copy of the key that cannot be read out, so the Budget opens there without the passphrase. It stops being remembered when the user locks the budget, or when the budget was reset elsewhere.
+_Avoid_: trusted device, saved login
+
+**Lock budget**:
+Making this device forget its remembered key, so the Budget asks for the passphrase again. Nothing is deleted.
+_Avoid_: log out, sign out
+
+**Reset budget**:
+Deleting every budget document of the user, confirmed by typing RESET / RESETUJ, after which the Budget starts with onboarding again. The only way out when both the passphrase and the recovery key are lost.
+_Avoid_: delete budget, wipe, clear data

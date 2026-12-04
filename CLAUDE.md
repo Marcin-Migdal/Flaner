@@ -2,7 +2,7 @@
 
 Nx monorepo (npm workspaces): React 19 + Vite 8 + Module Federation, Firebase (Firestore + Auth), each app deployed separately to Vercel.
 
-The single source of truth for AI rules and skills is `.agents/` (shared with Cursor / Antigravity). `.claude/skills` is a junction to `.agents/skills`, so the project skills are available directly in Claude Code. The junction is gitignored — after a fresh clone recreate it (PowerShell): `New-Item -ItemType Junction -Path .claude\skills -Target .agents\skills`.
+The single source of truth for AI rules and skills is `.agents/`. `.claude/skills` is a junction to `.agents/skills`, so the project skills are available directly in Claude Code. The junction is gitignored — after a fresh clone recreate it (PowerShell): `New-Item -ItemType Junction -Path .claude\skills -Target .agents\skills`.
 
 ## Packages
 - `core` — MF host (routing, i18n, `mf.ts`, `sw.ts`)
@@ -31,11 +31,11 @@ The single source of truth for AI rules and skills is `.agents/` (shared with Cu
 - `npm run test:rules` — Firestore security rules tests (`firestore-tests/`) on the emulator; needs JDK 21 (`JAVA_HOME`)
 - `npm run e2e` — Playwright (`e2e/`) against Firebase emulators; starts emulators + `npm run dev` itself, needs JDK 21 and free ports 4200–4205 / 8080 / 9099 (stop your own `npm run dev` / `dev:emulators` first)
 - `npm run rules:build` / `npm run rules:check` / `npm run rules:build -- --watch` — compile `firestore.rules` from the spec in `.agents/skills/firestore-rules-manager/docs/` / fail on drift (plus `scripts/firestore-schema-check.mjs`: each collection's Schema table == its TS type == its `hasOnly` list). Never edit `firestore.rules` by hand (see that skill).
-- CI: `.github/workflows/ci.yml` on PRs to `develop`/`master` — parallel jobs "Typecheck, lint" (+ design tokens, Storybook build) and "Unit tests" (`nx affected`, `.nx/cache` cached), rules (`rules:check` + emulator tests), E2E with one runner per affected Playwright project (`scripts/e2e-affected.mjs`). Root config that targets read belongs in `nx.json` → `namedInputs.sharedGlobals`. Apps are built in GitHub Actions and uploaded to Vercel prebuilt via `.github/workflows/deploy-vercel.yml` (PR → Preview of affected apps; push to `develop` → all apps to the DEV domains; push to `master` → all apps to PROD); Vercel's own Git builds are off. Firestore rules/indexes deploy via `.github/workflows/deploy-firestore.yml` on push to `develop` (DEV) / `master` (PROD); a manual run on a feature branch deploys it to DEV only (final manual test before merge when rules / indexes change — see `AGENTS.md`).
+- CI: `.github/workflows/ci.yml` on PRs to `develop`/`master` — parallel jobs "Typecheck, lint" (+ design tokens, Storybook build) and "Unit tests" (`nx affected`, `.nx/cache` cached), "Bundle size" (`nx affected -t bundle-size`: gzip budget per app in its `project.json`, `.agents/docs/observability.md`), rules (`rules:check` + emulator tests), E2E with one runner per affected Playwright project (`scripts/e2e-affected.mjs`). Root config that targets read belongs in `nx.json` → `namedInputs.sharedGlobals`. Apps are built in GitHub Actions and uploaded to Vercel prebuilt via `.github/workflows/deploy-vercel.yml` (PR → Preview of affected apps; push to `develop` → all apps to the DEV domains; push to `master` → all apps to PROD); Vercel's own Git builds are off. Firestore rules/indexes deploy via `.github/workflows/deploy-firestore.yml` on push to `develop` (DEV) / `master` (PROD); a manual run on a feature branch deploys it to DEV only (final manual test before merge when rules / indexes change — see `AGENTS.md`).
 
 ## Agent skills
 
-Feature work uses the `mattpocock-skills` Claude Code plugin (`grill-with-docs` → `to-spec` → `to-tickets` → `implement`). Install it once per machine: add marketplace `mattpocock` (GitHub `mattpocock/skills`) and enable `mattpocock-skills@mattpocock` in `~/.claude/settings.json` (`extraKnownMarketplaces` / `enabledPlugins`), then restart Claude.
+Feature work uses the `mattpocock-skills` Claude Code plugin (`wayfinder` for a large, unclear effort; otherwise `grill-with-docs` → `to-spec` → `to-tickets` → `implement`). Routes and the Flaner steps around them: `.agents/workflows/01-feature-workflow.md`. Skills the user invokes may run the git steps they define, within the guardrails in `.agents/AGENTS.md`. The committed `.claude/settings.json` declares the `mattpocock` marketplace (GitHub `mattpocock/skills`) and enables `mattpocock-skills@mattpocock`, so local and cloud sessions get it; locally, trust the marketplace when Claude asks, then restart Claude.
 
 ### Issue tracker
 
@@ -51,7 +51,6 @@ Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
 
 ## Rules (imported)
 @.agents/AGENTS.md
-@.agents/rules/01-ai-protocol.md
 @.agents/rules/02-project-standards.md
 @.agents/rules/03-package-structures.md
 
