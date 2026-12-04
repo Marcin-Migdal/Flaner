@@ -1,0 +1,35 @@
+name: Uptime
+
+# Free uptime check for PROD (#74): Cloud Monitoring uptime checks need billing, Sentry's free plan has one monitor.
+# A failed scheduled run is emailed by GitHub to whoever last changed the cron line.
+# Schedules run only from the default branch (master) and can start a few minutes late.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Host and every remoteEntry.js answer 200
+        run: |
+          failed=0
+          for url in \
+            https://flaner.vercel.app/ \
+            https://flaner-community.vercel.app/remoteEntry.js \
+            https://flaner-planning.vercel.app/remoteEntry.js \
+            https://flaner-settings.vercel.app/remoteEntry.js \
+            https://flaner-shopping.vercel.app/remoteEntry.js \
+            https://flaner-tools.vercel.app/remoteEntry.js; do
+            if curl -fsS -o /dev/null --retry 2 --retry-all-errors --max-time 15 "$url"; then
+              echo "up   $url"
+            else
+              echo "::error::down $url"
+              failed=1
+            fi
+          done
+          exit $failed
