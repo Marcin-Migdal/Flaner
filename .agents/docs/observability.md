@@ -117,7 +117,7 @@ gcloud monitoring policies create --project <project> \
 
 - `.github/workflows/uptime.yml` runs every 15 minutes and fails when `https://flaner.vercel.app/` or any PROD remote's `remoteEntry.js` does not answer 200 (two retries, 15 s timeout each).
 - Why not Cloud Monitoring uptime checks: they need billing on the project. Sentry's free plan has a single uptime monitor. The repo is public, so Actions minutes are free.
-- On failure the workflow emails the Flaner mailbox (`ALERT_EMAIL` in the workflow) the list of URLs that are down, through Gmail SMTP (`curl smtps://smtp.gmail.com:465`). It logs in as that mailbox with repo secret `UPTIME_SMTP_PASSWORD`, a Gmail app password (needs 2-step verification on the mailbox). Without the secret the run only warns.
+- On failure the workflow emails the Flaner mailbox (`ALERT_EMAIL` in the workflow) the list of URLs that are down, through Gmail SMTP (`curl smtps://smtp.gmail.com:465`). It sends from the Gmail account in repo secret `UPTIME_SMTP_USER`, with that account's app password in `UPTIME_SMTP_PASSWORD` (needs 2-step verification; the Flaner mailbox itself cannot create app passwords). The sender is a secret so no personal address lands in this public repo. Without the secrets the run only warns. Test: *Run workflow* with **test_email** ticked sends the email even when everything is up.
 - GitHub also emails a failed scheduled run to whoever last changed the `cron` line.
 - After each release to `master`, run the workflow by hand (Actions → *Uptime* → *Run workflow*) and check it is green. Schedules run only from the default branch (`master`), may start a few minutes late, and GitHub disables them after 60 days without repo activity.
 - A new remote needs its URL added to the list in the workflow.
