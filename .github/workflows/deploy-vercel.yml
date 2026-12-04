@@ -80,6 +80,19 @@ jobs:
       - uses: ./.github/actions/setup
       # Project settings (Root Directory packages/<app>) + env vars of the target environment.
       - run: npx --yes "$VERCEL_CLI" pull --yes --environment="$TARGET" --token="$VERCEL_TOKEN"
+      # Sensitive Vercel vars reach a prebuilt CI build as the literal "[SENSITIVE]" and ship into the bundle (#256): fail before building.
+      # Prints var names only, never values.
+      - name: Check for Sensitive Vercel vars
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          f=".vercel/.env.$TARGET.local"
+          [ -f "$f" ] || { echo "::error::$f not found after vercel pull"; exit 1; }
+          bad=$(grep -E '^[A-Za-z_][A-Za-z0-9_]*="?\[SENSITIVE\]"?$' "$f" | cut -d= -f1 || true)
+          for name in $bad; do
+            echo "::error::$name is a Sensitive Vercel var (\"[SENSITIVE]\" in prebuilt CI); re-save it as type Config in Vercel (project of app $APP) → Settings → Environment Variables ($TARGET)."
+          done
+          [ -z "$bad" ]
       # Runs buildCommand from packages/<app>/vercel.json (`nx run <app>:build`) into .vercel/output.
       # Sentry source maps (#214): uploaded by @sentry/vite-plugin only when the secret is set, then removed from the output.
       # A GitHub secret, not a Vercel env var: Sensitive Vercel vars reach a prebuilt CI build as "[SENSITIVE]".
