@@ -1,0 +1,47 @@
+{
+  "displayName": "Firestore usage near Spark daily limits",
+  "documentation": {
+    "content": "Firestore reads / writes / deletes over the last 24 h passed 80% of the Spark free quota (50k reads, 20k writes, 20k deletes per day). Spark stops serving the operation once the quota is used up. Setup: .agents/docs/observability.md (#74).",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "Reads > 40k / 24 h (80% of 50k)",
+      "conditionThreshold": {
+        "filter": "resource.type = \"firestore_instance\" AND metric.type = \"firestore.googleapis.com/document/read_count\"",
+        "aggregations": [
+          { "alignmentPeriod": "86400s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM" }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 40000,
+        "duration": "0s"
+      }
+    },
+    {
+      "displayName": "Writes > 16k / 24 h (80% of 20k)",
+      "conditionThreshold": {
+        "filter": "resource.type = \"firestore_instance\" AND metric.type = \"firestore.googleapis.com/document/write_count\"",
+        "aggregations": [
+          { "alignmentPeriod": "86400s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM" }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 16000,
+        "duration": "0s"
+      }
+    },
+    {
+      "displayName": "Deletes > 16k / 24 h (80% of 20k)",
+      "conditionThreshold": {
+        "filter": "resource.type = \"firestore_instance\" AND metric.type = \"firestore.googleapis.com/document/delete_count\"",
+        "aggregations": [
+          { "alignmentPeriod": "86400s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM" }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 16000,
+        "duration": "0s"
+      }
+    }
+  ],
+  "alertStrategy": { "autoClose": "86400s" }
+}

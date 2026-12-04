@@ -1,0 +1,56 @@
+name: Uptime
+
+# Free uptime check for PROD (#74): Cloud Monitoring uptime checks need billing, Sentry's free plan has one monitor.
+# On failure: an email to the Flaner mailbox through Gmail SMTP (secret UPTIME_SMTP_PASSWORD, a Gmail app password),
+# and GitHub's own failed-run email to whoever last changed the cron line.
+# Schedules run only from the default branch (master) and can start a few minutes late.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  ALERT_EMAIL: flanner.supp@gmail.com
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Host and every remoteEntry.js answer 200
+        run: |
+          for url in \
+            https://flaner.vercel.app/ \
+            https://flaner-community.vercel.app/remoteEntry.js \
+            https://flaner-planning.vercel.app/remoteEntry.js \
+            https://flaner-settings.vercel.app/remoteEntry.js \
+            https://flaner-shopping.vercel.app/remoteEntry.js \
+            https://flaner-tools.vercel.app/remoteEntry.js; do
+            if curl -fsS -o /dev/null --retry 2 --retry-all-errors --max-time 15 "$url"; then
+              echo "up   $url"
+            else
+              echo "::error::down $url"
+              echo "$url" >> "$RUNNER_TEMP/down.txt"
+            fi
+          done
+          [ ! -s "$RUNNER_TEMP/down.txt" ]
+
+      - name: Email the Flaner mailbox
+        if: failure()
+        env:
+          SMTP_PASSWORD: ${{ secrets.UPTIME_SMTP_PASSWORD }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$SMTP_PASSWORD" ]; then echo "::warning::UPTIME_SMTP_PASSWORD not set, no email sent"; exit 0; fi
+          {
+            printf 'From: Flaner uptime <%s>\r\nTo: %s\r\nSubject: [Flaner] PROD down\r\n\r\n' "$ALERT_EMAIL" "$ALERT_EMAIL"
+            printf 'Not answering 200:\r\n'
+            sed 's/$/\r/' "$RUNNER_TEMP/down.txt" 2>/dev/null || printf '(check step failed before any URL was tested)\r\n'
+            printf '\r\nRun: %s\r\n' "$RUN_URL"
+          } > "$RUNNER_TEMP/mail.txt"
+          curl -fsS --ssl-reqd --url smtps://smtp.gmail.com:465 \
+            --user "$ALERT_EMAIL:$SMTP_PASSWORD" \
+            --mail-from "$ALERT_EMAIL" --mail-rcpt "$ALERT_EMAIL" \
+            --upload-file "$RUNNER_TEMP/mail.txt"

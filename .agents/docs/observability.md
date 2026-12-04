@@ -85,6 +85,43 @@ Remotes reach Sentry only through `@flaner/shared/utils` / `hooks`, which are si
 - `connect-src` allows `https://*.ingest.de.sentry.io` (the project is in the EU region).
 - `worker-src` allows `blob:` (Replay compresses in a worker built from a blob URL).
 
+# Alerts and uptime (#74)
+
+Everything runs on free tiers. Alerts go to the dedicated Flaner support mailbox (not a personal inbox); Sentry mails the org's members.
+
+## Sentry
+
+- Org `marcin-migda`, EU region (`de.sentry.io`), project `flaner` (React).
+- Alerts (sentry.io → Alerts), each with an action filter `environment = production` (an `environment` field on the alert is refused until Sentry has seen that environment):
+  - *Production: new issue or regression*: triggers on a first-seen or regressed issue.
+  - *Production: error spike (>50 events/h in one issue)*: frequency filter, at most one mail per hour.
+  - *Send a notification for high priority issues*: the default rule created with the project, all environments.
+- Weekly report: a per-user setting (User Settings → Notifications → Weekly Reports), not part of the org.
+
+## Firestore usage (Cloud Monitoring)
+
+- `monitoring/firestore-usage-policy.json`: one policy, three conditions, each 80% of the Spark daily quota summed over the last 24 h: reads > 40k (of 50k), writes > 16k (of 20k), deletes > 16k (of 20k). The window is rolling, the quota resets at midnight Pacific time, so treat it as an early warning, not an exact count.
+- Created in `flaner-v2` and `flaner-v2-dev`, each with an email notification channel "Flaner support mailbox". Alert policies work without billing; uptime checks do not.
+- Recreate (needs `gcloud` signed in with access to the project):
+
+```sh
+gcloud monitoring channels list --project <project>   # beta component, or GET .../v3/projects/<project>/notificationChannels
+gcloud monitoring policies create --project <project> \
+  --policy-from-file=monitoring/firestore-usage-policy.json \
+  --notification-channels=projects/<project>/notificationChannels/<id>
+```
+
+- To change a threshold, edit the JSON, then delete and recreate the policy in both projects (or edit it in Cloud Console → Monitoring → Alerting and copy the change back to the file).
+
+## Uptime (GitHub Actions)
+
+- `.github/workflows/uptime.yml` runs every 15 minutes and fails when `https://flaner.vercel.app/` or any PROD remote's `remoteEntry.js` does not answer 200 (two retries, 15 s timeout each).
+- Why not Cloud Monitoring uptime checks: they need billing on the project. Sentry's free plan has a single uptime monitor. The repo is public, so Actions minutes are free.
+- On failure the workflow emails the Flaner mailbox (`ALERT_EMAIL` in the workflow) the list of URLs that are down, through Gmail SMTP (`curl smtps://smtp.gmail.com:465`). It logs in as that mailbox with repo secret `UPTIME_SMTP_PASSWORD`, a Gmail app password (needs 2-step verification on the mailbox). Without the secret the run only warns.
+- GitHub also emails a failed scheduled run to whoever last changed the `cron` line.
+- After each release to `master`, run the workflow by hand (Actions → *Uptime* → *Run workflow*) and check it is green. Schedules run only from the default branch (`master`), may start a few minutes late, and GitHub disables them after 60 days without repo activity.
+- A new remote needs its URL added to the list in the workflow.
+
 # Bundle size budgets (CI)
 
 Sentry shows real-user performance after a deploy; the bundle size budget catches a regression before merge (#215).
