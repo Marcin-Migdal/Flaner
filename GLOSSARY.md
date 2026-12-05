@@ -311,6 +311,14 @@ _Avoid_: trusted device, saved login
 Making this device forget its remembered key, so the Budget asks for the passphrase again. Nothing is deleted.
 _Avoid_: log out, sign out
 
+**Safety code**:
+A 20-digit code that two friends can compare (in person or on a call) to be sure the Budget shares an account with the real friend and not someone posing as them. It is the same on both sides and belongs to the pair; comparing it is optional.
+_Avoid_: fingerprint, safety number, verification code
+
+**Key change warning**:
+The warning a user sees when sharing an account with a friend whose budget identity changed since the user last shared with them (normally because the friend reset their budget). Sharing is blocked until the user confirms the change, ideally after comparing the safety code.
+_Avoid_: key mismatch, identity alert
+
 **Reset budget**:
 Deleting every budget document of the user, confirmed by typing RESET / RESETUJ, after which the Budget starts with onboarding again. The only way out when both the passphrase and the recovery key are lost.
 _Avoid_: delete budget, wipe, clear data
