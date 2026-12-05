@@ -33,7 +33,7 @@ The mutual link between two friends; it exists for both of them or for neither.
 
 **Friend request**:
 An offer of friendship from one user to another, waiting to be accepted or rejected. From your side it is either **outgoing** (you sent it) or **incoming** (you received it).
-_Avoid_: invitation (that word is reserved for groups)
+_Avoid_: invitation (that word is reserved for groups and shared accounts)
 
 **Relationship status**:
 How you relate to another user: none, friend, outgoing request, incoming request, or yourself.
@@ -69,7 +69,7 @@ A user's request to join a group that requires approval, waiting for a member wi
 _Avoid_: group request, request (alone)
 
 **Accept / Reject**:
-The two answers to a friend request, a group invitation or a join request.
+The two answers to a friend request, a group invitation, a join request or an account invitation.
 _Avoid_: decline, answer, resolve
 
 **Ownership transfer**:
@@ -230,6 +230,10 @@ _Avoid_: admin, creator (once ownership can move)
 **Co-owner**:
 An account member who is not the Account owner (PL: współwłaściciel). Has full access to the account's transactions, but does not manage the account itself; can leave it at any time.
 _Avoid_: member, guest, viewer
+
+**Account invitation**:
+An offer from an Account owner to a friend to become a Co-owner of a shared account, waiting to be accepted or rejected (PL: zaproszenie do konta).
+_Avoid_: share request, group invitation
 
 **Hidden account**:
 An account whose transactions are left out of the transaction list, summaries, the budget and charts. It is not offered in the Accounts filter either; to see its transactions again, the user unhides it. The main account cannot be hidden. Hiding a shared account hides it only for the account member who hid it.
