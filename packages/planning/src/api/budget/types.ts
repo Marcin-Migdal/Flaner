@@ -521,7 +521,8 @@ export type BudgetTransactionMemberEntry = Pick<BudgetTransaction, "categoryId" 
 
 export type BudgetSplitOffMemberEntry = Pick<BudgetSplitOff, "categoryId" | "excluded">;
 
-export type BudgetRecurringMemberEntry = Pick<BudgetRecurring, "categoryId">;
+/** Each member matches occurrences with their own categories, so the matches are per member too. */
+export type BudgetRecurringMemberEntry = Pick<BudgetRecurring, "categoryId" | "occurrences" | "unlinked">;
 
 /** Member uid → that member's entry; a member without one sees a guess of their own rules (`utils/memberEntries`). */
 export type BudgetMemberEntries<E> = Partial<Record<string, E>>;

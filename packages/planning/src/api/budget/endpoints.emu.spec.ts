@@ -2113,11 +2113,19 @@ describe("budget shared accounts: per-member categories (ADR 0003 §6)", () => {
       members: { [ME]: { categoryId: "cat-food", excluded: false }, [PARTNER]: { categoryId: "sub-groceries", excluded: true } },
     });
 
+    // Matches are per member: the partner has none (no category of theirs), and their writes never touch the owner's
     const { recurring: partnerRecurring } = await getBudgetRecurring(await as(partner));
-    expect(partnerRecurring).toEqual([expect.objectContaining({ accountId, payee: "Landlord", categoryId: null })]);
+    expect(partnerRecurring).toEqual([expect.objectContaining({ accountId, payee: "Landlord", categoryId: null, occurrences: {} })]);
+    await updateBudgetTransactions(partner, [{ ref: added, patch: { categoryId: "sub-groceries" } }]);
     await stopBudgetRecurring(partner, partnerRecurring[0]);
     const { recurring: ownerRecurring } = await getBudgetRecurring(await as(owner));
-    expect(ownerRecurring).toEqual([expect.objectContaining({ categoryId: "cat-food", rule: expect.objectContaining({ end: expect.objectContaining({ type: "until" }) }) })]);
+    expect(ownerRecurring).toEqual([
+      expect.objectContaining({
+        categoryId: "cat-food",
+        occurrences: { "2026-11-10": expect.objectContaining({ transactionId: added.id }) },
+        rule: expect.objectContaining({ end: expect.objectContaining({ type: "until" }) }),
+      }),
+    ]);
 
     const stored = await read(`budget_recurring/${accountId}`);
     expect(stored?.memberIds).toEqual([ME, PARTNER]);

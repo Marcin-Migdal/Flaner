@@ -42,11 +42,18 @@ const splitOffEntries = (
 ): BudgetMemberEntries<BudgetSplitOffMemberEntry> =>
   "members" in stored ? stored.members : { [legacyOwner]: { categoryId: stored.categoryId, excluded: stored.excluded } };
 
+/** A recurring transaction's per-member part: the category and the matches made with it (`unlinked` only when set). */
+const recurringEntryOf = ({ categoryId, occurrences, unlinked }: BudgetRecurringMemberEntry): BudgetRecurringMemberEntry => ({
+  categoryId,
+  occurrences,
+  ...(unlinked && { unlinked }),
+});
+
 const recurringEntries = (
   stored: StoredBudgetRecurring,
   legacyOwner: string,
 ): BudgetMemberEntries<BudgetRecurringMemberEntry> =>
-  "members" in stored ? stored.members : { [legacyOwner]: { categoryId: stored.categoryId } };
+  "members" in stored ? stored.members : { [legacyOwner]: recurringEntryOf(stored) };
 
 const transactionFields = (stored: StoredBudgetTransaction) => {
   if ("members" in stored) {
@@ -71,7 +78,7 @@ const recurringFields = (stored: StoredBudgetRecurring) => {
     const { members: _members, ...fields } = stored;
     return fields;
   }
-  const { categoryId: _categoryId, ...fields } = stored;
+  const { categoryId: _categoryId, occurrences: _occurrences, unlinked: _unlinked, ...fields } = stored;
   return fields;
 };
 
@@ -173,18 +180,21 @@ export const storeTransaction = (
   };
 };
 
-/** The viewer's recurring transaction: their own category, or their rules' guess for its payee. */
+/**
+ * The viewer's recurring transaction: their own category and matches (each member matches with their own categories),
+ * or their rules' guess for its payee and no matches yet.
+ */
 export const resolveRecurring = (
   stored: StoredBudgetRecurring,
   viewer: BudgetViewer,
   legacyOwner: string,
 ): ResolvedRecurring => {
   const fields = recurringFields(stored);
-  const entry = recurringEntries(stored, legacyOwner)[viewer.uid];
-  return {
-    ...fields,
-    categoryId: entry ? entry.categoryId : viewer.guess({ type: fields.type, payee: fields.payee, description: "" }),
+  const entry = recurringEntries(stored, legacyOwner)[viewer.uid] ?? {
+    categoryId: viewer.guess({ type: fields.type, payee: fields.payee, description: "" }),
+    occurrences: {},
   };
+  return { ...fields, ...recurringEntryOf(entry) };
 };
 
 /** As `storeTransaction`, for a recurring transaction. */
@@ -195,14 +205,14 @@ export const storeRecurring = (
   shared: boolean,
 ): StoredBudgetRecurring => {
   if (!shared) return next;
-  const { categoryId, ...fields } = next;
+  const { categoryId: _categoryId, occurrences: _occurrences, unlinked: _unlinked, ...fields } = next;
   return {
     ...fields,
     members: withOwnEntry(
       read ? recurringEntries(read.stored, read.legacyOwner) : {},
       uid,
-      { categoryId },
-      read && { categoryId: read.resolved.categoryId },
+      recurringEntryOf(next),
+      read && recurringEntryOf(read.resolved),
     ),
   };
 };

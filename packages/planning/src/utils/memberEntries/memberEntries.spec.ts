@@ -198,6 +198,7 @@ describe("needsGuess", () => {
 });
 
 describe("recurring transactions", () => {
+  const paid = { "2026-11-10": { transactionId: "t1", date: "2026-11-10", amount: 2000, amountMain: 2000 } };
   const recurring: Omit<BudgetRecurring, "accountId"> = {
     id: "r1",
     type: "expense",
@@ -207,26 +208,30 @@ describe("recurring transactions", () => {
     currency: "PLN",
     amountMain: 2000,
     rule: { pattern: { frequency: "monthly", interval: 1, day: 10 }, start: "2026-11-10", end: { type: "never" } },
-    occurrences: {},
+    occurrences: paid,
     createdAt: 1,
   };
-  const { categoryId: _categoryId, ...withoutCategory } = recurring;
-  const sharedRecurring: StoredBudgetRecurring = { ...withoutCategory, members: { [OWNER]: { categoryId: "cat-rent" } } };
+  const { categoryId: _categoryId, occurrences: _occurrences, ...shared } = recurring;
+  const sharedRecurring: StoredBudgetRecurring = { ...shared, members: { [OWNER]: { categoryId: "cat-rent", occurrences: paid } } };
 
-  it("resolves per member, a missing entry from the viewer's rules", () => {
+  it("resolves the category and matches per member; a missing entry gets the viewer's guess and no matches", () => {
     expect(resolveRecurring(recurring, viewer(OWNER), OWNER)).toEqual(recurring);
     expect(resolveRecurring(sharedRecurring, viewer(OWNER), OWNER)).toEqual(recurring);
-    expect(resolveRecurring(sharedRecurring, viewer(PARTNER), OWNER)).toEqual({ ...recurring, categoryId: "guessed" });
+    expect(resolveRecurring(sharedRecurring, viewer(PARTNER), OWNER)).toEqual({ ...recurring, categoryId: "guessed", occurrences: {} });
     expect(recurringNeedsGuess([sharedRecurring], PARTNER, OWNER)).toBe(true);
     expect(recurringNeedsGuess([sharedRecurring], OWNER, OWNER)).toBe(false);
   });
 
-  it("stores only the viewer's own entry on a shared account, today's shape on a private one", () => {
+  it("stores only the viewer's own category and matches on a shared account, today's shape on a private one", () => {
     const read = { stored: sharedRecurring, resolved: resolveRecurring(sharedRecurring, viewer(PARTNER), OWNER), legacyOwner: OWNER };
     expect(storeRecurring(read.resolved, read, PARTNER, true)).toEqual(sharedRecurring);
-    expect(storeRecurring({ ...read.resolved, categoryId: "partner-rent" }, read, PARTNER, true)).toEqual({
-      ...withoutCategory,
-      members: { [OWNER]: { categoryId: "cat-rent" }, [PARTNER]: { categoryId: "partner-rent" } },
+    const partnerPaid = { "2026-11-10": { transactionId: "t2", date: "2026-11-11", amount: 2000, amountMain: 2000 } };
+    expect(storeRecurring({ ...read.resolved, categoryId: "partner-rent", occurrences: partnerPaid }, read, PARTNER, true)).toEqual({
+      ...shared,
+      members: {
+        [OWNER]: { categoryId: "cat-rent", occurrences: paid },
+        [PARTNER]: { categoryId: "partner-rent", occurrences: partnerPaid },
+      },
     });
     expect(storeRecurring(recurring, undefined, OWNER, false)).toEqual(recurring);
   });
