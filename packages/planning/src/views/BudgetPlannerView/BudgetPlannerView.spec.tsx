@@ -113,7 +113,7 @@ const setUp = ({
   vi.mocked(budgetApi.unlinkBudgetRecurringOccurrence).mockResolvedValue();
   vi.mocked(budgetApi.getBudgetProfile).mockResolvedValue({ mainCurrency: "PLN", mainAccountId: "main", fileAccountMappings: {} });
   vi.mocked(budgetApi.getBudgetAccounts).mockResolvedValue([
-    { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, createdAt: 1 },
+    { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, createdAt: 1 },
   ]);
   vi.mocked(budgetApi.getBudgetCategories).mockResolvedValue(categories);
   vi.mocked(budgetApi.getBudgetTransactions).mockResolvedValue(transactions);

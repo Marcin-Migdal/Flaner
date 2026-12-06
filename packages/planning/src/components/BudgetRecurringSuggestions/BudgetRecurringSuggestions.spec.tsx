@@ -9,7 +9,7 @@ import { BudgetRecurringSuggestions, type BudgetRecurringSuggestionsProps } from
 
 const i18n = createTestI18n({ en: { planning: en } });
 
-const accounts: BudgetAccount[] = [{ id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, createdAt: 1 }];
+const accounts: BudgetAccount[] = [{ id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, createdAt: 1 }];
 const categories: BudgetCategoryTree = {
   expense: [{ id: "home", name: "Home", icon: "house", color: 2, subcategories: [{ id: "internet", name: "Internet" }] }],
   income: [],

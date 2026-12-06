@@ -69,6 +69,7 @@ const account = (overrides: Partial<BudgetAccount> = {}): BudgetAccount => ({
   name: "mBank",
   defaultCurrency: "PLN",
   hidden: false,
+  shared: false,
   createdAt: 1,
   ...overrides,
 });

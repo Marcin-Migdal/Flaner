@@ -83,16 +83,21 @@ export const refundAmountFor = (purchase: BudgetTransaction, refund: BudgetTrans
 
 /**
  * Refunds a purchase (or its split-off) can be linked to: incoming, not excluded, not linked yet, dated on or after
- * the purchase, and smaller than the room left (`refundRoom`). In the given order.
+ * the purchase, and smaller than the room left (`refundRoom`); a shared account's refunds stay within it
+ * (`sharedAccountIds`, ADR 0003 §6). In the given order.
  */
 export const refundCandidates = (
   purchase: BudgetTransaction,
   splitOffId: string | undefined,
+  sharedAccountIds: ReadonlySet<string>,
   transactions: BudgetTransaction[],
 ): BudgetTransaction[] => {
   const room = refundRoom(purchase, splitOffId);
+  const reachable = (accountId: string) =>
+    accountId === purchase.accountId || !(sharedAccountIds.has(accountId) || sharedAccountIds.has(purchase.accountId));
   return transactions.filter(
     (candidate) =>
+      reachable(candidate.accountId) &&
       candidate.type === "income" &&
       !candidate.excluded &&
       !candidate.refundOf &&

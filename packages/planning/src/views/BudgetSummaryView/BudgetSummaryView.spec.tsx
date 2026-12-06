@@ -80,7 +80,7 @@ const setUp = ({
 }: { transactions?: BudgetTransaction[]; plan?: BudgetPlan | null; recurring?: BudgetRecurring[] } = {}) => {
   vi.mocked(budgetApi.getBudgetProfile).mockResolvedValue({ mainCurrency: "PLN", mainAccountId: "main", fileAccountMappings: {} });
   vi.mocked(budgetApi.getBudgetAccounts).mockResolvedValue([
-    { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, createdAt: 1 },
+    { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, createdAt: 1 },
   ]);
   vi.mocked(budgetApi.getBudgetCategories).mockResolvedValue(categories);
   // One query per month: each gets its own month's rows
