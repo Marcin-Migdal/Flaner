@@ -18,8 +18,8 @@ vi.mock("@flaner/shared/hooks", async (importOriginal) => {
 const i18n = createTestI18n({ en: { planning: en } });
 
 const accounts: BudgetAccount[] = [
-  { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, createdAt: 1 },
-  { id: "cash", name: "Cash", defaultCurrency: "PLN", hidden: false, createdAt: 2 },
+  { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, createdAt: 1 },
+  { id: "cash", name: "Cash", defaultCurrency: "PLN", hidden: false, shared: false, createdAt: 2 },
 ];
 const categories: BudgetCategoryTree = {
   expense: [

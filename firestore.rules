@@ -226,17 +226,17 @@ service cloud.firestore {
         return request.auth.uid in get(/databases/$(database)/documents/budget_accounts/$(accountId)).data.memberIds;
       }
 
-      // M2 + M3 + M4: single member (the caller) of the month's own account, id == accountId_month, fixed envelope
+      // M2 + M3 + M4: the account's members (the caller among them), id == accountId_month, fixed envelope
       function isValidBudgetMonth() {
         let data = request.resource.data;
         return data.keys().hasOnly(['accountId', 'memberIds', 'month', 'payload']) &&
         data.keys().hasAll(['accountId', 'memberIds', 'month', 'payload']) &&
-        data.memberIds == [request.auth.uid] &&
         data.accountId is string && data.month is string &&
         data.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') &&
         monthId == data.accountId + '_' + data.month &&
         data.payload is bytes && data.payload.size() <= 900000 &&
-        isBudgetAccountMember(data.accountId);
+        request.auth.uid in data.memberIds &&
+        data.memberIds == getAfter(/databases/$(database)/documents/budget_accounts/$(data.accountId)).data.memberIds;
       }
 
       // M1: an existing month by its members; a missing one (first transaction of the month) by the account's members
@@ -325,15 +325,15 @@ service cloud.firestore {
         return request.auth.uid in get(/databases/$(database)/documents/budget_accounts/$(accountId)).data.memberIds;
       }
 
-      // R2 + R3 + R4: single member (the caller) of its own account, id == accountId, fixed envelope
+      // R2 + R3 + R4: the account's members (the caller among them), id == accountId, fixed envelope
       function isValidBudgetRecurring() {
         let data = request.resource.data;
         return data.keys().hasOnly(['accountId', 'memberIds', 'payload']) &&
         data.keys().hasAll(['accountId', 'memberIds', 'payload']) &&
-        data.memberIds == [request.auth.uid] &&
         data.accountId is string && data.accountId == recurringId &&
         data.payload is bytes && data.payload.size() <= 900000 &&
-        isRecurringAccountMember(data.accountId);
+        request.auth.uid in data.memberIds &&
+        data.memberIds == getAfter(/databases/$(database)/documents/budget_accounts/$(data.accountId)).data.memberIds;
       }
 
       // R1: an existing document by its members; a missing one (first recurring transaction) by the account's members

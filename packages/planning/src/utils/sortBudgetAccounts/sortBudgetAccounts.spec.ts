@@ -6,6 +6,7 @@ const account = (id: string, name: string): BudgetAccount => ({
   name,
   defaultCurrency: "PLN",
   hidden: false,
+  shared: false,
   createdAt: 0,
 });
 

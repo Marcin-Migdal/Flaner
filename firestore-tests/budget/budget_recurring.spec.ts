@@ -73,6 +73,16 @@ describe("budget_recurring", () => {
     await assertFails(setDoc(doc(db, "budget_recurring/account-2"), budgetRecurring(ME, { accountId: "account-2" })));
   });
 
+  it("lets each member of a shared account write its document for every member, and only so", async () => {
+    await seed({ [ACCOUNT]: budgetAccount(ME, { memberIds: [ME, OTHER], wrappedKeys: { [ME]: bytes(60), [OTHER]: bytes(60) } }) });
+
+    await assertSucceeds(setDoc(doc(as(ME), RECURRING_PATH), budgetRecurring(ME, { memberIds: [ME, OTHER] })));
+    await assertSucceeds(setDoc(doc(as(OTHER), RECURRING_PATH), budgetRecurring(OTHER, { memberIds: [ME, OTHER], payload: bytes(1024) })));
+    await assertSucceeds(getDoc(doc(as(OTHER), RECURRING_PATH)));
+    await assertFails(setDoc(doc(as(OTHER), RECURRING_PATH), budgetRecurring(OTHER, { memberIds: [OTHER] })));
+    await assertFails(setDoc(doc(as(OTHER), RECURRING_PATH), budgetRecurring(OTHER, { memberIds: [OTHER, ME] })));
+  });
+
   it("denies an id mismatch, an invalid envelope and an oversized payload", async () => {
     await seed({ [ACCOUNT]: budgetAccount(ME), "budget_accounts/account-3": budgetAccount(ME) });
     const db = as(ME);

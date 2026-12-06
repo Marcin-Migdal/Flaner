@@ -96,6 +96,18 @@ describe("budget_months", () => {
     await assertFails(setDoc(doc(db, MONTH_PATH), budgetMonth(ME, { memberIds: [ME, OTHER] })));
   });
 
+  it("lets each member of a shared account write its months for every member, and only so", async () => {
+    await seed({ [ACCOUNT]: budgetAccount(ME, { memberIds: [ME, OTHER], wrappedKeys: { [ME]: bytes(60), [OTHER]: bytes(60) } }) });
+
+    await assertSucceeds(setDoc(doc(as(ME), MONTH_PATH), budgetMonth(ME, { memberIds: [ME, OTHER] })));
+    await assertSucceeds(setDoc(doc(as(OTHER), MONTH_PATH), budgetMonth(OTHER, { memberIds: [ME, OTHER], payload: bytes(1024) })));
+    await assertSucceeds(getDoc(doc(as(OTHER), MONTH_PATH)));
+    // The copy must equal the account's members, in their order
+    await assertFails(setDoc(doc(as(OTHER), MONTH_PATH), budgetMonth(OTHER, { memberIds: [OTHER] })));
+    await assertFails(setDoc(doc(as(OTHER), MONTH_PATH), budgetMonth(OTHER, { memberIds: [OTHER, ME] })));
+    await assertFails(setDoc(doc(as(ME), MONTH_PATH), budgetMonth(ME, { memberIds: [ME, OTHER, "budget-third"] })));
+  });
+
   it("denies a month whose id does not match its account and month", async () => {
     await seed({ [ACCOUNT]: budgetAccount(ME), "budget_accounts/account-2": budgetAccount(ME) });
     const db = as(ME);

@@ -54,7 +54,8 @@ export const RefundLinkDialog = ({ open, onOpenChange, purchase, splitOff, accou
   const to = formatDate(addMonths(parseISO(purchase.date), REFUND_SEARCH_MONTHS), "yyyy-MM");
   const transactions = useGetBudgetTransactionsRangeQuery({ from, to }, { enabled: open });
   const hiddenAccountIds = new Set(accounts.filter((account) => account.hidden).map((account) => account.id));
-  const candidates = refundCandidates(purchase, splitOff?.id, transactions.data ?? [])
+  const sharedAccountIds = new Set(accounts.filter((account) => account.shared).map((account) => account.id));
+  const candidates = refundCandidates(purchase, splitOff?.id, sharedAccountIds, transactions.data ?? [])
     .filter((candidate) => !hiddenAccountIds.has(candidate.accountId))
     .sort((a, b) => a.date.localeCompare(b.date));
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));

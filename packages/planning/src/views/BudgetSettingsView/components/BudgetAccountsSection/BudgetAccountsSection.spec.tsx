@@ -40,6 +40,7 @@ const account = (id: string, name: string, overrides: Partial<BudgetAccount> = {
   name,
   defaultCurrency: "PLN",
   hidden: false,
+  shared: false,
   createdAt: 1,
   ...overrides,
 });
@@ -61,6 +62,7 @@ const setUp = ({ withTransactions = [] }: { withTransactions?: string[] } = {}) 
     id: "new",
     ...input,
     hidden: false,
+    shared: false,
     createdAt: 2,
   }));
 };

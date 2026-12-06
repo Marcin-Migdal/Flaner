@@ -46,7 +46,7 @@ import {
   wrapForRecipient,
   wrapPrivateKey,
 } from "../../utils/budgetCrypto";
-import { deleteRule, editRule, learnRule, type RuleSubject } from "../../utils/categorizationRules";
+import { deleteRule, editRule, guessCategory, learnRule, type RuleSubject } from "../../utils/categorizationRules";
 import {
   categoryIdsOf,
   isOneOf,
@@ -57,6 +57,16 @@ import {
   usesCategory,
 } from "../../utils/categoryTree";
 import { monthOfDate } from "../../utils/monthLedger";
+import {
+  needsGuess,
+  recurringNeedsGuess,
+  resolveRecurring,
+  resolveTransaction,
+  storeRecurring,
+  storeTransaction,
+  type BudgetViewer,
+  type ReadItem,
+} from "../../utils/memberEntries";
 import { linkRefOf, refundRoom, splitRest } from "../../utils/splitOffs";
 import {
   MATCH_WINDOW_DAYS,
@@ -124,6 +134,8 @@ import type {
   RepeatRule,
   RepeatRuleInput,
   StoredBudgetAccountDoc,
+  StoredBudgetRecurring,
+  StoredBudgetTransaction,
   UnlockedBudget,
 } from "./types";
 import { MAX_BUDGET_ACCOUNT_MEMBERS } from "./types";
@@ -580,6 +592,7 @@ export const getBudgetAccounts = async (budget: UnlockedBudget): Promise<BudgetA
         name,
         defaultCurrency: data.defaultCurrency,
         hidden: hiddenAccountIds.has(accountDoc.id),
+        shared: data.memberIds.length > 1,
         createdAt: data.createdAt,
       };
     }),
@@ -633,7 +646,7 @@ export const addBudgetAccount = async (budget: UnlockedBudget, input: BudgetAcco
 
   await setDoc(accountRef, await sealNewAccount(budget, accountRef.id, input, accountKey, createdAt));
   cachedAccountKeys(budget).set(accountRef.id, Promise.resolve(accountKey));
-  return { id: accountRef.id, ...input, hidden: false, createdAt };
+  return { id: accountRef.id, ...input, hidden: false, shared: false, createdAt };
 };
 
 /**
@@ -1035,38 +1048,111 @@ const lessonsFromNew = (inputs: BudgetTransactionInput[]): RuleLesson[] =>
 // Transactions: one encrypted month document per account and month
 // ---------------------------------------------------------------------------
 
+/** A transaction as the viewer sees it (`resolveTransaction`), without its account (the month document's). */
+type ResolvedTransaction = Omit<BudgetTransaction, "accountId">;
+
+type TransactionRead = ReadItem<StoredBudgetTransaction, ResolvedTransaction>;
+
+/**
+ * A decrypted month for the viewer: their transactions, what was read (so a write keeps the other members' entries)
+ * and the members it is stored for (its own copy, or the account's for a month that does not exist yet).
+ */
+type OpenedMonth = { transactions: ResolvedTransaction[]; read: TransactionRead[]; memberIds: string[] };
+
+/** Reads one document: with `getDoc`, or inside a transaction (`readerIn`). */
+type DocReader = <T>(ref: DocumentReference<T>) => Promise<T | undefined>;
+
+const readDoc: DocReader = async (ref) => (await getDoc(ref)).data();
+
+/** The viewer's rules and tree, read once on first use (only when an item on a shared account lacks their entry). */
+const viewerSource = (budget: UnlockedBudget, read: DocReader) => {
+  let viewer: Promise<BudgetViewer> | undefined;
+  return () => {
+    viewer ??= (async () => {
+      const [rulesData, treeData] = await Promise.all([read(refs.rules(budget.uid)), read(refs.categories(budget.uid))]);
+      const rules = await decryptRules(budget, rulesData);
+      const tree = treeData ? await decryptCategories(budget, treeData) : { expense: [], income: [] };
+      return { uid: budget.uid, guess: (subject) => guessCategory(rules, tree, subject) };
+    })();
+    return viewer;
+  };
+};
+
+type ViewerSource = ReturnType<typeof viewerSource>;
+
+// One viewer per Firestore transaction (its reads stay inside the transaction)
+const transactionViewers = new WeakMap<Transaction, ViewerSource>();
+
+const viewerIn = (transaction: Transaction, budget: UnlockedBudget): ViewerSource => {
+  const source =
+    transactionViewers.get(transaction) ?? viewerSource(budget, async (ref) => (await transaction.get(ref)).data());
+  transactionViewers.set(transaction, source);
+  return source;
+};
+
+/** A viewer that never guesses: for items that all carry the viewer's own entry. */
+const ownEntriesOnly = (uid: string): BudgetViewer => ({ uid, guess: () => null });
+
+/** Decrypts a month and resolves every transaction for the viewer (ADR 0003 §6). */
+const openMonth = async (budget: UnlockedBudget, data: BudgetMonthDoc, viewer: ViewerSource): Promise<OpenedMonth> => {
+  const { accountId, month, memberIds } = data;
+  const { transactions } = await decryptJson<BudgetMonthPayload>(
+    data.payload.toUint8Array(),
+    await getAccountKey(budget, accountId),
+    paths.month(accountId, month),
+  );
+  // Today's shape was written on the account while it was private, by its only (first) member
+  const legacyOwner = memberIds[0];
+  const who = needsGuess(transactions, budget.uid, legacyOwner) ? await viewer() : ownEntriesOnly(budget.uid);
+  const read = transactions.map((stored) => ({ stored, resolved: resolveTransaction(stored, who, legacyOwner), legacyOwner }));
+  return { transactions: read.map(({ resolved }) => resolved), read, memberIds };
+};
+
+/** The account's members, read inside the transaction: a new month or recurring document mirrors them. */
+const accountMemberIds = async (transaction: Transaction, accountId: string) => {
+  const account = (await transaction.get(refs.account(accountId))).data();
+  if (!account) throw new Error("planning:errors.budget.accountNotFound");
+  return account.memberIds;
+};
+
 const readMonth = async (
   transaction: Transaction,
   budget: UnlockedBudget,
   accountId: string,
   month: BudgetMonth,
-): Promise<BudgetMonthPayload> => {
+): Promise<OpenedMonth> => {
   const data = (await transaction.get(refs.month(accountId, month))).data();
-  if (!data) return { transactions: [] };
-
-  const accountKey = await getAccountKey(budget, accountId);
-  return decryptJson<BudgetMonthPayload>(data.payload.toUint8Array(), accountKey, paths.month(accountId, month));
+  if (data) return openMonth(budget, data, viewerIn(transaction, budget));
+  return { transactions: [], read: [], memberIds: await accountMemberIds(transaction, accountId) };
 };
 
-/** Encrypts and writes the month (deletes it once empty); fails with `errors.budget.monthTooLarge` above the size guard. */
+/**
+ * Encrypts and writes the month (deletes it once empty); fails with `errors.budget.monthTooLarge` above the size guard.
+ * On a shared account only the viewer's own entries change (`storeTransaction`; `read`: every transaction this write
+ * read, by `accountId/id`, so one moved in from another month of the account keeps its entries too).
+ */
 const writeMonth = async (
   transaction: Transaction,
   budget: UnlockedBudget,
-  accountId: string,
-  month: BudgetMonth,
-  payload: BudgetMonthPayload,
+  { accountId, month }: MonthSlot,
+  { transactions, memberIds }: Pick<OpenedMonth, "transactions" | "memberIds">,
+  read: Map<string, TransactionRead>,
 ) => {
   const ref = refs.month(accountId, month);
-  if (payload.transactions.length === 0) {
+  if (transactions.length === 0) {
     transaction.delete(ref);
     return;
   }
 
+  const shared = memberIds.length > 1;
+  const payload: BudgetMonthPayload = {
+    transactions: transactions.map((next) => storeTransaction(next, read.get(`${accountId}/${next.id}`), budget.uid, shared)),
+  };
   const accountKey = await getAccountKey(budget, accountId);
   const sealed = await encryptJson(payload, accountKey, paths.month(accountId, month));
   if (sealed.byteLength > MAX_MONTH_PAYLOAD_BYTES) throw new Error("planning:errors.budget.monthTooLarge");
 
-  const monthDoc: BudgetMonthDoc = { accountId, memberIds: [budget.uid], month, payload: toBytes(sealed) };
+  const monthDoc: BudgetMonthDoc = { accountId, memberIds, month, payload: toBytes(sealed) };
   transaction.set(ref, monthDoc);
 };
 
@@ -1084,16 +1170,12 @@ export const getBudgetTransactions = async (
     ),
   );
 
+  const viewer = viewerSource(budget, readDoc);
   const months = await Promise.all(
     snapshot.docs.map(async (monthDoc) => {
-      const { accountId, month, payload } = monthDoc.data();
-      const accountKey = await getAccountKey(budget, accountId);
-      const { transactions } = await decryptJson<BudgetMonthPayload>(
-        payload.toUint8Array(),
-        accountKey,
-        paths.month(accountId, month),
-      );
-      return transactions.map((transaction): BudgetTransaction => ({ ...transaction, accountId }));
+      const data = monthDoc.data();
+      const { transactions } = await openMonth(budget, data, viewer);
+      return transactions.map((transaction): BudgetTransaction => ({ ...transaction, accountId: data.accountId }));
     }),
   );
   return months.flat();
@@ -1115,16 +1197,12 @@ export const getAccountTransactions = async (
   accountId: string,
   { from, to }: { from: BudgetMonth; to: BudgetMonth },
 ): Promise<BudgetTransaction[]> => {
-  const accountKey = await getAccountKey(budget, accountId);
+  const viewer = viewerSource(budget, readDoc);
   const months = await Promise.all(
     monthsBetween(from, to).map(async (month) => {
       const data = (await getDoc(refs.month(accountId, month))).data();
       if (!data) return [];
-      const { transactions } = await decryptJson<BudgetMonthPayload>(
-        data.payload.toUint8Array(),
-        accountKey,
-        paths.month(accountId, month),
-      );
+      const { transactions } = await openMonth(budget, data, viewer);
       return transactions.map((transaction): BudgetTransaction => ({ ...transaction, accountId }));
     }),
   );
@@ -1213,33 +1291,33 @@ const slotOf = ({ accountId, date }: Pick<BudgetTransaction, "accountId" | "date
   month: monthOfDate(date),
 });
 
-type LoadedMonth = { slot: MonthSlot; transactions: BudgetMonthPayload["transactions"] };
+type LoadedMonth = OpenedMonth & { slot: MonthSlot };
 type LoadedMonths = Map<string, LoadedMonth>;
 
 /** Reads every slot once (a Firestore transaction needs all reads before its first write). */
 const readMonths = async (transaction: Transaction, budget: UnlockedBudget, slots: MonthSlot[]): Promise<LoadedMonths> => {
   const unique = new Map(slots.map((slot) => [slotId(slot), slot]));
   const loaded = await Promise.all(
-    [...unique.values()].map(async (slot): Promise<LoadedMonth> => {
-      const { transactions } = await readMonth(transaction, budget, slot.accountId, slot.month);
-      return { slot, transactions };
-    }),
+    [...unique.values()].map(
+      async (slot): Promise<LoadedMonth> => ({ slot, ...(await readMonth(transaction, budget, slot.accountId, slot.month)) }),
+    ),
   );
   return new Map(loaded.map((month) => [slotId(month.slot), month]));
 };
 
-const writeMonths = (transaction: Transaction, budget: UnlockedBudget, months: LoadedMonths) =>
-  Promise.all(
-    [...months.values()].map(({ slot, transactions }) =>
-      writeMonth(transaction, budget, slot.accountId, slot.month, { transactions }),
+const writeMonths = (transaction: Transaction, budget: UnlockedBudget, months: LoadedMonths) => {
+  // Keyed by account and id: a transaction moved to another account takes none of the old account's member entries
+  const read = new Map(
+    [...months.values()].flatMap((month) =>
+      month.read.map((item): [string, TransactionRead] => [`${month.slot.accountId}/${item.stored.id}`, item]),
     ),
   );
+  return Promise.all([...months.values()].map((month) => writeMonth(transaction, budget, month.slot, month, read)));
+};
 
 const missingTransaction = () => new Error("planning:errors.budget.transactionMissing");
 const linkedLocked = () => new Error("planning:errors.budget.linkedLocked");
 const splitOffsTooLarge = () => new Error("planning:errors.budget.splitOffsTooLarge");
-
-type StoredTransaction = BudgetMonthPayload["transactions"][number];
 
 const linkSlot = ({ accountId, month }: BudgetLinkRef): MonthSlot => ({ accountId, month });
 
@@ -1258,7 +1336,7 @@ const locateOrThrow = (months: LoadedMonths, slot: MonthSlot, id: string) => {
 };
 
 /** Removes a refund split-off; its amount returns to the split-off it was carved out of, or to the rest. */
-const dropRefundSplitOff = (purchase: StoredTransaction, splitOffId: string): StoredTransaction => {
+const dropRefundSplitOff = (purchase: ResolvedTransaction, splitOffId: string): ResolvedTransaction => {
   const splitOffs = purchase.splitOffs ?? [];
   const removed = splitOffs.find((splitOff) => splitOff.id === splitOffId);
   if (!removed) return purchase;
@@ -1273,7 +1351,7 @@ const dropRefundSplitOff = (purchase: StoredTransaction, splitOffId: string): St
 };
 
 /** A refund that counts again: no link, not excluded. */
-const releaseRefund = ({ refundOf: _link, ...refund }: StoredTransaction): StoredTransaction => ({
+const releaseRefund = ({ refundOf: _link, ...refund }: ResolvedTransaction): ResolvedTransaction => ({
   ...refund,
   excluded: false,
 });
@@ -1287,7 +1365,7 @@ type LinkEnd = { target: BudgetLinkRef; sourceId: string } & (
   | { side: "refund" }
 );
 
-const linksOf = (stored: StoredTransaction): LinkEnd[] => {
+const linksOf = (stored: Pick<StoredBudgetTransaction, "id" | "refundOf" | "splitOffs">): LinkEnd[] => {
   const ends: LinkEnd[] = [];
   if (stored.refundOf) {
     ends.push({ target: stored.refundOf, sourceId: stored.id, side: "purchase", splitOffId: stored.refundOf.splitOffId });
@@ -1468,7 +1546,7 @@ export const updateBudgetTransactions = async (
 const changeTransaction = (
   budget: UnlockedBudget,
   ref: BudgetTransactionRef,
-  change: (stored: StoredTransaction) => StoredTransaction,
+  change: (stored: ResolvedTransaction) => ResolvedTransaction,
 ) =>
   runTransaction(fb.firestore, async (transaction) => {
     const months = await readMonths(transaction, budget, [slotOf(ref)]);
@@ -1477,14 +1555,14 @@ const changeTransaction = (
     await writeMonths(transaction, budget, months);
   });
 
-const splitOffOrThrow = (stored: StoredTransaction, splitOffId: string) => {
+const splitOffOrThrow = (stored: ResolvedTransaction, splitOffId: string) => {
   const splitOff = stored.splitOffs?.find((candidate) => candidate.id === splitOffId);
   if (!splitOff) throw new Error("planning:errors.budget.splitOffMissing");
   return splitOff;
 };
 
 /** Every split-off above zero and their sum below the total (`errors.budget.splitOffsTooLarge`). */
-const checkSplitOffs = (stored: StoredTransaction) => {
+const checkSplitOffs = (stored: ResolvedTransaction) => {
   const splitOffs = stored.splitOffs ?? [];
   if (splitOffs.some((splitOff) => splitOff.amount <= 0) || splitRest(stored) <= 0) throw splitOffsTooLarge();
   return stored;
@@ -1560,7 +1638,11 @@ export const linkBudgetRefund = async (
     const purchaseTx: BudgetTransaction = { ...bought.stored, accountId: purchase.accountId };
     const parent = splitOffId === undefined ? undefined : splitOffOrThrow(bought.stored, splitOffId);
 
+    // Linked refunds stay within one shared account (its exclusion applies to every member, ADR 0003 §6)
+    const crossesShared =
+      purchase.accountId !== refund.accountId && (bought.month.memberIds.length > 1 || returned.month.memberIds.length > 1);
     const allowed =
+      !crossesShared &&
       purchaseTx.type === "expense" &&
       !purchaseTx.excluded &&
       !parent?.excluded &&
@@ -1630,38 +1712,48 @@ export const unlinkBudgetRefund = async (budget: UnlockedBudget, refund: BudgetL
 // Recurring transactions: one encrypted document per account, its matches kept in step with its months
 // ---------------------------------------------------------------------------
 
-/** An account's `budget_recurring` document, decrypted: its recurring transactions and dismissed suggestion keys. */
-type RecurringState = { list: BudgetRecurring[]; dismissedKeys: string[] };
+type RecurringRead = ReadItem<StoredBudgetRecurring, Omit<BudgetRecurring, "accountId">>;
+
+/**
+ * An account's `budget_recurring` document, decrypted for the viewer: its recurring transactions (resolved per member,
+ * as months are), its dismissed suggestion keys, what was read and the members it is stored for.
+ */
+type RecurringState = { list: BudgetRecurring[]; dismissedKeys: string[]; read: RecurringRead[]; memberIds: string[] };
 
 const decryptRecurring = async (
   budget: UnlockedBudget,
-  accountId: string,
   data: BudgetRecurringDoc,
+  viewer: ViewerSource,
 ): Promise<RecurringState> => {
+  const { accountId, memberIds } = data;
   const accountKey = await getAccountKey(budget, accountId);
   const { recurring, dismissedKeys = [] } = await decryptJson<BudgetRecurringPayload>(
     data.payload.toUint8Array(),
     accountKey,
     paths.recurring(accountId),
   );
-  return { list: recurring.map((stored) => ({ ...stored, accountId })), dismissedKeys };
+  const legacyOwner = memberIds[0];
+  const who = recurringNeedsGuess(recurring, budget.uid, legacyOwner) ? await viewer() : ownEntriesOnly(budget.uid);
+  const read = recurring.map((stored) => ({ stored, resolved: resolveRecurring(stored, who, legacyOwner), legacyOwner }));
+  return { list: read.map(({ resolved }) => ({ ...resolved, accountId })), dismissedKeys, read, memberIds };
 };
 
-/** The account's state; empty when it has no document yet. */
+/** The account's state; empty (stored for the account's members) when it has no document yet. */
 const readRecurring = async (transaction: Transaction, budget: UnlockedBudget, accountId: string): Promise<RecurringState> => {
   const data = (await transaction.get(refs.recurring(accountId))).data();
-  return data ? decryptRecurring(budget, accountId, data) : { list: [], dismissedKeys: [] };
+  if (data) return decryptRecurring(budget, data, viewerIn(transaction, budget));
+  return { list: [], dismissedKeys: [], read: [], memberIds: await accountMemberIds(transaction, accountId) };
 };
 
 /**
  * Encrypts and writes an account's recurring transactions with its dismissed suggestion keys (deletes the document
- * once it holds neither).
+ * once it holds neither). On a shared account only the viewer's own entries change (`storeRecurring`).
  */
 const writeRecurring = async (
   transaction: Transaction,
   budget: UnlockedBudget,
   accountId: string,
-  { list, dismissedKeys }: RecurringState,
+  { list, dismissedKeys, read, memberIds }: RecurringState,
 ) => {
   const ref = refs.recurring(accountId);
   if (list.length === 0 && dismissedKeys.length === 0) {
@@ -1669,15 +1761,17 @@ const writeRecurring = async (
     return;
   }
 
+  const shared = memberIds.length > 1;
+  const readById = new Map(read.map((item) => [item.stored.id, item]));
   const payload: BudgetRecurringPayload = {
-    recurring: list.map(({ accountId: _accountId, ...stored }) => stored),
+    recurring: list.map(({ accountId: _accountId, ...next }) => storeRecurring(next, readById.get(next.id), budget.uid, shared)),
     ...(dismissedKeys.length > 0 && { dismissedKeys }),
   };
   const sealed = await encryptJson(payload, await getAccountKey(budget, accountId), paths.recurring(accountId));
   // Same 1 MiB document limit as a month
   if (sealed.byteLength > MAX_MONTH_PAYLOAD_BYTES) throw new Error("planning:errors.budget.recurringTooLarge");
 
-  const recurringDoc: BudgetRecurringDoc = { accountId, memberIds: [budget.uid], payload: toBytes(sealed) };
+  const recurringDoc: BudgetRecurringDoc = { accountId, memberIds, payload: toBytes(sealed) };
   transaction.set(ref, recurringDoc);
 };
 
@@ -1729,7 +1823,8 @@ const syncRecurring = async (
 
   const lists = await Promise.all(
     [...daysByAccount].map(async ([accountId, days]): Promise<RecurringList | null> => {
-      const { list, dismissedKeys } = await readRecurring(transaction, budget, accountId);
+      const state = await readRecurring(transaction, budget, accountId);
+      const { list } = state;
       if (list.length === 0) return null;
 
       const sorted = [...days].sort();
@@ -1738,7 +1833,7 @@ const syncRecurring = async (
         to: shiftDay(sorted[sorted.length - 1], MATCH_WINDOW_DAYS),
       };
       const next = await rematchAccount(transaction, budget, months, accountId, list, window);
-      return JSON.stringify(next) === JSON.stringify(list) ? null : { accountId, list: next, dismissedKeys };
+      return JSON.stringify(next) === JSON.stringify(list) ? null : { ...state, accountId, list: next };
     }),
   );
   return lists.filter((list): list is RecurringList => list !== null);
@@ -1750,10 +1845,11 @@ const syncRecurring = async (
  */
 export const getBudgetRecurring = async (budget: UnlockedBudget): Promise<BudgetRecurringData> => {
   const snapshot = await getDocs(query(refs.allRecurring(), where("memberIds", "array-contains", budget.uid)));
+  const viewer = viewerSource(budget, readDoc);
   const states = await Promise.all(
     snapshot.docs.map(async (recurringDoc) => {
       const data = recurringDoc.data();
-      return { accountId: data.accountId, ...(await decryptRecurring(budget, data.accountId, data)) };
+      return { accountId: data.accountId, ...(await decryptRecurring(budget, data, viewer)) };
     }),
   );
   return {
@@ -1808,7 +1904,7 @@ const addRecurring = (budget: UnlockedBudget, created: BudgetRecurring, transact
   runTransaction(fb.firestore, async (transaction) => {
     const state = await readRecurring(transaction, budget, created.accountId);
     const list = await appendRecurring(transaction, budget, new Map(), state.list, created, transactionIds);
-    await writeRecurring(transaction, budget, created.accountId, { list, dismissedKeys: state.dismissedKeys });
+    await writeRecurring(transaction, budget, created.accountId, { ...state, list });
     return list[list.length - 1];
   });
 
@@ -1883,9 +1979,9 @@ export const dismissBudgetRecurringSuggestion = (
   { accountId, key }: BudgetRecurringDismissInput,
 ): Promise<void> =>
   runTransaction(fb.firestore, async (transaction) => {
-    const { list, dismissedKeys } = await readRecurring(transaction, budget, accountId);
-    if (dismissedKeys.includes(key)) return;
-    await writeRecurring(transaction, budget, accountId, { list, dismissedKeys: [...dismissedKeys, key] });
+    const state = await readRecurring(transaction, budget, accountId);
+    if (state.dismissedKeys.includes(key)) return;
+    await writeRecurring(transaction, budget, accountId, { ...state, dismissedKeys: [...state.dismissedKeys, key] });
   });
 
 /** Reads the account's list, applies `change` to the recurring transaction `ref` and writes the result. */
@@ -1895,10 +1991,10 @@ const changeRecurring = (
   change: (recurring: BudgetRecurring, list: BudgetRecurring[], transaction: Transaction) => Promise<BudgetRecurring[]>,
 ): Promise<void> =>
   runTransaction(fb.firestore, async (transaction) => {
-    const { list, dismissedKeys } = await readRecurring(transaction, budget, accountId);
-    const recurring = list.find((candidate) => candidate.id === id);
+    const state = await readRecurring(transaction, budget, accountId);
+    const recurring = state.list.find((candidate) => candidate.id === id);
     if (!recurring) throw new Error("planning:errors.budget.recurringMissing");
-    await writeRecurring(transaction, budget, accountId, { list: await change(recurring, list, transaction), dismissedKeys });
+    await writeRecurring(transaction, budget, accountId, { ...state, list: await change(recurring, state.list, transaction) });
   });
 
 /**
@@ -2130,14 +2226,10 @@ const allMonthsQuery = (uid: string) => query(refs.months(), where("memberIds", 
 export const countBudgetCategoryTransactions = async (budget: UnlockedBudget, categoryIds: string[]): Promise<number> => {
   const ids = new Set(categoryIds);
   const snapshot = await getDocs(allMonthsQuery(budget.uid));
+  const viewer = viewerSource(budget, readDoc);
   const counts = await Promise.all(
     snapshot.docs.map(async (monthDoc) => {
-      const { accountId, month, payload } = monthDoc.data();
-      const { transactions } = await decryptJson<BudgetMonthPayload>(
-        payload.toUint8Array(),
-        await getAccountKey(budget, accountId),
-        paths.month(accountId, month),
-      );
+      const { transactions } = await openMonth(budget, monthDoc.data(), viewer);
       return transactions.filter((stored) => usesCategory(stored, ids)).length;
     }),
   );
@@ -2161,7 +2253,8 @@ const reassignAccount = (
       budget,
       months.map((month) => ({ accountId, month })),
     );
-    const { list: recurring, dismissedKeys } = await readRecurring(transaction, budget, accountId);
+    const recurringState = await readRecurring(transaction, budget, accountId);
+    const recurring = recurringState.list;
 
     const changed: LoadedMonths = new Map();
     for (const [id, month] of loaded) {
@@ -2178,7 +2271,7 @@ const reassignAccount = (
       const next = recurring.map((item) =>
         isOneOf(deletedIds, item.categoryId) ? { ...item, categoryId: replacementId } : item,
       );
-      await writeRecurring(transaction, budget, accountId, { list: next, dismissedKeys });
+      await writeRecurring(transaction, budget, accountId, { ...recurringState, list: next });
     }
   });
 

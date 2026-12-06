@@ -121,6 +121,8 @@ export type BudgetAccount = {
   defaultCurrency: string;
   /** Per member: read from the user's encrypted profile (`BudgetProfile.hiddenAccountIds`), never from the account. */
   hidden: boolean;
+  /** A Shared account: it has more than one Account member (ADR 0003). */
+  shared: boolean;
   createdAt: number;
 };
 
@@ -514,8 +516,33 @@ export type BudgetMonthDoc = {
   payload: Bytes;
 };
 
+/** A member's own categorization of a transaction on a shared account (ADR 0003 §6). */
+export type BudgetTransactionMemberEntry = Pick<BudgetTransaction, "categoryId" | "confirmed" | "excluded">;
+
+export type BudgetSplitOffMemberEntry = Pick<BudgetSplitOff, "categoryId" | "excluded">;
+
+export type BudgetRecurringMemberEntry = Pick<BudgetRecurring, "categoryId">;
+
+/** Member uid → that member's entry; a member without one sees a guess of their own rules (`utils/memberEntries`). */
+export type BudgetMemberEntries<E> = Partial<Record<string, E>>;
+
+/**
+ * An item as stored in an encrypted payload: on a private account the per-member fields `E` sit on the item (today's
+ * shape); on a shared account (more than one member) they are kept per member in `members` instead.
+ */
+export type PerMember<T, E> = Omit<T, keyof E> & (E | { members: BudgetMemberEntries<E> });
+
+export type StoredBudgetSplitOff = PerMember<BudgetSplitOff, BudgetSplitOffMemberEntry>;
+
+export type StoredBudgetTransaction = PerMember<
+  Omit<BudgetTransaction, "accountId" | "splitOffs">,
+  BudgetTransactionMemberEntry
+> & { splitOffs?: StoredBudgetSplitOff[] };
+
+export type StoredBudgetRecurring = PerMember<Omit<BudgetRecurring, "accountId">, BudgetRecurringMemberEntry>;
+
 export type BudgetMonthPayload = {
-  transactions: Omit<BudgetTransaction, "accountId">[];
+  transactions: StoredBudgetTransaction[];
 };
 
 /**
@@ -529,7 +556,7 @@ export type BudgetRecurringDoc = {
 };
 
 export type BudgetRecurringPayload = {
-  recurring: Omit<BudgetRecurring, "accountId">[];
+  recurring: StoredBudgetRecurring[];
   /** Grouping keys of the Recurring suggestions marked Not recurring (#225). */
   dismissedKeys?: string[];
 };

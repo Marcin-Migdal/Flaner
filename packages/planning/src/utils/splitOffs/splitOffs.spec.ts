@@ -105,7 +105,7 @@ describe("refunds", () => {
     const purchase = tx({ id: "buy", date: "2026-11-10", amount: 5000, amountMain: 5000 });
     const fits = tx({ id: "fits", type: "income", date: "2026-12-02", amount: 2000, amountMain: 2000 });
     const sameDay = tx({ id: "sameDay", type: "income", date: "2026-11-10", amount: 100, amountMain: 100 });
-    const candidates = refundCandidates(purchase, undefined, [
+    const candidates = refundCandidates(purchase, undefined, new Set(), [
       purchase,
       fits,
       sameDay,
@@ -117,6 +117,18 @@ describe("refunds", () => {
     ]);
 
     expect(candidates.map(({ id }) => id)).toEqual(["fits", "sameDay"]);
+  });
+
+  it("offers refunds of a shared account only within that account", () => {
+    const purchase = tx({ id: "buy", accountId: "household", amount: 5000, amountMain: 5000 });
+    const refund = (id: string, accountId: string) => tx({ id, accountId, type: "income", amount: 100, amountMain: 100 });
+    const all = [refund("sameShared", "household"), refund("private", "main"), refund("otherShared", "flat")];
+    const shared = new Set(["household", "flat"]);
+
+    expect(refundCandidates(purchase, undefined, shared, all).map(({ id }) => id)).toEqual(["sameShared"]);
+    expect(refundCandidates(tx({ id: "buy", accountId: "cash", amount: 5000 }), undefined, shared, all).map(({ id }) => id)).toEqual([
+      "private",
+    ]);
   });
 
   it("tells linked transactions apart", () => {

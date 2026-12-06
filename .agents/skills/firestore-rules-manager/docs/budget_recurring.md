@@ -1,12 +1,12 @@
 # budget_recurring/{accountId}
 
-Budget recurring transactions (MFE `planning`, Budget; ADR 0002; #180): one document per account that has recurring transactions or dismissed Recurring suggestions (#225), id = the account id. Readable: `accountId`, `memberIds`. Every recurring transaction of the account (payee, category, amounts, repeat rule, matched occurrences) and the grouping keys of the suggestions marked Not recurring (`dismissedKeys`, optional) are one AES-GCM ciphertext in `payload`, encrypted with the account key and bound to the document path. A document holding only dismissals (no recurring transaction) is valid; it is deleted only once it holds neither. Occurrences are computed from the repeat rule on the client; only matches (due date → transaction) are stored. `memberIds` copies the account's members (exactly one user in the MVP). Only the budget API module `packages/planning/src/api/budget` reads and writes it; every write goes through `runTransaction`, together with the month documents whose transactions it matches.
+Budget recurring transactions (MFE `planning`, Budget; ADR 0002; #180): one document per account that has recurring transactions or dismissed Recurring suggestions (#225), id = the account id. Readable: `accountId`, `memberIds`. Every recurring transaction of the account (payee, category, amounts, repeat rule, matched occurrences) and the grouping keys of the suggestions marked Not recurring (`dismissedKeys`, optional) are one AES-GCM ciphertext in `payload`, encrypted with the account key and bound to the document path. A document holding only dismissals (no recurring transaction) is valid; it is deleted only once it holds neither. Occurrences are computed from the repeat rule on the client; only matches (due date → transaction) are stored. `memberIds` copies the account's members, in their order (more than one on a Shared account, ADR 0003). On a shared account each recurring transaction keeps its category per member inside the payload (`members: { [uid]: { categoryId } }`, #280). Only the budget API module `packages/planning/src/api/budget` reads and writes it; every write goes through `runTransaction`, together with the month documents whose transactions it matches.
 
 Shared accounts (#149, ADR 0003) change this collection: planned invariants in `_shared_accounts.md`, not implemented yet.
 
 ## Invariants
 - **R1** Only members read, update and delete the document; a document that does not exist yet can be read (inside a transaction) only by a member of its account.
-- **R2** `memberIds` is exactly `[me]` on create and on every update, and the caller is a member of the account (`budget_accounts/{accountId}`).
+- **R2** On create and update, `memberIds` equals the account's `memberIds` after the write (`getAfter(budget_accounts/{accountId})`, same order) and contains the caller.
 - **R3** The id is the account id: `accountId` matches it, so it never changes.
 - **R4** The doc is a fixed envelope: exactly the schema fields, with the documented types and sizes. `payload` stays below 900,000 bytes, which the client checks before writing (`errors.budget.recurringTooLarge`). Content (rules, amounts, matches) is checked on the client.
 
@@ -14,7 +14,7 @@ Shared accounts (#149, ADR 0003) change this collection: planned invariants in `
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `accountId` | string | ✓ | the account; equals the doc id (R3) |
-| `memberIds` | string[] | ✓ | `== [owner uid]` (R2) |
+| `memberIds` | string[] | ✓ | `==` the account's `memberIds` (R2) |
 | `payload` | Bytes (≤ 900,000) | ✓ | `BudgetRecurringPayload` (recurring transactions with their matches; optional `dismissedKeys` of Recurring suggestions, counted in the size check), account key, 12-byte IV ‖ AES-GCM |
 
 **TS type:** `packages/planning/src/api/budget/types.ts#BudgetRecurringDoc`
@@ -40,7 +40,7 @@ Shared accounts (#149, ADR 0003) change this collection: planned invariants in `
 | `get budget_recurring/{accountId}` | `deleteBudgetAccount` | read: member (existing) / member of the account (missing) |
 
 ## Access matrix
-| Actor \ operation | read / query `memberIds array-contains me` | read missing doc | create (`memberIds == [me]`, own account, valid) | create on another user's account | update (valid) | write invalid envelope / id mismatch / oversized | delete |
+| Actor \ operation | read / query `memberIds array-contains me` | read missing doc | create (`memberIds ==` the account's, caller a member, valid) | create on another user's account | update (valid) | write invalid envelope / id mismatch / oversized | delete |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | unauthenticated | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | non-member | ❌ | ❌ | – | ❌ | ❌ | ❌ | ❌ |
@@ -59,15 +59,15 @@ match /budget_recurring/{recurringId} {
     return request.auth.uid in get(/databases/$(database)/documents/budget_accounts/$(accountId)).data.memberIds;
   }
 
-  // R2 + R3 + R4: single member (the caller) of its own account, id == accountId, fixed envelope
+  // R2 + R3 + R4: the account's members (the caller among them), id == accountId, fixed envelope
   function isValidBudgetRecurring() {
     let data = request.resource.data;
     return data.keys().hasOnly(['accountId', 'memberIds', 'payload']) &&
     data.keys().hasAll(['accountId', 'memberIds', 'payload']) &&
-    data.memberIds == [request.auth.uid] &&
     data.accountId is string && data.accountId == recurringId &&
     data.payload is bytes && data.payload.size() <= 900000 &&
-    isRecurringAccountMember(data.accountId);
+    request.auth.uid in data.memberIds &&
+    data.memberIds == getAfter(/databases/$(database)/documents/budget_accounts/$(data.accountId)).data.memberIds;
   }
 
   // R1: an existing document by its members; a missing one (first recurring transaction) by the account's members
@@ -82,5 +82,5 @@ match /budget_recurring/{recurringId} {
 ```
 
 ## Tests
-- `firestore-tests/budget/budget_recurring.spec.ts` — the member creates the document in a transaction (reading the missing doc first), reads, updates and deletes it; member-only query (load, reset); reading a missing document of an own vs a foreign account; other or extra members denied; a document on another user's account denied; id / `accountId` mismatch denied; invalid envelope (readable field, wrong types, oversized payload) denied; non-members / anonymous denied.
+- `firestore-tests/budget/budget_recurring.spec.ts` — the member creates the document in a transaction (reading the missing doc first), reads, updates and deletes it; member-only query (load, reset); reading a missing document of an own vs a foreign account; other or extra members denied; both members of a shared account write its document with the account's `memberIds` (any other copy denied); a document on another user's account denied; id / `accountId` mismatch denied; invalid envelope (readable field, wrong types, oversized payload) denied; non-members / anonymous denied.
 - `packages/planning/src/api/budget/endpoints.emu.spec.ts` — dismissing a suggestion persists and reads back, also without an existing document, and deleting the last recurring transaction keeps the dismissals; add as recurring from a suggestion starts on the oldest transaction, takes the newest one's category and stores every transaction as an occurrence that automatic re-matching keeps; an import with a toggled suggestion creates its recurring transaction from the stored and imported transactions in the same write, an import without toggles creates none, and an import whose toggled group is already recurring fails as a whole; make recurring stores no readable payee or amount and matches the account's later transactions; deleting and re-dating a matched transaction update the matches and keep the recurring transaction; adding a transaction matches it; edit rule, stop and delete; manual link / unlink survive automatic re-matching and a deleted linked transaction frees its occurrence; a category delete moves its category and keeps the matches; Reset budget and deleting an account remove the document; another user denied.

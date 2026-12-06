@@ -1,12 +1,12 @@
 # budget_months/{monthId}
 
-Budget transactions (MFE `planning`, Budget; ADR 0002): one document per account and calendar month, id `{accountId}_{YYYY-MM}`. Readable: `accountId`, `memberIds`, `month`. Every transaction of that account and month (payee, amounts, categories…) is one AES-GCM ciphertext in `payload`, encrypted with the account key and bound to the document path. `memberIds` copies the account's members (exactly one user in the MVP). Only the budget API module `packages/planning/src/api/budget` reads and writes it; every write goes through `runTransaction`. Every write that adds, edits, moves or deletes a transaction also re-matches the account's recurring transactions in the same transaction: it reads the account's `budget_recurring` document and the months within 14 days of the touched days (see `budget_recurring.md`).
+Budget transactions (MFE `planning`, Budget; ADR 0002): one document per account and calendar month, id `{accountId}_{YYYY-MM}`. Readable: `accountId`, `memberIds`, `month`. Every transaction of that account and month (payee, amounts, categories…) is one AES-GCM ciphertext in `payload`, encrypted with the account key and bound to the document path. `memberIds` copies the account's members, in their order (more than one on a Shared account, ADR 0003). On a shared account each transaction and split-off keeps its category, confirmation and exclusion per member inside the payload (`members: { [uid]: … }`, #280); a private account keeps them on the transaction. Only the budget API module `packages/planning/src/api/budget` reads and writes it; every write goes through `runTransaction`. Every write that adds, edits, moves or deletes a transaction also re-matches the account's recurring transactions in the same transaction: it reads the account's `budget_recurring` document and the months within 14 days of the touched days (see `budget_recurring.md`).
 
-Shared accounts (#149, ADR 0003) change this collection: planned invariants in `_shared_accounts.md`, not implemented yet.
+Shared accounts (#149, ADR 0003): M2 is implemented (#280); the rest of M1 (listing by a pending invitee) and the departing-member case of M2 are still planned in `_shared_accounts.md`.
 
 ## Invariants
 - **M1** Only members read, update and delete a month; a month that does not exist yet can be read (inside a transaction) only by a member of its account.
-- **M2** `memberIds` is exactly `[me]` on create and on every update, and the caller is a member of the account the month belongs to (`budget_accounts/{accountId}`).
+- **M2** On create and update, `memberIds` equals the account's `memberIds` after the write (`getAfter(budget_accounts/{accountId})`, same order) and contains the caller: any member of a shared account writes the month for every member.
 - **M3** The id is `{accountId}_{month}`: `accountId` and `month` (`YYYY-MM`) match it, so they never change. Account ids are Firestore auto-ids (no `_`), so the first `_` splits the id (used when reading a month that does not exist yet).
 - **M4** The doc is a fixed envelope: exactly the schema fields, with the documented types and sizes. `payload` stays below `MAX_MONTH_PAYLOAD_BYTES` (900,000 bytes), which the client checks before writing (size guard, `errors.budget.monthTooLarge`). Content (amounts, categories) is checked on the client.
 
@@ -14,7 +14,7 @@ Shared accounts (#149, ADR 0003) change this collection: planned invariants in `
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `accountId` | string | ✓ | the account the month belongs to; prefix of the doc id (M3) |
-| `memberIds` | string[] | ✓ | `== [owner uid]` (M2) |
+| `memberIds` | string[] | ✓ | `==` the account's `memberIds` (M2) |
 | `month` | string (`YYYY-MM`) | ✓ | suffix of the doc id (M3) |
 | `payload` | Bytes (≤ 900,000) | ✓ | `BudgetMonthPayload` (transactions), account key, 12-byte IV ‖ AES-GCM |
 
@@ -44,7 +44,7 @@ Shared accounts (#149, ADR 0003) change this collection: planned invariants in `
 | `get budget_months/{accountId}_{month}` for each month of a range (missing docs included) | `getAccountTransactions` (import preview duplicate check) | read: member of `budget_accounts/{accountId}` |
 
 ## Access matrix
-| Actor \ operation | read / query `memberIds array-contains me` | read missing month | create (`memberIds == [me]`, own account, valid) | create on another user's account | update (valid) | write invalid envelope / id mismatch / oversized | delete |
+| Actor \ operation | read / query `memberIds array-contains me` | read missing month | create (`memberIds ==` the account's, caller a member, valid) | create on another user's account | update (valid) | write invalid envelope / id mismatch / oversized | delete |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | unauthenticated | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | non-member | ❌ | ❌ | – | ❌ | ❌ | ❌ | ❌ |
@@ -63,17 +63,17 @@ match /budget_months/{monthId} {
     return request.auth.uid in get(/databases/$(database)/documents/budget_accounts/$(accountId)).data.memberIds;
   }
 
-  // M2 + M3 + M4: single member (the caller) of the month's own account, id == accountId_month, fixed envelope
+  // M2 + M3 + M4: the account's members (the caller among them), id == accountId_month, fixed envelope
   function isValidBudgetMonth() {
     let data = request.resource.data;
     return data.keys().hasOnly(['accountId', 'memberIds', 'month', 'payload']) &&
     data.keys().hasAll(['accountId', 'memberIds', 'month', 'payload']) &&
-    data.memberIds == [request.auth.uid] &&
     data.accountId is string && data.month is string &&
     data.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') &&
     monthId == data.accountId + '_' + data.month &&
     data.payload is bytes && data.payload.size() <= 900000 &&
-    isBudgetAccountMember(data.accountId);
+    request.auth.uid in data.memberIds &&
+    data.memberIds == getAfter(/databases/$(database)/documents/budget_accounts/$(data.accountId)).data.memberIds;
   }
 
   // M1: an existing month by its members; a missing one (first transaction of the month) by the account's members
@@ -88,5 +88,5 @@ match /budget_months/{monthId} {
 ```
 
 ## Tests
-- `firestore-tests/budget/budget_months.spec.ts` — create / read / update / delete by the member, member-only query (reset), month-range query by `memberIds` + `month`, one account's months by `memberIds` + `accountId`, reading a missing month of an own vs a foreign account, other or extra members denied, a month on another user's account denied, id / `accountId` / `month` mismatch denied, invalid envelope (readable field, wrong types, oversized payload) denied, non-members / anonymous denied.
-- `packages/planning/src/api/budget/endpoints.emu.spec.ts` — transactions round-trip encrypted (no readable payee or amount), month packing, month-range query, the size guard rejects an oversized write, an import writes several months at once and fails as a whole over the size guard, one account's months read document by document, edits in place, moves across months and accounts in one transaction, frozen import fields, bulk edit / delete, a missing transaction fails the whole write, another user denied; a category delete moves (or uncategorizes and unconfirms) transactions and split-offs across accounts and months; Reset budget deletes the user's months and keeps other users'; deleting an account deletes only its months.
+- `firestore-tests/budget/budget_months.spec.ts` — create / read / update / delete by the member, member-only query (reset), month-range query by `memberIds` + `month`, one account's months by `memberIds` + `accountId`, reading a missing month of an own vs a foreign account, other or extra members denied, both members of a shared account write its month with the account's `memberIds` (any other copy denied), a month on another user's account denied, id / `accountId` / `month` mismatch denied, invalid envelope (readable field, wrong types, oversized payload) denied, non-members / anonymous denied.
+- `packages/planning/src/api/budget/endpoints.emu.spec.ts` — transactions round-trip encrypted (no readable payee or amount), month packing, month-range query, the size guard rejects an oversized write, an import writes several months at once and fails as a whole over the size guard, one account's months read document by document, edits in place, moves across months and accounts in one transaction, frozen import fields, bulk edit / delete, a missing transaction fails the whole write, another user denied; a category delete moves (or uncategorizes and unconfirms) transactions and split-offs across accounts and months; Reset budget deletes the user's months and keeps other users'; deleting an account deletes only its months; on a seeded two-member account each member reads and writes only their own category / confirmed / excluded (transactions, split-offs, recurring), a missing entry gets the viewer's rule guess, a linked refund is excluded for everyone and cannot link across a shared account, and a private account keeps today's payload shape.

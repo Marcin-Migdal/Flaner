@@ -94,6 +94,7 @@ import type {
   ImportTemplate,
   BudgetAccountDoc,
   BudgetInvitationPayload,
+  BudgetMonthPayload,
   BudgetCategoryTree,
   BudgetTransaction,
   BudgetTransactionInput,
@@ -1918,5 +1919,207 @@ describe("budget account invitations", () => {
     await deleteBudgetAccount(budget, accountId);
 
     expect(await list("budget_invitations")).toEqual({});
+  });
+});
+
+describe("budget shared accounts: per-member categories (ADR 0003 §6)", () => {
+  const PARTNER = "budget-partner";
+
+  // ME owns a "Household" account that PARTNER joined behind the rules' back (accepting comes in a later ticket)
+  const setUp = async () => {
+    await signInAs(PARTNER);
+    const partner = await createBudget(PARTNER, input());
+    await signInAs(ME);
+    const owner = await createBudget(ME, input());
+    // A new account of ME's, shared with PARTNER; returns its id and key
+    const sharedAccount = async (name: string) => {
+      const { id } = await addBudgetAccount(owner, { name, defaultCurrency: "PLN" });
+      const path = `budget_accounts/${id}`;
+      const account = await read(path);
+      if (!account) throw new Error("account missing");
+      const key = await unwrapDataKey(account.wrappedKeys[ME].toUint8Array(), owner.userKey, path);
+      await seed({
+        [path]: {
+          ...account,
+          memberIds: [ME, PARTNER],
+          wrappedKeys: { ...account.wrappedKeys, [PARTNER]: Bytes.fromUint8Array(await wrapDataKey(key, partner.userKey, path)) },
+        },
+      });
+      return { id, key };
+    };
+    const { id: accountId, key: accountKey } = await sharedAccount("Household");
+    const as = async (budget: UnlockedBudget) => {
+      await signInAs(budget.uid);
+      return budget;
+    };
+    // The month's payload as stored (what the other member could decrypt)
+    const storedMonth = async (month = "2026-11") => {
+      const data = await read(`budget_months/${accountId}_${month}`);
+      if (!data) throw new Error("month missing");
+      return {
+        memberIds: data.memberIds,
+        payload: await decryptJson<BudgetMonthPayload>(data.payload.toUint8Array(), accountKey, `budget_months/${accountId}_${month}`),
+      };
+    };
+    const transactionsOf = async (budget: UnlockedBudget) =>
+      (await getBudgetTransactions(await as(budget), { from: "2026-11", to: "2026-12" })).filter(
+        (transaction) => transaction.accountId === accountId,
+      );
+    return { owner, partner, accountId, accountKey, as, storedMonth, transactionsOf, sharedAccount };
+  };
+
+  const categorization = ({ categoryId, confirmed, excluded }: BudgetTransaction) => ({ categoryId, confirmed, excluded });
+
+  it("keeps a private account's payload in today's shape", async () => {
+    await signInAs(ME);
+    const budget = await createBudget(ME, input());
+    const [main] = await getBudgetAccounts(budget);
+    await addBudgetTransaction(budget, { ...monthTransaction(main.id), categoryId: "cat-food", confirmed: true });
+
+    const data = await read(`budget_months/${main.id}_2026-11`);
+    if (!data) throw new Error("month missing");
+    const { transactions } = await decryptJson<BudgetMonthPayload>(
+      data.payload.toUint8Array(),
+      await unwrapDataKey((await read(`budget_accounts/${main.id}`))?.wrappedKeys[ME].toUint8Array(), budget.userKey, `budget_accounts/${main.id}`),
+      `budget_months/${main.id}_2026-11`,
+    );
+    expect(data.memberIds).toEqual([ME]);
+    expect(transactions[0]).toMatchObject({ categoryId: "cat-food", confirmed: true, excluded: false });
+    expect(transactions[0]).not.toHaveProperty("members");
+    expect(main.shared).toBe(false);
+  });
+
+  it("each member reads their own category, confirmation and exclusion and writes only their own entry", async () => {
+    const { owner, partner, accountId, as, storedMonth, transactionsOf } = await setUp();
+    expect((await getBudgetAccounts(await as(partner))).find(({ id }) => id === accountId)).toMatchObject({ shared: true });
+
+    const added = await addBudgetTransaction(await as(owner), {
+      ...monthTransaction(accountId),
+      categoryId: "cat-food",
+      confirmed: true,
+    });
+    // No rule of the partner's matches: uncategorized, unconfirmed, counted
+    expect((await transactionsOf(partner)).map(categorization)).toEqual([{ categoryId: null, confirmed: false, excluded: false }]);
+
+    await updateBudgetTransactions(await as(partner), [
+      { ref: added, patch: { categoryId: "sub-groceries", confirmed: true, excluded: true, payee: "Grocer" } },
+    ]);
+
+    expect(await transactionsOf(owner)).toEqual([
+      expect.objectContaining({ payee: "Grocer", categoryId: "cat-food", confirmed: true, excluded: false }),
+    ]);
+    expect((await transactionsOf(partner)).map(categorization)).toEqual([
+      { categoryId: "sub-groceries", confirmed: true, excluded: true },
+    ]);
+    const { memberIds, payload } = await storedMonth();
+    expect(memberIds).toEqual([ME, PARTNER]);
+    expect(payload.transactions[0]).not.toHaveProperty("categoryId");
+    expect(payload.transactions[0]).toMatchObject({
+      members: {
+        [ME]: { categoryId: "cat-food", confirmed: true, excluded: false },
+        [PARTNER]: { categoryId: "sub-groceries", confirmed: true, excluded: true },
+      },
+    });
+  });
+
+  it("a transaction moved to another shared account takes no member entries of the old account", async () => {
+    const { owner, partner, accountId, as, sharedAccount } = await setUp();
+    await as(owner);
+    const { id: flatId, key: flatKey } = await sharedAccount("Flat");
+    const added = await addBudgetTransaction(owner, { ...monthTransaction(accountId), categoryId: "cat-food", confirmed: true });
+
+    await updateBudgetTransactions(await as(partner), [{ ref: added, patch: { accountId: flatId, categoryId: "sub-groceries" } }]);
+
+    const data = await read(`budget_months/${flatId}_2026-11`);
+    if (!data) throw new Error("month missing");
+    const { transactions } = await decryptJson<BudgetMonthPayload>(data.payload.toUint8Array(), flatKey, `budget_months/${flatId}_2026-11`);
+    expect(transactions[0]).toMatchObject({ members: { [PARTNER]: { categoryId: "sub-groceries" } } });
+    expect(transactions[0]).not.toHaveProperty(`members.${ME}`);
+  });
+
+  it("fills a missing entry with the viewer's own rule guess, unconfirmed, without storing it", async () => {
+    const { owner, partner, accountId, as, storedMonth, transactionsOf } = await setUp();
+    // The partner's rules learn "Shop" → Groceries from a transaction on their own account
+    const [partnerMain] = await getBudgetAccounts(await as(partner));
+    await addBudgetTransaction(partner, { ...monthTransaction(partnerMain.id), categoryId: "sub-groceries", confirmed: true });
+
+    await addBudgetTransaction(await as(owner), { ...monthTransaction(accountId), categoryId: "cat-food", confirmed: true });
+    const other = await addBudgetTransaction(owner, { ...monthTransaction(accountId, "2026-11-20"), payee: "Cinema" });
+
+    expect((await transactionsOf(partner)).map(({ payee, categoryId, confirmed }) => ({ payee, categoryId, confirmed }))).toEqual([
+      { payee: "Shop", categoryId: "sub-groceries", confirmed: false },
+      { payee: "Cinema", categoryId: null, confirmed: false },
+    ]);
+    // A write to the same month by the partner keeps the guess in memory only
+    await updateBudgetTransactions(partner, [{ ref: other, patch: { confirmed: true } }]);
+    const [shop] = (await storedMonth()).payload.transactions;
+    expect(shop).toMatchObject({ members: { [ME]: { categoryId: "cat-food" } } });
+    expect(shop).not.toHaveProperty(`members.${PARTNER}`);
+  });
+
+  it("applies a linked refund's exclusion to every member and keeps links within the shared account", async () => {
+    const { owner, partner, accountId, as, transactionsOf } = await setUp();
+    await as(owner);
+    const [main] = (await getBudgetAccounts(owner)).filter(({ id }) => id !== accountId);
+    const purchase = await addBudgetTransaction(owner, { ...monthTransaction(accountId), amount: 5000, amountMain: 5000, categoryId: "cat-food" });
+    const refund = await addBudgetTransaction(owner, {
+      ...monthTransaction(accountId, "2026-11-20"),
+      type: "income",
+      payee: "Shop refund",
+    });
+    const privateRefund = await addBudgetTransaction(owner, { ...monthTransaction(main.id, "2026-11-21"), type: "income" });
+    const privatePurchase = await addBudgetTransaction(owner, { ...monthTransaction(main.id, "2026-11-01"), amount: 5000, amountMain: 5000 });
+
+    const notAllowed = { message: "planning:errors.budget.refundNotAllowed" };
+    await expect(linkBudgetRefund(owner, { purchase, refund: privateRefund, amount: 1000 })).rejects.toMatchObject(notAllowed);
+    await expect(linkBudgetRefund(owner, { purchase: privatePurchase, refund, amount: 1000 })).rejects.toMatchObject(notAllowed);
+
+    await linkBudgetRefund(owner, { purchase, refund, amount: 1000 });
+
+    const seen = await transactionsOf(partner);
+    expect(seen.find(({ id }) => id === refund.id)).toMatchObject({ excluded: true });
+    expect(seen.find(({ id }) => id === purchase.id)?.splitOffs).toEqual([
+      expect.objectContaining({ amount: 1000, excluded: true, refund: expect.objectContaining({ transactionId: refund.id }) }),
+    ]);
+  });
+
+  it("resolves split-offs and recurring transactions per member", async () => {
+    const { owner, partner, accountId, as, storedMonth, transactionsOf } = await setUp();
+    await as(owner);
+    const added = await addBudgetTransaction(owner, {
+      ...monthTransaction(accountId, "2026-11-10"),
+      amount: 5000,
+      amountMain: 5000,
+      payee: "Landlord",
+      categoryId: "cat-food",
+      confirmed: true,
+    });
+    const splitOff = await addBudgetSplitOff(owner, added, { amount: 1000, categoryId: "cat-food", note: "Snacks" });
+    await makeBudgetTransactionRecurring(owner, { ...added, categoryId: "cat-food" }, {
+      pattern: { frequency: "monthly", interval: 1, day: 10 },
+      end: { type: "never" },
+    });
+
+    expect((await transactionsOf(partner))[0].splitOffs).toEqual([expect.objectContaining({ id: splitOff.id, categoryId: null })]);
+    await updateBudgetSplitOff(partner, added, splitOff.id, { categoryId: "sub-groceries", excluded: true });
+
+    expect((await transactionsOf(owner))[0].splitOffs).toEqual([
+      expect.objectContaining({ categoryId: "cat-food", excluded: false, note: "Snacks" }),
+    ]);
+    expect((await transactionsOf(partner))[0].splitOffs).toEqual([
+      expect.objectContaining({ categoryId: "sub-groceries", excluded: true }),
+    ]);
+    expect((await storedMonth()).payload.transactions[0].splitOffs?.[0]).toMatchObject({
+      members: { [ME]: { categoryId: "cat-food", excluded: false }, [PARTNER]: { categoryId: "sub-groceries", excluded: true } },
+    });
+
+    const { recurring: partnerRecurring } = await getBudgetRecurring(await as(partner));
+    expect(partnerRecurring).toEqual([expect.objectContaining({ accountId, payee: "Landlord", categoryId: null })]);
+    await stopBudgetRecurring(partner, partnerRecurring[0]);
+    const { recurring: ownerRecurring } = await getBudgetRecurring(await as(owner));
+    expect(ownerRecurring).toEqual([expect.objectContaining({ categoryId: "cat-food", rule: expect.objectContaining({ end: expect.objectContaining({ type: "until" }) }) })]);
+
+    const stored = await read(`budget_recurring/${accountId}`);
+    expect(stored?.memberIds).toEqual([ME, PARTNER]);
   });
 });
