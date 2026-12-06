@@ -26,6 +26,7 @@ The public half of a Budget user's identity (MFE `planning`, Budget; ADR 0003 §
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
 | `get budget_public_keys/{friend}` | `getBudgetInviteCandidates` (invite dialog), `inviteToBudgetAccount` | read: friend (PK1) |
+| `get budget_public_keys/{me}` + `get budget_public_keys/{other}` | `getBudgetSafetyCode` (Safety code; an unreadable key, e.g. no longer friends, gives no code) | read: self / friend (PK1) |
 
 ## Access matrix
 | Actor \ operation | read | create (valid, none yet) | update | write invalid envelope | delete |
@@ -63,4 +64,4 @@ match /budget_public_keys/{uid} {
 
 ## Tests
 - `firestore-tests/budget/budget_public_keys.spec.ts` — read by self and a friend (also of a missing doc), strangers / anonymous denied; create by self only; updates denied; invalid envelope (wrong size, not bytes, extra or missing field) denied; delete by self only.
-- `packages/planning/src/api/budget/endpoints.emu.spec.ts` (`npm run test:emulator`) — onboarding and the first unlock write it through the API module, reset deletes it.
+- `packages/planning/src/api/budget/endpoints.emu.spec.ts` (`npm run test:emulator`) — onboarding and the first unlock write it through the API module, reset deletes it; both members get the same Safety code, and none without a readable key (no budget identity, a stranger).

@@ -51,6 +51,7 @@ import {
   dismissBudgetPlanRecurring,
   editBudgetRule,
   getBudgetAccountMembers,
+  getBudgetSafetyCode,
   getBudgetAccounts,
   getBudgetAccountsWithTransactions,
   getBudgetInviteCandidates,
@@ -1879,6 +1880,22 @@ describe("budget account invitations", () => {
       message: "planning:errors.budget.publicKeyChanged",
     });
     expect(await read(`budget_invitations/${other.id}_${FRIEND}`)).toBeUndefined();
+
+    await inviteToBudgetAccount(budget, other.id, FRIEND, { trustNewKey: true });
+
+    expect(await read(`budget_invitations/${other.id}_${FRIEND}`)).toBeDefined();
+    expect((await getBudgetProfile(budget))?.publicKeyPins).toEqual({ [FRIEND]: await publicKeyFingerprint(swapped) });
+  });
+
+  it("gives both members the same Safety code, and none without a readable key", async () => {
+    const { budget, friend } = await setUp();
+    const code = await getBudgetSafetyCode(budget, FRIEND);
+    expect(code).toMatch(/^\d{20}$/);
+    expect(await getBudgetSafetyCode(budget, NO_BUDGET)).toBeNull();
+    expect(await getBudgetSafetyCode(budget, OTHER)).toBeNull();
+
+    await signInAs(FRIEND);
+    expect(await getBudgetSafetyCode(friend, ME)).toBe(code);
   });
 
   it("lets only the account owner invite", async () => {

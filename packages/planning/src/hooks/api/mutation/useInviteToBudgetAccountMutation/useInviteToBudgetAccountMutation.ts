@@ -4,7 +4,12 @@ import { inviteToBudgetAccount } from "../../../../api/budget";
 import { useUnlockedBudget } from "../../../../context/BudgetContext";
 import { budgetInvalidation } from "../../queryKeys";
 
-export type BudgetInvitationVariables = { accountId: string; inviteeId: string };
+export type BudgetInvitationVariables = {
+  accountId: string;
+  inviteeId: string;
+  /** The user confirmed the Key change warning: the friend's new key replaces the pin. */
+  trustNewKey?: boolean;
+};
 
 /** Invites a friend to an account the user owns. Errors are left to the caller (No connection toast with Retry). */
 export const useInviteToBudgetAccountMutation = (options?: UseMutationOptions<void, Error, BudgetInvitationVariables>) => {
@@ -13,7 +18,8 @@ export const useInviteToBudgetAccountMutation = (options?: UseMutationOptions<vo
   return useUserMutation<void, BudgetInvitationVariables>(
     {
       mutationKey: ["inviteToBudgetAccount"],
-      mutationFn: ({ accountId, inviteeId }) => inviteToBudgetAccount(budget, accountId, inviteeId),
+      mutationFn: ({ accountId, inviteeId, trustNewKey }) =>
+        inviteToBudgetAccount(budget, accountId, inviteeId, { trustNewKey }),
       invalidates: budgetInvalidation.invitationsChanged,
       meta: { successMessageKey: "planning:toasts.budget.invitationSent", skipErrorToast: true },
     },

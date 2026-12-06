@@ -9,6 +9,7 @@ import { useGetBudgetAccountMembersQuery } from "../../../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../../../hooks/useBudgetWriteErrorToast";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { InviteToBudgetAccountDialog } from "../InviteToBudgetAccountDialog";
+import { SafetyCodeDialog } from "../SafetyCodeDialog";
 import { budgetAccountMembersPanelStyles as styles } from "./BudgetAccountMembersPanel.styles";
 
 export type BudgetAccountMembersPanelProps = {
@@ -20,7 +21,7 @@ export type BudgetAccountMembersPanelProps = {
 
 /**
  * Members of an account (side panel, bottom sheet on phone): the members with their role and the pending invitations.
- * The Account owner invites friends and cancels invitations.
+ * Any member compares the Safety code with another member; the Account owner invites friends and cancels invitations.
  */
 export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }: BudgetAccountMembersPanelProps) => {
   const { t, i18n } = usePlanningTranslations();
@@ -31,6 +32,7 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
   const { mutateAsync: cancelInvitation } = useCancelBudgetInvitationMutation();
   const [inviting, setInviting] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [comparing, setComparing] = useState<BudgetPerson | null>(null);
 
   const cancel = async (accountId: string, inviteeId: string) => {
     setCancellingId(inviteeId);
@@ -81,6 +83,18 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
                     <Badge variant="neutral">{t("budget.members.roles.coOwner")}</Badge>
                   )}
                 </span>
+              }
+              trailing={
+                member.uid !== user?.uid && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={t("budget.members.compareCodesWith", { name: member.username })}
+                    onClick={() => setComparing(member)}
+                  >
+                    {t(isMobile ? "budget.members.compareCodesShort" : "budget.members.compareCodes")}
+                  </Button>
+                )
               }
             >
               <li />
@@ -166,6 +180,7 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
         onClose={() => setInviting(false)}
         actionsDisabled={actionsDisabled}
       />
+      <SafetyCodeDialog member={comparing} onClose={() => setComparing(null)} />
     </>
   );
 };

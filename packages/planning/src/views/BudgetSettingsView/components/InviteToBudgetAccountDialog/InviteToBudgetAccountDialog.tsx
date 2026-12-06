@@ -11,11 +11,12 @@ import {
   LoadingFallback,
 } from "@flaner/ui-components";
 import { useState } from "react";
-import { MAX_BUDGET_ACCOUNT_MEMBERS, type BudgetAccount } from "../../../../api/budget";
+import { MAX_BUDGET_ACCOUNT_MEMBERS, type BudgetAccount, type BudgetPerson } from "../../../../api/budget";
 import { useInviteToBudgetAccountMutation } from "../../../../hooks/api/mutation";
 import { useGetBudgetInviteCandidatesQuery } from "../../../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../../../hooks/useBudgetWriteErrorToast";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
+import { KeyChangeWarningDialog } from "../KeyChangeWarningDialog";
 import { inviteToBudgetAccountDialogStyles as styles } from "./InviteToBudgetAccountDialog.styles";
 
 export type InviteToBudgetAccountDialogProps = {
@@ -25,22 +26,34 @@ export type InviteToBudgetAccountDialogProps = {
   actionsDisabled?: boolean;
 };
 
-/** Invite a friend: the user's friends, each with Invite or why they cannot be invited. */
+const KEY_CHANGED = "planning:errors.budget.publicKeyChanged";
+
+/**
+ * Invite a friend: the user's friends, each with Invite or why they cannot be invited. A friend whose key changed
+ * since the last share gets the Key change warning first; trusting the new key sends the invitation.
+ */
 export const InviteToBudgetAccountDialog = ({ account, onClose, actionsDisabled }: InviteToBudgetAccountDialogProps) => {
   const { t } = usePlanningTranslations();
   const showWriteError = useBudgetWriteErrorToast();
   const candidates = useGetBudgetInviteCandidatesQuery(account?.id ?? null);
   const { mutateAsync: invite, isPending } = useInviteToBudgetAccountMutation();
   const [invitingId, setInvitingId] = useState<string | null>(null);
+  const [keyChanged, setKeyChanged] = useState<BudgetPerson | null>(null);
 
-  const send = async (accountId: string, inviteeId: string) => {
-    setInvitingId(inviteeId);
+  const send = async (accountId: string, friend: BudgetPerson, trustNewKey = false) => {
+    setInvitingId(friend.uid);
     try {
-      await invite({ accountId, inviteeId });
+      await invite({ accountId, inviteeId: friend.uid, trustNewKey });
+      setKeyChanged(null);
       onClose();
     } catch (error) {
-      if (error instanceof Error) {
-        showWriteError(error, { retry: () => void send(accountId, inviteeId), fallbackKey: "toasts.budget.invitationError" });
+      if (error instanceof Error && error.message === KEY_CHANGED) {
+        setKeyChanged(friend);
+      } else if (error instanceof Error) {
+        showWriteError(error, {
+          retry: () => void send(accountId, friend, trustNewKey),
+          fallbackKey: "toasts.budget.invitationError",
+        });
       }
     } finally {
       setInvitingId(null);
@@ -71,7 +84,7 @@ export const InviteToBudgetAccountDialog = ({ account, onClose, actionsDisabled 
                   size="sm"
                   isBusy={invitingId === friend.uid}
                   disabled={actionsDisabled || isPending}
-                  onClick={() => void send(target.id, friend.uid)}
+                  onClick={() => void send(target.id, friend)}
                 >
                   {t("budget.members.invite.send")}
                 </Button>
@@ -94,6 +107,12 @@ export const InviteToBudgetAccountDialog = ({ account, onClose, actionsDisabled 
         </DialogHeader>
         {account && renderBody(account)}
         <p className={styles.hint}>{t("budget.members.invite.currencyNote")}</p>
+        <KeyChangeWarningDialog
+          friend={keyChanged}
+          isBusy={isPending}
+          onCancel={() => setKeyChanged(null)}
+          onConfirm={() => account && keyChanged && void send(account.id, keyChanged, true)}
+        />
       </DialogContent>
     </Dialog>
   );

@@ -16,6 +16,8 @@ import { monthOfDate } from "../../../utils/monthLedger";
 // - `accountMembers` / `inviteCandidates`: one account's members and pending invitations (Members panel) and the
 //   friends offered by the invite dialog (`budget_invitations`, profiles, public keys).
 // - `invitations`: the invitations the user received, opened with their private key (Budget banner).
+// - `safetyCode`: the user's Safety code with another member or friend, from both published public keys. A key changes
+//   only by a reset (a new key pair), which drops every budget key; nothing here writes one, so it is never invalidated.
 export const budgetKeys = {
   all: ["budget"],
   locked: (uid: string) => ["budget", "locked", uid],
@@ -51,6 +53,7 @@ export const budgetKeys = {
   recurring: (uid: string) => ["budget", "recurring", uid],
   accountMembers: (uid: string, accountId: string) => ["budget", "accountMembers", uid, accountId],
   inviteCandidates: (uid: string, accountId: string) => ["budget", "inviteCandidates", uid, accountId],
+  safetyCode: (uid: string, otherId: string) => ["budget", "safetyCode", uid, otherId],
   /** The user's received invitations (Budget banner). */
   invitations: (uid: string) => ["budget", "invitations", uid],
   /** A published rate (`getExchangeRate`); never changes, so it is never invalidated. */

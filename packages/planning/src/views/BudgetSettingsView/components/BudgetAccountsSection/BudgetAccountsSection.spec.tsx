@@ -13,6 +13,7 @@ vi.mock("../../../../api/budget", () => ({
   MAX_BUDGET_ACCOUNT_MEMBERS: 6,
   getBudgetAccountMembers: vi.fn(),
   getBudgetInviteCandidates: vi.fn(),
+  getBudgetSafetyCode: vi.fn(),
   inviteToBudgetAccount: vi.fn(),
   cancelBudgetInvitation: vi.fn(),
   getLockedBudget: vi.fn(),
@@ -296,7 +297,67 @@ describe("BudgetAccountsSection", () => {
       // Only Bob can be invited
       expect(within(dialog).getAllByRole("button", { name: "Send invitation" })).toHaveLength(1);
       await events.click(within(dialog).getByRole("button", { name: "Send invitation" }));
-      await waitFor(() => expect(budgetApi.inviteToBudgetAccount).toHaveBeenCalledWith(budget, "cash", "bob"));
+      await waitFor(() => expect(budgetApi.inviteToBudgetAccount).toHaveBeenCalledWith(budget, "cash", "bob", { trustNewKey: false }));
+    });
+
+    it("shows the Key change warning for a changed key; trusting the new key sends the invitation", async () => {
+      vi.mocked(budgetApi.inviteToBudgetAccount).mockRejectedValueOnce(
+        new Error("planning:errors.budget.publicKeyChanged"),
+      );
+      vi.mocked(budgetApi.getBudgetSafetyCode).mockResolvedValue("12345678901234567890");
+      const events = await renderSection();
+      const panel = await openMembers(events);
+      await events.click(await within(panel).findByRole("button", { name: "Invite a friend" }));
+      const dialog = await screen.findByRole("dialog", { name: "Invite a friend to cash" });
+
+      await events.click(await within(dialog).findByRole("button", { name: "Send invitation" }));
+      const warning = await screen.findByRole("dialog", { name: "Bob’s key has changed" });
+
+      expect(within(warning).getByLabelText("Safety code")).toHaveTextContent("12345678901234567890");
+      expect(budgetApi.getBudgetSafetyCode).toHaveBeenCalledWith(budget, "bob");
+      await events.click(within(warning).getByRole("button", { name: "Trust the new key and invite" }));
+      await waitFor(() =>
+        expect(budgetApi.inviteToBudgetAccount).toHaveBeenLastCalledWith(budget, "cash", "bob", { trustNewKey: true }),
+      );
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Bob’s key has changed" })).not.toBeInTheDocument());
+      expect(screen.queryByRole("dialog", { name: "Invite a friend to cash" })).not.toBeInTheDocument();
+    });
+
+    it("cancelling the Key change warning sends nothing", async () => {
+      vi.mocked(budgetApi.inviteToBudgetAccount).mockRejectedValueOnce(
+        new Error("planning:errors.budget.publicKeyChanged"),
+      );
+      vi.mocked(budgetApi.getBudgetSafetyCode).mockResolvedValue("12345678901234567890");
+      const events = await renderSection();
+      const panel = await openMembers(events);
+      await events.click(await within(panel).findByRole("button", { name: "Invite a friend" }));
+      const dialog = await screen.findByRole("dialog", { name: "Invite a friend to cash" });
+      await events.click(await within(dialog).findByRole("button", { name: "Send invitation" }));
+      const warning = await screen.findByRole("dialog", { name: "Bob’s key has changed" });
+
+      await events.click(within(warning).getByRole("button", { name: "Cancel" }));
+
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Bob’s key has changed" })).not.toBeInTheDocument());
+      expect(budgetApi.inviteToBudgetAccount).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("dialog", { name: "Invite a friend to cash" })).toBeInTheDocument();
+    });
+
+    it("compares the Safety code with another member, not with oneself", async () => {
+      vi.mocked(budgetApi.getBudgetAccountMembers).mockResolvedValue({
+        ownerId: "user-1",
+        members: [person("user-1", "Me"), person("ana", "Ana")],
+        invitations: [],
+      });
+      vi.mocked(budgetApi.getBudgetSafetyCode).mockResolvedValue("12345678901234567890");
+      const events = await renderSection();
+      const panel = await openMembers(events);
+
+      expect(await within(panel).findAllByRole("button", { name: /Compare the Safety code/ })).toHaveLength(1);
+      await events.click(within(panel).getByRole("button", { name: "Compare the Safety code with Ana" }));
+      const dialog = await screen.findByRole("dialog", { name: "Safety code with Ana" });
+
+      expect(await within(dialog).findByLabelText("Safety code")).toHaveTextContent("12345678901234567890");
+      expect(budgetApi.getBudgetSafetyCode).toHaveBeenCalledWith(budget, "ana");
     });
 
     it("hides the owner actions from a Co-owner", async () => {

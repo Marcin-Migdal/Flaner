@@ -1706,7 +1706,10 @@
         }
       },
       "placesFull": "{{count}} of {{max}} places taken · full",
-      "ownerManages": "Only the Account owner, {{name}}, invites and removes members."
+      "ownerManages": "Only the Account owner, {{name}}, invites and removes members.",
+      "compareCodes": "Compare codes",
+      "compareCodesShort": "Code",
+      "compareCodesWith": "Compare the Safety code with {{name}}"
     },
     "invitation": {
       "banner": "{{inviter}} invites you to the shared account {{name}}",
@@ -1734,6 +1737,22 @@
         "recurring": "Shared account. Every member sees the recurring transaction and can edit or stop it; your category stays yours.",
         "delete": "Shared account. Deleting removes it for every member; Exclude hides it only for you."
       }
+    },
+    "safetyCode": {
+      "title": "Safety code with {{name}}",
+      "description": "Compare it with {{name}} in person or on a call. It is the same on both screens. Comparing is optional.",
+      "label": "Safety code",
+      "unavailable": "The Safety code cannot be shown: one of you has no Budget key yet, or you are no longer friends.",
+      "match": "The same digits: you share the account with the real {{name}}.",
+      "mismatch": "Different digits: don’t add transactions to this account, and have the Account owner remove this member.",
+      "close": "Close"
+    },
+    "keyChange": {
+      "title": "{{name}}’s key has changed",
+      "description": "{{name}} has a new Budget key since you last shared with them. Usually this means they reset their Budget, but it could also be someone posing as them.",
+      "compareFirst": "Before you continue, compare the Safety code below with {{name}} in person or on a call.",
+      "trustNote": "Trusting the new key replaces the one you remembered for {{name}} and sends the invitation.",
+      "confirm": "Trust the new key and invite"
     }
   }
 }

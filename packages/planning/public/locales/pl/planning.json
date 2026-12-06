@@ -1772,7 +1772,10 @@
         }
       },
       "placesFull": "Zajęte miejsca: {{count}} z {{max}} · komplet",
-      "ownerManages": "Tylko właściciel konta, {{name}}, zaprasza i usuwa członków."
+      "ownerManages": "Tylko właściciel konta, {{name}}, zaprasza i usuwa członków.",
+      "compareCodes": "Porównaj kody",
+      "compareCodesShort": "Kod",
+      "compareCodesWith": "Porównaj kod bezpieczeństwa z {{name}}"
     },
     "invitation": {
       "banner": "{{inviter}} zaprasza Cię do wspólnego konta {{name}}",
@@ -1802,6 +1805,22 @@
         "recurring": "Wspólne konto. Każdy członek widzi transakcję cykliczną i może ją edytować lub zakończyć; Twoja kategoria pozostaje Twoja.",
         "delete": "Wspólne konto. Usunięcie usuwa ją u każdego członka; Wyklucz ukrywa ją tylko u Ciebie."
       }
+    },
+    "safetyCode": {
+      "title": "Kod bezpieczeństwa z {{name}}",
+      "description": "Porównaj go z {{name}} osobiście lub podczas rozmowy. Na obu ekranach jest taki sam. Porównanie jest opcjonalne.",
+      "label": "Kod bezpieczeństwa",
+      "unavailable": "Nie można pokazać kodu bezpieczeństwa: któreś z was nie ma jeszcze klucza Budżetu albo nie jesteście już znajomymi.",
+      "match": "Te same cyfry: naprawdę dzielisz konto z {{name}}.",
+      "mismatch": "Różne cyfry: nie dodawaj transakcji na tym koncie i poproś właściciela konta o usunięcie tego członka.",
+      "close": "Zamknij"
+    },
+    "keyChange": {
+      "title": "Zmiana klucza: {{name}}",
+      "description": "{{name}} ma nowy klucz Budżetu od ostatniego udostępnienia. Zwykle oznacza to reset Budżetu, ale może to też być ktoś, kto się podszywa pod tę osobę.",
+      "compareFirst": "Zanim przejdziesz dalej, porównaj poniższy kod bezpieczeństwa z {{name}} osobiście lub podczas rozmowy.",
+      "trustNote": "Zaufanie nowemu kluczowi zastąpi klucz zapamiętany dla {{name}} i wyśle zaproszenie.",
+      "confirm": "Zaufaj nowemu kluczowi i zaproś"
     }
   }
 }

@@ -42,7 +42,9 @@ import {
   generateKeyPair,
   generateSalt,
   parseRecoveryKey,
+  keyPinStatus,
   publicKeyFingerprint,
+  safetyCode,
   unwrapDataKey,
   unwrapFromSender,
   unwrapPrivateKey,
@@ -892,9 +894,15 @@ export const getBudgetInviteCandidates = async (
  * on first use), wraps the account key to it and creates the invitation with the friend's notification (which never
  * names the account) in one batch. Fails with `errors.budget.notAccountOwner`, `errors.budget.inviteBlocked.<reason>`
  * (`notFriend`, `noBudget`, `member`, `invited`, `full`) or `errors.budget.publicKeyChanged` (the published key
- * differs from the pin: the Key change warning).
+ * differs from the pin: the Key change warning). With `trustNewKey` (the user confirmed the warning) the new key
+ * replaces the pin in the same batch.
  */
-export const inviteToBudgetAccount = async (budget: UnlockedBudget, accountId: string, inviteeId: string): Promise<void> => {
+export const inviteToBudgetAccount = async (
+  budget: UnlockedBudget,
+  accountId: string,
+  inviteeId: string,
+  { trustNewKey = false }: { trustNewKey?: boolean } = {},
+): Promise<void> => {
   const { uid } = budget;
   const blocked = (reason: NonNullable<BudgetInviteBlock> | "notFriend") =>
     new Error(`planning:errors.budget.inviteBlocked.${reason}`);
@@ -919,9 +927,8 @@ export const inviteToBudgetAccount = async (budget: UnlockedBudget, accountId: s
 
   const fingerprint = await publicKeyFingerprint(publicKey);
   const pins = profile.publicKeyPins ?? {};
-  if (pins[inviteeId] !== undefined && pins[inviteeId] !== fingerprint) {
-    throw new Error("planning:errors.budget.publicKeyChanged");
-  }
+  const pin = keyPinStatus(pins[inviteeId], fingerprint);
+  if (pin === "changed" && !trustNewKey) throw new Error("planning:errors.budget.publicKeyChanged");
 
   const accountKey = await getAccountKey(budget, accountId, account);
   const { name } = await decryptJson<BudgetAccountPayload>(account.payload.toUint8Array(), accountKey, paths.account(accountId));
@@ -954,13 +961,29 @@ export const inviteToBudgetAccount = async (budget: UnlockedBudget, accountId: s
   const batch = writeBatch(fb.firestore)
     .set(refs.invitation(accountId, inviteeId), invitation)
     .set(notification.ref, notification.data);
-  if (pins[inviteeId] === undefined) {
+  if (pin !== "match") {
     batch.update(refs.profile(uid), {
       payload: await profilePayloadBytes(budget, profile, { publicKeyPins: { ...pins, [inviteeId]: fingerprint } }),
       updatedAt: Date.now(),
     });
   }
   await batch.commit();
+};
+
+/**
+ * The Safety code of the user and another member or friend (ADR 0003 §3), from both published public keys; `null`
+ * when either key cannot be read (no budget identity, or the other side is no longer a friend: PK1).
+ */
+export const getBudgetSafetyCode = async ({ uid }: UnlockedBudget, otherId: string): Promise<string | null> => {
+  const [mine, theirs] = await Promise.all(
+    [uid, otherId].map((id) =>
+      getDoc(refs.publicKey(id)).then(
+        (key) => key.data()?.publicKey.toUint8Array(),
+        () => undefined,
+      ),
+    ),
+  );
+  return mine && theirs ? safetyCode(mine, theirs) : null;
 };
 
 /** Cancels a pending invitation (account owner): the invitation and the invitee's notification, while unread, go. */
