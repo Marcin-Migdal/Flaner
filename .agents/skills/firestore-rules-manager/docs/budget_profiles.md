@@ -2,6 +2,8 @@
 
 The Budget's per-user settings (MFE `planning`, Budget; ADR 0002). One doc per user (doc id == uid). Readable: the main currency and the main account id. Encrypted in `payload` with the user key: remembered bank-file account → Flaner account (or skipped) mappings and import templates (column mappings of CSV files no bank parser recognizes; #175). Only the budget API module `packages/planning/src/api/budget` reads and writes it.
 
+Shared accounts (#149, ADR 0003) change this collection: planned invariants in `_shared_accounts.md`, not implemented yet.
+
 ## Invariants
 - **P1** Only the user reads, writes and deletes their own profile.
 - **P2** The doc is a fixed envelope: exactly the schema fields, with the documented types and sizes. `createdAt` never changes. Content (the account exists, the currency is supported) is checked on the client.
