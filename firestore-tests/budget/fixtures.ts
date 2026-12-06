@@ -34,8 +34,8 @@ export const budgetCategories = (overrides: Record<string, unknown> = {}) => ({
 
 export const budgetAccount = (uid: string, overrides: Record<string, unknown> = {}) => ({
   memberIds: [uid],
+  ownerId: uid,
   defaultCurrency: "PLN",
-  hidden: false,
   wrappedKeys: { [uid]: bytes(60) },
   payload: bytes(48),
   createdAt: 1,

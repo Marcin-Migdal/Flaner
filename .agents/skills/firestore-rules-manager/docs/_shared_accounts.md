@@ -10,19 +10,15 @@ Terms (GLOSSARY.md): **Shared account**, **Account member**, **Account owner**, 
 - Membership is decided on `budget_accounts/{id}`; month and recurring documents mirror its `memberIds` after every write (`getAfter`), so a batch that changes membership must rewrite them all.
 - Friendship: `exists(/databases/$(database)/documents/users/$(a)/friendships/$(b))` (`users.md`).
 
-## budget_accounts (replaces A1–A3)
+## budget_accounts (A4–A8)
 
-**Schema changes:** add `ownerId` (string, required, a member of `memberIds`) and `departedMemberIds` (string[], optional, ≤ 6, uids no longer in `memberIds`). Remove `hidden` (per member, moves into the encrypted `budget_profiles` payload). `wrappedKeys` keys == `memberIds`.
+Schema (`ownerId`, `departedMemberIds`, no `hidden`), A1–A3 and A9 are implemented in `budget_accounts.md` (#277); its update rule is a partial A4 (owner edits `payload` / `defaultCurrency`) that the alternatives below replace. Invitees never read an account (A1): the invitation carries what the invitee needs.
 
-- **A1** Only members read an account. Non-members, invitees included, never read it (the invitation carries what the invitee needs).
-- **A2** Create: `memberIds == [me]`, `ownerId == me`, `wrappedKeys` holds exactly my key, no `departedMemberIds`.
-- **A3** The doc is a fixed envelope: exactly the schema fields, documented types and sizes, `createdAt` immutable, `wrappedKeys.keys()` equal to `memberIds` as a set, `ownerId in memberIds`, `memberIds.size() <= 6`.
 - **A4** Owner manages: the Account owner may change `payload` (the shared name) and `defaultCurrency` (client: only while the account has no month), and may remove another member (`memberIds` and `wrappedKeys` lose that uid only). The owner never removes themselves this way.
 - **A5** Hand ownership over: the owner sets `ownerId` to another current member; nothing else changes.
 - **A6** Accept: a non-member may append themselves to `memberIds` and add only their own `wrappedKeys` entry, nothing else, only while `budget_invitations/{accountId}_{me}` exists before the write and not after it (`exists` and `!existsAfter`), and only if the result has at most 6 members.
 - **A7** Leave: a Co-owner may remove only themselves (`memberIds` and their `wrappedKeys` entry), optionally adding their uid to `departedMemberIds` in the same write (locked reset). An owner may leave only in a write that also sets `ownerId` to the new `memberIds[0]` (reset hands ownership to the earliest Co-owner; the client offers it only there).
 - **A8** Any member may remove uids from `departedMemberIds` (after stripping their entries), and nothing else in that write; an empty list may be dropped.
-- **A9** Only the owner deletes the account (it is deleted for every member).
 
 **Rules sketch (A4–A8 as alternatives of `update`):**
 ```text
@@ -76,7 +72,7 @@ No schema change (the per-member `members` map lives in the encrypted `payload`)
 
 ## budget_profiles (no rules change)
 
-The encrypted `payload` gains the pins (`uid → public key fingerprint`) and the hidden account ids. `mainAccountId` may point at a shared account; when the user loses it, the client asks for a new main account at the next unlock (the rules do not check it).
+The encrypted `payload` gains the pins (`uid → public key fingerprint`); the hidden account ids are already there (#277). `mainAccountId` may point at a shared account; when the user loses it, the client asks for a new main account at the next unlock (the rules do not check it).
 
 ## users/{uid}/notifications (changes N2, N4)
 

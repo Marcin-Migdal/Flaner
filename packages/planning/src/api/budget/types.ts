@@ -61,6 +61,8 @@ export type BudgetProfile = {
   fileAccountMappings: Record<string, string | null>;
   /** Column mappings for CSV files of banks not recognized automatically, by name. Absent in profiles saved before #175. */
   importTemplates?: ImportTemplate[];
+  /** The accounts this user hid (per member, #277). Absent until the user first hides an account. */
+  hiddenAccountIds?: string[];
 };
 
 /** What a CSV column holds when a file is read through an import template; `ignore` drops it. */
@@ -112,6 +114,7 @@ export type BudgetAccount = {
   id: string;
   name: string;
   defaultCurrency: string;
+  /** Per member: read from the user's encrypted profile (`BudgetProfile.hiddenAccountIds`), never from the account. */
   hidden: boolean;
   createdAt: number;
 };
@@ -408,7 +411,7 @@ export type BudgetProfileDoc = {
   updatedAt: number;
 };
 
-export type BudgetProfilePayload = Pick<BudgetProfile, "fileAccountMappings" | "importTemplates">;
+export type BudgetProfilePayload = Pick<BudgetProfile, "fileAccountMappings" | "importTemplates" | "hiddenAccountIds">;
 
 /** `budget_categories/{uid}`. `payload`: `BudgetCategoryTree` (user key). */
 export type BudgetCategoriesDoc = {
@@ -429,12 +432,18 @@ export type BudgetRulesPayload = {
 /** `budget_accounts/{accountId}`. `payload`: `BudgetAccountPayload` (account key, wrapped per member in `wrappedKeys`). */
 export type BudgetAccountDoc = {
   memberIds: string[];
+  /** The Account owner, one of `memberIds`. */
+  ownerId: string;
+  /** Members gone in a locked reset whose per-member entries are not stripped yet (shared accounts, ADR 0003). */
+  departedMemberIds?: string[];
   defaultCurrency: string;
-  hidden: boolean;
   wrappedKeys: Record<string, Bytes>;
   payload: Bytes;
   createdAt: number;
 };
+
+/** An account as it may still be stored: written before #277 it has `hidden` and no `ownerId` (migrated on read). */
+export type StoredBudgetAccountDoc = Omit<BudgetAccountDoc, "ownerId"> & { ownerId?: string; hidden?: boolean };
 
 export type BudgetAccountPayload = Pick<BudgetAccount, "name">;
 
