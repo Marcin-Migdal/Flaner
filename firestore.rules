@@ -80,27 +80,44 @@ service cloud.firestore {
     // BUDŻET: KONTA (BUDGET_ACCOUNTS)
     // ==========================================
     match /budget_accounts/{accountId} {
-      // A2 + A3: single member (the caller), fixed envelope
+      // A3: fixed envelope, a wrapped key per member, the owner one of the members
       function isValidBudgetAccount() {
         let data = request.resource.data;
         let me = request.auth.uid;
         return request.resource.data.keys().hasOnly([
-          'memberIds', 'defaultCurrency', 'hidden', 'wrappedKeys', 'payload', 'createdAt'
+          'memberIds', 'ownerId', 'departedMemberIds', 'defaultCurrency', 'wrappedKeys', 'payload', 'createdAt'
         ]) &&
-        data.keys().hasAll(['memberIds', 'defaultCurrency', 'hidden', 'wrappedKeys', 'payload', 'createdAt']) &&
-        data.memberIds == [me] &&
+        data.keys().hasAll(['memberIds', 'ownerId', 'defaultCurrency', 'wrappedKeys', 'payload', 'createdAt']) &&
+        data.memberIds is list && data.memberIds.size() >= 1 && data.memberIds.size() <= 6 &&
+        data.ownerId is string && data.ownerId in data.memberIds &&
+        (!('departedMemberIds' in data) || (data.departedMemberIds is list && data.departedMemberIds.size() <= 6)) &&
         data.defaultCurrency is string && data.defaultCurrency.size() == 3 &&
-        data.hidden is bool &&
-        data.wrappedKeys is map && data.wrappedKeys.keys().hasOnly([me]) && data.wrappedKeys.keys().hasAll([me]) &&
+        data.wrappedKeys is map &&
+        data.wrappedKeys.keys().hasOnly(data.memberIds) && data.wrappedKeys.keys().hasAll(data.memberIds) &&
         data.wrappedKeys[me] is bytes && data.wrappedKeys[me].size() <= 128 &&
         data.payload is bytes && data.payload.size() <= 4096 &&
         data.createdAt is number;
       }
 
-      allow read, delete: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
-      allow create: if isAuthenticated() && isValidBudgetAccount();
-      allow update: if isAuthenticated() && request.auth.uid in resource.data.memberIds && isValidBudgetAccount() &&
-        request.resource.data.createdAt == resource.data.createdAt;
+      // The Account owner; an account written before #277 has no `ownerId` and its single member owns it
+      function isBudgetAccountOwner() {
+        return request.auth.uid in resource.data.memberIds &&
+          resource.data.get('ownerId', request.auth.uid) == request.auth.uid;
+      }
+
+      // A1
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
+      // A2
+      allow create: if isAuthenticated() && isValidBudgetAccount() &&
+        request.resource.data.memberIds == [request.auth.uid] &&
+        request.resource.data.ownerId == request.auth.uid &&
+        !('departedMemberIds' in request.resource.data);
+      // A4 (partial): the owner edits the name and the currency; the migration adds `ownerId` and drops `hidden`
+      allow update: if isAuthenticated() && isBudgetAccountOwner() && isValidBudgetAccount() &&
+        request.resource.data.ownerId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payload', 'defaultCurrency', 'ownerId', 'hidden']);
+      // A9
+      allow delete: if isAuthenticated() && isBudgetAccountOwner();
     }
 
     // ==========================================

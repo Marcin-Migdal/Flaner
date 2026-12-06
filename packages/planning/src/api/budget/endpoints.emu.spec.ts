@@ -85,7 +85,7 @@ import type {
   UnlockedBudget,
 } from "./types";
 
-const { signInAs, read, list } = setupEmulator();
+const { signInAs, read, list, seed } = setupEmulator();
 
 const ME = "budget-user";
 const OTHER = "budget-intruder";
@@ -406,8 +406,8 @@ describe("budget transactions", () => {
     const path = `budget_accounts/${ref.id}`;
     const accountDoc: BudgetAccountDoc = {
       memberIds: [budget.uid],
+      ownerId: budget.uid,
       defaultCurrency: "PLN",
-      hidden: false,
       wrappedKeys: { [budget.uid]: Bytes.fromUint8Array(await wrapDataKey(accountKey, budget.userKey, path)) },
       payload: Bytes.fromUint8Array(await encryptJson({ name }, accountKey, path)),
       createdAt: Date.now(),
@@ -670,7 +670,10 @@ describe("budget accounts", () => {
     const savings = await addBudgetAccount(budget, { name: "Secret Savings", defaultCurrency: "EUR" });
 
     expect(await getBudgetAccounts(budget)).toContainEqual(savings);
-    expect(JSON.stringify(await read(`budget_accounts/${savings.id}`))).not.toContain("Secret Savings");
+    const stored = await read(`budget_accounts/${savings.id}`);
+    expect(JSON.stringify(stored)).not.toContain("Secret Savings");
+    expect(stored).toMatchObject({ memberIds: [ME], ownerId: ME });
+    expect(stored).not.toHaveProperty("hidden");
   });
 
   it("renames, hides and shows an account; changes its currency only while it has no transactions", async () => {
@@ -681,6 +684,9 @@ describe("budget accounts", () => {
     expect(await getBudgetAccounts(budget)).toContainEqual(
       expect.objectContaining({ id, name: "Wallet", defaultCurrency: "EUR", hidden: true }),
     );
+    // Hiding is per member: stored in the encrypted profile, never on the account
+    expect(await read(`budget_accounts/${id}`)).not.toHaveProperty("hidden");
+    expect(await getBudgetProfile(budget)).toEqual(expect.objectContaining({ hiddenAccountIds: [id] }));
 
     await addBudgetTransaction(budget, monthTransaction(id));
     expect(await getBudgetAccountsWithTransactions(budget, [id])).toEqual([id]);
@@ -689,6 +695,58 @@ describe("budget accounts", () => {
     );
     await updateBudgetAccount(budget, id, { defaultCurrency: "EUR", hidden: false });
     expect(await getBudgetAccounts(budget)).toContainEqual(expect.objectContaining({ id, defaultCurrency: "EUR", hidden: false }));
+    expect(await getBudgetProfile(budget)).toEqual(expect.objectContaining({ hiddenAccountIds: [] }));
+  });
+
+  // An account as written before #277: `hidden` on the account, no `ownerId`
+  const seedLegacyAccount = async (budget: UnlockedBudget, accountId: string, name: string, hidden: boolean) => {
+    const accountKey = await generateDataKey();
+    const path = `budget_accounts/${accountId}`;
+    await seed({
+      [path]: {
+        memberIds: [budget.uid],
+        defaultCurrency: "PLN",
+        hidden,
+        wrappedKeys: { [budget.uid]: Bytes.fromUint8Array(await wrapDataKey(accountKey, budget.userKey, path)) },
+        payload: Bytes.fromUint8Array(await encryptJson({ name }, accountKey, path)),
+        createdAt: Date.now(),
+      },
+    });
+  };
+
+  it("migrates accounts written before #277 at the first read: owner backfilled, hidden moved into the profile", async () => {
+    const { budget, mainId } = await setUp();
+    await seedLegacyAccount(budget, "legacy-cash", "Cash", false);
+    await seedLegacyAccount(budget, "legacy-savings", "Savings", true);
+
+    expect(await getBudgetAccounts(budget)).toEqual([
+      expect.objectContaining({ id: mainId, name: "Main", hidden: false }),
+      expect.objectContaining({ id: "legacy-cash", name: "Cash", hidden: false }),
+      expect.objectContaining({ id: "legacy-savings", name: "Savings", hidden: true }),
+    ]);
+    for (const id of ["legacy-cash", "legacy-savings"]) {
+      const stored = await read(`budget_accounts/${id}`);
+      expect(stored).toMatchObject({ ownerId: ME });
+      expect(stored).not.toHaveProperty("hidden");
+    }
+    expect(await getBudgetProfile(budget)).toEqual(expect.objectContaining({ hiddenAccountIds: ["legacy-savings"] }));
+
+    // Migrated accounts work as before: shown again, renamed, deleted (only the owner may delete)
+    await updateBudgetAccount(budget, "legacy-savings", { name: "Piggy", hidden: false });
+    expect(await getBudgetAccounts(budget)).toContainEqual(
+      expect.objectContaining({ id: "legacy-savings", name: "Piggy", hidden: false }),
+    );
+    await deleteBudgetAccount(budget, "legacy-savings");
+    expect(await read("budget_accounts/legacy-savings")).toBeUndefined();
+  });
+
+  it("a locked reset still deletes accounts written before #277", async () => {
+    const { budget } = await setUp();
+    await seedLegacyAccount(budget, "legacy-savings", "Savings", true);
+
+    await resetBudget(ME);
+
+    expect(await list("budget_accounts")).toEqual({});
   });
 
   it("makes another account main; the main account cannot be hidden or deleted, a hidden one cannot become main", async () => {
@@ -722,6 +780,7 @@ describe("budget accounts", () => {
   it("delete cascades to the account's months and keeps other accounts' data", async () => {
     const { budget, mainId } = await setUp();
     const doomed = await addBudgetAccount(budget, { name: "Old", defaultCurrency: "PLN" });
+    await updateBudgetAccount(budget, doomed.id, { hidden: true });
     const kept = await addBudgetTransaction(budget, monthTransaction(mainId));
     for (const date of ["2026-09-01", "2026-10-01", "2026-10-02", "2026-11-14"]) {
       await addBudgetTransaction(budget, monthTransaction(doomed.id, date));
@@ -734,6 +793,7 @@ describe("budget accounts", () => {
     expect(await read(`budget_accounts/${doomed.id}`)).toBeUndefined();
     expect(Object.keys(await list("budget_months"))).toEqual([`${mainId}_2026-11`]);
     expect(await getBudgetAccounts(budget)).toEqual([expect.objectContaining({ id: mainId })]);
+    expect(await getBudgetProfile(budget)).toEqual(expect.objectContaining({ hiddenAccountIds: [] }));
     expect(await getBudgetTransactions(budget, { from: "2026-01", to: "2026-12" })).toEqual([kept]);
   });
 

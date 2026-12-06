@@ -14,7 +14,11 @@ export const useUpdateBudgetAccountMutation = (options?: UseMutationOptions<void
     {
       mutationKey: ["updateBudgetAccount"],
       mutationFn: ({ accountId, changes }) => updateBudgetAccount(budget, accountId, changes),
-      invalidates: budgetInvalidation.accountsChanged,
+      // Hiding is stored in the profile
+      invalidates: (user, { changes }) => [
+        ...budgetInvalidation.accountsChanged(user),
+        ...(changes.hidden === undefined ? [] : budgetInvalidation.profileChanged(user)),
+      ],
       meta: { successMessageKey: "planning:toasts.budget.accountSaved", skipErrorToast: true },
     },
     // Fails at once offline instead of waiting paused for the connection

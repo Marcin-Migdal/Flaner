@@ -33,7 +33,7 @@ test.describe("Budget onboarding", () => {
     const profile = await readDocument(`budget_profiles/${user.uid}`);
     expect(profile).toMatchObject({ mainCurrency: "USD" } satisfies Partial<BudgetProfileDoc>);
     const account = await readDocument(`budget_accounts/${String(profile?.mainAccountId)}`);
-    expect(account).toMatchObject({ memberIds: [user.uid], defaultCurrency: "USD", hidden: false } satisfies Partial<
+    expect(account).toMatchObject({ memberIds: [user.uid], ownerId: user.uid, defaultCurrency: "USD" } satisfies Partial<
       Omit<BudgetAccountDoc, "wrappedKeys" | "payload">
     >);
     expect(JSON.stringify(account)).not.toContain(ACCOUNT_NAME);

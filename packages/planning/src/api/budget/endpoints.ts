@@ -6,6 +6,7 @@ import { firestoreConverter } from "@flaner/shared/utils";
 import {
   Bytes,
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -102,6 +103,7 @@ import type {
   LockedBudget,
   RepeatRule,
   RepeatRuleInput,
+  StoredBudgetAccountDoc,
   UnlockedBudget,
 } from "./types";
 
@@ -126,6 +128,9 @@ const refs = {
   accounts: () => collection(fb.firestore, "budget_accounts").withConverter(firestoreConverter<BudgetAccountDoc>()),
   account: (accountId: string) =>
     doc(fb.firestore, paths.account(accountId)).withConverter(firestoreConverter<BudgetAccountDoc>()),
+  // Accounts as stored: possibly written before #277 (see `migrateLegacyAccounts`)
+  storedAccounts: () =>
+    collection(fb.firestore, "budget_accounts").withConverter(firestoreConverter<StoredBudgetAccountDoc>()),
   months: () => collection(fb.firestore, "budget_months").withConverter(firestoreConverter<BudgetMonthDoc>()),
   month: (accountId: string, month: BudgetMonth) =>
     doc(fb.firestore, paths.month(accountId, month)).withConverter(firestoreConverter<BudgetMonthDoc>()),
@@ -149,7 +154,9 @@ const toBytes = (value: Uint8Array) => Bytes.fromUint8Array(value);
 // Unwrapped account keys of an unlocked budget, kept for as long as that budget object lives (dropped on lock)
 const accountKeyCache = new WeakMap<UnlockedBudget, Map<string, Promise<CryptoKey>>>();
 
-const unwrapAccountKey = ({ uid, userKey }: UnlockedBudget, accountId: string, data: BudgetAccountDoc) => {
+type WrappedKeys = Pick<BudgetAccountDoc, "wrappedKeys">;
+
+const unwrapAccountKey = ({ uid, userKey }: UnlockedBudget, accountId: string, data: WrappedKeys) => {
   const wrappedKey = data.wrappedKeys[uid];
   if (!wrappedKey) return Promise.reject(new Error("planning:errors.budget.accountKeyMissing"));
   return unwrapDataKey(wrappedKey.toUint8Array(), userKey, paths.account(accountId));
@@ -161,7 +168,7 @@ const cachedAccountKeys = (budget: UnlockedBudget) => {
   return keys;
 };
 
-const getAccountKey = (budget: UnlockedBudget, accountId: string, data?: BudgetAccountDoc): Promise<CryptoKey> => {
+const getAccountKey = (budget: UnlockedBudget, accountId: string, data?: WrappedKeys): Promise<CryptoKey> => {
   const keys = cachedAccountKeys(budget);
 
   const cached = keys.get(accountId);
@@ -189,8 +196,8 @@ const sealNewAccount = async (
   const payload: BudgetAccountPayload = { name };
   return {
     memberIds: [uid],
+    ownerId: uid,
     defaultCurrency,
-    hidden: false,
     wrappedKeys: { [uid]: toBytes(await wrapDataKey(accountKey, userKey, paths.account(accountId))) },
     payload: toBytes(await encryptJson(payload, accountKey, paths.account(accountId))),
     createdAt: now,
@@ -404,19 +411,21 @@ export const resetBudget = async (uid: string): Promise<void> => {
 /** The profile's encrypted payload with `changes` applied: every field not changed is kept as stored. */
 const profilePayloadBytes = async (
   { uid, userKey }: UnlockedBudget,
-  { fileAccountMappings, importTemplates }: BudgetProfile,
+  { mainCurrency: _currency, mainAccountId: _mainAccount, ...stored }: BudgetProfile,
   changes: Partial<BudgetProfilePayload>,
 ) => {
-  const profilePayload: BudgetProfilePayload = { fileAccountMappings, importTemplates, ...changes };
+  const profilePayload: BudgetProfilePayload = { ...stored, ...changes };
   return toBytes(await encryptJson(profilePayload, userKey, paths.profile(uid)));
 };
 
-export const getBudgetProfile = async ({ uid, userKey }: UnlockedBudget): Promise<BudgetProfile | null> => {
-  const data = (await getDoc(refs.profile(uid))).data();
-  if (!data) return null;
-
+const decryptProfile = async ({ uid, userKey }: UnlockedBudget, data: BudgetProfileDoc): Promise<BudgetProfile> => {
   const payload = await decryptJson<BudgetProfilePayload>(data.payload.toUint8Array(), userKey, paths.profile(uid));
   return { mainCurrency: data.mainCurrency, mainAccountId: data.mainAccountId, ...payload };
+};
+
+export const getBudgetProfile = async (budget: UnlockedBudget): Promise<BudgetProfile | null> => {
+  const data = (await getDoc(refs.profile(budget.uid))).data();
+  return data ? decryptProfile(budget, data) : null;
 };
 
 const decryptCategories = ({ uid, userKey }: UnlockedBudget, data: BudgetCategoriesDoc) =>
@@ -427,10 +436,56 @@ export const getBudgetCategories = async (budget: UnlockedBudget): Promise<Budge
   return data ? decryptCategories(budget, data) : null;
 };
 
-/** The user's accounts, oldest first. */
+/**
+ * Moves accounts written before #277 to the shared-accounts envelope in one transaction: `ownerId` set to their single
+ * member, and the account's `hidden` flag moved into the encrypted profile's `hiddenAccountIds` (hiding is per member).
+ * Runs at the first account read after unlock; returns the hidden account ids.
+ */
+const migrateLegacyAccounts = (budget: UnlockedBudget, accountIds: string[]): Promise<string[] | undefined> =>
+  runTransaction(fb.firestore, async (transaction) => {
+    const profileData = (await transaction.get(refs.profile(budget.uid))).data();
+    const accounts = await Promise.all(
+      accountIds.map(async (accountId) => {
+        const ref = doc(refs.storedAccounts(), accountId);
+        return { ref, data: (await transaction.get(ref)).data() };
+      }),
+    );
+    // Without a profile the hidden flags would have nowhere to go: the accounts stay as they are
+    if (!profileData) return undefined;
+    const profile = await decryptProfile(budget, profileData);
+    const hiddenAccountIds = profile.hiddenAccountIds ?? [];
+    const newlyHidden = accounts.flatMap(({ ref, data }) =>
+      data?.hidden && !hiddenAccountIds.includes(ref.id) ? [ref.id] : [],
+    );
+
+    accounts.forEach(({ ref, data }) => {
+      if (data) transaction.update(ref, { ownerId: data.ownerId ?? budget.uid, hidden: deleteField() });
+    });
+    if (newlyHidden.length > 0) {
+      transaction.update(refs.profile(budget.uid), {
+        payload: await profilePayloadBytes(budget, profile, { hiddenAccountIds: [...hiddenAccountIds, ...newlyHidden] }),
+        updatedAt: Date.now(),
+      });
+    }
+    return [...hiddenAccountIds, ...newlyHidden];
+  });
+
+/** The user's accounts, oldest first; `hidden` comes from the user's profile. */
 export const getBudgetAccounts = async (budget: UnlockedBudget): Promise<BudgetAccount[]> => {
   const { uid } = budget;
-  const snapshot = await getDocs(query(refs.accounts(), where("memberIds", "array-contains", uid)));
+  const [snapshot, profile] = await Promise.all([
+    getDocs(query(refs.storedAccounts(), where("memberIds", "array-contains", uid))),
+    getBudgetProfile(budget),
+  ]);
+  const legacyIds = snapshot.docs
+    .filter((accountDoc) => {
+      const { ownerId, hidden } = accountDoc.data();
+      return ownerId === undefined || hidden !== undefined;
+    })
+    .map((accountDoc) => accountDoc.id);
+  const hiddenAccountIds = new Set(
+    legacyIds.length > 0 ? await migrateLegacyAccounts(budget, legacyIds) : profile?.hiddenAccountIds,
+  );
 
   const accounts = await Promise.all(
     snapshot.docs.map(async (accountDoc) => {
@@ -442,7 +497,7 @@ export const getBudgetAccounts = async (budget: UnlockedBudget): Promise<BudgetA
         id: accountDoc.id,
         name,
         defaultCurrency: data.defaultCurrency,
-        hidden: data.hidden,
+        hidden: hiddenAccountIds.has(accountDoc.id),
         createdAt: data.createdAt,
       };
     }),
@@ -500,7 +555,7 @@ export const addBudgetAccount = async (budget: UnlockedBudget, input: BudgetAcco
 };
 
 /**
- * Renames, re-currencies or hides / shows an account. Fails with `errors.budget.accountHasTransactions` when the
+ * Renames, re-currencies or hides / shows an account (hiding is stored in the user's profile). Fails with `errors.budget.accountHasTransactions` when the
  * currency changes on an account with transactions and with `errors.budget.mainAccountLocked` when hiding the main
  * account.
  */
@@ -523,29 +578,42 @@ export const updateBudgetAccount = async (
         );
 
   await runTransaction(fb.firestore, async (transaction) => {
-    const profile = (await transaction.get(refs.profile(budget.uid))).data();
+    const profileData = (await transaction.get(refs.profile(budget.uid))).data();
     const account = (await transaction.get(refs.account(accountId))).data();
     if (!account) throw new Error("planning:errors.budget.accountNotFound");
-    if (hidden && profile?.mainAccountId === accountId) throw new Error("planning:errors.budget.mainAccountLocked");
+    if (hidden && profileData?.mainAccountId === accountId) throw new Error("planning:errors.budget.mainAccountLocked");
     if (currencyLocked && defaultCurrency !== account.defaultCurrency) {
       throw new Error("planning:errors.budget.accountHasTransactions");
     }
 
-    transaction.update(refs.account(accountId), {
-      ...(defaultCurrency !== undefined && { defaultCurrency }),
-      ...(hidden !== undefined && { hidden }),
-      ...(payload && { payload }),
-    });
+    if (defaultCurrency !== undefined || payload) {
+      transaction.update(refs.account(accountId), {
+        ...(defaultCurrency !== undefined && { defaultCurrency }),
+        ...(payload && { payload }),
+      });
+    }
+    if (hidden !== undefined && profileData) {
+      const profile = await decryptProfile(budget, profileData);
+      const others = (profile.hiddenAccountIds ?? []).filter((id) => id !== accountId);
+      transaction.update(refs.profile(budget.uid), {
+        payload: await profilePayloadBytes(budget, profile, { hiddenAccountIds: hidden ? [...others, accountId] : others }),
+        updatedAt: Date.now(),
+      });
+    }
   });
 };
 
 /** Makes the account the main one (preselected for new and imported transactions). A hidden account cannot be main. */
-export const setMainBudgetAccount = async ({ uid }: UnlockedBudget, accountId: string): Promise<void> => {
+export const setMainBudgetAccount = async (budget: UnlockedBudget, accountId: string): Promise<void> => {
   await runTransaction(fb.firestore, async (transaction) => {
     const account = (await transaction.get(refs.account(accountId))).data();
+    const profileData = (await transaction.get(refs.profile(budget.uid))).data();
     if (!account) throw new Error("planning:errors.budget.accountNotFound");
-    if (account.hidden) throw new Error("planning:errors.budget.hiddenAccountCannotBeMain");
-    transaction.update(refs.profile(uid), { mainAccountId: accountId, updatedAt: Date.now() });
+    const profile = profileData && (await decryptProfile(budget, profileData));
+    if (profile?.hiddenAccountIds?.includes(accountId)) {
+      throw new Error("planning:errors.budget.hiddenAccountCannotBeMain");
+    }
+    transaction.update(refs.profile(budget.uid), { mainAccountId: accountId, updatedAt: Date.now() });
   });
 };
 
@@ -558,7 +626,7 @@ export const setBudgetMainCurrency = async ({ uid }: UnlockedBudget, mainCurrenc
 
 /**
  * Deletes an account with every document that belongs to it (its months and its recurring transactions) and forgets
- * it in the remembered bank-file mappings. Refunds linked across accounts are unlinked first: the other side, in
+ * it in the remembered bank-file mappings and the hidden accounts. Refunds linked across accounts are unlinked first: the other side, in
  * another account, is restored (its refund split-off removed, or its refund counted again). The main account is never
  * deleted (`errors.budget.mainAccountLocked`). Batches of 500 with the account in the last one, so a cascade that fails
  * half-way leaves the account listed and can be run again.
@@ -599,12 +667,16 @@ export const deleteBudgetAccount = async (budget: UnlockedBudget, accountId: str
   const fileAccountMappings = Object.fromEntries(
     Object.entries(profile.fileAccountMappings).filter(([, mappedId]) => mappedId !== accountId),
   );
+  const hiddenAccountIds = profile.hiddenAccountIds?.filter((id) => id !== accountId);
   const batch = writeBatch(fb.firestore).delete(refs.account(accountId));
   // Deleting a missing document is denied by the rules: only an existing recurring document goes
   if ((await getDoc(refs.recurring(accountId))).exists()) batch.delete(refs.recurring(accountId));
-  if (Object.keys(fileAccountMappings).length !== Object.keys(profile.fileAccountMappings).length) {
+  if (
+    Object.keys(fileAccountMappings).length !== Object.keys(profile.fileAccountMappings).length ||
+    hiddenAccountIds?.length !== profile.hiddenAccountIds?.length
+  ) {
     batch.update(refs.profile(uid), {
-      payload: await profilePayloadBytes(budget, profile, { fileAccountMappings }),
+      payload: await profilePayloadBytes(budget, profile, { fileAccountMappings, hiddenAccountIds }),
       updatedAt: Date.now(),
     });
   }
