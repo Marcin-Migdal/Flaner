@@ -41,6 +41,8 @@ const account = (id: string, name: string, overrides: Partial<BudgetAccount> = {
   defaultCurrency: "PLN",
   hidden: false,
   shared: false,
+  ownerId: "user-1",
+  members: [],
   createdAt: 1,
   ...overrides,
 });
@@ -63,6 +65,8 @@ const setUp = ({ withTransactions = [] }: { withTransactions?: string[] } = {}) 
     ...input,
     hidden: false,
     shared: false,
+    ownerId: "user-1",
+    members: [],
     createdAt: 2,
   }));
 };
@@ -184,6 +188,64 @@ describe("BudgetAccountsSection", () => {
     expect(
       await screen.findByText("All totals are shown in this currency. You can change it until the first transaction."),
     ).toBeInTheDocument();
+  });
+
+  describe("shared accounts", () => {
+    const household = (ownerId: string) =>
+      account("household", "Household", {
+        shared: true,
+        ownerId,
+        members: [
+          { uid: "ana", username: "Ana" },
+          { uid: "user-1", username: "Me" },
+        ],
+      });
+
+    it("marks a shared account and names its owner", async () => {
+      vi.mocked(budgetApi.getBudgetAccounts).mockResolvedValue([account("main", "mBank"), household("ana")]);
+      await renderSection();
+
+      const [, row] = screen.getAllByRole("listitem");
+      expect(row).toHaveTextContent(/^HouseholdSharedPLN · owner: AnaMembers$/);
+    });
+
+    it("tells the Account owner it is theirs", async () => {
+      vi.mocked(budgetApi.getBudgetAccounts).mockResolvedValue([account("main", "mBank"), household("user-1")]);
+      await renderSection();
+
+      expect(screen.getByText("PLN · you are the Account owner")).toBeInTheDocument();
+    });
+
+    it("lets a Co-owner make it main or hide it for themselves; the owner's actions are disabled with the reason", async () => {
+      vi.mocked(budgetApi.getBudgetAccounts).mockResolvedValue([account("main", "mBank"), household("ana")]);
+      const events = await renderSection();
+
+      const menu = await openMenu(events, "Household");
+      const items = within(menu).getAllByRole("menuitem");
+      expect(items.map(({ textContent }) => textContent)).toEqual([
+        "EditOnly the Account owner can do this",
+        "Make main",
+        "Hide account for you",
+        "DeleteOnly the Account owner can do this",
+      ]);
+      expect(items[0]).toHaveAttribute("aria-disabled", "true");
+      expect(items[3]).toHaveAttribute("aria-disabled", "true");
+      await events.click(within(menu).getByRole("menuitem", { name: "Hide account for you" }));
+      await waitFor(() =>
+        expect(budgetApi.updateBudgetAccount).toHaveBeenCalledWith(budget, "household", { hidden: true }),
+      );
+    });
+
+    it("locks the main currency while an account is shared", async () => {
+      vi.mocked(budgetApi.getBudgetAccounts).mockResolvedValue([account("main", "mBank"), household("ana")]);
+      await renderSection();
+
+      expect(
+        await screen.findByText(
+          "All totals are shown in this currency. It is locked because every member of a shared account uses the same main currency.",
+        ),
+      ).toBeInTheDocument();
+    });
   });
 
   describe("members", () => {

@@ -586,9 +586,17 @@ export const getBudgetAccounts = async (budget: UnlockedBudget): Promise<BudgetA
     legacyIds.length > 0 ? await migrateLegacyAccounts(budget, legacyIds) : profile?.hiddenAccountIds,
   );
 
+  // One profile query for the members of every shared account; a private account needs none
+  const sharedMemberIds = snapshot.docs
+    .map((accountDoc) => accountDoc.data().memberIds)
+    .filter((memberIds) => memberIds.length > 1)
+    .flat();
+  const profiles = sharedMemberIds.length > 0 ? await profilesOf([...new Set(sharedMemberIds)]) : new Map();
+
   const accounts = await Promise.all(
     snapshot.docs.map(async (accountDoc) => {
       const data = accountDoc.data();
+      const shared = data.memberIds.length > 1;
       const path = paths.account(accountDoc.id);
       const accountKey = await getAccountKey(budget, accountDoc.id, data);
       const { name } = await decryptJson<BudgetAccountPayload>(data.payload.toUint8Array(), accountKey, path);
@@ -597,7 +605,9 @@ export const getBudgetAccounts = async (budget: UnlockedBudget): Promise<BudgetA
         name,
         defaultCurrency: data.defaultCurrency,
         hidden: hiddenAccountIds.has(accountDoc.id),
-        shared: data.memberIds.length > 1,
+        shared,
+        ownerId: data.ownerId ?? uid,
+        members: shared ? data.memberIds.map((memberId) => personOf(profiles, memberId)) : [],
         createdAt: data.createdAt,
       };
     }),
@@ -651,7 +661,7 @@ export const addBudgetAccount = async (budget: UnlockedBudget, input: BudgetAcco
 
   await setDoc(accountRef, await sealNewAccount(budget, accountRef.id, input, accountKey, createdAt));
   cachedAccountKeys(budget).set(accountRef.id, Promise.resolve(accountKey));
-  return { id: accountRef.id, ...input, hidden: false, shared: false, createdAt };
+  return { id: accountRef.id, ...input, hidden: false, shared: false, ownerId: budget.uid, members: [], createdAt };
 };
 
 /**
@@ -717,10 +727,17 @@ export const setMainBudgetAccount = async (budget: UnlockedBudget, accountId: st
   });
 };
 
-/** Changes the main currency; fails with `errors.budget.mainCurrencyLocked` once any transaction exists. */
+/**
+ * Changes the main currency; fails with `errors.budget.mainCurrencyLocked` once any transaction exists or while the
+ * user shares an account (every member of a shared account uses the same main currency).
+ */
 export const setBudgetMainCurrency = async ({ uid }: UnlockedBudget, mainCurrency: string): Promise<void> => {
-  const anyMonth = await getDocs(query(refs.months(), where("memberIds", "array-contains", uid), limit(1)));
-  if (!anyMonth.empty) throw new Error("planning:errors.budget.mainCurrencyLocked");
+  const [anyMonth, accounts] = await Promise.all([
+    getDocs(query(refs.months(), where("memberIds", "array-contains", uid), limit(1))),
+    getDocs(query(refs.storedAccounts(), where("memberIds", "array-contains", uid))),
+  ]);
+  const sharesAccount = accounts.docs.some((accountDoc) => accountDoc.data().memberIds.length > 1);
+  if (!anyMonth.empty || sharesAccount) throw new Error("planning:errors.budget.mainCurrencyLocked");
   await updateDoc(refs.profile(uid), { mainCurrency, updatedAt: Date.now() });
 };
 

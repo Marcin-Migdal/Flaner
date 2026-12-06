@@ -6,4 +6,6 @@ export const budgetTransactionsViewStyles = {
   monthBar: "flex justify-center",
   headerActions: "flex flex-wrap justify-end gap-2",
   emptyActions: "flex flex-col gap-2 sm:flex-row",
+  deleteDescription: "block",
+  deleteMarker: "mr-1.5",
 };

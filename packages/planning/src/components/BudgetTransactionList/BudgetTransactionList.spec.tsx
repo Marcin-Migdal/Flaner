@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createTestI18n, renderWithProviders } from "@flaner/test-utils";
+import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import { useState } from "react";
 import en from "../../../public/locales/en/planning.json";
 import type { BudgetAccount, BudgetCategoryTree, BudgetTransaction } from "../../api/budget";
@@ -18,8 +18,8 @@ vi.mock("@flaner/shared/hooks", async (importOriginal) => {
 const i18n = createTestI18n({ en: { planning: en } });
 
 const accounts: BudgetAccount[] = [
-  { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, createdAt: 1 },
-  { id: "cash", name: "Cash", defaultCurrency: "PLN", hidden: false, shared: false, createdAt: 2 },
+  { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, ownerId: "me", members: [], createdAt: 1 },
+  { id: "cash", name: "Cash", defaultCurrency: "PLN", hidden: false, shared: false, ownerId: "me", members: [], createdAt: 2 },
 ];
 const categories: BudgetCategoryTree = {
   expense: [
@@ -112,6 +112,27 @@ describe("BudgetTransactionList", () => {
     expect(screen.getAllByText("Groceries · mBank")).toHaveLength(2);
     expect(screen.getByText("Uncategorized · Cash")).toBeInTheDocument();
     expect(screen.getByText("milk")).toBeInTheDocument();
+  });
+
+  it("marks only a shared account's rows with the Users marker after the account name", () => {
+    const withShared = accounts.map((account) =>
+      account.id === "cash"
+        ? { ...account, shared: true, members: [{ uid: "me", username: "Me" }, { uid: "tomek", username: "Tomek" }] }
+        : account,
+    );
+    renderWithProviders(
+      <BudgetTransactionList
+        days={buildMonthLedger({ month: "2026-11", transactions, accounts: withShared }).days}
+        categories={categories}
+        accounts={withShared}
+        mainCurrency="PLN"
+      />,
+      { i18nInstance: i18n, user: createMockUser({ uid: "me" }) },
+    );
+
+    const marker = within(rowOf("Lidl")).getByRole("button", { name: /^Shared account\. Tomek sees and edits/ });
+    expect(marker.previousElementSibling).toHaveTextContent("Uncategorized · Cash");
+    expect(within(rowOf("Biedronka")).queryByRole("button", { name: /Shared account/ })).not.toBeInTheDocument();
   });
 
   it("shows a foreign-currency amount with its main-currency amount", () => {

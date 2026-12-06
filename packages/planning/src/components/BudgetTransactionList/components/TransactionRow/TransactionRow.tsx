@@ -3,13 +3,14 @@ import { cn, fromMinorUnits, toMinorUnits } from "@flaner/shared/utils";
 import { Badge, Button, ShadcnCheckbox } from "@flaner/ui-components";
 import { ChevronDown, CircleHelp, Repeat } from "lucide-react";
 import { useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import type { BudgetCategoryTree, BudgetTransaction, BudgetTransactionPatch } from "../../../../api/budget";
+import type { BudgetAccount, BudgetCategoryTree, BudgetTransaction, BudgetTransactionPatch } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
 import { resolveTransactionCategory, signedAmount } from "../../../../utils/monthLedger";
 import { splitRest } from "../../../../utils/splitOffs";
 import { amountPatch, categoryPatch } from "../../../../utils/transactionEdits";
 import { CategoryPicker } from "../../../CategoryPicker";
+import { SharedAccountMarker } from "../../../SharedAccountMarker";
 import type { TransactionSplitActions } from "../../types";
 import { InlineEdit } from "../InlineEdit";
 import { SplitOffRow } from "../SplitOffRow";
@@ -25,7 +26,8 @@ export type TransactionRowProps = {
   categories: BudgetCategoryTree;
   /** The categorization rule's suggestion, marked in the category picker. */
   suggestedCategoryId?: string | null;
-  accountName: string;
+  /** The transaction's account: its name, and the Users marker when it is shared. */
+  account: BudgetAccount | undefined;
   showAccount: boolean;
   mainCurrency: string;
   expanded: boolean;
@@ -61,7 +63,7 @@ export const TransactionRow = ({
   transaction,
   categories,
   suggestedCategoryId,
-  accountName,
+  account,
   showAccount,
   mainCurrency,
   expanded,
@@ -89,6 +91,9 @@ export const TransactionRow = ({
   const longPressed = useRef(false);
 
   const { payee, type, currency } = transaction;
+  const accountName = account?.name ?? "";
+  // Inside the phone's row button a control cannot nest: there the marker is static
+  const sharedMarker = <SharedAccountMarker account={account} interactive={!isMobile} />;
   const resolved = resolveTransactionCategory(categories, transaction);
   const categoryName = resolved
     ? (resolved.subcategory?.name ?? resolved.category.name)
@@ -218,10 +223,13 @@ export const TransactionRow = ({
         {staticIcon}
         <span className={styles.body}>
           <span className={styles.payee}>{payee}</span>
-          <span className={styles.meta}>
-            {[categoryName, showAccount ? accountName : null, transaction.description || null]
-              .filter(Boolean)
-              .join(" · ")}
+          <span className={styles.metaLine}>
+            <span className={styles.meta}>
+              {[categoryName, showAccount ? accountName : null, transaction.description || null]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            {sharedMarker}
           </span>
         </span>
         <span className={styles.amounts}>
@@ -341,9 +349,12 @@ export const TransactionRow = ({
               {transaction.description && <span className={styles.meta}>{transaction.description}</span>}
             </>
           )}
-          {(showAccount || !categoryPicker) && (
-            <span className={styles.meta}>
-              {[categoryPicker ? null : categoryName, showAccount ? accountName : null].filter(Boolean).join(" · ")}
+          {(showAccount || !categoryPicker || account?.shared) && (
+            <span className={styles.metaLine}>
+              <span className={styles.meta}>
+                {[categoryPicker ? null : categoryName, showAccount ? accountName : null].filter(Boolean).join(" · ")}
+              </span>
+              {sharedMarker}
             </span>
           )}
         </span>

@@ -21,8 +21,8 @@ import {
 } from "./budgetSummary";
 
 const accounts: BudgetAccount[] = [
-  { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, createdAt: 1 },
-  { id: "savings", name: "Savings", defaultCurrency: "PLN", hidden: true, shared: false, createdAt: 2 },
+  { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, ownerId: "me", members: [], createdAt: 1 },
+  { id: "savings", name: "Savings", defaultCurrency: "PLN", hidden: true, shared: false, ownerId: "me", members: [], createdAt: 2 },
 ];
 
 const category = (id: string, subcategories: string[] = []): BudgetCategory => ({

@@ -20,6 +20,7 @@ export const transactionRowStyles = {
   payee: "block truncate text-sm font-medium",
   payeeInput: "block text-sm font-medium",
   meta: "block truncate text-xs text-muted-foreground",
+  metaLine: "flex min-w-0 items-center gap-1",
   metaInput: "block text-xs text-muted-foreground",
   amounts: "shrink-0 text-right tabular-nums",
   amount: "block text-sm font-semibold",

@@ -1246,8 +1246,16 @@
       "mainCurrency": {
         "label": "Waluta główna",
         "editable": "Wszystkie sumy są pokazywane w tej walucie. Możesz ją zmienić do pierwszej transakcji.",
-        "locked": "Wszystkie sumy są pokazywane w tej walucie. Jest zablokowana, bo istnieją transakcje."
-      }
+        "locked": "Wszystkie sumy są pokazywane w tej walucie. Jest zablokowana, bo istnieją transakcje.",
+        "lockedShared": "Wszystkie sumy są pokazywane w tej walucie. Jest zablokowana, bo każdy członek wspólnego konta używa tej samej waluty głównej."
+      },
+      "shared": "Wspólne",
+      "ownerYou": "{{currency}} · jesteś właścicielem konta",
+      "ownerName": "{{currency}} · właściciel: {{name}}",
+      "hideForYou": "Ukryj konto u siebie",
+      "showForYou": "Pokaż konto u siebie",
+      "ownerOnly": "Może to zrobić tylko właściciel konta",
+      "sharedHint": "Ukrycie wspólnego konta ukrywa je tylko u Ciebie. Każde konto można udostępnić, zapraszając znajomego z listy jego członków."
     },
     "planner": {
       "monthHeader": {
@@ -1782,6 +1790,18 @@
       "mismatch": "Członkowie konta {{name}} mają walutę główną {{currency}}, a Twoja to {{own}}. Wszyscy we wspólnym koncie muszą mieć tę samą walutę główną. Nadal możesz je odrzucić.",
       "accept": "Akceptuj",
       "reject": "Odrzuć"
+    },
+    "sharedAccount": {
+      "otherMembers": "Pozostali członkowie",
+      "tips": {
+        "account_one": "Wspólne konto. {{names}} widzi i edytuje jego transakcje; Twoja kategoria, potwierdzenie i wykluczenia należą tylko do Ciebie.",
+        "account_few": "Wspólne konto. {{names}} widzą i edytują jego transakcje; Twoja kategoria, potwierdzenie i wykluczenia należą tylko do Ciebie.",
+        "account_many": "Wspólne konto. {{names}} widzą i edytują jego transakcje; Twoja kategoria, potwierdzenie i wykluczenia należą tylko do Ciebie.",
+        "account_other": "Wspólne konto. {{names}} widzą i edytują jego transakcje; Twoja kategoria, potwierdzenie i wykluczenia należą tylko do Ciebie.",
+        "refund": "Wspólne konto. Powiązać można tylko zwroty z tego samego wspólnego konta; powiązanie i jego wykluczenia obowiązują każdego członka.",
+        "recurring": "Wspólne konto. Każdy członek widzi transakcję cykliczną i może ją edytować lub zakończyć; Twoja kategoria pozostaje Twoja.",
+        "delete": "Wspólne konto. Usunięcie usuwa ją u każdego członka; Wyklucz ukrywa ją tylko u Ciebie."
+      }
     }
   }
 }

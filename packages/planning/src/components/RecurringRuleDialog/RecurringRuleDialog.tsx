@@ -20,6 +20,7 @@ import { FormProvider, useController, useForm, useWatch } from "react-hook-form"
 import {
   REPEAT_END_TYPES,
   REPEAT_FREQUENCIES,
+  type BudgetAccount,
   type BudgetRecurring,
   type BudgetTransaction,
   type IsoWeekday,
@@ -31,6 +32,7 @@ import {
   useMakeBudgetRecurringMutation,
   useUpdateBudgetRecurringRuleMutation,
 } from "../../hooks/api/mutation";
+import { SharedAccountMarker } from "../SharedAccountMarker";
 import { useBudgetWriteErrorToast } from "../../hooks/useBudgetWriteErrorToast";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { useRepeatRuleText, useWeekdayNames } from "../../hooks/useRepeatRuleText";
@@ -51,6 +53,8 @@ export type RecurringRuleDialogProps = {
   recurring?: BudgetRecurring | null;
   /** Add as recurring: prefilled with the guessed rule; the suggestion's transactions become the occurrences. */
   suggestion?: RecurringSuggestion | null;
+  /** The rule's account: a shared one shows the Users marker by the title. */
+  account?: BudgetAccount;
   /** Disables saving (e.g. offline). */
   saveDisabled?: boolean;
 };
@@ -99,6 +103,7 @@ export const RecurringRuleDialog = ({
   transaction,
   recurring,
   suggestion,
+  account,
   saveDisabled,
 }: RecurringRuleDialogProps) => {
   const { t, i18n } = usePlanningTranslations();
@@ -185,7 +190,10 @@ export const RecurringRuleDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={styles.content}>
         <DialogHeader className={styles.header}>
-          <DialogTitle>{t(recurring ? "budget.recurringForm.editTitle" : "budget.recurringForm.title")}</DialogTitle>
+          <div className={styles.titleLine}>
+            <DialogTitle>{t(recurring ? "budget.recurringForm.editTitle" : "budget.recurringForm.title")}</DialogTitle>
+            <SharedAccountMarker account={account} tip="recurring" />
+          </div>
           <DialogDescription>
             {recurring && t("budget.recurringForm.editDescription", { payee: recurring.payee })}
             {!recurring &&

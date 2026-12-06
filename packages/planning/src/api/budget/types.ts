@@ -123,6 +123,10 @@ export type BudgetAccount = {
   hidden: boolean;
   /** A Shared account: it has more than one Account member (ADR 0003). */
   shared: boolean;
+  /** The Account owner, one of `members`. */
+  ownerId: string;
+  /** Account members in join order; profiles (names, avatars) are read only for a shared account, else empty. */
+  members: BudgetPerson[];
   createdAt: number;
 };
 
