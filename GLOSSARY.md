@@ -219,6 +219,10 @@ _Avoid_: recurring payment, recurring expense, subscription (as the general term
 A place a user's money sits (a bank account, a cash wallet); every transaction belongs to exactly one account. All accounts feed one shared transaction list. An account has a default currency, but may hold transactions in several currencies.
 _Avoid_: wallet, bank account (as the general term)
 
+**Shared account**:
+An account its Account owner has opened to friends by inviting them; up to six account members see and edit all of its transactions and recurring transactions, while each member keeps their own categories, confirmations, exclusions and hidden setting for it. Any account, the main one included, can become shared; once every Co-owner has left, it is an ordinary account again.
+_Avoid_: joint account, household account, shared budget
+
 **Account member**:
 A user with access to a shared account: its Account owner or a Co-owner. An account has at most six. Every member sees the account's whole history, including what happened before they joined. A member who leaves or is removed keeps nothing: the account and its transactions disappear from their Budget, and their own categorizations of its transactions are erased.
 _Avoid_: member (that word is for groups), participant (that word is for events and split groups)

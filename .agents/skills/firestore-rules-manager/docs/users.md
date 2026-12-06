@@ -153,6 +153,8 @@ match /friendships/{friendId} {
 
 **Path:** `/users/{userId}/notifications/{notifId}` — inbox shown in the shell (`core`).
 
+Shared accounts (#149, ADR 0003) change this collection: planned invariants in `_shared_accounts.md`, not implemented yet.
+
 ### Invariants
 - **N1** Only the recipient lists their inbox, marks notifications as read and deletes any of them.
 - **N4** Notifications with a source (invitation, friend request, event, split group, settlement) have a deterministic id `{type}_{sourceId}` (outcome notifications — accepted / rejected / transferred / deleted — get a random id, so a repeated outcome by someone else never hits N5) so whoever resolves the source can find them. A **resolver** — the sender, an admin / owner of the notification's `groupId`, the owner of its `splitGroupId` — may `get` that one doc and delete it **only while it is unread** (read notifications stay). Deleting / reading a doc that does not exist is allowed (a resolving batch must not fail because the recipient already deleted it).

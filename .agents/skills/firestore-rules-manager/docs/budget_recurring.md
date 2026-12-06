@@ -2,6 +2,8 @@
 
 Budget recurring transactions (MFE `planning`, Budget; ADR 0002; #180): one document per account that has recurring transactions or dismissed Recurring suggestions (#225), id = the account id. Readable: `accountId`, `memberIds`. Every recurring transaction of the account (payee, category, amounts, repeat rule, matched occurrences) and the grouping keys of the suggestions marked Not recurring (`dismissedKeys`, optional) are one AES-GCM ciphertext in `payload`, encrypted with the account key and bound to the document path. A document holding only dismissals (no recurring transaction) is valid; it is deleted only once it holds neither. Occurrences are computed from the repeat rule on the client; only matches (due date → transaction) are stored. `memberIds` copies the account's members (exactly one user in the MVP). Only the budget API module `packages/planning/src/api/budget` reads and writes it; every write goes through `runTransaction`, together with the month documents whose transactions it matches.
 
+Shared accounts (#149, ADR 0003) change this collection: planned invariants in `_shared_accounts.md`, not implemented yet.
+
 ## Invariants
 - **R1** Only members read, update and delete the document; a document that does not exist yet can be read (inside a transaction) only by a member of its account.
 - **R2** `memberIds` is exactly `[me]` on create and on every update, and the caller is a member of the account (`budget_accounts/{accountId}`).

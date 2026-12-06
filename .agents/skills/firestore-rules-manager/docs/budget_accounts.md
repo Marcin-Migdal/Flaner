@@ -2,6 +2,8 @@
 
 Budget accounts (MFE `planning`, Budget; ADR 0002): a place the user's money sits. Readable: `memberIds`, `defaultCurrency`, `hidden`, `createdAt` and `wrappedKeys` (the account's own data key wrapped by each member's user key). The name is encrypted in `payload` with the account key. `memberIds` leaves room for shared accounts, but holds exactly one user in the MVP. Only the budget API module `packages/planning/src/api/budget` reads and writes it.
 
+Shared accounts (#149, ADR 0003) change this collection: planned invariants in `_shared_accounts.md`, not implemented yet.
+
 ## Invariants
 - **A1** Only members read, update and delete an account.
 - **A2** `memberIds` is exactly `[me]` on create and on every update (one member in the MVP); `wrappedKeys` holds exactly the caller's wrapped key.

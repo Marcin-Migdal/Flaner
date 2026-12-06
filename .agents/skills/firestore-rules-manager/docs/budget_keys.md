@@ -2,6 +2,8 @@
 
 The Budget's key material (MFE `planning`, Budget; ADR 0002). One doc per user (doc id == Firebase Auth uid). It holds the random **user key** wrapped twice — by a key derived from the budget passphrase (PBKDF2-SHA256, per-user `salt`, `iterations`) and by the recovery key — and never the passphrase or the recovery key themselves. Only the budget API module `packages/planning/src/api/budget` reads and writes it.
 
+Shared accounts (#149, ADR 0003) change this collection: planned invariants in `_shared_accounts.md`, not implemented yet.
+
 ## Invariants
 - **K1** Only the user reads, writes and deletes their own keys.
 - **K2** The keys are created only when the user has none: onboarding is a create, never an overwrite. A second onboarding (another device, a stale tab) must fail instead of replacing the user key, which would make all existing budget data unreadable.
