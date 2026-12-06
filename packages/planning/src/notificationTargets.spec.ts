@@ -15,4 +15,8 @@ describe("planning notification targets", () => {
     expect(targetOf({ type, splitGroupId: "s-1" })).toEqual({ pathname: "/planning/splits", hash: "s-1" });
     expect(targetOf({ type })).toEqual({ pathname: "/planning/splits", hash: "" });
   });
+
+  it("links budget_invitation to the Budget", () => {
+    expect(targetOf({ type: "budget_invitation", budgetAccountId: "a-1" })).toEqual({ pathname: "/planning/budget" });
+  });
 });

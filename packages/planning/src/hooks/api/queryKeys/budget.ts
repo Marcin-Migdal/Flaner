@@ -13,6 +13,8 @@ import { monthOfDate } from "../../../utils/monthLedger";
 // - `plan`: the decrypted plan of one month (`budget_plans/{uid}_{month}`), `null` while the month has none.
 // - `lastPlanBefore`: the latest plan before a month (Copy from <last planned month>); every plan write makes it stale.
 // - `recurring`: every recurring transaction of the user's accounts with its matches (`budget_recurring`).
+// - `accountMembers` / `inviteCandidates`: one account's members and pending invitations (Members panel) and the
+//   friends offered by the invite dialog (`budget_invitations`, profiles, public keys).
 export const budgetKeys = {
   all: ["budget"],
   locked: (uid: string) => ["budget", "locked", uid],
@@ -46,6 +48,8 @@ export const budgetKeys = {
     categoryIds.join(","),
   ],
   recurring: (uid: string) => ["budget", "recurring", uid],
+  accountMembers: (uid: string, accountId: string) => ["budget", "accountMembers", uid, accountId],
+  inviteCandidates: (uid: string, accountId: string) => ["budget", "inviteCandidates", uid, accountId],
   /** A published rate (`getExchangeRate`); never changes, so it is never invalidated. */
   exchangeRate: (from: string, to: string, date: string) => ["budget", "exchangeRate", from, to, date],
 };
@@ -95,6 +99,12 @@ export const budgetInvalidation = {
   rulesChanged: ({ uid }: UserType) => [budgetKeys.rules(uid)],
   /** Add, rename, re-currency, hide / show. Hiding is applied by the month ledger from the accounts list. */
   accountsChanged: ({ uid }: UserType) => [budgetKeys.accounts(uid)],
+  /** Invite (pins the friend's key in the profile) or cancel: the account's member list and invite dialog. */
+  invitationsChanged: ({ uid }: UserType, { accountId }: { accountId: string }) => [
+    budgetKeys.accountMembers(uid, accountId),
+    budgetKeys.inviteCandidates(uid, accountId),
+    budgetKeys.profile(uid),
+  ],
   /** Main account or main currency. */
   profileChanged: ({ uid }: UserType) => [budgetKeys.profile(uid)],
   /** The account's transactions go with it. */

@@ -25,7 +25,7 @@ The public half of a Budget user's identity (MFE `planning`, Budget; ADR 0003 §
 ## Queries
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
-| `get budget_public_keys/{friend}` | none yet (Account invitation, #276) | read: friend (PK1) |
+| `get budget_public_keys/{friend}` | `getBudgetInviteCandidates` (invite dialog), `inviteToBudgetAccount` | read: friend (PK1) |
 
 ## Access matrix
 | Actor \ operation | read | create (valid, none yet) | update | write invalid envelope | delete |

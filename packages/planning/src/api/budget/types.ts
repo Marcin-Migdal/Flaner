@@ -63,6 +63,11 @@ export type BudgetProfile = {
   importTemplates?: ImportTemplate[];
   /** The accounts this user hid (per member, #277). Absent until the user first hides an account. */
   hiddenAccountIds?: string[];
+  /**
+   * Friend uid → fingerprint of the public key pinned at the first share with them (trust on first use, ADR 0003 §3).
+   * Absent until the user first invites a friend.
+   */
+  publicKeyPins?: Record<string, string>;
 };
 
 /** What a CSV column holds when a file is read through an import template; `ignore` drops it. */
@@ -124,6 +129,26 @@ export type BudgetAccountInput = Pick<BudgetAccount, "name" | "defaultCurrency">
 
 /** What Settings can change on an account; omitted fields stay as they are. */
 export type BudgetAccountChanges = Partial<Pick<BudgetAccount, "name" | "defaultCurrency" | "hidden">>;
+
+/** At most this many Account members per account; pending invitations count toward it (ADR 0003). */
+export const MAX_BUDGET_ACCOUNT_MEMBERS = 6;
+
+/** A person on an account's member list: a profile (empty name / avatar when the profile is gone). */
+export type BudgetPerson = { uid: string; username: string; avatarUrl?: string };
+
+/** An account's member list (Members panel): members in join order and the pending invitations, oldest first. */
+export type BudgetAccountMembers = {
+  /** The Account owner, one of `members`. */
+  ownerId: string;
+  members: BudgetPerson[];
+  invitations: (BudgetPerson & { createdAt: number })[];
+};
+
+/** Why a friend cannot be invited to an account; `null`: they can. */
+export type BudgetInviteBlock = "noBudget" | "member" | "invited" | "full" | null;
+
+/** A friend in the invite dialog. */
+export type BudgetInviteCandidate = BudgetPerson & { blocked: BudgetInviteBlock };
 
 /** A user's stored keys, still locked: pass it to an unlock function. */
 export type LockedBudget = {
@@ -425,7 +450,10 @@ export type BudgetProfileDoc = {
   updatedAt: number;
 };
 
-export type BudgetProfilePayload = Pick<BudgetProfile, "fileAccountMappings" | "importTemplates" | "hiddenAccountIds">;
+export type BudgetProfilePayload = Pick<
+  BudgetProfile,
+  "fileAccountMappings" | "importTemplates" | "hiddenAccountIds" | "publicKeyPins"
+>;
 
 /** `budget_categories/{uid}`. `payload`: `BudgetCategoryTree` (user key). */
 export type BudgetCategoriesDoc = {
@@ -460,6 +488,23 @@ export type BudgetAccountDoc = {
 export type StoredBudgetAccountDoc = Omit<BudgetAccountDoc, "ownerId"> & { ownerId?: string; hidden?: boolean };
 
 export type BudgetAccountPayload = Pick<BudgetAccount, "name">;
+
+/**
+ * `budget_invitations/{accountId}_{inviteeId}`: an Account invitation (ADR 0003 §4). `wrappedAccountKey`: the account
+ * key wrapped to the invitee's public key (`wrapForRecipient`); `payload`: `BudgetInvitationPayload` (account key).
+ */
+export type BudgetInvitationDoc = {
+  accountId: string;
+  inviterId: string;
+  inviteeId: string;
+  wrappedAccountKey: Bytes;
+  ephemeralPublicKey: Bytes;
+  payload: Bytes;
+  createdAt: number;
+};
+
+/** What the invitee sees before accepting: the account's name and the members' main currency. */
+export type BudgetInvitationPayload = { name: string; mainCurrency: string };
 
 /** `budget_months/{accountId}_{YYYY-MM}`: one per account and month. `payload`: `BudgetMonthPayload` (account key). */
 export type BudgetMonthDoc = {

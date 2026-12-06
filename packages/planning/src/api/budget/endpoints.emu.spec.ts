@@ -6,12 +6,17 @@ import { setupEmulator } from "@flaner/test-utils/emulator";
 import { addMonths, format, setDate } from "date-fns";
 import { Bytes, collection, deleteDoc, doc, setDoc } from "firebase/firestore";
 import {
+  decryptJson,
   encryptJson,
+  exportPublicKey,
   generateDataKey,
   generateKeyPair,
   generateRecoveryKey,
   importPublicKey,
   nonExtractableCopy,
+  publicKeyFingerprint,
+  unwrapDataKey,
+  unwrapFromSender,
   wrapDataKey,
 } from "../../utils/budgetCrypto";
 import { addCategory, addSubcategory, reorderCategories } from "../../utils/categoryTree";
@@ -31,6 +36,7 @@ import {
   addBudgetAccount,
   addBudgetSplitOff,
   addBudgetTransaction,
+  cancelBudgetInvitation,
   changeBudgetPassphrase,
   countBudgetAccountTransactions,
   countBudgetCategoryTransactions,
@@ -43,8 +49,10 @@ import {
   deleteBudgetTransactions,
   dismissBudgetPlanRecurring,
   editBudgetRule,
+  getBudgetAccountMembers,
   getBudgetAccounts,
   getBudgetAccountsWithTransactions,
+  getBudgetInviteCandidates,
   getBudgetCategories,
   getBudgetPlan,
   getBudgetProfile,
@@ -57,6 +65,7 @@ import {
   getLastBudgetPlanBefore,
   getLockedBudget,
   importBudgetTransactions,
+  inviteToBudgetAccount,
   linkBudgetRecurringOccurrence,
   linkBudgetRefund,
   removeBudgetSplitOff,
@@ -84,6 +93,7 @@ import {
 import type {
   ImportTemplate,
   BudgetAccountDoc,
+  BudgetInvitationPayload,
   BudgetCategoryTree,
   BudgetTransaction,
   BudgetTransactionInput,
@@ -1706,5 +1716,207 @@ describe("budget category tree", () => {
     await expect(
       deleteBudgetCategory(budget, { type: "expense", categoryId: "cat-food", replacementId: null }),
     ).rejects.toMatchObject(DENIED);
+  });
+});
+
+describe("budget account invitations", () => {
+  const FRIEND = "budget-friend";
+  const FRIEND_2 = "budget-friend-2";
+  const NO_BUDGET = "budget-friend-without-budget";
+  const profile = (uid: string, username: string) => ({ uid, username, usernameLower: username.toLowerCase(), avatarUrl: "" });
+  const befriend = (a: string, b: string) => ({
+    [`users/${a}/friendships/${b}`]: { createdAt: 1 },
+    [`users/${b}/friendships/${a}`]: { createdAt: 1 },
+  });
+
+  // The owner (ME) with a "Household" account, friends with and without a budget identity, and a stranger
+  const setUp = async () => {
+    await seed({
+      [`users/${ME}`]: profile(ME, "Owner"),
+      [`users/${FRIEND}`]: profile(FRIEND, "Friend"),
+      [`users/${FRIEND_2}`]: profile(FRIEND_2, "Friend two"),
+      [`users/${NO_BUDGET}`]: profile(NO_BUDGET, "Newcomer"),
+      [`users/${OTHER}`]: profile(OTHER, "Stranger"),
+      ...befriend(ME, FRIEND),
+      ...befriend(ME, FRIEND_2),
+      ...befriend(ME, NO_BUDGET),
+    });
+    await signInAs(FRIEND);
+    const friend = await createBudget(FRIEND, input());
+    await signInAs(FRIEND_2);
+    await createBudget(FRIEND_2, input());
+    await signInAs(ME);
+    const budget = await createBudget(ME, input({ mainCurrency: "EUR" }));
+    const household = await addBudgetAccount(budget, { name: "Household", defaultCurrency: "PLN" });
+    return { budget, friend, accountId: household.id };
+  };
+
+  // Members added behind the rules' back (accepting comes in a later ticket)
+  const seedMembers = async (accountId: string, memberIds: string[]) => {
+    const account = await read(`budget_accounts/${accountId}`);
+    const wrappedKey = account?.wrappedKeys[ME];
+    await seed({
+      [`budget_accounts/${accountId}`]: {
+        ...account,
+        memberIds,
+        wrappedKeys: Object.fromEntries(memberIds.map((uid) => [uid, wrappedKey])),
+      },
+    });
+  };
+
+  const blockedOf = async (budget: UnlockedBudget, accountId: string) =>
+    Object.fromEntries((await getBudgetInviteCandidates(budget, accountId)).map(({ uid, blocked }) => [uid, blocked]));
+
+  it("invites a friend: the invitee unwraps the account key and reads the name and currency", async () => {
+    const { budget, friend, accountId } = await setUp();
+
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+
+    const stored = await read(`budget_invitations/${accountId}_${FRIEND}`);
+    expect(stored).toMatchObject({ accountId, inviterId: ME, inviteeId: FRIEND, createdAt: expect.any(Number) });
+    expect(JSON.stringify(stored)).not.toContain("Household");
+    if (!friend.privateKey || !stored) throw new Error("missing");
+    const accountKey = await unwrapFromSender(
+      { wrappedKey: stored.wrappedAccountKey.toUint8Array(), ephemeralPublicKey: stored.ephemeralPublicKey.toUint8Array() },
+      friend.privateKey,
+      `budget_accounts/${accountId}/${FRIEND}`,
+    );
+    expect(
+      await decryptJson<BudgetInvitationPayload>(
+        stored.payload.toUint8Array(),
+        accountKey,
+        `budget_invitations/${accountId}_${FRIEND}`,
+      ),
+    ).toEqual({ name: "Household", mainCurrency: "EUR" });
+    // The same key as the owner's
+    const account = await read(`budget_accounts/${accountId}`);
+    const ownerKey = await unwrapDataKey(account?.wrappedKeys[ME].toUint8Array(), budget.userKey, `budget_accounts/${accountId}`);
+    expect(await crypto.subtle.exportKey("raw", accountKey)).toEqual(await crypto.subtle.exportKey("raw", ownerKey));
+  });
+
+  it("notifies the invitee without naming the account and pins the friend's key", async () => {
+    const { budget, accountId } = await setUp();
+
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+
+    const notification = await read(`users/${FRIEND}/notifications/budget_invitation_${accountId}`);
+    expect(notification).toMatchObject({
+      type: "budget_invitation",
+      budgetAccountId: accountId,
+      senderUid: ME,
+      senderUsername: "Owner",
+      read: false,
+    });
+    expect(JSON.stringify(notification)).not.toContain("Household");
+    const published = (await read(`budget_public_keys/${FRIEND}`))?.publicKey.toUint8Array();
+    expect((await getBudgetProfile(budget))?.publicKeyPins).toEqual({ [FRIEND]: await publicKeyFingerprint(published) });
+  });
+
+  it("lists the members and the pending invitations", async () => {
+    const { budget, accountId } = await setUp();
+
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+    await inviteToBudgetAccount(budget, accountId, FRIEND_2);
+
+    expect(await getBudgetAccountMembers(budget, accountId)).toEqual({
+      ownerId: ME,
+      members: [{ uid: ME, username: "Owner", avatarUrl: "" }],
+      invitations: [
+        { uid: FRIEND, username: "Friend", avatarUrl: "", createdAt: expect.any(Number) },
+        { uid: FRIEND_2, username: "Friend two", avatarUrl: "", createdAt: expect.any(Number) },
+      ],
+    });
+  });
+
+  it("offers only friends, each with why they cannot be invited", async () => {
+    const { budget, accountId } = await setUp();
+    expect(await blockedOf(budget, accountId)).toEqual({ [FRIEND]: null, [FRIEND_2]: null, [NO_BUDGET]: "noBudget" });
+
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+    expect(await blockedOf(budget, accountId)).toEqual({ [FRIEND]: "invited", [FRIEND_2]: null, [NO_BUDGET]: "noBudget" });
+
+    await seedMembers(accountId, [ME, FRIEND_2, "m3", "m4", "m5"]);
+    expect(await blockedOf(budget, accountId)).toEqual({ [FRIEND]: "invited", [FRIEND_2]: "member", [NO_BUDGET]: "noBudget" });
+  });
+
+  it("blocks inviting a stranger, a friend without a budget, a member or an invited friend", async () => {
+    const { budget, accountId } = await setUp();
+    const invite = (uid: string) => inviteToBudgetAccount(budget, accountId, uid);
+    const blocked = (reason: string) => ({ message: `planning:errors.budget.inviteBlocked.${reason}` });
+
+    await expect(invite(OTHER)).rejects.toMatchObject(blocked("notFriend"));
+    await expect(invite(NO_BUDGET)).rejects.toMatchObject(blocked("noBudget"));
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+    await expect(invite(FRIEND)).rejects.toMatchObject(blocked("invited"));
+    await seedMembers(accountId, [ME, FRIEND_2]);
+    await expect(invite(FRIEND_2)).rejects.toMatchObject(blocked("member"));
+  });
+
+  it("blocks inviting once members and pending invitations reach six", async () => {
+    const { budget, accountId } = await setUp();
+    await seedMembers(accountId, [ME, "m2", "m3", "m4", "m5"]);
+
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+
+    expect(await blockedOf(budget, accountId)).toMatchObject({ [FRIEND_2]: "full" });
+    await expect(inviteToBudgetAccount(budget, accountId, FRIEND_2)).rejects.toMatchObject({
+      message: "planning:errors.budget.inviteBlocked.full",
+    });
+  });
+
+  it("blocks inviting when the friend's published key differs from the pin (Key change warning)", async () => {
+    const { budget, accountId } = await setUp();
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+    const other = await addBudgetAccount(budget, { name: "Holiday", defaultCurrency: "PLN" });
+    const swapped = await exportPublicKey((await generateKeyPair()).publicKey);
+    await seed({ [`budget_public_keys/${FRIEND}`]: { publicKey: Bytes.fromUint8Array(swapped), createdAt: 2 } });
+
+    await expect(inviteToBudgetAccount(budget, other.id, FRIEND)).rejects.toMatchObject({
+      message: "planning:errors.budget.publicKeyChanged",
+    });
+    expect(await read(`budget_invitations/${other.id}_${FRIEND}`)).toBeUndefined();
+  });
+
+  it("lets only the account owner invite", async () => {
+    const { accountId } = await setUp();
+    await seedMembers(accountId, [ME, FRIEND]);
+
+    await signInAs(FRIEND);
+    const locked = await lockedBudget(FRIEND);
+    const friend = await unlockWithPassphrase(locked, "purple tractor sings loudly");
+    await seed(befriend(FRIEND, FRIEND_2));
+    await expect(inviteToBudgetAccount(friend, accountId, FRIEND_2)).rejects.toMatchObject({
+      message: "planning:errors.budget.notAccountOwner",
+    });
+
+    await signInAs(OTHER);
+    await expect(getBudgetAccountMembers({ ...friend, uid: OTHER }, accountId)).rejects.toMatchObject(DENIED);
+  });
+
+  it("cancels an invitation: the invitation and the unread notification go", async () => {
+    const { budget, accountId } = await setUp();
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+    await inviteToBudgetAccount(budget, accountId, FRIEND_2);
+    const readNotification = `users/${FRIEND_2}/notifications/budget_invitation_${accountId}`;
+    await seed({ [readNotification]: { ...(await read(readNotification)), read: true } });
+
+    await cancelBudgetInvitation(budget, accountId, FRIEND);
+    await cancelBudgetInvitation(budget, accountId, FRIEND_2);
+
+    expect(await list("budget_invitations")).toEqual({});
+    expect(await read(`users/${FRIEND}/notifications/budget_invitation_${accountId}`)).toBeUndefined();
+    expect(await read(readNotification)).toMatchObject({ read: true });
+    expect((await getBudgetAccountMembers(budget, accountId)).invitations).toEqual([]);
+    // Can be invited again
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+  });
+
+  it("deleting an account deletes its pending invitations", async () => {
+    const { budget, accountId } = await setUp();
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+
+    await deleteBudgetAccount(budget, accountId);
+
+    expect(await list("budget_invitations")).toEqual({});
   });
 });

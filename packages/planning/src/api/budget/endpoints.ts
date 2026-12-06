@@ -1,6 +1,13 @@
 // Firestore rules spec: .agents/skills/firestore-rules-manager/docs/budget_*.md (keep their Write flows / Queries in sync).
 // The only code touching `budget_*` collections (ADR 0002): callers get decrypted domain objects and pass the unlocked
 // budget back in; encryption, document ids and transactions stay in here.
+import {
+  createNotification,
+  getNotificationSender,
+  getUnreadNotificationRefs,
+  getUserProfiles,
+  sourceNotificationRef,
+} from "@flaner/shared/api";
 import { fb } from "@flaner/shared/firebase";
 import { firestoreConverter } from "@flaner/shared/utils";
 import {
@@ -32,9 +39,11 @@ import {
   generateKeyPair,
   generateSalt,
   parseRecoveryKey,
+  publicKeyFingerprint,
   unwrapDataKey,
   unwrapPrivateKey,
   wrapDataKey,
+  wrapForRecipient,
   wrapPrivateKey,
 } from "../../utils/budgetCrypto";
 import { deleteRule, editRule, learnRule, type RuleSubject } from "../../utils/categorizationRules";
@@ -64,6 +73,7 @@ import type {
   BudgetAccountChanges,
   BudgetAccountDoc,
   BudgetAccountInput,
+  BudgetAccountMembers,
   BudgetAccountPayload,
   BudgetCategoriesDoc,
   BudgetCategoryDeleteInput,
@@ -95,6 +105,11 @@ import type {
   BudgetRecurringData,
   BudgetRecurringDismissInput,
   BudgetImportRecurringInput,
+  BudgetInvitationDoc,
+  BudgetInvitationPayload,
+  BudgetInviteBlock,
+  BudgetInviteCandidate,
+  BudgetPerson,
   BudgetRecurringPayload,
   BudgetRecurringRef,
   BudgetOccurrenceLinkInput,
@@ -111,6 +126,7 @@ import type {
   StoredBudgetAccountDoc,
   UnlockedBudget,
 } from "./types";
+import { MAX_BUDGET_ACCOUNT_MEMBERS } from "./types";
 
 // Associated data of every ciphertext: the document path (ADR 0002 — never the owner or members)
 const paths = {
@@ -123,6 +139,7 @@ const paths = {
   month: (accountId: string, month: BudgetMonth) => `budget_months/${accountId}_${month}`,
   plan: (uid: string, month: BudgetMonth) => `budget_plans/${uid}_${month}`,
   recurring: (accountId: string) => `budget_recurring/${accountId}`,
+  invitation: (accountId: string, inviteeId: string) => `budget_invitations/${accountId}_${inviteeId}`,
 };
 
 const refs = {
@@ -149,6 +166,13 @@ const refs = {
     collection(fb.firestore, "budget_recurring").withConverter(firestoreConverter<BudgetRecurringDoc>()),
   recurring: (accountId: string) =>
     doc(fb.firestore, paths.recurring(accountId)).withConverter(firestoreConverter<BudgetRecurringDoc>()),
+  invitations: () =>
+    collection(fb.firestore, "budget_invitations").withConverter(firestoreConverter<BudgetInvitationDoc>()),
+  invitation: (accountId: string, inviteeId: string) =>
+    doc(fb.firestore, paths.invitation(accountId, inviteeId)).withConverter(firestoreConverter<BudgetInvitationDoc>()),
+  // The user's friend list belongs to community (`users.md`); the invite dialog only needs its ids
+  friendships: (uid: string) => collection(fb.firestore, "users", uid, "friendships"),
+  friendship: (uid: string, friendId: string) => doc(fb.firestore, "users", uid, "friendships", friendId),
 };
 
 /**
@@ -726,7 +750,9 @@ export const deleteBudgetAccount = async (budget: UnlockedBudget, accountId: str
     Object.entries(profile.fileAccountMappings).filter(([, mappedId]) => mappedId !== accountId),
   );
   const hiddenAccountIds = profile.hiddenAccountIds?.filter((id) => id !== accountId);
+  const invitations = await getDocs(accountInvitationsQuery(accountId));
   const batch = writeBatch(fb.firestore).delete(refs.account(accountId));
+  invitations.docs.forEach((invitation) => batch.delete(invitation.ref));
   // Deleting a missing document is denied by the rules: only an existing recurring document goes
   if ((await getDoc(refs.recurring(accountId))).exists()) batch.delete(refs.recurring(accountId));
   if (
@@ -740,6 +766,168 @@ export const deleteBudgetAccount = async (budget: UnlockedBudget, accountId: str
   }
   await batch.commit();
   cachedAccountKeys(budget).delete(accountId);
+};
+
+// ---------------------------------------------------------------------------
+// Account invitations (ADR 0003 §4): the owner invites a friend, members see who is pending
+// ---------------------------------------------------------------------------
+
+/** Pending invitations of one account (members may list them, rules I2). */
+const accountInvitationsQuery = (accountId: string) => query(refs.invitations(), where("accountId", "==", accountId));
+
+// Associated data of the account key wrapped for an invitee: the account path + the invitee uid
+const invitationKeyAad = (accountId: string, inviteeId: string) => `${paths.account(accountId)}/${inviteeId}`;
+
+const personOf = (profiles: Map<string, BudgetPerson>, uid: string): BudgetPerson =>
+  profiles.get(uid) ?? { uid, username: "" };
+
+const profilesOf = async (uids: string[]) =>
+  new Map((await getUserProfiles(uids)).map(({ uid, username, avatarUrl }) => [uid, { uid, username, avatarUrl }]));
+
+/** Why `inviteeId` cannot be invited to an account with these members and pending invitees (`null`: they can). */
+const inviteBlock = (
+  inviteeId: string,
+  memberIds: string[],
+  pendingIds: string[],
+  hasPublicKey: boolean,
+): BudgetInviteBlock => {
+  if (memberIds.includes(inviteeId)) return "member";
+  if (pendingIds.includes(inviteeId)) return "invited";
+  if (!hasPublicKey) return "noBudget";
+  if (memberIds.length + pendingIds.length >= MAX_BUDGET_ACCOUNT_MEMBERS) return "full";
+  return null;
+};
+
+const readAccount = async (accountId: string) => {
+  const account = (await getDoc(refs.account(accountId))).data();
+  if (!account) throw new Error("planning:errors.budget.accountNotFound");
+  return account;
+};
+
+const pendingInvitations = async (accountId: string) =>
+  (await getDocs(accountInvitationsQuery(accountId))).docs.map((invitation) => invitation.data());
+
+/** An account's members (join order) and pending invitations (oldest first), with their profiles. */
+export const getBudgetAccountMembers = async (_budget: UnlockedBudget, accountId: string): Promise<BudgetAccountMembers> => {
+  const [account, pending] = await Promise.all([readAccount(accountId), pendingInvitations(accountId)]);
+  pending.sort((a, b) => a.createdAt - b.createdAt);
+  const profiles = await profilesOf([...account.memberIds, ...pending.map(({ inviteeId }) => inviteeId)]);
+  return {
+    ownerId: account.ownerId,
+    members: account.memberIds.map((uid) => personOf(profiles, uid)),
+    invitations: pending.map(({ inviteeId, createdAt }) => ({ ...personOf(profiles, inviteeId), createdAt })),
+  };
+};
+
+/**
+ * The user's friends (with a profile) for the invite dialog, by name, each with why they cannot be invited: already a
+ * member or invited, no budget identity (public key) yet, or the account full (members + pending invitations).
+ */
+export const getBudgetInviteCandidates = async (
+  { uid }: UnlockedBudget,
+  accountId: string,
+): Promise<BudgetInviteCandidate[]> => {
+  const [friendships, account, pending] = await Promise.all([
+    getDocs(refs.friendships(uid)),
+    readAccount(accountId),
+    pendingInvitations(accountId),
+  ]);
+  const friendIds = friendships.docs.map((friendship) => friendship.id);
+  const pendingIds = pending.map(({ inviteeId }) => inviteeId);
+  const [profiles, withKey] = await Promise.all([
+    getUserProfiles(friendIds),
+    // A friend whose key cannot be read (they removed the friendship meanwhile) reads as having none
+    Promise.all(friendIds.map((friendId) => getDoc(refs.publicKey(friendId)).then((key) => key.exists(), () => false))),
+  ]);
+  const hasKey = new Set(friendIds.filter((_, index) => withKey[index]));
+
+  return profiles
+    .map(({ uid: friendId, username, avatarUrl }) => ({
+      uid: friendId,
+      username,
+      avatarUrl,
+      blocked: inviteBlock(friendId, account.memberIds, pendingIds, hasKey.has(friendId)),
+    }))
+    .sort((a, b) => a.username.localeCompare(b.username));
+};
+
+/**
+ * Invites a friend to an account the user owns (ADR 0003 §4): pins the friend's public key on the first share (trust
+ * on first use), wraps the account key to it and creates the invitation with the friend's notification (which never
+ * names the account) in one batch. Fails with `errors.budget.notAccountOwner`, `errors.budget.inviteBlocked.<reason>`
+ * (`notFriend`, `noBudget`, `member`, `invited`, `full`) or `errors.budget.publicKeyChanged` (the published key
+ * differs from the pin: the Key change warning).
+ */
+export const inviteToBudgetAccount = async (budget: UnlockedBudget, accountId: string, inviteeId: string): Promise<void> => {
+  const { uid } = budget;
+  const blocked = (reason: NonNullable<BudgetInviteBlock> | "notFriend") =>
+    new Error(`planning:errors.budget.inviteBlocked.${reason}`);
+
+  const [account, pending, friendship, profile] = await Promise.all([
+    readAccount(accountId),
+    pendingInvitations(accountId),
+    getDoc(refs.friendship(uid, inviteeId)),
+    getBudgetProfile(budget),
+  ]);
+  if (account.ownerId !== uid) throw new Error("planning:errors.budget.notAccountOwner");
+  if (!friendship.exists()) throw blocked("notFriend");
+  if (!profile) throw new Error("planning:errors.budget.profileMissing");
+  const publicKey = (await getDoc(refs.publicKey(inviteeId))).data()?.publicKey.toUint8Array();
+  const block = inviteBlock(
+    inviteeId,
+    account.memberIds,
+    pending.map(({ inviteeId: pendingId }) => pendingId),
+    publicKey !== undefined,
+  );
+  if (block || !publicKey) throw blocked(block ?? "noBudget");
+
+  const fingerprint = await publicKeyFingerprint(publicKey);
+  const pins = profile.publicKeyPins ?? {};
+  if (pins[inviteeId] !== undefined && pins[inviteeId] !== fingerprint) {
+    throw new Error("planning:errors.budget.publicKeyChanged");
+  }
+
+  const accountKey = await getAccountKey(budget, accountId, account);
+  const { name } = await decryptJson<BudgetAccountPayload>(account.payload.toUint8Array(), accountKey, paths.account(accountId));
+  const invitationPayload: BudgetInvitationPayload = { name, mainCurrency: profile.mainCurrency };
+  const { wrappedKey, ephemeralPublicKey } = await wrapForRecipient(
+    accountKey,
+    publicKey,
+    invitationKeyAad(accountId, inviteeId),
+  );
+  const invitation: BudgetInvitationDoc = {
+    accountId,
+    inviterId: uid,
+    inviteeId,
+    wrappedAccountKey: toBytes(wrappedKey),
+    ephemeralPublicKey: toBytes(ephemeralPublicKey),
+    payload: toBytes(await encryptJson(invitationPayload, accountKey, paths.invitation(accountId, inviteeId))),
+    createdAt: Date.now(),
+  };
+  const notification = createNotification(inviteeId, await getNotificationSender(uid), {
+    type: "budget_invitation",
+    sourceId: accountId,
+    budgetAccountId: accountId,
+  });
+
+  const batch = writeBatch(fb.firestore)
+    .set(refs.invitation(accountId, inviteeId), invitation)
+    .set(notification.ref, notification.data);
+  if (pins[inviteeId] === undefined) {
+    batch.update(refs.profile(uid), {
+      payload: await profilePayloadBytes(budget, profile, { publicKeyPins: { ...pins, [inviteeId]: fingerprint } }),
+      updatedAt: Date.now(),
+    });
+  }
+  await batch.commit();
+};
+
+/** Cancels a pending invitation (account owner): the invitation and the invitee's notification, while unread, go. */
+export const cancelBudgetInvitation = async (_budget: UnlockedBudget, accountId: string, inviteeId: string): Promise<void> => {
+  const unread = await getUnreadNotificationRefs([sourceNotificationRef(inviteeId, "budget_invitation", accountId)]);
+  const batch = writeBatch(fb.firestore).delete(refs.invitation(accountId, inviteeId));
+  unread.forEach((ref) => batch.delete(ref));
+  await batch.commit();
 };
 
 /**

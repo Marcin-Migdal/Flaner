@@ -137,6 +137,56 @@ service cloud.firestore {
     }
 
     // ==========================================
+    // BUDŻET: ZAPROSZENIA DO KONT (BUDGET_INVITATIONS)
+    // ==========================================
+    match /budget_invitations/{invitationId} {
+      function budgetInvitationAccount(accountId) {
+        return get(/databases/$(database)/documents/budget_accounts/$(accountId)).data;
+      }
+
+      // I5
+      function isValidBudgetInvitation() {
+        let data = request.resource.data;
+        return data.keys().hasOnly([
+          'accountId', 'inviterId', 'inviteeId', 'wrappedAccountKey', 'ephemeralPublicKey', 'payload', 'createdAt'
+        ]) &&
+        data.keys().hasAll([
+          'accountId', 'inviterId', 'inviteeId', 'wrappedAccountKey', 'ephemeralPublicKey', 'payload', 'createdAt'
+        ]) &&
+        data.accountId is string && data.inviteeId is string && data.inviterId is string &&
+        invitationId == data.accountId + '_' + data.inviteeId &&
+        data.wrappedAccountKey is bytes && data.wrappedAccountKey.size() <= 128 &&
+        data.ephemeralPublicKey is bytes && data.ephemeralPublicKey.size() == 65 &&
+        data.payload is bytes && data.payload.size() <= 4096 &&
+        data.createdAt is number;
+      }
+
+      // I1: the owner invites a friend with a public key who is not a member, below 6 members
+      function canInviteToBudgetAccount() {
+        let data = request.resource.data;
+        let me = request.auth.uid;
+        let account = budgetInvitationAccount(data.accountId);
+        return data.inviterId == me && account.ownerId == me &&
+          !(data.inviteeId in account.memberIds) && account.memberIds.size() < 6 &&
+          exists(/databases/$(database)/documents/users/$(me)/friendships/$(data.inviteeId)) &&
+          exists(/databases/$(database)/documents/budget_public_keys/$(data.inviteeId));
+      }
+
+      // I2
+      allow read: if isAuthenticated() && (
+        resource.data.inviteeId == request.auth.uid ||
+        request.auth.uid in budgetInvitationAccount(resource.data.accountId).memberIds
+      );
+      // I1, I5; a create of an existing doc is an update (I3), so it never overwrites
+      allow create: if isAuthenticated() && isValidBudgetInvitation() && canInviteToBudgetAccount();
+      // I4
+      allow delete: if isAuthenticated() && (
+        resource.data.inviteeId == request.auth.uid ||
+        budgetInvitationAccount(resource.data.accountId).ownerId == request.auth.uid
+      );
+    }
+
+    // ==========================================
     // BUDŻET: KLUCZE (BUDGET_KEYS)
     // ==========================================
     match /budget_keys/{uid} {
@@ -693,15 +743,19 @@ service cloud.firestore {
           let splitGroup = data.get('splitGroupId', null) != null
             ? get(/databases/$(database)/documents/split_groups/$(data.splitGroupId))
             : null;
+          let budgetAccount = data.get('budgetAccountId', null) != null
+            ? get(/databases/$(database)/documents/budget_accounts/$(data.budgetAccountId))
+            : null;
           return data.senderUid == request.auth.uid ||
             (data.get('groupId', null) != null && isAdminOrOwner(data.groupId)) ||
-            (splitGroup != null && splitGroup.data.createdBy == request.auth.uid);
+            (splitGroup != null && splitGroup.data.createdBy == request.auth.uid) ||
+            (budgetAccount != null && budgetAccount.data.get('ownerId', null) == request.auth.uid);
         }
 
         function isValidNotification() {
           return request.resource.data.keys().hasOnly([
             'id', 'type', 'senderUid', 'senderUsername', 'senderAvatarUrl', 'createdAt', 'read',
-            'eventId', 'eventName', 'splitGroupId', 'splitGroupName', 'groupId', 'groupName'
+            'eventId', 'eventName', 'splitGroupId', 'splitGroupName', 'groupId', 'groupName', 'budgetAccountId'
           ]) &&
           request.resource.data.id == notifId &&
           request.resource.data.senderUid == request.auth.uid &&
@@ -710,7 +764,8 @@ service cloud.firestore {
             'friend_request', 'friend_request_accepted', 'friend_request_rejected', 'group_invitation',
             'group_invitation_accepted', 'group_invitation_rejected', 'group_request_accepted', 'group_request_rejected',
             'group_ownership_transferred', 'group_deleted',
-            'event_invitation', 'event_reopened', 'split_group_invitation', 'split_settlement_pending'
+            'event_invitation', 'event_reopened', 'split_group_invitation', 'split_settlement_pending',
+            'budget_invitation'
           ];
         }
 

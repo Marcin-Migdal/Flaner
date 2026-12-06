@@ -1,0 +1,171 @@
+import { useAuth } from "@flaner/shared/context";
+import { useIsMobile } from "@flaner/shared/hooks";
+import { Avatar, Badge, Button, EmptyState, ListItem, LoadingFallback, Sheet, SidePanel } from "@flaner/ui-components";
+import { UserPlus } from "lucide-react";
+import { useState } from "react";
+import { MAX_BUDGET_ACCOUNT_MEMBERS, type BudgetAccount, type BudgetPerson } from "../../../../api/budget";
+import { useCancelBudgetInvitationMutation } from "../../../../hooks/api/mutation";
+import { useGetBudgetAccountMembersQuery } from "../../../../hooks/api/query";
+import { useBudgetWriteErrorToast } from "../../../../hooks/useBudgetWriteErrorToast";
+import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
+import { InviteToBudgetAccountDialog } from "../InviteToBudgetAccountDialog";
+import { budgetAccountMembersPanelStyles as styles } from "./BudgetAccountMembersPanel.styles";
+
+export type BudgetAccountMembersPanelProps = {
+  /** The account whose members are shown; the panel is open while it is set. */
+  account: BudgetAccount | null;
+  onClose: () => void;
+  actionsDisabled?: boolean;
+};
+
+/**
+ * Members of an account (side panel, bottom sheet on phone): the members with their role and the pending invitations.
+ * The Account owner invites friends and cancels invitations.
+ */
+export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }: BudgetAccountMembersPanelProps) => {
+  const { t, i18n } = usePlanningTranslations();
+  const { user } = useAuth();
+  const isMobile = useIsMobile();
+  const showWriteError = useBudgetWriteErrorToast();
+  const members = useGetBudgetAccountMembersQuery(account?.id ?? null);
+  const { mutateAsync: cancelInvitation } = useCancelBudgetInvitationMutation();
+  const [inviting, setInviting] = useState(false);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+
+  const cancel = async (accountId: string, inviteeId: string) => {
+    setCancellingId(inviteeId);
+    try {
+      await cancelInvitation({ accountId, inviteeId });
+    } catch (error) {
+      if (error instanceof Error) {
+        showWriteError(error, {
+          retry: () => void cancel(accountId, inviteeId),
+          fallbackKey: "toasts.budget.invitationCancelError",
+        });
+      }
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const nameOf = ({ uid, username }: BudgetPerson) =>
+    uid === user?.uid ? t("budget.members.you", { name: username }) : username;
+
+  const avatarOf = ({ username, avatarUrl }: BudgetPerson) => (
+    <Avatar className={styles.avatar} name={username} src={avatarUrl} />
+  );
+
+  const renderBody = (target: BudgetAccount) => {
+    if (members.isPending) return <LoadingFallback />;
+    if (members.isError) return <EmptyState title={t("errors.fetchError", { ns: "common" })} />;
+
+    const { ownerId, members: current, invitations } = members.data;
+    const isOwner = ownerId === user?.uid;
+    const taken = current.length + invitations.length;
+
+    return (
+      <div className={styles.body}>
+        <p className={styles.note}>{t("budget.members.sharedNote")}</p>
+        <ul className={styles.list} aria-label={t("budget.members.listLabel")}>
+          {current.map((member) => (
+            <ListItem
+              key={member.uid}
+              asChild
+              leading={avatarOf(member)}
+              title={
+                <span className={styles.nameLine}>
+                  <span className={styles.name}>{nameOf(member)}</span>
+                  {member.uid === ownerId ? (
+                    <Badge variant="brand">{t("budget.members.roles.owner")}</Badge>
+                  ) : (
+                    <Badge variant="neutral">{t("budget.members.roles.coOwner")}</Badge>
+                  )}
+                </span>
+              }
+            >
+              <li />
+            </ListItem>
+          ))}
+          {invitations.map((invitation) => (
+            <ListItem
+              key={invitation.uid}
+              asChild
+              leading={avatarOf(invitation)}
+              title={
+                <span className={styles.nameLine}>
+                  <span className={styles.name}>{invitation.username}</span>
+                  <Badge variant="warning">{t("budget.members.roles.invited")}</Badge>
+                </span>
+              }
+              description={t("budget.members.invitedOn", {
+                date: new Date(invitation.createdAt).toLocaleDateString(i18n.language),
+              })}
+              trailing={
+                isOwner && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    isBusy={cancellingId === invitation.uid}
+                    disabled={actionsDisabled || cancellingId !== null}
+                    aria-label={t("budget.members.cancelInvitationFor", { name: invitation.username })}
+                    onClick={() => void cancel(target.id, invitation.uid)}
+                  >
+                    {t("budget.members.cancelInvitation")}
+                  </Button>
+                )
+              }
+            >
+              <li />
+            </ListItem>
+          ))}
+        </ul>
+        <div className={styles.footer}>
+          {isOwner && (
+            <Button
+              variant="outline"
+              onClick={() => setInviting(true)}
+              disabled={actionsDisabled || taken >= MAX_BUDGET_ACCOUNT_MEMBERS}
+            >
+              <UserPlus aria-hidden="true" />
+              {t("budget.members.invite.action")}
+            </Button>
+          )}
+          <p className={styles.note}>
+            {t(taken >= MAX_BUDGET_ACCOUNT_MEMBERS ? "budget.members.placesFull" : "budget.members.places", {
+              count: taken,
+              max: MAX_BUDGET_ACCOUNT_MEMBERS,
+            })}
+          </p>
+          {!isOwner && (
+            <p className={styles.note}>
+              {t("budget.members.ownerManages", {
+                name: current.find(({ uid }) => uid === ownerId)?.username ?? "",
+              })}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <>
+      <Sheet open={account !== null} onOpenChange={(open) => !open && onClose()}>
+        {account && (
+          <SidePanel
+            side={isMobile ? "bottom" : "right"}
+            title={t("budget.members.title", { name: account.name })}
+            description={account.defaultCurrency}
+          >
+            {renderBody(account)}
+          </SidePanel>
+        )}
+      </Sheet>
+      <InviteToBudgetAccountDialog
+        account={inviting ? account : null}
+        onClose={() => setInviting(false)}
+        actionsDisabled={actionsDisabled}
+      />
+    </>
+  );
+};

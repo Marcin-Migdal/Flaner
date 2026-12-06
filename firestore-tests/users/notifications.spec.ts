@@ -87,6 +87,7 @@ describe("users/{userId}/notifications/{notifId}", () => {
       ].map((type) => ({ type, groupId: "g1", groupName: "Hikers" })),
       { type: "event_invitation", eventId: "e1", eventName: "Trip" },
       { type: "split_settlement_pending", splitGroupId: "s1", splitGroupName: "Trip" },
+      { type: "budget_invitation", budgetAccountId: "a1" },
     ];
 
     for (const shape of shapes) {
@@ -158,6 +159,26 @@ describe("stale notification cleanup (N4, N5)", () => {
     await assertSucceeds(getDoc(doc(as(STAFF), inbox, "group_invitation_g1")));
     await assertSucceeds(deleteDoc(doc(as(STAFF), inbox, "group_invitation_g1")));
     await assertSucceeds(deleteDoc(doc(as(STAFF), inbox, "split_group_invitation_s1")));
+  });
+
+  it("lets the budget account's current owner resolve its invitation notification, not other members (N4)", async () => {
+    const id = "budget_invitation_a1";
+    await seed({
+      "budget_accounts/a1": { memberIds: [MEMBER, STAFF], ownerId: STAFF },
+      [`${inbox}/${id}`]: stale(id, { type: "budget_invitation", budgetAccountId: "a1", senderUid: MEMBER }),
+      [`${inbox}/budget_invitation_gone`]: stale("budget_invitation_gone", {
+        type: "budget_invitation",
+        budgetAccountId: "gone",
+        senderUid: MEMBER,
+      }),
+    });
+
+    await assertFails(getDoc(doc(as(STRANGER), inbox, id)));
+    await assertFails(deleteDoc(doc(as(STRANGER), inbox, id)));
+    // A deleted account has no owner: only the sender (and the recipient) resolve it
+    await assertFails(deleteDoc(doc(as(STAFF), inbox, "budget_invitation_gone")));
+    await assertSucceeds(getDoc(doc(as(STAFF), inbox, id)));
+    await assertSucceeds(deleteDoc(doc(as(STAFF), inbox, id)));
   });
 
   it("keeps read notifications even for group staff", async () => {

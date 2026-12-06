@@ -10,6 +10,11 @@ import { BudgetProvider, useBudgetSession } from "../../../../context/BudgetCont
 import { BudgetAccountsSection } from "./BudgetAccountsSection";
 
 vi.mock("../../../../api/budget", () => ({
+  MAX_BUDGET_ACCOUNT_MEMBERS: 6,
+  getBudgetAccountMembers: vi.fn(),
+  getBudgetInviteCandidates: vi.fn(),
+  inviteToBudgetAccount: vi.fn(),
+  cancelBudgetInvitation: vi.fn(),
   getLockedBudget: vi.fn(),
   getBudgetProfile: vi.fn(),
   getBudgetAccounts: vi.fn(),
@@ -94,9 +99,9 @@ describe("BudgetAccountsSection", () => {
     await renderSection();
 
     const [main, cash, savings] = screen.getAllByRole("listitem");
-    expect(main).toHaveTextContent(/^mBankMainPLN$/);
-    expect(cash).toHaveTextContent(/^cashPLN$/);
-    expect(savings).toHaveTextContent(/^SavingsHiddenPLN$/);
+    expect(main).toHaveTextContent(/^mBankMainPLNMembers$/);
+    expect(cash).toHaveTextContent(/^cashPLNMembers$/);
+    expect(savings).toHaveTextContent(/^SavingsHiddenPLNMembers$/);
   });
 
   it("offers the main account only Edit; another account can be made main, hidden or deleted", async () => {
@@ -177,5 +182,73 @@ describe("BudgetAccountsSection", () => {
     expect(
       await screen.findByText("All totals are shown in this currency. You can change it until the first transaction."),
     ).toBeInTheDocument();
+  });
+
+  describe("members", () => {
+    const person = (uid: string, username: string) => ({ uid, username, avatarUrl: "" });
+
+    beforeEach(() => {
+      vi.mocked(budgetApi.getBudgetAccountMembers).mockResolvedValue({
+        ownerId: "user-1",
+        members: [person("user-1", "Me")],
+        invitations: [{ ...person("ana", "Ana"), createdAt: 1 }],
+      });
+      vi.mocked(budgetApi.getBudgetInviteCandidates).mockResolvedValue([
+        { ...person("ana", "Ana"), blocked: "invited" },
+        { ...person("bob", "Bob"), blocked: null },
+        { ...person("cyd", "Cyd"), blocked: "noBudget" },
+      ]);
+      vi.mocked(budgetApi.inviteToBudgetAccount).mockResolvedValue();
+      vi.mocked(budgetApi.cancelBudgetInvitation).mockResolvedValue();
+    });
+
+    const openMembers = async (events: ReturnType<typeof userEvent.setup>) => {
+      await events.click(screen.getByRole("button", { name: "Members of cash" }));
+      return screen.findByRole("dialog", { name: "Members · cash" });
+    };
+
+    it("lists the owner and the pending invitations; the owner cancels one", async () => {
+      const events = await renderSection();
+
+      const panel = await openMembers(events);
+
+      expect(await within(panel).findByText("Me (you)")).toBeInTheDocument();
+      expect(within(panel).getByText("Account owner")).toBeInTheDocument();
+      expect(within(panel).getByText("Invited")).toBeInTheDocument();
+      expect(within(panel).getByText("2 of 6 places taken · invited friends count")).toBeInTheDocument();
+      await events.click(within(panel).getByRole("button", { name: "Cancel the invitation of Ana" }));
+      await waitFor(() => expect(budgetApi.cancelBudgetInvitation).toHaveBeenCalledWith(budget, "cash", "ana"));
+    });
+
+    it("invites a friend; blocked friends show why", async () => {
+      const events = await renderSection();
+      const panel = await openMembers(events);
+
+      await events.click(await within(panel).findByRole("button", { name: "Invite a friend" }));
+      const dialog = await screen.findByRole("dialog", { name: "Invite a friend to cash" });
+
+      expect(await within(dialog).findByText("Already invited")).toBeInTheDocument();
+      expect(within(dialog).getByText("Has to set up or unlock the Budget first")).toBeInTheDocument();
+      // Only Bob can be invited
+      expect(within(dialog).getAllByRole("button", { name: "Send invitation" })).toHaveLength(1);
+      await events.click(within(dialog).getByRole("button", { name: "Send invitation" }));
+      await waitFor(() => expect(budgetApi.inviteToBudgetAccount).toHaveBeenCalledWith(budget, "cash", "bob"));
+    });
+
+    it("hides the owner actions from a Co-owner", async () => {
+      vi.mocked(budgetApi.getBudgetAccountMembers).mockResolvedValue({
+        ownerId: "ana",
+        members: [person("ana", "Ana"), person("user-1", "Me")],
+        invitations: [{ ...person("bob", "Bob"), createdAt: 1 }],
+      });
+      const events = await renderSection();
+
+      const panel = await openMembers(events);
+
+      expect(await within(panel).findByText("Co-owner")).toBeInTheDocument();
+      expect(within(panel).queryByRole("button", { name: "Invite a friend" })).not.toBeInTheDocument();
+      expect(within(panel).queryByRole("button", { name: /Cancel the invitation/ })).not.toBeInTheDocument();
+      expect(within(panel).getByText("Only the Account owner, Ana, invites and removes members.")).toBeInTheDocument();
+    });
   });
 });

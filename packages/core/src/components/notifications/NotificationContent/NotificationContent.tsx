@@ -31,6 +31,8 @@ const getIcon = (notificationType: NotificationType) => {
       return <Wallet className="size-4 text-brand-text" />;
     case "split_settlement_pending":
       return <HandCoins className="size-4 text-warning-text" />;
+    case "budget_invitation":
+      return <Wallet className="size-4 text-brand-text" />;
     default:
       return <Bell className="size-4 text-brand-text" />;
   }
@@ -66,6 +68,8 @@ const getText = ({ type, groupName }: AppNotification, t: TFunction) => {
       return t("notifications.splitGroupInvitation");
     case "split_settlement_pending":
       return t("notifications.splitSettlementPending");
+    case "budget_invitation":
+      return t("notifications.budgetInvitation");
     default:
       return t("notifications.system");
   }

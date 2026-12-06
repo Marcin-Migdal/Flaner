@@ -9,4 +9,6 @@ export const notificationTargets: NotificationTargets = {
   event_reopened: ({ eventId }) => ({ pathname: `${base}/scheduling`, hash: eventId ?? "" }),
   split_group_invitation: ({ splitGroupId }) => ({ pathname: `${base}/splits`, hash: splitGroupId ?? "" }),
   split_settlement_pending: ({ splitGroupId }) => ({ pathname: `${base}/splits`, hash: splitGroupId ?? "" }),
+  // The invitation is opened from the Budget (unlocked: the account name is encrypted)
+  budget_invitation: () => ({ pathname: `${base}/budget` }),
 };

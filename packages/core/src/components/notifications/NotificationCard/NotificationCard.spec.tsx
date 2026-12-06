@@ -115,6 +115,7 @@ describe("NotificationCard", () => {
       "friend_request_rejected",
       "split_settlement_pending",
       "event_reopened",
+      "budget_invitation",
     ];
 
     types.forEach((type) => {
