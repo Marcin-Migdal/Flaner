@@ -17,6 +17,12 @@ export const budgetKeys = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+export const budgetPublicKey = (overrides: Record<string, unknown> = {}) => ({
+  publicKey: bytes(65),
+  createdAt: 1,
+  ...overrides,
+});
+
 export const budgetProfile = (overrides: Record<string, unknown> = {}) => ({
   mainCurrency: "PLN",
   mainAccountId: ACCOUNT_ID,

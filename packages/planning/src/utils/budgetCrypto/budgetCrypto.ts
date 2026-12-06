@@ -4,6 +4,7 @@
  * - The user key encrypts the per-user documents and wraps the per-account data keys.
  * - Every ciphertext is "sealed": a random 12-byte IV followed by the AES-GCM output, bound to its
  *   document path as associated data (never the owner / members, so a shared account still decrypts).
+ * - The budget identity (ADR 0003) is an ECDH P-256 key pair: the private key is stored `pkcs8`, wrapped by the user key.
  */
 
 export const KDF_ITERATIONS = 600_000;
@@ -96,6 +97,37 @@ export const unwrapDataKey = (sealed: Uint8Array, wrappingKey: CryptoKey, aad: s
   const { iv, ciphertext } = unseal(sealed);
   return crypto.subtle.unwrapKey("raw", ciphertext, wrappingKey, gcm(iv, aad), DATA_KEY, true, DATA_KEY_USAGES);
 };
+
+const KEY_PAIR: EcKeyGenParams = { name: "ECDH", namedCurve: "P-256" };
+const PRIVATE_KEY_USAGES: KeyUsage[] = ["deriveKey", "deriveBits"];
+
+/** A new budget identity. The private key is extractable only so it can be wrapped once. */
+export const generateKeyPair = () => crypto.subtle.generateKey(KEY_PAIR, true, PRIVATE_KEY_USAGES);
+
+/** The raw (uncompressed, 65-byte) public key, as stored in `budget_public_keys`. */
+export const exportPublicKey = async (publicKey: CryptoKey): Promise<Uint8Array<ArrayBuffer>> =>
+  new Uint8Array(await crypto.subtle.exportKey("raw", publicKey));
+
+/** Rejects when the bytes are not a P-256 point. */
+export const importPublicKey = (raw: Uint8Array): Promise<CryptoKey> =>
+  crypto.subtle.importKey("raw", new Uint8Array(raw), KEY_PAIR, true, []);
+
+export const wrapPrivateKey = async (privateKey: CryptoKey, userKey: CryptoKey, aad: string): Promise<Sealed> => {
+  const iv = randomBytes(IV_BYTES);
+  return seal(iv, await crypto.subtle.wrapKey("pkcs8", privateKey, userKey, gcm(iv, aad)));
+};
+
+/** Unwraps non-extractable. Rejects when the user key or the document path is wrong. */
+export const unwrapPrivateKey = (sealed: Uint8Array, userKey: CryptoKey, aad: string): Promise<CryptoKey> => {
+  const { iv, ciphertext } = unseal(sealed);
+  return crypto.subtle.unwrapKey("pkcs8", ciphertext, userKey, gcm(iv, aad), KEY_PAIR, false, PRIVATE_KEY_USAGES);
+};
+
+/** SHA-256 of the raw public key, in hex: what a pin stores. */
+export const publicKeyFingerprint = async (raw: Uint8Array): Promise<string> =>
+  Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(raw))), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 
 export const encryptJson = async <T>(value: T, key: CryptoKey, aad: string): Promise<Sealed> => {
   const iv = randomBytes(IV_BYTES);

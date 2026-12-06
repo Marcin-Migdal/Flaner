@@ -133,6 +133,8 @@ export type LockedBudget = {
   iterations: number;
   passphraseWrappedKey: Uint8Array;
   recoveryWrappedKey: Uint8Array;
+  /** Missing on keys written before #278, until the first unlock creates the key pair. */
+  wrappedPrivateKey?: Uint8Array;
 };
 
 /** The unlocked user key, held in memory only (Budget context). Every read / write of budget data takes it. */
@@ -141,6 +143,11 @@ export type UnlockedBudget = {
   /** Identifies the user key; changes only when the budget is reset. */
   keyId: string;
   userKey: CryptoKey;
+  /**
+   * The private key of the budget identity (ADR 0003), non-extractable. Missing when this unlock could not unwrap
+   * it or create the key pair (offline, error): the next unlock tries again. A remembered device stores no private key.
+   */
+  privateKey?: CryptoKey;
 };
 
 /** Onboarding's result: the unlocked budget plus the stored keys just written (as `getLockedBudget` reads them). */
@@ -398,8 +405,15 @@ export type BudgetKeysDoc = {
   keyId: string;
   passphraseWrappedKey: Bytes;
   recoveryWrappedKey: Bytes;
+  wrappedPrivateKey?: Bytes;
   createdAt: number;
   updatedAt: number;
+};
+
+/** `budget_public_keys/{uid}`: the raw P-256 public key of the budget identity (ADR 0003). */
+export type BudgetPublicKeyDoc = {
+  publicKey: Bytes;
+  createdAt: number;
 };
 
 /** `budget_profiles/{uid}`. `payload`: `BudgetProfilePayload` (user key). */

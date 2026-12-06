@@ -27,11 +27,15 @@ import {
   derivePassphraseKey,
   deriveRecoveryKey,
   encryptJson,
+  exportPublicKey,
   generateDataKey,
+  generateKeyPair,
   generateSalt,
   parseRecoveryKey,
   unwrapDataKey,
+  unwrapPrivateKey,
   wrapDataKey,
+  wrapPrivateKey,
 } from "../../utils/budgetCrypto";
 import { deleteRule, editRule, learnRule, type RuleSubject } from "../../utils/categorizationRules";
 import {
@@ -77,6 +81,7 @@ import type {
   BudgetProfile,
   BudgetProfileDoc,
   BudgetProfilePayload,
+  BudgetPublicKeyDoc,
   BudgetRefundLinkInput,
   BudgetSplitOff,
   BudgetSplitOffInput,
@@ -110,6 +115,7 @@ import type {
 // Associated data of every ciphertext: the document path (ADR 0002 — never the owner or members)
 const paths = {
   keys: (uid: string) => `budget_keys/${uid}`,
+  publicKey: (uid: string) => `budget_public_keys/${uid}`,
   profile: (uid: string) => `budget_profiles/${uid}`,
   categories: (uid: string) => `budget_categories/${uid}`,
   rules: (uid: string) => `budget_rules/${uid}`,
@@ -121,6 +127,8 @@ const paths = {
 
 const refs = {
   keys: (uid: string) => doc(fb.firestore, paths.keys(uid)).withConverter(firestoreConverter<BudgetKeysDoc>()),
+  publicKey: (uid: string) =>
+    doc(fb.firestore, paths.publicKey(uid)).withConverter(firestoreConverter<BudgetPublicKeyDoc>()),
   profile: (uid: string) => doc(fb.firestore, paths.profile(uid)).withConverter(firestoreConverter<BudgetProfileDoc>()),
   categories: (uid: string) =>
     doc(fb.firestore, paths.categories(uid)).withConverter(firestoreConverter<BudgetCategoriesDoc>()),
@@ -221,7 +229,52 @@ export const getLockedBudget = async (uid: string): Promise<LockedBudget | null>
     iterations: data.iterations,
     passphraseWrappedKey: data.passphraseWrappedKey.toUint8Array(),
     recoveryWrappedKey: data.recoveryWrappedKey.toUint8Array(),
+    wrappedPrivateKey: data.wrappedPrivateKey?.toUint8Array(),
   };
+};
+
+/** A new budget identity (ADR 0003): the private key wrapped by the user key and the public key document. */
+const sealKeyPair = async (uid: string, userKey: CryptoKey, now: number) => {
+  const pair = await generateKeyPair();
+  const publicKeyDoc: BudgetPublicKeyDoc = { publicKey: toBytes(await exportPublicKey(pair.publicKey)), createdAt: now };
+  return { wrappedPrivateKey: await wrapPrivateKey(pair.privateKey, userKey, paths.keys(uid)), publicKeyDoc };
+};
+
+/**
+ * The key pair for keys written before #278: `wrappedPrivateKey` and the public key in one transaction. When another
+ * device or tab got there first, its stored pair is used instead. Resolves with the private key, non-extractable.
+ */
+const createKeyPair = async ({ uid, keyId, userKey }: UnlockedBudget): Promise<CryptoKey> => {
+  const now = Date.now();
+  const { wrappedPrivateKey, publicKeyDoc } = await sealKeyPair(uid, userKey, now);
+  const stored = await runTransaction(fb.firestore, async (transaction) => {
+    const keys = (await transaction.get(refs.keys(uid))).data();
+    if (keys?.keyId !== keyId) throw new Error("planning:errors.budget.keyChanged");
+    if (keys.wrappedPrivateKey) return keys.wrappedPrivateKey.toUint8Array();
+    transaction
+      .update(refs.keys(uid), { wrappedPrivateKey: toBytes(wrappedPrivateKey), updatedAt: now })
+      .set(refs.publicKey(uid), publicKeyDoc);
+    return wrappedPrivateKey;
+  });
+  return unwrapPrivateKey(stored, userKey, paths.keys(uid));
+};
+
+/**
+ * Finishes every unlock (passphrase, recovery key, remembered device): adds the private key, creating the key pair
+ * first for keys written before #278. Never fails: without a private key the budget still opens, and the next unlock
+ * tries again.
+ */
+export const openBudget = async (locked: LockedBudget, unlocked: UnlockedBudget): Promise<UnlockedBudget> => {
+  const { uid, keyId, userKey } = unlocked;
+  const privateKey = await (
+    locked.wrappedPrivateKey
+      ? unwrapPrivateKey(locked.wrappedPrivateKey, userKey, paths.keys(uid))
+      : createKeyPair(unlocked)
+  ).catch((error) => {
+    reportError(error);
+    return undefined;
+  });
+  return { uid, keyId, userKey, privateKey };
 };
 
 /**
@@ -239,6 +292,7 @@ export const createBudget = async (uid: string, input: CreateBudgetInput): Promi
   const accountRef = doc(refs.accounts());
   const budget: UnlockedBudget = { uid, keyId: crypto.randomUUID(), userKey };
   const now = Date.now();
+  const { wrappedPrivateKey, publicKeyDoc } = await sealKeyPair(uid, userKey, now);
 
   const locked: LockedBudget = {
     uid,
@@ -251,6 +305,7 @@ export const createBudget = async (uid: string, input: CreateBudgetInput): Promi
       paths.keys(uid),
     ),
     recoveryWrappedKey: await wrapDataKey(userKey, await deriveRecoveryKey(recoveryKey), paths.keys(uid)),
+    wrappedPrivateKey,
   };
   const keysDoc: BudgetKeysDoc = {
     salt: toBytes(locked.salt),
@@ -258,6 +313,7 @@ export const createBudget = async (uid: string, input: CreateBudgetInput): Promi
     keyId: locked.keyId,
     passphraseWrappedKey: toBytes(locked.passphraseWrappedKey),
     recoveryWrappedKey: toBytes(locked.recoveryWrappedKey),
+    wrappedPrivateKey: toBytes(wrappedPrivateKey),
     createdAt: now,
     updatedAt: now,
   };
@@ -287,12 +343,13 @@ export const createBudget = async (uid: string, input: CreateBudgetInput): Promi
     }
     transaction
       .set(refs.keys(uid), keysDoc)
+      .set(refs.publicKey(uid), publicKeyDoc)
       .set(refs.profile(uid), profileDoc)
       .set(refs.categories(uid), categoriesDoc)
       .set(accountRef, accountDoc);
   });
 
-  return { ...budget, locked };
+  return { ...budget, privateKey: await unwrapPrivateKey(wrappedPrivateKey, userKey, paths.keys(uid)), locked };
 };
 
 /** Fails with `errors.budget.wrongPassphrase` when the passphrase does not unwrap the user key. */
@@ -301,7 +358,7 @@ export const unlockWithPassphrase = async (locked: LockedBudget, passphrase: str
   const userKey = await unwrapDataKey(locked.passphraseWrappedKey, passphraseKey, paths.keys(locked.uid)).catch(() => {
     throw new Error("planning:errors.budget.wrongPassphrase");
   });
-  return { uid: locked.uid, keyId: locked.keyId, userKey };
+  return openBudget(locked, { uid: locked.uid, keyId: locked.keyId, userKey });
 };
 
 /**
@@ -319,7 +376,7 @@ export const unlockWithRecoveryKey = async (locked: LockedBudget, input: string)
   ).catch(() => {
     throw new Error("planning:errors.budget.wrongRecoveryKey");
   });
-  return { uid: locked.uid, keyId: locked.keyId, userKey };
+  return openBudget(locked, { uid: locked.uid, keyId: locked.keyId, userKey });
 };
 
 // ---------------------------------------------------------------------------
@@ -366,7 +423,7 @@ export const replaceRecoveryKey = async (budget: UnlockedBudget, input: string):
 /**
  * Every budget collection Reset budget empties, and how a user's documents are found in it: `docId` (one document
  * per user, id == uid), `memberIds` (`array-contains uid`) or `ownerId` (`== uid`). A ticket that adds a budget collection adds it here.
- * `budget_keys` is not listed: it is always deleted last.
+ * `budget_keys` and `budget_public_keys` are not listed: they are always deleted last, together.
  */
 const RESET_COLLECTIONS: { name: string; owner: "docId" | "memberIds" | "ownerId" }[] = [
   { name: "budget_profiles", owner: "docId" },
@@ -383,8 +440,8 @@ const BATCH_LIMIT = 500;
 
 /**
  * Deletes every budget document of the user (Reset budget), after which the Budget shows onboarding again.
- * The keys go in the last batch, so a reset that fails half-way leaves the budget locked, not half set up, and can
- * be run again.
+ * The keys and the public key go in a last batch of their own, so a reset that fails half-way leaves the budget
+ * locked, not half set up, and can be run again.
  */
 export const resetBudget = async (uid: string): Promise<void> => {
   const owned = await Promise.all(
@@ -395,13 +452,14 @@ export const resetBudget = async (uid: string): Promise<void> => {
       return snapshot.docs.map((ownedDoc) => ownedDoc.ref);
     }),
   );
-  const toDelete = [...owned.flat(), refs.keys(uid)];
+  const toDelete = owned.flat();
 
   for (let start = 0; start < toDelete.length; start += BATCH_LIMIT) {
     const batch = writeBatch(fb.firestore);
     toDelete.slice(start, start + BATCH_LIMIT).forEach((ref) => batch.delete(ref));
     await batch.commit();
   }
+  await writeBatch(fb.firestore).delete(refs.publicKey(uid)).delete(refs.keys(uid)).commit();
 };
 
 // ---------------------------------------------------------------------------

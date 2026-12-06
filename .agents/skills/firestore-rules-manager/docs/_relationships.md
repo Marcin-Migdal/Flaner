@@ -14,7 +14,9 @@ Index of the places where a rule of one collection reads another collection, or 
 | `spools/{s}/prints` rules | `spools/{s}.userId` | `spools.md` |
 | `editTemplate`, `deleteTemplate` | the owner's `spools` (`templateId`) | `templates.md`, `spools.md` |
 | `deleteLookupMaterial`, `deleteLookupType` | child lookups matched by name | `lookup_*.md` |
-| `createBudget` (Budget onboarding) | `budget_keys` must be missing; writes `budget_keys`, `budget_profiles`, `budget_categories`, `budget_accounts` in one transaction | `budget_*.md` |
+| `createBudget` (Budget onboarding) | `budget_keys` must be missing; writes `budget_keys`, `budget_public_keys`, `budget_profiles`, `budget_categories`, `budget_accounts` in one transaction | `budget_*.md` |
+| `openBudget` → `createKeyPair` (first unlock after #278) | adds `budget_keys.wrappedPrivateKey` and creates `budget_public_keys` in one transaction | `budget_keys.md`, `budget_public_keys.md` |
+| `budget_public_keys` read | `users/{uid}/friendships/{me}` exists | `budget_public_keys.md`, `users.md` |
 | `addBudgetTransaction`, `importBudgetTransactions`, `updateBudgetTransactions` (categorization rules learn) | write `budget_rules/{me}` in the same transaction as the `budget_months` documents | `budget_rules.md`, `budget_months.md` |
 | `budget_months` rules | `get()` of `budget_accounts/{accountId}.memberIds` (create / update, and reading a month that does not exist yet) | `budget_months.md`, `budget_accounts.md` |
 | `budget_recurring` rules | `get()` of `budget_accounts/{accountId}.memberIds` (create / update, and reading a document that does not exist yet) | `budget_recurring.md`, `budget_accounts.md` |

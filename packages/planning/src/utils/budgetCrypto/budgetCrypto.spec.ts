@@ -6,13 +6,19 @@ import {
   derivePassphraseKey,
   deriveRecoveryKey,
   encryptJson,
+  exportPublicKey,
   generateDataKey,
+  generateKeyPair,
   generateRecoveryKey,
   generateSalt,
+  importPublicKey,
   nonExtractableCopy,
   parseRecoveryKey,
+  publicKeyFingerprint,
   unwrapDataKey,
+  unwrapPrivateKey,
   wrapDataKey,
+  wrapPrivateKey,
 } from "./budgetCrypto";
 
 // Fewer PBKDF2 rounds keep the spec fast; production always uses KDF_ITERATIONS
@@ -113,6 +119,61 @@ describe("budgetCrypto", () => {
 
       expect(await decryptJson(sealed, copy, "budget_profiles/u1")).toEqual({ amount: 12.5 });
       await expect(crypto.subtle.exportKey("raw", copy)).rejects.toThrow();
+    });
+  });
+
+  describe("key pair", () => {
+    const sharedBits = (privateKey: CryptoKey, publicKey: CryptoKey) =>
+      crypto.subtle.deriveBits({ name: "ECDH", public: publicKey }, privateKey, 256);
+
+    it("agrees on the same secret from both sides after the public keys travel as raw bytes", async () => {
+      const alice = await generateKeyPair();
+      const bob = await generateKeyPair();
+
+      const alicePublic = await exportPublicKey(alice.publicKey);
+      const bobPublic = await exportPublicKey(bob.publicKey);
+
+      expect(alicePublic).toHaveLength(65);
+      expect(await sharedBits(alice.privateKey, await importPublicKey(bobPublic))).toEqual(
+        await sharedBits(bob.privateKey, await importPublicKey(alicePublic)),
+      );
+    });
+
+    it("unwraps the private key non-extractable, only with the same user key and document path", async () => {
+      const pair = await generateKeyPair();
+      const peer = await generateKeyPair();
+      const userKey = await generateDataKey();
+      const wrapped = await wrapPrivateKey(pair.privateKey, userKey, "budget_keys/u1");
+
+      const unwrapped = await unwrapPrivateKey(wrapped, await nonExtractableCopy(userKey), "budget_keys/u1");
+
+      expect(await sharedBits(unwrapped, peer.publicKey)).toEqual(await sharedBits(pair.privateKey, peer.publicKey));
+      await expect(crypto.subtle.exportKey("pkcs8", unwrapped)).rejects.toThrow();
+      expect(wrapped.byteLength).toBeLessThanOrEqual(256);
+      await expect(unwrapPrivateKey(wrapped, await generateDataKey(), "budget_keys/u1")).rejects.toThrow();
+      await expect(unwrapPrivateKey(wrapped, userKey, "budget_keys/u2")).rejects.toThrow();
+    });
+
+    it("rejects a public key that is not a P-256 point", async () => {
+      await expect(importPublicKey(new Uint8Array(65))).rejects.toThrow();
+    });
+  });
+
+  describe("publicKeyFingerprint", () => {
+    it("is the SHA-256 of the raw public key in hex, stable for the same bytes", async () => {
+      const raw = new Uint8Array(65).fill(7);
+      raw[0] = 4;
+      const expected = "ee5c8300cd173089ebd4088c09e55c00142c6ef3a91d68831b199b2d9383e595";
+
+      expect(await publicKeyFingerprint(raw)).toBe(expected);
+      expect(await publicKeyFingerprint(new Uint8Array(raw))).toBe(expected);
+    });
+
+    it("differs between key pairs", async () => {
+      const first = await exportPublicKey((await generateKeyPair()).publicKey);
+      const second = await exportPublicKey((await generateKeyPair()).publicKey);
+
+      expect(await publicKeyFingerprint(first)).not.toBe(await publicKeyFingerprint(second));
     });
   });
 });
