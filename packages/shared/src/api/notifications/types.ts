@@ -17,7 +17,8 @@ export type NotificationType =
   | "event_invitation"
   | "event_reopened"
   | "split_group_invitation"
-  | "split_settlement_pending";
+  | "split_settlement_pending"
+  | "budget_invitation";
 
 /** Stored doc `users/{uid}/notifications/{id}` (rules spec: users.md). */
 export type AppNotification = {
@@ -34,6 +35,8 @@ export type AppNotification = {
   eventName?: string;
   splitGroupId?: string;
   splitGroupName?: string;
+  /** `budget_*` types: the budget account's id, never its name (budget names are encrypted). */
+  budgetAccountId?: string;
 };
 
 /** Who a notification comes from: a profile (or the signed-in user). */
@@ -44,6 +47,7 @@ type Source = { sourceId: string };
 type GroupFields = { groupId: string; groupName: string };
 type EventFields = { eventId: string; eventName: string };
 type SplitGroupFields = { splitGroupId: string; splitGroupName: string };
+type BudgetAccountFields = { budgetAccountId: string };
 
 /**
  * A notification's type with the fields that type needs. Source types carry `sourceId` (deterministic id, so whoever
@@ -56,7 +60,8 @@ export type NotificationContent =
   | ({ type: "group_invitation" } & Source & GroupFields)
   | ({ type: Exclude<GroupNotificationType, "group_invitation"> } & GroupFields)
   | ({ type: "event_invitation" | "event_reopened" } & Source & EventFields)
-  | ({ type: "split_group_invitation" | "split_settlement_pending" } & Source & SplitGroupFields);
+  | ({ type: "split_group_invitation" | "split_settlement_pending" } & Source & SplitGroupFields)
+  | ({ type: "budget_invitation" } & Source & BudgetAccountFields);
 
 /** Types whose notification has a deterministic id `{type}_{sourceId}`. */
 export type SourceNotificationType = Extract<NotificationContent, Source>["type"];

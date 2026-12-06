@@ -93,6 +93,7 @@
     "eventReopened": "Reopened voting in an event.",
     "splitGroupInvitation": "Added you to a split group.",
     "splitSettlementPending": "Submitted a settlement in an expense group.",
+    "budgetInvitation": "Invited you to a shared budget account.",
     "system": "You have a new notification.",
     "toast": {
       "dismiss": "Dismiss"

@@ -83,3 +83,17 @@ export const budgetRules = (overrides: Record<string, unknown> = {}) => ({
   updatedAt: 1,
   ...overrides,
 });
+
+export const FRIEND = "budget-friend";
+export const INVITATION_PATH = `budget_invitations/${ACCOUNT_ID}_${FRIEND}`;
+
+export const budgetInvitation = (overrides: Record<string, unknown> = {}) => ({
+  accountId: ACCOUNT_ID,
+  inviterId: ME,
+  inviteeId: FRIEND,
+  wrappedAccountKey: bytes(60),
+  ephemeralPublicKey: bytes(65),
+  payload: bytes(64),
+  createdAt: 1,
+  ...overrides,
+});

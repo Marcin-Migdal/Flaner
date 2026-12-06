@@ -16,8 +16,10 @@ import {
   parseRecoveryKey,
   publicKeyFingerprint,
   unwrapDataKey,
+  unwrapFromSender,
   unwrapPrivateKey,
   wrapDataKey,
+  wrapForRecipient,
   wrapPrivateKey,
 } from "./budgetCrypto";
 
@@ -156,6 +158,51 @@ describe("budgetCrypto", () => {
 
     it("rejects a public key that is not a P-256 point", async () => {
       await expect(importPublicKey(new Uint8Array(65))).rejects.toThrow();
+    });
+  });
+
+  describe("account key for a recipient (ephemeral-static ECDH)", () => {
+    const AAD = "budget_accounts/a1:friend";
+
+    const wrapped = async () => {
+      const recipient = await generateKeyPair();
+      const accountKey = await generateDataKey();
+      const envelope = await wrapForRecipient(accountKey, await exportPublicKey(recipient.publicKey), AAD);
+      return { recipient, accountKey, envelope };
+    };
+
+    it("unwraps the account key with the recipient's private key and the same associated data", async () => {
+      const { recipient, accountKey, envelope } = await wrapped();
+
+      const unwrapped = await unwrapFromSender(envelope, recipient.privateKey, AAD);
+
+      expect(await crypto.subtle.exportKey("raw", unwrapped)).toEqual(await crypto.subtle.exportKey("raw", accountKey));
+      expect(envelope.ephemeralPublicKey).toHaveLength(65);
+      expect(envelope.wrappedKey.byteLength).toBeLessThanOrEqual(128);
+    });
+
+    it("rejects another private key", async () => {
+      const { envelope } = await wrapped();
+      const stranger = await generateKeyPair();
+
+      await expect(unwrapFromSender(envelope, stranger.privateKey, AAD)).rejects.toThrow();
+    });
+
+    it("rejects other associated data (another account or invitee)", async () => {
+      const { recipient, envelope } = await wrapped();
+
+      await expect(unwrapFromSender(envelope, recipient.privateKey, "budget_accounts/a2:friend")).rejects.toThrow();
+      await expect(unwrapFromSender(envelope, recipient.privateKey, "budget_accounts/a1:other")).rejects.toThrow();
+    });
+
+    it("uses a fresh ephemeral key for every wrap", async () => {
+      const recipient = await exportPublicKey((await generateKeyPair()).publicKey);
+      const accountKey = await generateDataKey();
+
+      const first = await wrapForRecipient(accountKey, recipient, AAD);
+      const second = await wrapForRecipient(accountKey, recipient, AAD);
+
+      expect(first.ephemeralPublicKey).not.toEqual(second.ephemeralPublicKey);
     });
   });
 

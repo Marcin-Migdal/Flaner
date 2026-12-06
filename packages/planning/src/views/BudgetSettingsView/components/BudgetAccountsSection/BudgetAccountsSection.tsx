@@ -13,7 +13,7 @@ import {
   Select,
   type SelectOption,
 } from "@flaner/ui-components";
-import { Eye, EyeOff, MoreHorizontal, Pencil, Plus, Star, Trash2, Wallet } from "lucide-react";
+import { Eye, EyeOff, MoreHorizontal, Pencil, Plus, Star, Trash2, Users, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { BudgetAccount } from "../../../../api/budget";
 import {
@@ -31,6 +31,7 @@ import { useIsOnline } from "../../../../hooks/useIsOnline";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { sortBudgetAccounts } from "../../../../utils/sortBudgetAccounts";
 import { BudgetAccountDialog } from "../BudgetAccountDialog";
+import { BudgetAccountMembersPanel } from "../BudgetAccountMembersPanel";
 import { DeleteBudgetAccountDialog } from "../DeleteBudgetAccountDialog";
 import { budgetAccountsSectionStyles as styles } from "./BudgetAccountsSection.styles";
 
@@ -59,6 +60,7 @@ export const BudgetAccountsSection = () => {
 
   const [dialog, setDialog] = useState<AccountDialog | null>(null);
   const [toDelete, setToDelete] = useState<BudgetAccount | null>(null);
+  const [membersOf, setMembersOf] = useState<BudgetAccount | null>(null);
 
   const mainAccountId = profile.data?.mainAccountId ?? "";
   const sorted = useMemo(
@@ -126,43 +128,54 @@ export const BudgetAccountsSection = () => {
                 }
                 description={account.defaultCurrency}
                 trailing={
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t("budget.accounts.actions", { name: account.name })}
-                        disabled={!isOnline}
-                      >
-                        <MoreHorizontal aria-hidden="true" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className={styles.menu}>
-                      <DropdownMenuItem onClick={() => setDialog({ mode: "edit", account })}>
-                        <Pencil aria-hidden="true" />
-                        {t("budget.accounts.edit")}
-                      </DropdownMenuItem>
-                      {/* The main account is never hidden or deleted, and a hidden account never made main */}
-                      {!isMain && (
-                        <>
-                          {!account.hidden && (
-                            <DropdownMenuItem onClick={() => void run(() => setMainAccount(account.id))}>
-                              <Star aria-hidden="true" />
-                              {t("budget.accounts.makeMain")}
+                  <span className={styles.actions}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={t("budget.members.open", { name: account.name })}
+                      onClick={() => setMembersOf(account)}
+                    >
+                      <Users aria-hidden="true" />
+                      <span className={styles.membersLabel}>{t("budget.members.button")}</span>
+                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t("budget.accounts.actions", { name: account.name })}
+                          disabled={!isOnline}
+                        >
+                          <MoreHorizontal aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className={styles.menu}>
+                        <DropdownMenuItem onClick={() => setDialog({ mode: "edit", account })}>
+                          <Pencil aria-hidden="true" />
+                          {t("budget.accounts.edit")}
+                        </DropdownMenuItem>
+                        {/* The main account is never hidden or deleted, and a hidden account never made main */}
+                        {!isMain && (
+                          <>
+                            {!account.hidden && (
+                              <DropdownMenuItem onClick={() => void run(() => setMainAccount(account.id))}>
+                                <Star aria-hidden="true" />
+                                {t("budget.accounts.makeMain")}
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem onClick={() => void setHidden(account, !account.hidden)}>
+                              {account.hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+                              {t(account.hidden ? "budget.accounts.show" : "budget.accounts.hide")}
                             </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem onClick={() => void setHidden(account, !account.hidden)}>
-                            {account.hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
-                            {t(account.hidden ? "budget.accounts.show" : "budget.accounts.hide")}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className={styles.destructiveItem} onClick={() => setToDelete(account)}>
-                            <Trash2 aria-hidden="true" />
-                            {t("budget.accounts.delete.action")}
-                          </DropdownMenuItem>
-                        </>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                            <DropdownMenuItem className={styles.destructiveItem} onClick={() => setToDelete(account)}>
+                              <Trash2 aria-hidden="true" />
+                              {t("budget.accounts.delete.action")}
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </span>
                 }
               >
                 <li />
@@ -197,6 +210,7 @@ export const BudgetAccountsSection = () => {
         currencyLocked={dialog?.mode === "edit" && (!withTransactions.isSuccess || usedAccountIds.has(dialog.account.id))}
         saveDisabled={!isOnline}
       />
+      <BudgetAccountMembersPanel account={membersOf} onClose={() => setMembersOf(null)} actionsDisabled={!isOnline} />
       <DeleteBudgetAccountDialog
         account={toDelete}
         onClose={() => setToDelete(null)}

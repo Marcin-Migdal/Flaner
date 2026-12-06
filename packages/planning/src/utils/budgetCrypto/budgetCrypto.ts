@@ -123,6 +123,51 @@ export const unwrapPrivateKey = (sealed: Uint8Array, userKey: CryptoKey, aad: st
   return crypto.subtle.unwrapKey("pkcs8", ciphertext, userKey, gcm(iv, aad), KEY_PAIR, false, PRIVATE_KEY_USAGES);
 };
 
+const RECIPIENT_INFO = "flaner-budget-account-invitation";
+
+/** An account key wrapped to a recipient's public key (Account invitation, ADR 0003 §4). */
+export type RecipientEnvelope = {
+  /** 12-byte IV ‖ AES-GCM of the raw account key, under the ECDH-derived key. */
+  wrappedKey: Sealed;
+  /** The sender's one-time public key, raw (65 bytes). */
+  ephemeralPublicKey: Uint8Array<ArrayBuffer>;
+};
+
+// ECDH shared secret → HKDF-SHA256 → AES-GCM wrapping key
+const deriveRecipientKey = async (privateKey: CryptoKey, publicKey: CryptoKey) => {
+  const secret = await crypto.subtle.deriveBits({ name: "ECDH", public: publicKey }, privateKey, 256);
+  const material = await crypto.subtle.importKey("raw", secret, "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: encoder.encode(RECIPIENT_INFO) },
+    material,
+    DATA_KEY,
+    false,
+    WRAPPING_KEY_USAGES,
+  );
+};
+
+/** Ephemeral-static ECDH: wraps an (extractable) account key so only the holder of the recipient's private key unwraps it. */
+export const wrapForRecipient = async (
+  key: CryptoKey,
+  recipientPublicKey: Uint8Array,
+  aad: string,
+): Promise<RecipientEnvelope> => {
+  const ephemeral = await generateKeyPair();
+  const wrappingKey = await deriveRecipientKey(ephemeral.privateKey, await importPublicKey(recipientPublicKey));
+  return {
+    wrappedKey: await wrapDataKey(key, wrappingKey, aad),
+    ephemeralPublicKey: await exportPublicKey(ephemeral.publicKey),
+  };
+};
+
+/** Rejects when the private key or the associated data is wrong. */
+export const unwrapFromSender = async (
+  { wrappedKey, ephemeralPublicKey }: { wrappedKey: Uint8Array; ephemeralPublicKey: Uint8Array },
+  privateKey: CryptoKey,
+  aad: string,
+): Promise<CryptoKey> =>
+  unwrapDataKey(wrappedKey, await deriveRecipientKey(privateKey, await importPublicKey(ephemeralPublicKey)), aad);
+
 /** SHA-256 of the raw public key, in hex: what a pin stores. */
 export const publicKeyFingerprint = async (raw: Uint8Array): Promise<string> =>
   Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(raw))), (byte) =>

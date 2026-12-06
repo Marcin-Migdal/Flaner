@@ -17,6 +17,9 @@ Index of the places where a rule of one collection reads another collection, or 
 | `createBudget` (Budget onboarding) | `budget_keys` must be missing; writes `budget_keys`, `budget_public_keys`, `budget_profiles`, `budget_categories`, `budget_accounts` in one transaction | `budget_*.md` |
 | `openBudget` → `createKeyPair` (first unlock after #278) | adds `budget_keys.wrappedPrivateKey` and creates `budget_public_keys` in one transaction | `budget_keys.md`, `budget_public_keys.md` |
 | `budget_public_keys` read | `users/{uid}/friendships/{me}` exists | `budget_public_keys.md`, `users.md` |
+| `budget_invitations` create | `budget_accounts/{accountId}` (`ownerId`, `memberIds`), `users/{me}/friendships/{invitee}` and `budget_public_keys/{invitee}` exist | `budget_invitations.md`, `budget_accounts.md`, `users.md` |
+| `budget_invitations` read / delete, `budget_invitation` notification resolver | `budget_accounts/{accountId}` (`memberIds` / `ownerId`) | `budget_invitations.md`, `users.md` |
+| `inviteToBudgetAccount`, `cancelBudgetInvitation` | invitation ↔ the invitee's `budget_invitation_{accountId}` notification (↔ the owner's profile key pin on invite) | `budget_invitations.md`, `users.md`, `budget_profiles.md` |
 | `addBudgetTransaction`, `importBudgetTransactions`, `updateBudgetTransactions` (categorization rules learn) | write `budget_rules/{me}` in the same transaction as the `budget_months` documents | `budget_rules.md`, `budget_months.md` |
 | `budget_months` rules | `get()` of `budget_accounts/{accountId}.memberIds` (create / update, and reading a month that does not exist yet) | `budget_months.md`, `budget_accounts.md` |
 | `budget_recurring` rules | `get()` of `budget_accounts/{accountId}.memberIds` (create / update, and reading a document that does not exist yet) | `budget_recurring.md`, `budget_accounts.md` |

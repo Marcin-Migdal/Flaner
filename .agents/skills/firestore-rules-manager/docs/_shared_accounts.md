@@ -45,15 +45,9 @@ No schema change (the per-member `members` map lives in the encrypted `payload`)
 - Document access limit: 20 `get()` / `getAfter()` / `exists()` per batch or transaction. Every month rule reads the same account doc, and the emulator counts repeated reads of one doc once (499 months + the account pass, #274). Production is not verified: the first PR with the accept / leave / remove batch must test a many-month account on DEV (*Deploy Firestore* on the feature branch) before merge.
 - Stripping a departed member's per-member entries from `payload` cannot be checked by the rules (encrypted); the client must do it in the same batch (or, after a locked reset, the next member to unlock).
 
-## budget_invitations/{accountId}_{inviteeUid} (new collection)
+## budget_invitations (I1–I5)
 
-**Schema:** `accountId` (string), `inviterId` (string), `inviteeId` (string), `wrappedAccountKey` (Bytes ≤ 128: account key under the ECDH-derived AES-GCM key, 12-byte IV ‖ ciphertext), `ephemeralPublicKey` (Bytes == 65, raw P-256), `payload` (Bytes ≤ 4 KiB: account name and the members' main currency, account key), `createdAt` (number). No updates.
-
-- **I1** Only the account's current owner creates an invitation, in their own name (`inviterId == me == get(account).ownerId`), for a friend (`users/{me}/friendships/{invitee}` exists) who has a public key (`budget_public_keys/{invitee}` exists), is not a member, and while the account has fewer than 6 members. The id is `{accountId}_{inviteeId}`; a create never overwrites (one pending invitation per friend and account).
-- **I2** The invitee reads their own invitations (query `inviteeId == me`); members of the account read the account's invitations (query `accountId == X`, same pattern as M1 / #274). Nobody else reads them.
-- **I3** Invitations are never updated.
-- **I4** The invitee deletes their own (accept, reject, their reset); the account's current owner deletes any of the account's (cancel, delete the account, their reset, after a handover too). A pending invitation survives an ownership transfer.
-- **I5** The fixed envelope: exactly the schema fields with the documented types and sizes; `accountId` and `inviteeId` match the id.
+Implemented in `budget_invitations.md` (#279).
 
 ## budget_public_keys and budget_keys (K3)
 
@@ -61,21 +55,18 @@ Implemented in `budget_public_keys.md` (PK1–PK3) and `budget_keys.md` (`wrappe
 
 ## budget_profiles (no rules change)
 
-The encrypted `payload` gains the pins (`uid → public key fingerprint`); the hidden account ids are already there (#277). `mainAccountId` may point at a shared account; when the user loses it, the client asks for a new main account at the next unlock (the rules do not check it).
+The pins (`uid → public key fingerprint`, #279) and the hidden account ids (#277) are in the encrypted `payload`. `mainAccountId` may point at a shared account; when the user loses it, the client asks for a new main account at the next unlock (the rules do not check it).
 
-## users/{uid}/notifications (changes N2, N4)
+## users/{uid}/notifications (N2)
 
-**Schema change:** add `budgetAccountId` (string, optional, the account id; never the account name).
+`budgetAccountId`, the `budget_invitation` type and its resolver (N4: sender or the account's current owner) are implemented in `users.md` (#279).
 
-- **N2** New types: `budget_invitation` (deterministic id `budget_invitation_{accountId}`), `budget_invitation_accepted`, `budget_invitation_rejected`, `budget_member_left`, `budget_member_removed`, `budget_ownership_transferred`, `budget_account_deleted`. No notification carries the account name (budget names are encrypted).
-- **N4** The resolver of a `budget_invitation` notification is its sender or the current owner of `budget_accounts/{budgetAccountId}` (a new owner cancels an invitation sent by the previous one). Reset deletes a user's pending invitations without notifying anyone.
+- **N2** Planned types: `budget_invitation_accepted`, `budget_invitation_rejected`, `budget_member_left`, `budget_member_removed`, `budget_ownership_transferred`, `budget_account_deleted` (random ids, outcome notifications). No notification carries the account name (budget names are encrypted). Reset deletes a user's pending invitations without notifying anyone.
 
 ## Write flows (all new or changed)
 
 | Flow | Writes | Atomic |
 | --- | --- | --- |
-| Invite a friend | create `budget_invitations/{accountId}_{invitee}` + notification `budget_invitation_{accountId}` | ✅ batch |
-| Cancel an invitation (owner) | delete the invitation + the invitee's unread notification | ✅ batch |
 | Accept | update account (A6) + every month and recurring doc of the account (`memberIds`) + delete the invitation + notify the owner | ✅ batch |
 | Reject | delete the invitation + notify the owner | ✅ batch |
 | Hand ownership over | update account `ownerId` + notify the new owner | ✅ batch |
@@ -90,6 +81,5 @@ The encrypted `payload` gains the pins (`uid → public key fingerprint`); the h
 | Query | Allowed by |
 | --- | --- |
 | `budget_invitations` where `inviteeId == me` | I2: invitee |
-| `budget_invitations` where `accountId == X` | I2: member of X |
 | `budget_months` / `budget_recurring` where `accountId == X` (accept) | M1 / R1: member of X, or a pending invitation to X |
 | `get budget_public_keys/{friend}` (invite) | PK1: friend (`budget_public_keys.md`) |

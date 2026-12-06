@@ -130,7 +130,11 @@
       "planStarted": "Plan rozpoczęty",
       "categorySaveError": "Nie udało się zapisać kategorii. Spróbuj ponownie.",
       "categoryDeleteError": "Nie udało się usunąć kategorii. Spróbuj ponownie.",
-      "categoryDeleted": "Kategoria usunięta"
+      "categoryDeleted": "Kategoria usunięta",
+      "invitationSent": "Zaproszenie wysłane",
+      "invitationError": "Nie udało się wysłać zaproszenia",
+      "invitationCancelled": "Zaproszenie anulowane",
+      "invitationCancelError": "Nie udało się anulować zaproszenia"
     }
   },
   "errors": {
@@ -174,7 +178,17 @@
       "alreadyMatched": "Ta transakcja jest już dopasowana do transakcji cyklicznej.",
       "planAlreadyStarted": "Ten miesiąc ma już plan. Został wczytany ponownie.",
       "planMissing": "Ten miesiąc nie ma planu.",
-      "categoryMissing": "Ta kategoria już nie istnieje. Odśwież stronę."
+      "categoryMissing": "Ta kategoria już nie istnieje. Odśwież stronę.",
+      "notAccountOwner": "Tylko właściciel konta może to zrobić.",
+      "publicKeyChanged": "Klucz znajomego zmienił się od ostatniego udostępnienia, więc zaproszenie nie zostało wysłane.",
+      "inviteBlocked": {
+        "notFriend": "Zaprosić można tylko znajomych.",
+        "noBudget": "Znajomy musi najpierw założyć lub odblokować Budżet.",
+        "member": "Znajomy jest już członkiem tego konta.",
+        "invited": "Znajomy jest już zaproszony do tego konta.",
+        "full": "Konto jest pełne: zaproszeni też zajmują miejsca."
+      },
+      "profileMissing": "Brak profilu budżetu. Odblokuj Budżet ponownie."
     }
   },
   "splits": {
@@ -1712,6 +1726,39 @@
         "book-open": "Książka",
         "gamepad-2": "Pad do gier"
       }
+    },
+    "members": {
+      "button": "Członkowie",
+      "open": "Członkowie konta {{name}}",
+      "title": "Członkowie · {{name}}",
+      "sharedNote": "Każdy członek widzi i edytuje wszystkie transakcje i transakcje cykliczne wspólnego konta. Kategorie, potwierdzenia i wykluczenia każdy członek ma swoje.",
+      "listLabel": "Członkowie i zaproszenia",
+      "you": "{{name}} (Ty)",
+      "roles": {
+        "owner": "Właściciel konta",
+        "coOwner": "Współwłaściciel",
+        "invited": "Zaproszony"
+      },
+      "invitedOn": "Zaproszono {{date}} · bez odpowiedzi",
+      "cancelInvitation": "Anuluj zaproszenie",
+      "cancelInvitationFor": "Anuluj zaproszenie dla {{name}}",
+      "places": "Zajęte miejsca: {{count}} z {{max}} · zaproszeni też się liczą",
+      "invite": {
+        "action": "Zaproś znajomego",
+        "title": "Zaproś znajomego do konta {{name}}",
+        "description": "Zaprosić można tylko znajomych. Zobaczą całą historię konta.",
+        "send": "Wyślij zaproszenie",
+        "noFriends": "Nie masz jeszcze kogo zaprosić. Najpierw dodaj znajomych w Społeczności.",
+        "currencyNote": "Znajomy z inną walutą główną dowie się o tym przy akceptacji.",
+        "blocked": {
+          "member": "Jest już członkiem",
+          "invited": "Już zaproszony",
+          "noBudget": "Musi najpierw założyć lub odblokować Budżet",
+          "full": "Konto {{name}} jest pełne ({{max}} z {{max}})"
+        }
+      },
+      "placesFull": "Zajęte miejsca: {{count}} z {{max}} · komplet",
+      "ownerManages": "Tylko właściciel konta, {{name}}, zaprasza i usuwa członków."
     }
   }
 }

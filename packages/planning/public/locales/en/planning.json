@@ -130,7 +130,11 @@
       "planStarted": "Plan started",
       "categorySaveError": "Couldn't save the category. Try again.",
       "categoryDeleteError": "Couldn't delete the category. Try again.",
-      "categoryDeleted": "Category deleted"
+      "categoryDeleted": "Category deleted",
+      "invitationSent": "Invitation sent",
+      "invitationError": "Couldn't send the invitation",
+      "invitationCancelled": "Invitation cancelled",
+      "invitationCancelError": "Couldn't cancel the invitation"
     }
   },
   "errors": {
@@ -174,7 +178,17 @@
       "alreadyMatched": "This transaction is already matched to a recurring transaction.",
       "planAlreadyStarted": "This month already has a plan. It has been reloaded.",
       "planMissing": "This month has no plan.",
-      "categoryMissing": "This category no longer exists. Reload the page."
+      "categoryMissing": "This category no longer exists. Reload the page.",
+      "notAccountOwner": "Only the Account owner can do this.",
+      "publicKeyChanged": "Your friend's key has changed since you last shared with them, so the invitation was not sent.",
+      "inviteBlocked": {
+        "notFriend": "Only friends can be invited.",
+        "noBudget": "Your friend has to set up or unlock the Budget first.",
+        "member": "Your friend is already a member of this account.",
+        "invited": "Your friend is already invited to this account.",
+        "full": "The account is full: invited friends count toward its places."
+      },
+      "profileMissing": "Your budget profile is missing. Unlock the Budget again."
     }
   },
   "splits": {
@@ -1646,6 +1660,39 @@
         "book-open": "Book",
         "gamepad-2": "Gamepad"
       }
+    },
+    "members": {
+      "button": "Members",
+      "open": "Members of {{name}}",
+      "title": "Members · {{name}}",
+      "sharedNote": "Every member sees and edits all transactions and recurring transactions of a shared account. Categories, confirmations and exclusions stay each member's own.",
+      "listLabel": "Members and invitations",
+      "you": "{{name}} (you)",
+      "roles": {
+        "owner": "Account owner",
+        "coOwner": "Co-owner",
+        "invited": "Invited"
+      },
+      "invitedOn": "Invited {{date}} · no answer yet",
+      "cancelInvitation": "Cancel invitation",
+      "cancelInvitationFor": "Cancel the invitation of {{name}}",
+      "places": "{{count}} of {{max}} places taken · invited friends count",
+      "invite": {
+        "action": "Invite a friend",
+        "title": "Invite a friend to {{name}}",
+        "description": "Only your friends can be invited. They will see the account's whole history.",
+        "send": "Send invitation",
+        "noFriends": "You have no friends to invite yet. Add friends in Community first.",
+        "currencyNote": "A friend whose main currency differs from yours finds out when accepting.",
+        "blocked": {
+          "member": "Already a member",
+          "invited": "Already invited",
+          "noBudget": "Has to set up or unlock the Budget first",
+          "full": "{{name}} is full ({{max}} of {{max}})"
+        }
+      },
+      "placesFull": "{{count}} of {{max}} places taken · full",
+      "ownerManages": "Only the Account owner, {{name}}, invites and removes members."
     }
   }
 }

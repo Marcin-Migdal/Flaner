@@ -1,6 +1,6 @@
 # budget_profiles/{uid}
 
-The Budget's per-user settings (MFE `planning`, Budget; ADR 0002). One doc per user (doc id == uid). Readable: the main currency and the main account id. Encrypted in `payload` with the user key: remembered bank-file account → Flaner account (or skipped) mappings, import templates (column mappings of CSV files no bank parser recognizes; #175) and the ids of the accounts the user hid (hiding is per member; #277). Only the budget API module `packages/planning/src/api/budget` reads and writes it.
+The Budget's per-user settings (MFE `planning`, Budget; ADR 0002). One doc per user (doc id == uid). Readable: the main currency and the main account id. Encrypted in `payload` with the user key: remembered bank-file account → Flaner account (or skipped) mappings, import templates (column mappings of CSV files no bank parser recognizes; #175) the ids of the accounts the user hid (hiding is per member; #277) and the pinned public key fingerprints of friends the user shared an account with (trust on first use, ADR 0003 §3; #279). Only the budget API module `packages/planning/src/api/budget` reads and writes it.
 
 Shared accounts (#149, ADR 0003) change this collection: planned invariants in `_shared_accounts.md`, not implemented yet.
 
@@ -29,6 +29,7 @@ Shared accounts (#149, ADR 0003) change this collection: planned invariants in `
 | Change main currency | `packages/planning/src/api/budget/endpoints.ts#setBudgetMainCurrency` | update `mainCurrency`, `updatedAt`; only while the user has no `budget_months` doc (checked by a query just before) | single write |
 | Remember import mappings | `packages/planning/src/api/budget/endpoints.ts#rememberFileAccountMappings` | update `payload` (file mappings merged with the import's), `updatedAt`; skipped when nothing changes | single write |
 | Save an import template | `packages/planning/src/api/budget/endpoints.ts#saveImportTemplate` | update `payload` (templates with the new one; one of the same name, case-insensitively, replaced), `updatedAt` | single write |
+| Invite a friend to an account (first share with that friend) | `packages/planning/src/api/budget/endpoints.ts#inviteToBudgetAccount` | update `payload` (the friend's public key pin), `updatedAt`, in the invitation batch (see `budget_invitations.md`) | ✅ batch |
 | Delete an account | `packages/planning/src/api/budget/endpoints.ts#deleteBudgetAccount` | update `payload` (remembered file mappings and hidden account ids without the account), `updatedAt`, in the account's last batch (see `budget_accounts.md`) | ⚠️ batch |
 | Reset budget | `packages/planning/src/api/budget/endpoints.ts#resetBudget` | delete `budget_profiles/{me}`, with every other budget document of the user; `budget_keys/{me}` in the last batch | ⚠️ batches of 500 (keys last, so a failed reset stays locked and can be retried) |
 

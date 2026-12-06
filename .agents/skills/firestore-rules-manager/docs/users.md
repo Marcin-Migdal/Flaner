@@ -116,7 +116,8 @@ All endpoints: `packages/community/src/api/users/endpoints.ts`.
 ### Queries
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
-| list `users/{me}/friendships` | `getFriendsList`, `subscribeToFriendsList` | read: owner |
+| list `users/{me}/friendships` | `getFriendsList`, `subscribeToFriendsList` (community); `getBudgetInviteCandidates` (planning, budget invite dialog) | read: owner |
+| get `users/{me}/friendships/{friend}` | `inviteToBudgetAccount` (planning) | read: owner |
 
 ### Access matrix
 | Actor \ operation | read | create (pending request from the other user to me) | create (no such request) | update | delete |
@@ -153,13 +154,13 @@ match /friendships/{friendId} {
 
 **Path:** `/users/{userId}/notifications/{notifId}` — inbox shown in the shell (`core`).
 
-Shared accounts (#149, ADR 0003) change this collection: planned invariants in `_shared_accounts.md`, not implemented yet.
+Shared accounts (#149, ADR 0003): `budgetAccountId` and the `budget_invitation` type are in force (#279); the outcome types (`budget_invitation_accepted`, `budget_invitation_rejected`, `budget_member_left`, `budget_member_removed`, `budget_ownership_transferred`, `budget_account_deleted`) are still planned in `_shared_accounts.md`.
 
 ### Invariants
 - **N1** Only the recipient lists their inbox, marks notifications as read and deletes any of them.
-- **N4** Notifications with a source (invitation, friend request, event, split group, settlement) have a deterministic id `{type}_{sourceId}` (outcome notifications — accepted / rejected / transferred / deleted — get a random id, so a repeated outcome by someone else never hits N5) so whoever resolves the source can find them. A **resolver** — the sender, an admin / owner of the notification's `groupId`, the owner of its `splitGroupId` — may `get` that one doc and delete it **only while it is unread** (read notifications stay). Deleting / reading a doc that does not exist is allowed (a resolving batch must not fail because the recipient already deleted it).
+- **N4** Notifications with a source (invitation, friend request, event, split group, settlement) have a deterministic id `{type}_{sourceId}` (outcome notifications — accepted / rejected / transferred / deleted — get a random id, so a repeated outcome by someone else never hits N5) so whoever resolves the source can find them. A **resolver** — the sender, an admin / owner of the notification's `groupId`, the owner of its `splitGroupId`, the current owner of its `budgetAccountId` (a new owner cancels an invitation sent by the previous one) — may `get` that one doc and delete it **only while it is unread** (read notifications stay). Deleting / reading a doc that does not exist is allowed (a resolving batch must not fail because the recipient already deleted it).
 - **N5** A valid new notification (own name, unread) may overwrite one with the same id when it is the caller's own (e.g. an event reopened twice) or already read (e.g. a re-added split participant invited by someone else); an unread notification from someone else is never replaced.
-- **N2** Any signed-in user can notify another user, but only in their own name (`senderUid == me`), unread, with a known client `type` and only the schema fields.
+- **N2** Any signed-in user can notify another user, but only in their own name (`senderUid == me`), unread, with a known client `type` and only the schema fields. No notification carries a budget account's name (budget names are encrypted): a `budget_*` notification holds only `budgetAccountId`.
 - **N3** The recipient can only flip `read`; the content is immutable except for N5.
 
 ### Schema
@@ -173,10 +174,11 @@ Shared accounts (#149, ADR 0003) change this collection: planned invariants in `
 | `eventId`, `eventName` | string | – | `event_*` types |
 | `splitGroupId`, `splitGroupName` | string | – | `split_*` types |
 | `groupId`, `groupName` | string | – | `group_*` types |
+| `budgetAccountId` | string | – | `budget_*` types; the account id, never its name |
 
 **TS type:** `packages/shared/src/api/notifications/types.ts#AppNotification`
 
-`type`: `friend_request`, `friend_request_accepted`, `friend_request_rejected`, `group_invitation`, `group_invitation_accepted`, `group_invitation_rejected`, `group_request_accepted`, `group_request_rejected`, `group_ownership_transferred`, `group_deleted`, `event_invitation`, `event_reopened`, `split_group_invitation`, `split_settlement_pending` (`shared/src/api/notifications/types.ts`).
+`type`: `friend_request`, `friend_request_accepted`, `friend_request_rejected`, `group_invitation`, `group_invitation_accepted`, `group_invitation_rejected`, `group_request_accepted`, `group_request_rejected`, `group_ownership_transferred`, `group_deleted`, `event_invitation`, `event_reopened`, `split_group_invitation`, `split_settlement_pending`, `budget_invitation` (id `budget_invitation_{accountId}`) (`shared/src/api/notifications/types.ts`).
 
 ### Write flows
 | Flow | Endpoint | Writes |
@@ -190,6 +192,7 @@ Shared accounts (#149, ADR 0003) change this collection: planned invariants in `
 | Event invitation / reopened | `createSchedulerEvent`, `unfinalizeSchedulerEvent` (planning) | create per participant, in the event batch |
 | Split group invitation | `createSplitGroup`, `addParticipantToGroup` (planning) | create per new participant, in the group batch / transaction |
 | Pending settlement | `createSettlement` (planning) | create in receiver's inbox, in the transaction |
+| Budget account invitation | `inviteToBudgetAccount` (planning) | create in the invitee's inbox, in the invitation batch (see `budget_invitations.md`) |
 | Mark as read | `markNotificationAsRead`, `markAllNotificationsAsRead` (core) | update `read: true` (single / batch) |
 | Source resolved (N4) | group / friend / event / split flows (see their files) | `get` the deterministic-id notification, delete it in the resolving batch only while unread |
 
@@ -207,7 +210,7 @@ Every writer builds the doc with `createNotification` (`shared/src/api/notificat
 | recipient | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ |
 | sender | ✅ get only | ✅ | ❌ | ❌ | ✅ overwrite with a valid one | ✅ unread only |
 | any signed-in user | – | – | – | – | ✅ overwrite a **read** one with a valid one (N5) | – |
-| admin / owner of `groupId`, owner of `splitGroupId` | ✅ get only | – | – | ❌ | ❌ | ✅ unread only |
+| admin / owner of `groupId`, owner of `splitGroupId`, current owner of `budgetAccountId` | ✅ get only | – | – | ❌ | ❌ | ✅ unread only |
 | other signed-in user | ❌ (get of a missing doc ✅) | ✅ | ❌ | ❌ | ❌ | ❌ (missing doc ✅) |
 | unauthenticated | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
@@ -221,15 +224,19 @@ match /notifications/{notifId} {
     let splitGroup = data.get('splitGroupId', null) != null
       ? get(/databases/$(database)/documents/split_groups/$(data.splitGroupId))
       : null;
+    let budgetAccount = data.get('budgetAccountId', null) != null
+      ? get(/databases/$(database)/documents/budget_accounts/$(data.budgetAccountId))
+      : null;
     return data.senderUid == request.auth.uid ||
       (data.get('groupId', null) != null && isAdminOrOwner(data.groupId)) ||
-      (splitGroup != null && splitGroup.data.createdBy == request.auth.uid);
+      (splitGroup != null && splitGroup.data.createdBy == request.auth.uid) ||
+      (budgetAccount != null && budgetAccount.data.get('ownerId', null) == request.auth.uid);
   }
 
   function isValidNotification() {
     return request.resource.data.keys().hasOnly([
       'id', 'type', 'senderUid', 'senderUsername', 'senderAvatarUrl', 'createdAt', 'read',
-      'eventId', 'eventName', 'splitGroupId', 'splitGroupName', 'groupId', 'groupName'
+      'eventId', 'eventName', 'splitGroupId', 'splitGroupName', 'groupId', 'groupName', 'budgetAccountId'
     ]) &&
     request.resource.data.id == notifId &&
     request.resource.data.senderUid == request.auth.uid &&
@@ -238,7 +245,8 @@ match /notifications/{notifId} {
       'friend_request', 'friend_request_accepted', 'friend_request_rejected', 'group_invitation',
       'group_invitation_accepted', 'group_invitation_rejected', 'group_request_accepted', 'group_request_rejected',
       'group_ownership_transferred', 'group_deleted',
-      'event_invitation', 'event_reopened', 'split_group_invitation', 'split_settlement_pending'
+      'event_invitation', 'event_reopened', 'split_group_invitation', 'split_settlement_pending',
+      'budget_invitation'
     ];
   }
 
@@ -260,7 +268,7 @@ match /notifications/{notifId} {
 ```
 
 ### Tests
-- `firestore-tests/users/notifications.spec.ts` — cross-user create, inbox queries, mark as read, forged / invalid notifications and content edits denied.
+- `firestore-tests/users/notifications.spec.ts` — cross-user create, inbox queries, mark as read, forged / invalid notifications and content edits denied; `budget_invitation` resolved (get, delete unread) by the account's current owner, not by another member or a stranger.
 
 ---
 
