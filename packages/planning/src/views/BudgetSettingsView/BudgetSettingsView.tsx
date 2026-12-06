@@ -1,4 +1,5 @@
 import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@flaner/ui-components";
+import { BudgetInvitationsBanner } from "../../components/BudgetInvitationsBanner";
 import { useHashTab } from "../../hooks/useHashTab";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { budgetSettingsViewStyles as styles } from "./BudgetSettingsView.styles";
@@ -17,6 +18,7 @@ export const BudgetSettingsView = () => {
   return (
     <div className={styles.root}>
       <PageHeader title={t("nav.budgetSettings")} />
+      <BudgetInvitationsBanner />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className={styles.tabsList}>

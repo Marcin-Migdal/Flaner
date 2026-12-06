@@ -19,4 +19,11 @@ describe("planning notification targets", () => {
   it("links budget_invitation to the Budget", () => {
     expect(targetOf({ type: "budget_invitation", budgetAccountId: "a-1" })).toEqual({ pathname: "/planning/budget" });
   });
+
+  it("links budget_invitation_accepted to Budget Settings and budget_invitation_rejected nowhere", () => {
+    expect(targetOf({ type: "budget_invitation_accepted", budgetAccountId: "a-1" })).toEqual({
+      pathname: "/planning/budget/settings",
+    });
+    expect(targetOf({ type: "budget_invitation_rejected", budgetAccountId: "a-1" })).toBeUndefined();
+  });
 });

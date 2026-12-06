@@ -19,7 +19,7 @@ Pending invitations count toward the limit of 6 Account members, but the rules c
 | `inviteeId` | string | ✓ | == the id's second part |
 | `wrappedAccountKey` | Bytes (≤ 128) | ✓ | account key under the ECDH-derived AES-GCM key: 12-byte IV ‖ ciphertext |
 | `ephemeralPublicKey` | Bytes (65) | ✓ | raw P-256 one-time public key of the inviter |
-| `payload` | Bytes (≤ 4 KiB) | ✓ | `BudgetInvitationPayload` (account name, main currency), account key |
+| `payload` | Bytes (≤ 4 KiB) | ✓ | `BudgetInvitationPayload` (account name and default currency, the members' main currency, the member ids when invited), account key |
 | `createdAt` | number (ms) | ✓ | |
 
 **TS type:** `packages/planning/src/api/budget/types.ts#BudgetInvitationDoc`
@@ -29,11 +29,15 @@ Pending invitations count toward the limit of 6 Account members, but the rules c
 | --- | --- | --- | --- |
 | Invite a friend (owner, unlocked) | `packages/planning/src/api/budget/endpoints.ts#inviteToBudgetAccount` | create `budget_invitations/{accountId}_{invitee}` + set `users/{invitee}/notifications/budget_invitation_{accountId}` + (first share with that friend) update `budget_profiles/{me}` `payload` (key pin), `updatedAt` | ✅ batch |
 | Cancel an invitation (owner) | `packages/planning/src/api/budget/endpoints.ts#cancelBudgetInvitation` | delete the invitation + the invitee's notification while unread (N4) | ✅ batch |
+| Accept (invitee, unlocked) | `packages/planning/src/api/budget/endpoints.ts#acceptBudgetInvitation` | unwrap the account key with the private key; blocked when the payload's `mainCurrency` differs from the invitee's; join the account and its month / recurring documents (see `budget_accounts.md`, A6) + delete the invitation + the invitee's unread `budget_invitation` notification + create `budget_invitation_accepted` in the inviter's inbox | ✅ batch |
+| Reject (invitee) | `packages/planning/src/api/budget/endpoints.ts#rejectBudgetInvitation` | delete the invitation + the invitee's unread notification + create `budget_invitation_rejected` in the inviter's inbox | ✅ batch |
 | Delete an account | `packages/planning/src/api/budget/endpoints.ts#deleteBudgetAccount` | delete the account's pending invitations in the last batch, with the account (see `budget_accounts.md`) | ⚠️ batches of 500, account last |
 
 ## Queries
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
+| `budget_invitations` where `inviteeId == me` | `getBudgetInvitations` (Budget banner) | read: invitee (I2) |
+| `get budget_invitations/{accountId}_{me}` | `acceptBudgetInvitation`, `rejectBudgetInvitation` | read: invitee (I2) |
 | `budget_invitations` where `accountId == X` | `getBudgetAccountMembers`, `getBudgetInviteCandidates`, `inviteToBudgetAccount`, `deleteBudgetAccount` | read: member of X (I2) |
 
 ## Access matrix
@@ -107,4 +111,4 @@ match /budget_invitations/{invitationId} {
 
 ## Tests
 - `firestore-tests/budget/budget_invitations.spec.ts` — I1: owner invites a friend with a key; non-owner member, non-friend, friend without a key, existing member, a 6-member account, another `inviterId`, overwrite denied; I2: invitee reads own / queries `inviteeId == me`, members query `accountId == X`, stranger denied; I3: update denied; I4: invitee and owner delete, member (not owner) and stranger denied; I5: invalid envelope (extra / missing field, mismatched id, sizes) denied.
-- `packages/planning/src/api/budget/endpoints.emu.spec.ts` (`npm run test:emulator`) — invite (pin, wrapped key unwraps with the friend's private key, notification without the account name), every blocked case (stranger, no key, member, already invited, members + pending at 6, key change), cancel (invitation and unread notification gone), delete an account deletes its invitations.
+- `packages/planning/src/api/budget/endpoints.emu.spec.ts` (`npm run test:emulator`) — invite (pin, wrapped key unwraps with the friend's private key, notification without the account name), every blocked case (stranger, no key, member, already invited, members + pending at 6, key change), cancel (invitation and unread notification gone), delete an account deletes its invitations; the invitee lists their invitations (name, currencies, inviter, members), accept (whole history readable with their own rule guesses, unconfirmed; the owner keeps their categories; invitation and notification gone; the inviter notified), accept blocked on a main currency mismatch, a 120-month account accepted in one batch, reject (inviter notified, nothing shared).

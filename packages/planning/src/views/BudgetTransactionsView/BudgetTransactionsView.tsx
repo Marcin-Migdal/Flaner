@@ -20,6 +20,7 @@ import type {
   BudgetTransactionUpdate,
 } from "../../api/budget";
 import { BudgetMonthSwitcher } from "../../components/BudgetMonthSwitcher";
+import { BudgetInvitationsBanner } from "../../components/BudgetInvitationsBanner";
 import { BudgetOfflineBanner } from "../../components/BudgetOfflineBanner";
 import { BudgetTransactionDialog } from "../../components/BudgetTransactionDialog";
 import { BudgetTransactionList } from "../../components/BudgetTransactionList";
@@ -329,6 +330,7 @@ export const BudgetTransactionsView = () => {
       />
 
       {!isOnline && <BudgetOfflineBanner />}
+      <BudgetInvitationsBanner />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className={styles.tabsList}>

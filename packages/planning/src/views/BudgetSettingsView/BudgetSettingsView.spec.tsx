@@ -9,6 +9,7 @@ vi.mock("../../api/budget", () => ({ getLockedBudget: vi.fn().mockResolvedValue(
 vi.mock("./components/BudgetAccountsSection", () => ({ BudgetAccountsSection: () => null }));
 vi.mock("./components/BudgetCategoriesSection", () => ({ BudgetCategoriesSection: () => null }));
 vi.mock("./components/BudgetRulesSection", () => ({ BudgetRulesSection: () => null }));
+vi.mock("../../components/BudgetInvitationsBanner", () => ({ BudgetInvitationsBanner: () => null }));
 
 const i18n = createTestI18n({
   en: {

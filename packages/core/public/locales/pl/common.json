@@ -94,6 +94,8 @@
     "splitGroupInvitation": "Dodał(a) Cię do rozliczenia.",
     "splitSettlementPending": "Zgłosił(a) spłatę w rozliczeniu.",
     "budgetInvitation": "Zaprosił(a) Cię do wspólnego konta w budżecie.",
+    "budgetInvitationAccepted": "Przyjął(-ęła) Twoje zaproszenie do wspólnego konta w budżecie.",
+    "budgetInvitationRejected": "Odrzucił(a) Twoje zaproszenie do wspólnego konta w budżecie.",
     "system": "Masz nowe powiadomienie.",
     "toast": {
       "dismiss": "Zamknij"

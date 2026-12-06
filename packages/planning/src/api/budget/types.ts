@@ -149,6 +149,14 @@ export type BudgetAccountMembers = {
 /** Why a friend cannot be invited to an account; `null`: they can. */
 export type BudgetInviteBlock = "noBudget" | "member" | "invited" | "full" | null;
 
+/** A pending invitation as the invitee sees it (invitation dialog), opened with their private key. */
+export type BudgetReceivedInvitation = Omit<BudgetInvitationPayload, "memberIds"> & {
+  accountId: string;
+  inviter: BudgetPerson;
+  members: BudgetPerson[];
+  createdAt: number;
+};
+
 /** A friend in the invite dialog. */
 export type BudgetInviteCandidate = BudgetPerson & { blocked: BudgetInviteBlock };
 
@@ -505,8 +513,15 @@ export type BudgetInvitationDoc = {
   createdAt: number;
 };
 
-/** What the invitee sees before accepting: the account's name and the members' main currency. */
-export type BudgetInvitationPayload = { name: string; mainCurrency: string };
+/** What the invitee sees before accepting (invitees never read the account): the account as it was when invited. */
+export type BudgetInvitationPayload = {
+  name: string;
+  defaultCurrency: string;
+  /** The members' main currency (the inviter's): accepting is blocked when the invitee's differs. */
+  mainCurrency: string;
+  /** The members when invited, in join order. */
+  memberIds: string[];
+};
 
 /** `budget_months/{accountId}_{YYYY-MM}`: one per account and month. `payload`: `BudgetMonthPayload` (account key). */
 export type BudgetMonthDoc = {

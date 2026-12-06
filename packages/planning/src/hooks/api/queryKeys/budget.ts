@@ -15,6 +15,7 @@ import { monthOfDate } from "../../../utils/monthLedger";
 // - `recurring`: every recurring transaction of the user's accounts with its matches (`budget_recurring`).
 // - `accountMembers` / `inviteCandidates`: one account's members and pending invitations (Members panel) and the
 //   friends offered by the invite dialog (`budget_invitations`, profiles, public keys).
+// - `invitations`: the invitations the user received, opened with their private key (Budget banner).
 export const budgetKeys = {
   all: ["budget"],
   locked: (uid: string) => ["budget", "locked", uid],
@@ -50,6 +51,8 @@ export const budgetKeys = {
   recurring: (uid: string) => ["budget", "recurring", uid],
   accountMembers: (uid: string, accountId: string) => ["budget", "accountMembers", uid, accountId],
   inviteCandidates: (uid: string, accountId: string) => ["budget", "inviteCandidates", uid, accountId],
+  /** The user's received invitations (Budget banner). */
+  invitations: (uid: string) => ["budget", "invitations", uid],
   /** A published rate (`getExchangeRate`); never changes, so it is never invalidated. */
   exchangeRate: (from: string, to: string, date: string) => ["budget", "exchangeRate", from, to, date],
 };
@@ -104,6 +107,15 @@ export const budgetInvalidation = {
     budgetKeys.accountMembers(uid, accountId),
     budgetKeys.inviteCandidates(uid, accountId),
     budgetKeys.profile(uid),
+  ],
+  /** Rejecting removes the invitation only. */
+  invitationRejected: ({ uid }: UserType) => [budgetKeys.invitations(uid)],
+  /** Accepting adds the account with its whole history and recurring transactions. */
+  invitationAccepted: ({ uid }: UserType) => [
+    budgetKeys.invitations(uid),
+    budgetKeys.accounts(uid),
+    budgetKeys.allTransactions(uid),
+    budgetKeys.recurring(uid),
   ],
   /** Main account or main currency. */
   profileChanged: ({ uid }: UserType) => [budgetKeys.profile(uid)],

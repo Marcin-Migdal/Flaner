@@ -55,3 +55,5 @@ export * from "./useUpdateBudgetCategoriesMutation";
 export * from "./useDeleteBudgetCategoryMutation";
 export * from "./useInviteToBudgetAccountMutation";
 export * from "./useCancelBudgetInvitationMutation";
+export * from "./useAcceptBudgetInvitationMutation";
+export * from "./useRejectBudgetInvitationMutation";

@@ -1,7 +1,29 @@
 import { assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, setDoc, where } from "firebase/firestore";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  runTransaction,
+  setDoc,
+  where,
+  writeBatch,
+} from "firebase/firestore";
 import { useTestEnv } from "../support/testEnv";
-import { ACCOUNT_ID, ME, MONTH, MONTH_ID, OTHER, budgetAccount, budgetMonth, bytes } from "./fixtures";
+import {
+  ACCOUNT_ID,
+  FRIEND,
+  ME,
+  MONTH,
+  MONTH_ID,
+  OTHER,
+  budgetAccount,
+  budgetInvitation,
+  budgetMonth,
+  bytes,
+} from "./fixtures";
 
 const ACCOUNT = `budget_accounts/${ACCOUNT_ID}`;
 const MONTH_PATH = `budget_months/${MONTH_ID}`;
@@ -67,6 +89,47 @@ describe("budget_months", () => {
     expect(ofAccount.docs).toHaveLength(2);
     await assertFails(getDocs(query(collection(as(ME), "budget_months"), where("month", "==", MONTH))));
     await assertFails(getDocs(query(collection(as(ME), "budget_months"), where("accountId", "==", "account-2"))));
+  });
+
+  describe("accepting an invitation (M1, M2)", () => {
+    const INVITATION = `budget_invitations/${ACCOUNT_ID}_${FRIEND}`;
+    const ofAccount = (uid: string, accountId = ACCOUNT_ID) =>
+      getDocs(query(collection(as(uid), "budget_months"), where("accountId", "==", accountId)));
+    // Mirrors acceptBudgetInvitation: the account, every month (memberIds only) and the invitation in one batch
+    const accept = (month: Record<string, unknown>, joinAccount = true) => {
+      const db = as(FRIEND);
+      const batch = writeBatch(db).update(doc(db, MONTH_PATH), month).delete(doc(db, INVITATION));
+      if (joinAccount) {
+        batch.update(doc(db, ACCOUNT), {
+          memberIds: [ME, FRIEND],
+          wrappedKeys: { [ME]: bytes(60), [FRIEND]: bytes(60) },
+        });
+      }
+      return batch.commit();
+    };
+
+    beforeEach(() =>
+      seed({
+        [ACCOUNT]: budgetAccount(ME),
+        [MONTH_PATH]: budgetMonth(ME),
+        "budget_accounts/account-2": budgetAccount(ME),
+        "budget_months/account-2_2026-11": budgetMonth(ME, { accountId: "account-2" }),
+        [INVITATION]: budgetInvitation(),
+      }),
+    );
+
+    it("lets a pending invitee list the account's months by accountId, nothing else", async () => {
+      expect((await assertSucceeds(ofAccount(FRIEND))).docs.map((d) => d.id)).toEqual([MONTH_ID]);
+      await assertFails(ofAccount(FRIEND, "account-2"));
+      await assertFails(ofAccount(OTHER));
+    });
+
+    it("lets the invitee add themselves to every month in the accept batch, only to memberIds", async () => {
+      await assertFails(accept({ memberIds: [ME, FRIEND] }, false));
+      await assertFails(accept({ memberIds: [ME, FRIEND], payload: bytes(64) }));
+      await assertSucceeds(accept({ memberIds: [ME, FRIEND] }));
+      await assertSucceeds(getDoc(doc(as(FRIEND), MONTH_PATH)));
+    });
   });
 
   it("denies reading a missing month of another user's account", async () => {

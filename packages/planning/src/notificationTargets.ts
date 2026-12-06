@@ -11,4 +11,6 @@ export const notificationTargets: NotificationTargets = {
   split_settlement_pending: ({ splitGroupId }) => ({ pathname: `${base}/splits`, hash: splitGroupId ?? "" }),
   // The invitation is opened from the Budget (unlocked: the account name is encrypted)
   budget_invitation: () => ({ pathname: `${base}/budget` }),
+  // The new member shows in the account's member list
+  budget_invitation_accepted: () => ({ pathname: `${base}/budget/settings` }),
 };

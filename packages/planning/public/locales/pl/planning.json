@@ -134,7 +134,10 @@
       "invitationSent": "Zaproszenie wysłane",
       "invitationError": "Nie udało się wysłać zaproszenia",
       "invitationCancelled": "Zaproszenie anulowane",
-      "invitationCancelError": "Nie udało się anulować zaproszenia"
+      "invitationCancelError": "Nie udało się anulować zaproszenia",
+      "invitationAccepted": "Zaproszenie przyjęte: wspólne konto jest już w Twoim Budżecie",
+      "invitationRejected": "Zaproszenie odrzucone",
+      "invitationAnswerError": "Nie udało się odpowiedzieć na zaproszenie"
     }
   },
   "errors": {
@@ -188,7 +191,10 @@
         "invited": "Znajomy jest już zaproszony do tego konta.",
         "full": "Konto jest pełne: zaproszeni też zajmują miejsca."
       },
-      "profileMissing": "Brak profilu budżetu. Odblokuj Budżet ponownie."
+      "profileMissing": "Brak profilu budżetu. Odblokuj Budżet ponownie.",
+      "invitationNotFound": "To zaproszenie już nie istnieje. Odśwież stronę.",
+      "invitationCurrencyMismatch": "Twoja waluta główna różni się od waluty członków konta, więc nie możesz przyjąć tego zaproszenia.",
+      "privateKeyMissing": "Twoja tożsamość budżetu nie jest jeszcze gotowa. Zablokuj i odblokuj Budżet, a potem spróbuj ponownie."
     }
   },
   "splits": {
@@ -1759,6 +1765,23 @@
       },
       "placesFull": "Zajęte miejsca: {{count}} z {{max}} · komplet",
       "ownerManages": "Tylko właściciel konta, {{name}}, zaprasza i usuwa członków."
+    },
+    "invitation": {
+      "banner": "{{inviter}} zaprasza Cię do wspólnego konta {{name}}",
+      "review": "Zobacz zaproszenie",
+      "title": "Zaproszenie do wspólnego konta",
+      "meta": "{{inviter}} zaprasza Cię do konta {{name}} · otrzymano {{date}}",
+      "account": "Konto",
+      "currency": "Domyślna waluta",
+      "currencyValue": "{{code}} · {{name}}",
+      "invitedBy": "Zaprasza",
+      "membersNow": "Obecni członkowie · {{count}} z {{max}}",
+      "historyTitle": "Każdy członek widzi i edytuje wszystkie transakcje tego konta,",
+      "historyNote": "łącznie z całą jego historią. Twoje kategorie, potwierdzenia i ukryte konta pozostają Twoje.",
+      "mismatchTitle": "Nie możesz przyjąć tego zaproszenia.",
+      "mismatch": "Członkowie konta {{name}} mają walutę główną {{currency}}, a Twoja to {{own}}. Wszyscy we wspólnym koncie muszą mieć tę samą walutę główną. Nadal możesz je odrzucić.",
+      "accept": "Akceptuj",
+      "reject": "Odrzuć"
     }
   }
 }
