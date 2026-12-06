@@ -220,7 +220,7 @@ A place a user's money sits (a bank account, a cash wallet); every transaction b
 _Avoid_: wallet, bank account (as the general term)
 
 **Account member**:
-A user with access to a shared account: its Account owner or a Co-owner. An account has at most six.
+A user with access to a shared account: its Account owner or a Co-owner. An account has at most six. A member who leaves or is removed keeps nothing: the account and its transactions disappear from their Budget, and their own categorizations of its transactions are erased.
 _Avoid_: member (that word is for groups), participant (that word is for events and split groups)
 
 **Account owner**:
