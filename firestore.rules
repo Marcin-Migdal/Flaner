@@ -143,7 +143,7 @@ service cloud.firestore {
       function isValidBudgetKeys() {
         let data = request.resource.data;
         return request.resource.data.keys().hasOnly([
-          'salt', 'iterations', 'keyId', 'passphraseWrappedKey', 'recoveryWrappedKey', 'createdAt', 'updatedAt'
+          'salt', 'iterations', 'keyId', 'passphraseWrappedKey', 'recoveryWrappedKey', 'wrappedPrivateKey', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasAll([
           'salt', 'iterations', 'keyId', 'passphraseWrappedKey', 'recoveryWrappedKey', 'createdAt', 'updatedAt'
@@ -153,16 +153,19 @@ service cloud.firestore {
         data.keyId is string && data.keyId.size() > 0 && data.keyId.size() <= 64 &&
         data.passphraseWrappedKey is bytes && data.passphraseWrappedKey.size() <= 128 &&
         data.recoveryWrappedKey is bytes && data.recoveryWrappedKey.size() <= 128 &&
+        (!('wrappedPrivateKey' in data) || (data.wrappedPrivateKey is bytes && data.wrappedPrivateKey.size() <= 256)) &&
         data.createdAt is number && data.updatedAt is number;
       }
 
       allow read, delete: if isAuthenticated() && request.auth.uid == uid;
       // K2: `create` applies only to a missing doc; an existing one is an `update`
       allow create: if isAuthenticated() && request.auth.uid == uid && isValidBudgetKeys();
-      // K3: re-wrap only
+      // K3: re-wrap only; wrappedPrivateKey may only be added while missing
       allow update: if isAuthenticated() && request.auth.uid == uid && isValidBudgetKeys() &&
         request.resource.data.keyId == resource.data.keyId &&
-        request.resource.data.createdAt == resource.data.createdAt;
+        request.resource.data.createdAt == resource.data.createdAt &&
+        (!('wrappedPrivateKey' in resource.data) ||
+          request.resource.data.get('wrappedPrivateKey', null) == resource.data.wrappedPrivateKey);
     }
 
     // ==========================================
@@ -242,6 +245,26 @@ service cloud.firestore {
       allow create: if isAuthenticated() && request.auth.uid == uid && isValidBudgetProfile();
       allow update: if isAuthenticated() && request.auth.uid == uid && isValidBudgetProfile() &&
         request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    // ==========================================
+    // BUDŻET: KLUCZE PUBLICZNE (BUDGET_PUBLIC_KEYS)
+    // ==========================================
+    match /budget_public_keys/{uid} {
+      function isValidBudgetPublicKey() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['publicKey', 'createdAt']) &&
+        data.keys().hasAll(['publicKey', 'createdAt']) &&
+        data.publicKey is bytes && data.publicKey.size() == 65 &&
+        data.createdAt is number;
+      }
+
+      // PK1: self and friends
+      allow read: if isAuthenticated() &&
+        (request.auth.uid == uid || exists(/databases/$(database)/documents/users/$(uid)/friendships/$(request.auth.uid)));
+      // PK2: created once (a create of an existing doc is an update), never updated
+      allow create: if isAuthenticated() && request.auth.uid == uid && isValidBudgetPublicKey();
+      allow delete: if isAuthenticated() && request.auth.uid == uid;
     }
 
     // ==========================================

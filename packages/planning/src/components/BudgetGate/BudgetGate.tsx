@@ -2,6 +2,7 @@ import { useAuth } from "@flaner/shared/context";
 import { EmptyState, LoadingFallback } from "@flaner/ui-components";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useResolvedPath } from "react-router";
+import { openBudget } from "../../api/budget";
 import { useGetLockedBudgetQuery } from "../../hooks/api/query";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { useBudgetSession } from "../../context/BudgetContext";
@@ -42,11 +43,13 @@ export const BudgetGate = ({ children }: BudgetGateProps) => {
   useEffect(() => {
     if (!locked || budget) return;
     let cancelled = false;
-    getRememberedBudget(locked).then((remembered) => {
-      if (cancelled) return;
-      if (remembered) setBudget(remembered);
-      setCheckedDevice(lockedId);
-    });
+    getRememberedBudget(locked)
+      .then((remembered) => remembered && openBudget(locked, remembered))
+      .then((opened) => {
+        if (cancelled) return;
+        if (opened) setBudget(opened);
+        setCheckedDevice(lockedId);
+      });
     return () => {
       cancelled = true;
     };

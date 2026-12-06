@@ -13,11 +13,17 @@ import { BudgetGate } from "./BudgetGate";
 
 import * as budgetDevice from "../../utils/budgetDevice";
 
-vi.mock("../../api/budget", () => ({ getLockedBudget: vi.fn(), unlockWithPassphrase: vi.fn(), createBudget: vi.fn() }));
+vi.mock("../../api/budget", () => ({
+  getLockedBudget: vi.fn(),
+  unlockWithPassphrase: vi.fn(),
+  createBudget: vi.fn(),
+  openBudget: vi.fn(),
+}));
 vi.mock("../../utils/budgetDevice", () => ({ getRememberedBudget: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(budgetDevice.getRememberedBudget).mockResolvedValue(null);
+  vi.mocked(budgetApi.openBudget).mockImplementation(async (_locked, budget) => budget);
 });
 
 const i18n = createTestI18n({ en: { planning: en } });
@@ -113,13 +119,14 @@ describe("BudgetGate", () => {
     expect(screen.queryByText("Budget page")).not.toBeInTheDocument();
   });
 
-  it("opens the page without a prompt on a remembered device", async () => {
+  it("opens the page without a prompt on a remembered device, with the private key added", async () => {
     vi.mocked(budgetApi.getLockedBudget).mockResolvedValue(locked);
     vi.mocked(budgetDevice.getRememberedBudget).mockResolvedValue(unlocked);
     renderGate();
 
     expect(await screen.findByText("Budget page")).toBeInTheDocument();
     expect(budgetDevice.getRememberedBudget).toHaveBeenCalledWith(locked);
+    expect(budgetApi.openBudget).toHaveBeenCalledWith(locked, unlocked);
     expect(screen.queryByRole("heading", { name: "Unlock your Budget" })).not.toBeInTheDocument();
   });
 

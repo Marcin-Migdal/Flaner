@@ -55,20 +55,9 @@ No schema change (the per-member `members` map lives in the encrypted `payload`)
 - **I4** The invitee deletes their own (accept, reject, their reset); the account's current owner deletes any of the account's (cancel, delete the account, their reset, after a handover too). A pending invitation survives an ownership transfer.
 - **I5** The fixed envelope: exactly the schema fields with the documented types and sizes; `accountId` and `inviteeId` match the id.
 
-## budget_public_keys/{uid} (new collection)
+## budget_public_keys and budget_keys (K3)
 
-**Schema:** `publicKey` (Bytes == 65, raw P-256), `createdAt` (number).
-
-- **PK1** The user and their friends read the key (`request.auth.uid == uid || exists(users/{uid}/friendships/{me})`).
-- **PK2** Only the user creates it, once; no updates. Only the user deletes it (Reset budget). A new pair needs a reset.
-- **PK3** Fixed envelope: exactly the schema fields with the documented types and sizes.
-
-## budget_keys (changes K3, K4)
-
-**Schema change:** add `wrappedPrivateKey` (Bytes ≤ 256, optional: `pkcs8` P-256 private key wrapped by the user key, 12-byte IV ‖ AES-GCM).
-
-- **K3** After creation only re-wrapping is allowed: `keyId`, `createdAt` never change, and `wrappedPrivateKey` may be added once while missing (onboarding writes it on create; existing users at their first unlock after release) and is immutable after that.
-- Onboarding and the first-unlock migration write `wrappedPrivateKey` and `budget_public_keys/{me}` in one transaction.
+Implemented in `budget_public_keys.md` (PK1–PK3) and `budget_keys.md` (`wrappedPrivateKey`, K3) (#278).
 
 ## budget_profiles (no rules change)
 
@@ -85,7 +74,6 @@ The encrypted `payload` gains the pins (`uid → public key fingerprint`); the h
 
 | Flow | Writes | Atomic |
 | --- | --- | --- |
-| Onboarding / first unlock after release | `budget_keys/{me}.wrappedPrivateKey` + `budget_public_keys/{me}` | ✅ transaction |
 | Invite a friend | create `budget_invitations/{accountId}_{invitee}` + notification `budget_invitation_{accountId}` | ✅ batch |
 | Cancel an invitation (owner) | delete the invitation + the invitee's unread notification | ✅ batch |
 | Accept | update account (A6) + every month and recurring doc of the account (`memberIds`) + delete the invitation + notify the owner | ✅ batch |
@@ -104,4 +92,4 @@ The encrypted `payload` gains the pins (`uid → public key fingerprint`); the h
 | `budget_invitations` where `inviteeId == me` | I2: invitee |
 | `budget_invitations` where `accountId == X` | I2: member of X |
 | `budget_months` / `budget_recurring` where `accountId == X` (accept) | M1 / R1: member of X, or a pending invitation to X |
-| `get budget_public_keys/{friend}` | PK1: friend |
+| `get budget_public_keys/{friend}` (invite) | PK1: friend (`budget_public_keys.md`) |

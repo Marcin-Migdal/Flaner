@@ -4,8 +4,16 @@ import { resolve } from "node:path";
 import { fb } from "@flaner/shared/firebase";
 import { setupEmulator } from "@flaner/test-utils/emulator";
 import { addMonths, format, setDate } from "date-fns";
-import { Bytes, collection, doc, setDoc } from "firebase/firestore";
-import { encryptJson, generateDataKey, generateRecoveryKey, wrapDataKey } from "../../utils/budgetCrypto";
+import { Bytes, collection, deleteDoc, doc, setDoc } from "firebase/firestore";
+import {
+  encryptJson,
+  generateDataKey,
+  generateKeyPair,
+  generateRecoveryKey,
+  importPublicKey,
+  nonExtractableCopy,
+  wrapDataKey,
+} from "../../utils/budgetCrypto";
 import { addCategory, addSubcategory, reorderCategories } from "../../utils/categoryTree";
 import { monthOfDate } from "../../utils/monthLedger";
 import {
@@ -53,6 +61,7 @@ import {
   linkBudgetRefund,
   removeBudgetSplitOff,
   makeBudgetTransactionRecurring,
+  openBudget,
   rememberFileAccountMappings,
   replaceRecoveryKey,
   saveImportTemplate,
@@ -131,7 +140,38 @@ const input = (overrides: Partial<CreateBudgetInput> = {}): CreateBudgetInput =>
   ...overrides,
 });
 
+// The private key belongs to the public key stored in `budget_public_keys/{uid}`: both sides derive the same secret
+const expectKeyPairOf = async (uid: string, privateKey: CryptoKey | undefined) => {
+  if (!privateKey) throw new Error("private key missing");
+  const stored = await read(`budget_public_keys/${uid}`);
+  if (!(stored?.publicKey instanceof Bytes)) throw new Error("public key missing");
+  const peer = await generateKeyPair();
+  const secret = (own: CryptoKey, other: CryptoKey) => crypto.subtle.deriveBits({ name: "ECDH", public: other }, own, 256);
+
+  expect(stored.publicKey.toUint8Array()).toHaveLength(65);
+  expect(await secret(privateKey, peer.publicKey)).toEqual(
+    await secret(peer.privateKey, await importPublicKey(stored.publicKey.toUint8Array())),
+  );
+};
+
+const lockedBudget = async (uid: string) => {
+  const locked = await getLockedBudget(uid);
+  if (!locked) throw new Error("keys missing");
+  return locked;
+};
+
+// Turns the user's keys back into keys written before #278: no wrappedPrivateKey, no public key
+const dropKeyPair = async (uid: string) => {
+  const { wrappedPrivateKey: _dropped, ...keys } = (await read(`budget_keys/${uid}`)) ?? {};
+  await seed({ [`budget_keys/${uid}`]: keys });
+  await deleteDoc(doc(fb.firestore, `budget_public_keys/${uid}`));
+};
+
 describe("budget endpoints", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("onboarding creates keys, profile, categories and the main account", async () => {
     await signInAs(ME);
     expect(await getLockedBudget(ME)).toBeNull();
@@ -149,6 +189,69 @@ describe("budget endpoints", () => {
     });
     expect(await getBudgetCategories(budget)).toEqual(categories);
     expect(await getLockedBudget(ME)).toEqual(budget.locked);
+  });
+
+  it("onboarding creates the key pair: the private key wrapped in the keys, the public key published", async () => {
+    await signInAs(ME);
+
+    const budget = await createBudget(ME, input());
+
+    expect(budget.locked.wrappedPrivateKey).toBeInstanceOf(Uint8Array);
+    await expectKeyPairOf(ME, budget.privateKey);
+    await expect(crypto.subtle.exportKey("pkcs8", budget.privateKey ?? budget.userKey)).rejects.toThrow();
+  });
+
+  it("the private key is available after unlocking with the passphrase, the recovery key and a remembered key", async () => {
+    await signInAs(ME);
+    const recoveryKey = generateRecoveryKey();
+    const budget = await createBudget(ME, input({ recoveryKey }));
+    const locked = await lockedBudget(ME);
+
+    await expectKeyPairOf(ME, (await unlockWithPassphrase(locked, "purple tractor sings loudly")).privateKey);
+    await expectKeyPairOf(ME, (await unlockWithRecoveryKey(locked, recoveryKey)).privateKey);
+    const remembered = { uid: ME, keyId: budget.keyId, userKey: await nonExtractableCopy(budget.userKey) };
+    await expectKeyPairOf(ME, (await openBudget(locked, remembered)).privateKey);
+  });
+
+  it("the first unlock of keys written before #278 creates the key pair once, in one transaction", async () => {
+    await signInAs(ME);
+    await createBudget(ME, input());
+    await dropKeyPair(ME);
+    const before = await read(`budget_keys/${ME}`);
+
+    const unlocked = await unlockWithPassphrase(await lockedBudget(ME), "purple tractor sings loudly");
+
+    await expectKeyPairOf(ME, unlocked.privateKey);
+    const after = await read(`budget_keys/${ME}`);
+    expect(after).toEqual({ ...before, wrappedPrivateKey: expect.any(Bytes), updatedAt: expect.any(Number) });
+    const stalePublicKey = await read(`budget_public_keys/${ME}`);
+
+    // A stale copy of the old keys (another tab) unwraps the stored pair instead of making a second one
+    const stale = { ...(await lockedBudget(ME)), wrappedPrivateKey: undefined };
+    await expectKeyPairOf(ME, (await unlockWithPassphrase(stale, "purple tractor sings loudly")).privateKey);
+    expect(await read(`budget_keys/${ME}`)).toEqual(after);
+    expect(await read(`budget_public_keys/${ME}`)).toEqual(stalePublicKey);
+  });
+
+  it("a key pair that cannot be created opens the budget without a private key and is retried at the next unlock", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    await signInAs(ME);
+    const budget = await createBudget(ME, input());
+    await dropKeyPair(ME);
+    const locked = await lockedBudget(ME);
+    const remembered = { uid: ME, keyId: budget.keyId, userKey: await nonExtractableCopy(budget.userKey) };
+
+    // Fails like a lost connection would: the transaction cannot read the keys
+    await signInAs(OTHER);
+    const failed = await openBudget(locked, remembered);
+    expect(failed.privateKey).toBeUndefined();
+    expect(reportError).toHaveBeenCalledOnce();
+    await signInAs(ME);
+    expect((await read(`budget_keys/${ME}`))?.wrappedPrivateKey).toBeUndefined();
+    expect(await read(`budget_public_keys/${ME}`)).toBeUndefined();
+
+    await expectKeyPairOf(ME, (await openBudget(locked, remembered)).privateKey);
   });
 
   it("stores no readable account name, category name or passphrase", async () => {
@@ -203,7 +306,13 @@ describe("budget endpoints", () => {
     await signInAs(ME);
     const recoveryKey = generateRecoveryKey();
     await createBudget(ME, input({ recoveryKey }));
-    const before = [await read(`budget_profiles/${ME}`), await read(`budget_categories/${ME}`), await list("budget_accounts")];
+    const before = [
+      await read(`budget_profiles/${ME}`),
+      await read(`budget_categories/${ME}`),
+      await list("budget_accounts"),
+      (await read(`budget_keys/${ME}`))?.wrappedPrivateKey,
+      await read(`budget_public_keys/${ME}`),
+    ];
     const locked = async () => {
       const keys = await getLockedBudget(ME);
       if (!keys) throw new Error("keys missing");
@@ -219,9 +328,13 @@ describe("budget endpoints", () => {
 
     await changeBudgetPassphrase(await unlockWithRecoveryKey(await locked(), recoveryKey), "blue piano naps daily");
     expect(await getBudgetAccounts(await unlockWithPassphrase(await locked(), "blue piano naps daily"))).toHaveLength(1);
-    expect([await read(`budget_profiles/${ME}`), await read(`budget_categories/${ME}`), await list("budget_accounts")]).toEqual(
-      before,
-    );
+    expect([
+      await read(`budget_profiles/${ME}`),
+      await read(`budget_categories/${ME}`),
+      await list("budget_accounts"),
+      (await read(`budget_keys/${ME}`))?.wrappedPrivateKey,
+      await read(`budget_public_keys/${ME}`),
+    ]).toEqual(before);
   });
 
   it("a new recovery key unlocks and the old one stops working", async () => {
@@ -229,9 +342,11 @@ describe("budget endpoints", () => {
     const oldKey = generateRecoveryKey();
     const budget = await createBudget(ME, input({ recoveryKey: oldKey }));
     const newKey = generateRecoveryKey();
+    const keyPair = [(await read(`budget_keys/${ME}`))?.wrappedPrivateKey, await read(`budget_public_keys/${ME}`)];
 
     await replaceRecoveryKey(budget, newKey);
 
+    expect([(await read(`budget_keys/${ME}`))?.wrappedPrivateKey, await read(`budget_public_keys/${ME}`)]).toEqual(keyPair);
     const locked = await getLockedBudget(ME);
     if (!locked) throw new Error("keys missing");
     await expect(unlockWithRecoveryKey(locked, oldKey)).rejects.toThrow("planning:errors.budget.wrongRecoveryKey");
@@ -264,6 +379,7 @@ describe("budget endpoints", () => {
     expect(months.map((month) => month.memberIds)).toEqual([[OTHER]]);
 
     expect(await read(`budget_keys/${ME}`)).toBeUndefined();
+    expect(await read(`budget_public_keys/${ME}`)).toBeUndefined();
     expect(await read(`budget_profiles/${ME}`)).toBeUndefined();
     expect(await read(`budget_categories/${ME}`)).toBeUndefined();
     expect(await read(`budget_rules/${ME}`)).toBeUndefined();
