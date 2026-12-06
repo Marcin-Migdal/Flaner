@@ -123,7 +123,7 @@ export const BudgetAccountsSection = () => {
           {sorted.map((account) => {
             const isMain = account.id === mainAccountId;
             // A Co-owner may make the account main and hide it for themselves; the rest is the Account owner's
-            const ownerOnly = account.ownerId !== user?.uid;
+            const isCoOwner = account.ownerId !== user?.uid;
             const ownerName = account.members.find(({ uid }) => uid === account.ownerId)?.username ?? "";
             return (
               <ListItem
@@ -153,7 +153,7 @@ export const BudgetAccountsSection = () => {
                 }
                 description={
                   account.shared
-                    ? t(ownerOnly ? "budget.accounts.ownerName" : "budget.accounts.ownerYou", {
+                    ? t(isCoOwner ? "budget.accounts.ownerName" : "budget.accounts.ownerYou", {
                         currency: account.defaultCurrency,
                         name: ownerName,
                       })
@@ -182,9 +182,9 @@ export const BudgetAccountsSection = () => {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className={styles.menu}>
-                        <DropdownMenuItem disabled={ownerOnly} onClick={() => setDialog({ mode: "edit", account })}>
+                        <DropdownMenuItem disabled={isCoOwner} onClick={() => setDialog({ mode: "edit", account })}>
                           <Pencil aria-hidden="true" />
-                          <OwnerOnlyLabel label={t("budget.accounts.edit")} disabled={ownerOnly} />
+                          <OwnerOnlyLabel label={t("budget.accounts.edit")} disabled={isCoOwner} />
                         </DropdownMenuItem>
                         {/* The main account is never hidden or deleted, and a hidden account never made main */}
                         {!isMain && (
@@ -203,11 +203,11 @@ export const BudgetAccountsSection = () => {
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               className={styles.destructiveItem}
-                              disabled={ownerOnly}
+                              disabled={isCoOwner}
                               onClick={() => setToDelete(account)}
                             >
                               <Trash2 aria-hidden="true" />
-                              <OwnerOnlyLabel label={t("budget.accounts.delete.action")} disabled={ownerOnly} />
+                              <OwnerOnlyLabel label={t("budget.accounts.delete.action")} disabled={isCoOwner} />
                             </DropdownMenuItem>
                           </>
                         )}

@@ -37,7 +37,7 @@ const Marker = ({
   const text =
     tip === "account"
       ? t("budget.sharedAccount.tips.account", {
-          // A member whose profile is gone has no name: they still count as "other members"
+          // A member whose profile is gone has no name: "Other members" (plural) stands in
           names:
             names.length > 0
               ? new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(names)

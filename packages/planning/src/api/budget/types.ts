@@ -577,8 +577,13 @@ export type BudgetRecurringDoc = {
 
 export type BudgetRecurringPayload = {
   recurring: StoredBudgetRecurring[];
-  /** Grouping keys of the Recurring suggestions marked Not recurring (#225). */
+  /**
+   * Grouping keys of the Recurring suggestions marked Not recurring (#225). On a shared account they are per member in
+   * `memberDismissedKeys`; keys left here belong to the document's first member (written before the account was shared).
+   */
   dismissedKeys?: string[];
+  /** Shared account: each member's dismissed suggestion keys (ADR 0003 §6). */
+  memberDismissedKeys?: Record<string, string[]>;
 };
 
 /** `budget_plans/{uid}_{YYYY-MM}`: one per planned month. `payload`: `BudgetPlanPayload` (user key). */

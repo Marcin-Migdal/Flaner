@@ -2137,6 +2137,17 @@ describe("budget shared accounts: per-member categories (ADR 0003 §6)", () => {
     await expect(setBudgetMainCurrency(await as(partner), "EUR")).rejects.toThrow("planning:errors.budget.mainCurrencyLocked");
   });
 
+  it("keeps dismissed recurring suggestions per member", async () => {
+    const { owner, partner, accountId, as } = await setUp();
+    const dismissed = async (budget: UnlockedBudget) => (await getBudgetRecurring(await as(budget))).dismissedKeys;
+
+    await dismissBudgetRecurringSuggestion(await as(owner), { accountId, key: "owner-key" });
+    await dismissBudgetRecurringSuggestion(await as(partner), { accountId, key: "partner-key" });
+
+    expect(await dismissed(owner)).toEqual({ [accountId]: ["owner-key"] });
+    expect(await dismissed(partner)).toEqual({ [accountId]: ["partner-key"] });
+  });
+
   it("each member reads their own category, confirmation and exclusion and writes only their own entry", async () => {
     const { owner, partner, accountId, as, storedMonth, transactionsOf } = await setUp();
     expect((await getBudgetAccounts(await as(partner))).find(({ id }) => id === accountId)).toMatchObject({ shared: true });
