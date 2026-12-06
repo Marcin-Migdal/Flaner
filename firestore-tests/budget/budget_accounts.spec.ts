@@ -10,9 +10,10 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from "firebase/firestore";
 import { useTestEnv } from "../support/testEnv";
-import { ACCOUNT_ID, ME, OTHER, budgetAccount, bytes } from "./fixtures";
+import { ACCOUNT_ID, FRIEND, ME, OTHER, budgetAccount, budgetInvitation, bytes } from "./fixtures";
 
 const ACCOUNT = `budget_accounts/${ACCOUNT_ID}`;
 
@@ -105,6 +106,59 @@ describe("budget_accounts", () => {
     await assertFails(updateDoc(doc(db, ACCOUNT), { ownerId: ME }));
     await assertFails(deleteDoc(doc(db, ACCOUNT)));
     await assertSucceeds(deleteDoc(doc(as(OTHER), ACCOUNT)));
+  });
+
+  describe("accept an invitation (A6)", () => {
+    const invitation = `budget_invitations/${ACCOUNT_ID}_${FRIEND}`;
+    // Mirrors acceptBudgetInvitation: join the account and delete the invitation in one batch
+    const accept = (account: Record<string, unknown>, deleteInvitation = true) => {
+      const db = as(FRIEND);
+      const batch = writeBatch(db).update(doc(db, ACCOUNT), account);
+      if (deleteInvitation) batch.delete(doc(db, invitation));
+      return batch.commit();
+    };
+    const joined = (memberIds = [ME]) => ({
+      memberIds: [...memberIds, FRIEND],
+      wrappedKeys: Object.fromEntries([...memberIds, FRIEND].map((uid) => [uid, bytes(60)])),
+    });
+
+    it("lets the invitee append themselves with their own wrapped key while deleting the invitation", async () => {
+      await seed({ [ACCOUNT]: budgetAccount(ME), [invitation]: budgetInvitation() });
+
+      await assertSucceeds(accept(joined()));
+      await assertSucceeds(getDoc(doc(as(FRIEND), ACCOUNT)));
+    });
+
+    it("denies joining without an invitation or without deleting it", async () => {
+      await seed({ [ACCOUNT]: budgetAccount(ME) });
+      await assertFails(accept(joined(), false));
+
+      await seed({ [invitation]: budgetInvitation() });
+      await assertFails(accept(joined(), false));
+    });
+
+    it("denies any other change in the accept write", async () => {
+      await seed({ [ACCOUNT]: budgetAccount(ME), [invitation]: budgetInvitation() });
+
+      await assertFails(accept({ ...joined(), payload: bytes(64) }));
+      await assertFails(accept({ ...joined(), ownerId: FRIEND }));
+      // Not appended at the end
+      await assertFails(accept({ ...joined(), memberIds: [FRIEND, ME] }));
+      // Another member's wrapped key replaced
+      await assertFails(accept({ ...joined(), wrappedKeys: { [ME]: bytes(61), [FRIEND]: bytes(60) } }));
+      // Someone else added too
+      await assertFails(accept(joined([ME, OTHER])));
+    });
+
+    it("denies a seventh member", async () => {
+      const six = [ME, "m2", "m3", "m4", "m5", "m6"];
+      await seed({
+        [ACCOUNT]: budgetAccount(ME, { memberIds: six, wrappedKeys: Object.fromEntries(six.map((uid) => [uid, bytes(60)])) }),
+        [invitation]: budgetInvitation(),
+      });
+
+      await assertFails(accept(joined(six)));
+    });
   });
 
   it("lets the member of an account written before #277 migrate it or delete it, nothing else", async () => {

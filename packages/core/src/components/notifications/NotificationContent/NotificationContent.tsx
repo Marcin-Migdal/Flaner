@@ -12,10 +12,12 @@ const getIcon = (notificationType: NotificationType) => {
       return <UserPlus className="size-4 text-info-text" />;
     case "friend_request_accepted":
     case "group_invitation_accepted":
+    case "budget_invitation_accepted":
     case "group_request_accepted":
       return <CheckCircle className="size-4 text-success-text" />;
     case "friend_request_rejected":
     case "group_invitation_rejected":
+    case "budget_invitation_rejected":
     case "group_request_rejected":
       return <XCircle className="size-4 text-danger-text" />;
     case "group_ownership_transferred":
@@ -70,6 +72,10 @@ const getText = ({ type, groupName }: AppNotification, t: TFunction) => {
       return t("notifications.splitSettlementPending");
     case "budget_invitation":
       return t("notifications.budgetInvitation");
+    case "budget_invitation_accepted":
+      return t("notifications.budgetInvitationAccepted");
+    case "budget_invitation_rejected":
+      return t("notifications.budgetInvitationRejected");
     default:
       return t("notifications.system");
   }

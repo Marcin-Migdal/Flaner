@@ -1,7 +1,17 @@
 import { assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, setDoc, where } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, setDoc, where, writeBatch } from "firebase/firestore";
 import { useTestEnv } from "../support/testEnv";
-import { ACCOUNT_ID, ME, OTHER, RECURRING_PATH, budgetAccount, budgetRecurring, bytes } from "./fixtures";
+import {
+  ACCOUNT_ID,
+  FRIEND,
+  ME,
+  OTHER,
+  RECURRING_PATH,
+  budgetAccount,
+  budgetInvitation,
+  budgetRecurring,
+  bytes,
+} from "./fixtures";
 
 const ACCOUNT = `budget_accounts/${ACCOUNT_ID}`;
 
@@ -81,6 +91,24 @@ describe("budget_recurring", () => {
     await assertSucceeds(getDoc(doc(as(OTHER), RECURRING_PATH)));
     await assertFails(setDoc(doc(as(OTHER), RECURRING_PATH), budgetRecurring(OTHER, { memberIds: [OTHER] })));
     await assertFails(setDoc(doc(as(OTHER), RECURRING_PATH), budgetRecurring(OTHER, { memberIds: [OTHER, ME] })));
+  });
+
+  it("lets a pending invitee list the account's document and join it in the accept batch, only memberIds", async () => {
+    const INVITATION = `budget_invitations/${ACCOUNT_ID}_${FRIEND}`;
+    await seed({ [ACCOUNT]: budgetAccount(ME), [RECURRING_PATH]: budgetRecurring(ME), [INVITATION]: budgetInvitation() });
+    const db = as(FRIEND);
+    // Mirrors acceptBudgetInvitation: the account, the recurring document (memberIds only) and the invitation in one batch
+    const accept = (recurring: Record<string, unknown>) =>
+      writeBatch(db)
+        .update(doc(db, ACCOUNT), { memberIds: [ME, FRIEND], wrappedKeys: { [ME]: bytes(60), [FRIEND]: bytes(60) } })
+        .update(doc(db, RECURRING_PATH), recurring)
+        .delete(doc(db, INVITATION))
+        .commit();
+
+    await assertSucceeds(getDocs(query(collection(db, "budget_recurring"), where("accountId", "==", ACCOUNT_ID))));
+    await assertFails(getDocs(query(collection(as(OTHER), "budget_recurring"), where("accountId", "==", ACCOUNT_ID))));
+    await assertFails(accept({ memberIds: [ME, FRIEND], payload: bytes(64) }));
+    await assertSucceeds(accept({ memberIds: [ME, FRIEND] }));
   });
 
   it("denies an id mismatch, an invalid envelope and an oversized payload", async () => {

@@ -7,11 +7,13 @@ import {
   getUnreadNotificationRefs,
   getUserProfiles,
   sourceNotificationRef,
+  type NotificationType,
 } from "@flaner/shared/api";
 import { fb } from "@flaner/shared/firebase";
 import { firestoreConverter } from "@flaner/shared/utils";
 import {
   Bytes,
+  arrayUnion,
   collection,
   deleteField,
   doc,
@@ -27,6 +29,7 @@ import {
   writeBatch,
   type DocumentReference,
   type Transaction,
+  type WriteBatch,
 } from "firebase/firestore";
 import {
   KDF_ITERATIONS,
@@ -41,6 +44,7 @@ import {
   parseRecoveryKey,
   publicKeyFingerprint,
   unwrapDataKey,
+  unwrapFromSender,
   unwrapPrivateKey,
   wrapDataKey,
   wrapForRecipient,
@@ -120,6 +124,7 @@ import type {
   BudgetInviteBlock,
   BudgetInviteCandidate,
   BudgetPerson,
+  BudgetReceivedInvitation,
   BudgetRecurringPayload,
   BudgetRecurringRef,
   BudgetOccurrenceLinkInput,
@@ -902,7 +907,12 @@ export const inviteToBudgetAccount = async (budget: UnlockedBudget, accountId: s
 
   const accountKey = await getAccountKey(budget, accountId, account);
   const { name } = await decryptJson<BudgetAccountPayload>(account.payload.toUint8Array(), accountKey, paths.account(accountId));
-  const invitationPayload: BudgetInvitationPayload = { name, mainCurrency: profile.mainCurrency };
+  const invitationPayload: BudgetInvitationPayload = {
+    name,
+    defaultCurrency: account.defaultCurrency,
+    mainCurrency: profile.mainCurrency,
+    memberIds: account.memberIds,
+  };
   const { wrappedKey, ephemeralPublicKey } = await wrapForRecipient(
     accountKey,
     publicKey,
@@ -942,6 +952,125 @@ export const cancelBudgetInvitation = async (_budget: UnlockedBudget, accountId:
   unread.forEach((ref) => batch.delete(ref));
   await batch.commit();
 };
+
+// ---------------------------------------------------------------------------
+// Received invitations (ADR 0003 §4): the invitee opens, accepts or rejects them
+// ---------------------------------------------------------------------------
+
+/** The account key (unwrapped with the invitee's private key) and the payload of an invitation to the user. */
+const openInvitation = async ({ uid, privateKey }: UnlockedBudget, invitation: BudgetInvitationDoc) => {
+  if (!privateKey) throw new Error("planning:errors.budget.privateKeyMissing");
+  const { accountId } = invitation;
+  const accountKey = await unwrapFromSender(
+    {
+      wrappedKey: invitation.wrappedAccountKey.toUint8Array(),
+      ephemeralPublicKey: invitation.ephemeralPublicKey.toUint8Array(),
+    },
+    privateKey,
+    invitationKeyAad(accountId, uid),
+  );
+  const payload = await decryptJson<BudgetInvitationPayload>(
+    invitation.payload.toUint8Array(),
+    accountKey,
+    paths.invitation(accountId, uid),
+  );
+  return { accountKey, payload };
+};
+
+/**
+ * The user's pending invitations (Budget banner), oldest first. An invitation that cannot be opened (a malformed one,
+ * accepted risk R2 in `budget_invitations.md`) is left out; without a private key (its creation failed, retried at the next unlock) there are none.
+ */
+export const getBudgetInvitations = async (budget: UnlockedBudget): Promise<BudgetReceivedInvitation[]> => {
+  if (!budget.privateKey) return [];
+  const snapshot = await getDocs(query(refs.invitations(), where("inviteeId", "==", budget.uid)));
+  const opened = (
+    await Promise.all(
+      snapshot.docs.map(async (invitationDoc) => {
+        const invitation = invitationDoc.data();
+        try {
+          return [{ invitation, payload: (await openInvitation(budget, invitation)).payload }];
+        } catch (error) {
+          reportError(error);
+          return [];
+        }
+      }),
+    )
+  ).flat();
+  const profiles = await profilesOf([
+    ...new Set(opened.flatMap(({ invitation, payload }) => [invitation.inviterId, ...payload.memberIds])),
+  ]);
+
+  return opened
+    .map(({ invitation, payload: { memberIds, ...account } }) => ({
+      ...account,
+      accountId: invitation.accountId,
+      inviter: personOf(profiles, invitation.inviterId),
+      members: memberIds.map((uid) => personOf(profiles, uid)),
+      createdAt: invitation.createdAt,
+    }))
+    .sort((a, b) => a.createdAt - b.createdAt);
+};
+
+const readInvitation = async (uid: string, accountId: string) => {
+  const invitation = (await getDoc(refs.invitation(accountId, uid))).data();
+  if (!invitation) throw new Error("planning:errors.budget.invitationNotFound");
+  return invitation;
+};
+
+/**
+ * Commits the invitee's answer with `batch`: the invitation and the invitee's unread notification of it go, and the
+ * inviter is notified (the invitee cannot read the account, so not its current owner; never with the account name).
+ */
+const answerInvitation = async (
+  uid: string,
+  { accountId, inviterId }: BudgetInvitationDoc,
+  type: Extract<NotificationType, "budget_invitation_accepted" | "budget_invitation_rejected">,
+  batch: WriteBatch,
+) => {
+  const [sender, unread] = await Promise.all([
+    getNotificationSender(uid),
+    getUnreadNotificationRefs([sourceNotificationRef(uid, "budget_invitation", accountId)]),
+  ]);
+  const notification = createNotification(inviterId, sender, { type, budgetAccountId: accountId });
+  batch.delete(refs.invitation(accountId, uid)).set(notification.ref, notification.data);
+  unread.forEach((ref) => batch.delete(ref));
+  await batch.commit();
+};
+
+/**
+ * Accepts an invitation in one batch (ADR 0003 §4): the account key, unwrapped with the private key, is re-wrapped with
+ * the user key into the account's `wrappedKeys`, and the user is appended to `memberIds` of the account and of every
+ * month and recurring document of it. The payloads stay as they are: an item in today's shape belongs to the first
+ * member and the user's own entries are filled in by their rules on read (`memberEntries`). Fails with
+ * `errors.budget.invitationNotFound`, `errors.budget.privateKeyMissing` or `errors.budget.invitationCurrencyMismatch`
+ * (the user's main currency differs from the members').
+ */
+export const acceptBudgetInvitation = async (budget: UnlockedBudget, accountId: string): Promise<void> => {
+  const { uid, userKey } = budget;
+  const [invitation, profile] = await Promise.all([readInvitation(uid, accountId), getBudgetProfile(budget)]);
+  const { accountKey, payload } = await openInvitation(budget, invitation);
+  if (payload.mainCurrency !== profile?.mainCurrency) {
+    throw new Error("planning:errors.budget.invitationCurrencyMismatch");
+  }
+
+  // A pending invitee may list the account's documents (rules M1 / R1); each mirrors the account's members (M2 / R2)
+  const [months, recurring] = await Promise.all([
+    getDocs(query(refs.months(), where("accountId", "==", accountId))),
+    getDocs(query(refs.allRecurring(), where("accountId", "==", accountId))),
+  ]);
+  const batch = writeBatch(fb.firestore).update(refs.account(accountId), {
+    memberIds: arrayUnion(uid),
+    [`wrappedKeys.${uid}`]: toBytes(await wrapDataKey(accountKey, userKey, paths.account(accountId))),
+  });
+  [...months.docs, ...recurring.docs].forEach(({ ref }) => batch.update(ref, { memberIds: arrayUnion(uid) }));
+  await answerInvitation(uid, invitation, "budget_invitation_accepted", batch);
+  cachedAccountKeys(budget).set(accountId, Promise.resolve(accountKey));
+};
+
+/** Rejects an invitation: it goes and the inviter is notified. */
+export const rejectBudgetInvitation = async ({ uid }: UnlockedBudget, accountId: string): Promise<void> =>
+  answerInvitation(uid, await readInvitation(uid, accountId), "budget_invitation_rejected", writeBatch(fb.firestore));
 
 /**
  * Remembers which Flaner account (or `null`: skip) each bank account of an imported file goes to, merged into the

@@ -15,6 +15,7 @@ import { useMemo } from "react";
 import { useSearchParams } from "react-router";
 import type { BudgetMonth } from "../../api/budget";
 import { BudgetMonthSwitcher } from "../../components/BudgetMonthSwitcher";
+import { BudgetInvitationsBanner } from "../../components/BudgetInvitationsBanner";
 import { BudgetOfflineBanner } from "../../components/BudgetOfflineBanner";
 import {
   useGetBudgetAccountsQuery,
@@ -209,6 +210,7 @@ export const BudgetSummaryView = () => {
         actions={isMobile ? undefined : tab === "overview" ? monthSwitcher : rangeSelect}
       />
       {!isOnline && <BudgetOfflineBanner />}
+      <BudgetInvitationsBanner />
       <Tabs
         value={tab}
         onValueChange={(next) => isSummaryTab(next) && setParam("tab", next === "overview" ? null : next)}

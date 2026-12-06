@@ -21,3 +21,4 @@ export * from "./useGetBudgetTransactionsMonthsQuery";
 export * from "./useGetBudgetCategoryTransactionCountQuery";
 export * from "./useGetBudgetAccountMembersQuery";
 export * from "./useGetBudgetInviteCandidatesQuery";
+export * from "./useGetBudgetInvitationsQuery";

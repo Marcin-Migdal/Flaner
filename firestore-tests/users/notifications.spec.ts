@@ -88,6 +88,8 @@ describe("users/{userId}/notifications/{notifId}", () => {
       { type: "event_invitation", eventId: "e1", eventName: "Trip" },
       { type: "split_settlement_pending", splitGroupId: "s1", splitGroupName: "Trip" },
       { type: "budget_invitation", budgetAccountId: "a1" },
+      { type: "budget_invitation_accepted", budgetAccountId: "a1" },
+      { type: "budget_invitation_rejected", budgetAccountId: "a1" },
     ];
 
     for (const shape of shapes) {

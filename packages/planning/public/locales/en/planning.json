@@ -134,7 +134,10 @@
       "invitationSent": "Invitation sent",
       "invitationError": "Couldn't send the invitation",
       "invitationCancelled": "Invitation cancelled",
-      "invitationCancelError": "Couldn't cancel the invitation"
+      "invitationCancelError": "Couldn't cancel the invitation",
+      "invitationAccepted": "Invitation accepted: the shared account is in your Budget",
+      "invitationRejected": "Invitation rejected",
+      "invitationAnswerError": "Couldn't answer the invitation"
     }
   },
   "errors": {
@@ -188,7 +191,10 @@
         "invited": "Your friend is already invited to this account.",
         "full": "The account is full: invited friends count toward its places."
       },
-      "profileMissing": "Your budget profile is missing. Unlock the Budget again."
+      "profileMissing": "Your budget profile is missing. Unlock the Budget again.",
+      "invitationNotFound": "This invitation no longer exists. Reload the page.",
+      "invitationCurrencyMismatch": "Your main currency differs from the account members', so you can't accept this invitation.",
+      "privateKeyMissing": "Your budget identity isn't ready yet. Lock and unlock the Budget, then try again."
     }
   },
   "splits": {
@@ -1693,6 +1699,23 @@
       },
       "placesFull": "{{count}} of {{max}} places taken · full",
       "ownerManages": "Only the Account owner, {{name}}, invites and removes members."
+    },
+    "invitation": {
+      "banner": "{{inviter}} invites you to the shared account {{name}}",
+      "review": "Review invitation",
+      "title": "Invitation to a shared account",
+      "meta": "{{inviter}} invites you to join {{name}} · received {{date}}",
+      "account": "Account",
+      "currency": "Default currency",
+      "currencyValue": "{{code}} · {{name}}",
+      "invitedBy": "Invited by",
+      "membersNow": "Members now · {{count}} of {{max}}",
+      "historyTitle": "Every member sees and edits all of this account's transactions,",
+      "historyNote": "including its whole history. Your categories, confirmations and hidden accounts stay your own.",
+      "mismatchTitle": "You can't accept this invitation.",
+      "mismatch": "Members of {{name}} use {{currency}} as their main currency and yours is {{own}}. Everyone in a shared account needs the same main currency. You can still reject it.",
+      "accept": "Accept",
+      "reject": "Reject"
     }
   }
 }

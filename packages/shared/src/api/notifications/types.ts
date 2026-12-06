@@ -18,7 +18,9 @@ export type NotificationType =
   | "event_reopened"
   | "split_group_invitation"
   | "split_settlement_pending"
-  | "budget_invitation";
+  | "budget_invitation"
+  | "budget_invitation_accepted"
+  | "budget_invitation_rejected";
 
 /** Stored doc `users/{uid}/notifications/{id}` (rules spec: users.md). */
 export type AppNotification = {
@@ -61,7 +63,8 @@ export type NotificationContent =
   | ({ type: Exclude<GroupNotificationType, "group_invitation"> } & GroupFields)
   | ({ type: "event_invitation" | "event_reopened" } & Source & EventFields)
   | ({ type: "split_group_invitation" | "split_settlement_pending" } & Source & SplitGroupFields)
-  | ({ type: "budget_invitation" } & Source & BudgetAccountFields);
+  | ({ type: "budget_invitation" } & Source & BudgetAccountFields)
+  | ({ type: "budget_invitation_accepted" | "budget_invitation_rejected" } & BudgetAccountFields);
 
 /** Types whose notification has a deterministic id `{type}_{sourceId}`. */
 export type SourceNotificationType = Extract<NotificationContent, Source>["type"];

@@ -105,6 +105,19 @@ service cloud.firestore {
           resource.data.get('ownerId', request.auth.uid) == request.auth.uid;
       }
 
+      // A6: a pending invitee appends themselves (and only their wrapped key) while deleting their invitation
+      function isAcceptingBudgetInvitation() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let me = request.auth.uid;
+        return !(me in before.memberIds) &&
+          after.memberIds == before.memberIds.concat([me]) &&
+          after.diff(before).affectedKeys().hasOnly(['memberIds', 'wrappedKeys']) &&
+          after.wrappedKeys.diff(before.wrappedKeys).affectedKeys().hasOnly([me]) &&
+          exists(/databases/$(database)/documents/budget_invitations/$(accountId + '_' + me)) &&
+          !existsAfter(/databases/$(database)/documents/budget_invitations/$(accountId + '_' + me));
+      }
+
       // A1
       allow read: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
       // A2
@@ -112,10 +125,13 @@ service cloud.firestore {
         request.resource.data.memberIds == [request.auth.uid] &&
         request.resource.data.ownerId == request.auth.uid &&
         !('departedMemberIds' in request.resource.data);
-      // A4 (partial): the owner edits the name and the currency; the migration adds `ownerId` and drops `hidden`
-      allow update: if isAuthenticated() && isBudgetAccountOwner() && isValidBudgetAccount() &&
-        request.resource.data.ownerId == request.auth.uid &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payload', 'defaultCurrency', 'ownerId', 'hidden']);
+      allow update: if isAuthenticated() && isValidBudgetAccount() && (
+        // A4 (partial): the owner edits the name and the currency; the migration adds `ownerId` and drops `hidden`
+        (isBudgetAccountOwner() && request.resource.data.ownerId == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payload', 'defaultCurrency', 'ownerId', 'hidden'])) ||
+        // A6
+        isAcceptingBudgetInvitation()
+      );
       // A9
       allow delete: if isAuthenticated() && isBudgetAccountOwner();
     }
@@ -239,13 +255,23 @@ service cloud.firestore {
         data.memberIds == getAfter(/databases/$(database)/documents/budget_accounts/$(data.accountId)).data.memberIds;
       }
 
-      // M1: an existing month by its members; a missing one (first transaction of the month) by the account's members
+      // A pending invitee of the document's account (they list its documents to join them in the accept batch)
+      function isBudgetMonthInvitee() {
+        return exists(/databases/$(database)/documents/budget_invitations/$(resource.data.accountId + '_' + request.auth.uid));
+      }
+
+      // M1: an existing month by its members or a pending invitee of its account; a missing one (first transaction of the
+      // month) by the account's members
       allow read: if isAuthenticated() && (
         (resource == null && isBudgetAccountMember(monthId.split('_')[0])) ||
-        (resource != null && request.auth.uid in resource.data.memberIds)
+        (resource != null && (request.auth.uid in resource.data.memberIds || isBudgetMonthInvitee()))
       );
       allow create: if isAuthenticated() && isValidBudgetMonth();
-      allow update: if isAuthenticated() && request.auth.uid in resource.data.memberIds && isValidBudgetMonth();
+      // M1 + M2: by its members; a joining invitee changes only `memberIds` (M2 holds them to the account's after the write)
+      allow update: if isAuthenticated() && isValidBudgetMonth() && (
+        request.auth.uid in resource.data.memberIds ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+      );
       allow delete: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
     }
 
@@ -336,13 +362,23 @@ service cloud.firestore {
         data.memberIds == getAfter(/databases/$(database)/documents/budget_accounts/$(data.accountId)).data.memberIds;
       }
 
-      // R1: an existing document by its members; a missing one (first recurring transaction) by the account's members
+      // A pending invitee of the document's account (they list its document to join it in the accept batch)
+      function isBudgetRecurringInvitee() {
+        return exists(/databases/$(database)/documents/budget_invitations/$(resource.data.accountId + '_' + request.auth.uid));
+      }
+
+      // R1: an existing document by its members or a pending invitee of its account; a missing one (first recurring
+      // transaction) by the account's members
       allow read: if isAuthenticated() && (
         (resource == null && isRecurringAccountMember(recurringId)) ||
-        (resource != null && request.auth.uid in resource.data.memberIds)
+        (resource != null && (request.auth.uid in resource.data.memberIds || isBudgetRecurringInvitee()))
       );
       allow create: if isAuthenticated() && isValidBudgetRecurring();
-      allow update: if isAuthenticated() && request.auth.uid in resource.data.memberIds && isValidBudgetRecurring();
+      // R1 + R2: by its members; a joining invitee changes only `memberIds` (R2 holds them to the account's after the write)
+      allow update: if isAuthenticated() && isValidBudgetRecurring() && (
+        request.auth.uid in resource.data.memberIds ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+      );
       allow delete: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
     }
 
@@ -765,7 +801,7 @@ service cloud.firestore {
             'group_invitation_accepted', 'group_invitation_rejected', 'group_request_accepted', 'group_request_rejected',
             'group_ownership_transferred', 'group_deleted',
             'event_invitation', 'event_reopened', 'split_group_invitation', 'split_settlement_pending',
-            'budget_invitation'
+            'budget_invitation', 'budget_invitation_accepted', 'budget_invitation_rejected'
           ];
         }
 

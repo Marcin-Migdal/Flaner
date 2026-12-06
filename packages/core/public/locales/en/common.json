@@ -94,6 +94,8 @@
     "splitGroupInvitation": "Added you to a split group.",
     "splitSettlementPending": "Submitted a settlement in an expense group.",
     "budgetInvitation": "Invited you to a shared budget account.",
+    "budgetInvitationAccepted": "Accepted your invitation to a shared budget account.",
+    "budgetInvitationRejected": "Declined your invitation to a shared budget account.",
     "system": "You have a new notification.",
     "toast": {
       "dismiss": "Dismiss"
