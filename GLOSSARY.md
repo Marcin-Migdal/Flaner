@@ -220,7 +220,7 @@ A place a user's money sits (a bank account, a cash wallet); every transaction b
 _Avoid_: wallet, bank account (as the general term)
 
 **Account member**:
-A user with access to a shared account: its Account owner or a Co-owner. An account has at most six. A member who leaves or is removed keeps nothing: the account and its transactions disappear from their Budget, and their own categorizations of its transactions are erased.
+A user with access to a shared account: its Account owner or a Co-owner. An account has at most six. Every member sees the account's whole history, including what happened before they joined. A member who leaves or is removed keeps nothing: the account and its transactions disappear from their Budget, and their own categorizations of its transactions are erased.
 _Avoid_: member (that word is for groups), participant (that word is for events and split groups)
 
 **Account owner**:
@@ -324,5 +324,5 @@ The warning a user sees when sharing an account with a friend whose budget ident
 _Avoid_: key mismatch, identity alert
 
 **Reset budget**:
-Deleting every budget document of the user, confirmed by typing RESET / RESETUJ, after which the Budget starts with onboarding again. The only way out when both the passphrase and the recovery key are lost.
+Deleting every budget document of the user, confirmed by typing RESET / RESETUJ, after which the Budget starts with onboarding again. The only way out when both the passphrase and the recovery key are lost. Shared accounts survive it: the user leaves each one, an Account owner first handing ownership to the Co-owner who joined earliest, and their pending account invitations are dropped.
 _Avoid_: delete budget, wipe, clear data
