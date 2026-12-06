@@ -123,6 +123,7 @@ export const BudgetRecurringTab = () => {
         onOpenChange={setIsRuleDialogOpen}
         recurring={editing}
         suggestion={adding}
+        account={accounts.data?.find(({ id }) => id === (editing ?? adding)?.accountId)}
         saveDisabled={!isOnline}
       />
 

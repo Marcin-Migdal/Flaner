@@ -3,7 +3,7 @@ import type { BudgetAccount, BudgetCategoryTree, BudgetRecurring, BudgetTransact
 import { buildPlannerMonth } from "../plannerMonth";
 import { linkCandidates, missingLimits, prefillLimits, startingPlan } from "./plannerRecurring";
 
-const accounts: BudgetAccount[] = [{ id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, createdAt: 1 }];
+const accounts: BudgetAccount[] = [{ id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, ownerId: "me", members: [], createdAt: 1 }];
 
 const categories: BudgetCategoryTree = {
   expense: [

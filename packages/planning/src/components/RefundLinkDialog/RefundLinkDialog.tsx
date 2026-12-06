@@ -19,6 +19,7 @@ import type { BudgetAccount, BudgetSplitOff, BudgetTransaction } from "../../api
 import { useLinkBudgetRefundMutation } from "../../hooks/api/mutation";
 import { useGetBudgetTransactionsRangeQuery } from "../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../hooks/useBudgetWriteErrorToast";
+import { SharedAccountMarker } from "../SharedAccountMarker";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { monthOfDate } from "../../utils/monthLedger";
 import { getBudgetRefundLinkSchema, type BudgetRefundLinkFormData } from "../../utils/schemas";
@@ -129,7 +130,10 @@ export const RefundLinkDialog = ({ open, onOpenChange, purchase, splitOff, accou
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={styles.content}>
         <DialogHeader className={styles.header}>
-          <DialogTitle>{t("budget.refundLink.title")}</DialogTitle>
+          <div className={styles.titleLine}>
+            <DialogTitle>{t("budget.refundLink.title")}</DialogTitle>
+            <SharedAccountMarker account={accounts.find(({ id }) => id === purchase.accountId)} tip="refund" />
+          </div>
           <DialogDescription>
             {t("budget.refundLink.description", {
               payee: splitOff?.note || purchase.payee,

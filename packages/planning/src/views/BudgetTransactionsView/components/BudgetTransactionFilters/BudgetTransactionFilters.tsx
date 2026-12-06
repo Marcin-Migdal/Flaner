@@ -14,6 +14,7 @@ import {
 import { ChevronDown, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { BUDGET_CATEGORY_TYPES, type BudgetAccount, type BudgetCategoryTree } from "../../../../api/budget";
+import { SharedAccountMarker } from "../../../../components/SharedAccountMarker";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import {
   DEFAULT_TRANSACTION_FILTERS,
@@ -58,8 +59,10 @@ const FilterMenu = ({ label, count, children }: { label: string; count: number; 
 export const BudgetTransactionFilters = ({ filters, onChange, accounts, categories }: BudgetTransactionFiltersProps) => {
   const { t } = usePlanningTranslations();
   const set = (patch: Partial<TransactionFilters>) => onChange({ ...filters, ...patch });
-  // Hidden accounts stay out of the list entirely, so they are not offered here
-  const visibleAccounts = accounts.filter((account) => !account.hidden);
+  // Hidden accounts stay out of the list entirely, so they are not offered here; shared ones come after the private
+  const visibleAccounts = accounts
+    .filter((account) => !account.hidden)
+    .sort((a, b) => Number(a.shared) - Number(b.shared));
   const typeCount = (["direction", "status", "relevance"] as const).filter(
     (key) => filters[key] !== DEFAULT_TRANSACTION_FILTERS[key],
   ).length;
@@ -85,6 +88,7 @@ export const BudgetTransactionFilters = ({ filters, onChange, accounts, categori
               onSelect={keepOpen}
             >
               {account.name}
+              <SharedAccountMarker account={account} interactive={false} />
             </DropdownMenuCheckboxItem>
           ))}
         </FilterMenu>

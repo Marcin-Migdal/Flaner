@@ -21,6 +21,7 @@ import type {
 } from "../../api/budget";
 import { BudgetMonthSwitcher } from "../../components/BudgetMonthSwitcher";
 import { BudgetInvitationsBanner } from "../../components/BudgetInvitationsBanner";
+import { SharedAccountMarker } from "../../components/SharedAccountMarker";
 import { BudgetOfflineBanner } from "../../components/BudgetOfflineBanner";
 import { BudgetTransactionDialog } from "../../components/BudgetTransactionDialog";
 import { BudgetTransactionList } from "../../components/BudgetTransactionList";
@@ -367,6 +368,7 @@ export const BudgetTransactionsView = () => {
         open={isRecurringOpen}
         onOpenChange={setIsRecurringOpen}
         transaction={makingRecurring}
+        account={accounts.data?.find(({ id }) => id === makingRecurring?.accountId)}
         saveDisabled={!isOnline}
       />
 
@@ -391,8 +393,14 @@ export const BudgetTransactionsView = () => {
         onOpenChange={(open) => !open && setToDelete(null)}
         title={t("budget.deleteTransaction.title")}
         description={
-          toDelete
-            ? [
+          toDelete && (
+            // ConfirmationPopup's title takes text only: on a shared account the marker leads the description
+            <span className={styles.deleteDescription}>
+              <SharedAccountMarker account={accounts.data?.find(({ id }) => id === toDelete.accountId)}
+                tip="delete"
+                className={styles.deleteMarker}
+              />
+              {[
                 t("budget.deleteTransaction.description", { payee: toDelete.payee }),
                 // Re-import would bring an imported transaction back: excluding it is the lasting way out
                 toDelete.importHash && t("budget.deleteTransaction.imported"),
@@ -401,8 +409,9 @@ export const BudgetTransactionsView = () => {
                 isRefundLinked(toDelete) && t("budget.deleteTransaction.linked"),
               ]
                 .filter(Boolean)
-                .join(" ")
-            : undefined
+                .join(" ")}
+            </span>
+          )
         }
         confirmLabel={t("budget.deleteTransaction.confirm")}
         variant="destructive"

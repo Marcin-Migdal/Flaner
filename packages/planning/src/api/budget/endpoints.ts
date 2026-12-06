@@ -586,9 +586,18 @@ export const getBudgetAccounts = async (budget: UnlockedBudget): Promise<BudgetA
     legacyIds.length > 0 ? await migrateLegacyAccounts(budget, legacyIds) : profile?.hiddenAccountIds,
   );
 
+  // One profile query for the members of every shared account; a private account needs none
+  const sharedMemberIds = snapshot.docs
+    .map((accountDoc) => accountDoc.data().memberIds)
+    .filter((memberIds) => memberIds.length > 1)
+    .flat();
+  const profiles =
+    sharedMemberIds.length > 0 ? await profilesOf([...new Set(sharedMemberIds)]) : new Map<string, BudgetPerson>();
+
   const accounts = await Promise.all(
     snapshot.docs.map(async (accountDoc) => {
       const data = accountDoc.data();
+      const shared = data.memberIds.length > 1;
       const path = paths.account(accountDoc.id);
       const accountKey = await getAccountKey(budget, accountDoc.id, data);
       const { name } = await decryptJson<BudgetAccountPayload>(data.payload.toUint8Array(), accountKey, path);
@@ -597,7 +606,9 @@ export const getBudgetAccounts = async (budget: UnlockedBudget): Promise<BudgetA
         name,
         defaultCurrency: data.defaultCurrency,
         hidden: hiddenAccountIds.has(accountDoc.id),
-        shared: data.memberIds.length > 1,
+        shared,
+        ownerId: data.ownerId ?? uid,
+        members: shared ? data.memberIds.map((memberId) => personOf(profiles, memberId)) : [],
         createdAt: data.createdAt,
       };
     }),
@@ -651,7 +662,7 @@ export const addBudgetAccount = async (budget: UnlockedBudget, input: BudgetAcco
 
   await setDoc(accountRef, await sealNewAccount(budget, accountRef.id, input, accountKey, createdAt));
   cachedAccountKeys(budget).set(accountRef.id, Promise.resolve(accountKey));
-  return { id: accountRef.id, ...input, hidden: false, shared: false, createdAt };
+  return { id: accountRef.id, ...input, hidden: false, shared: false, ownerId: budget.uid, members: [], createdAt };
 };
 
 /**
@@ -717,10 +728,17 @@ export const setMainBudgetAccount = async (budget: UnlockedBudget, accountId: st
   });
 };
 
-/** Changes the main currency; fails with `errors.budget.mainCurrencyLocked` once any transaction exists. */
+/**
+ * Changes the main currency; fails with `errors.budget.mainCurrencyLocked` once any transaction exists or while the
+ * user shares an account (every member of a shared account uses the same main currency).
+ */
 export const setBudgetMainCurrency = async ({ uid }: UnlockedBudget, mainCurrency: string): Promise<void> => {
-  const anyMonth = await getDocs(query(refs.months(), where("memberIds", "array-contains", uid), limit(1)));
-  if (!anyMonth.empty) throw new Error("planning:errors.budget.mainCurrencyLocked");
+  const [anyMonth, accounts] = await Promise.all([
+    getDocs(query(refs.months(), where("memberIds", "array-contains", uid), limit(1))),
+    getDocs(query(refs.storedAccounts(), where("memberIds", "array-contains", uid))),
+  ]);
+  const sharesAccount = accounts.docs.some((accountDoc) => accountDoc.data().memberIds.length > 1);
+  if (!anyMonth.empty || sharesAccount) throw new Error("planning:errors.budget.mainCurrencyLocked");
   await updateDoc(refs.profile(uid), { mainCurrency, updatedAt: Date.now() });
 };
 
@@ -1845,9 +1863,16 @@ type RecurringRead = ReadItem<StoredBudgetRecurring, Omit<BudgetRecurring, "acco
 
 /**
  * An account's `budget_recurring` document, decrypted for the viewer: its recurring transactions (resolved per member,
- * as months are), its dismissed suggestion keys, what was read and the members it is stored for.
+ * as months are), the viewer's dismissed suggestion keys (the other members' kept as they are), what was read and the
+ * members it is stored for.
  */
-type RecurringState = { list: BudgetRecurring[]; dismissedKeys: string[]; read: RecurringRead[]; memberIds: string[] };
+type RecurringState = {
+  list: BudgetRecurring[];
+  dismissedKeys: string[];
+  otherDismissedKeys: Record<string, string[]>;
+  read: RecurringRead[];
+  memberIds: string[];
+};
 
 const decryptRecurring = async (
   budget: UnlockedBudget,
@@ -1856,22 +1881,38 @@ const decryptRecurring = async (
 ): Promise<RecurringState> => {
   const { accountId, memberIds } = data;
   const accountKey = await getAccountKey(budget, accountId);
-  const { recurring, dismissedKeys = [] } = await decryptJson<BudgetRecurringPayload>(
-    data.payload.toUint8Array(),
-    accountKey,
-    paths.recurring(accountId),
-  );
+  const {
+    recurring,
+    dismissedKeys: legacyDismissedKeys = [],
+    memberDismissedKeys = {},
+  } = await decryptJson<BudgetRecurringPayload>(data.payload.toUint8Array(), accountKey, paths.recurring(accountId));
   const legacyOwner = memberIds[0];
+  const { [budget.uid]: dismissedKeys = [], ...otherDismissedKeys } = {
+    ...(legacyOwner && legacyDismissedKeys.length > 0 && { [legacyOwner]: legacyDismissedKeys }),
+    ...memberDismissedKeys,
+  };
   const who = recurringNeedsGuess(recurring, budget.uid, legacyOwner) ? await viewer() : ownEntriesOnly(budget.uid);
   const read = recurring.map((stored) => ({ stored, resolved: resolveRecurring(stored, who, legacyOwner), legacyOwner }));
-  return { list: read.map(({ resolved }) => ({ ...resolved, accountId })), dismissedKeys, read, memberIds };
+  return {
+    list: read.map(({ resolved }) => ({ ...resolved, accountId })),
+    dismissedKeys,
+    otherDismissedKeys,
+    read,
+    memberIds,
+  };
 };
 
 /** The account's state; empty (stored for the account's members) when it has no document yet. */
 const readRecurring = async (transaction: Transaction, budget: UnlockedBudget, accountId: string): Promise<RecurringState> => {
   const data = (await transaction.get(refs.recurring(accountId))).data();
   if (data) return decryptRecurring(budget, data, viewerIn(transaction, budget));
-  return { list: [], dismissedKeys: [], read: [], memberIds: await accountMemberIds(transaction, accountId) };
+  return {
+    list: [],
+    dismissedKeys: [],
+    otherDismissedKeys: {},
+    read: [],
+    memberIds: await accountMemberIds(transaction, accountId),
+  };
 };
 
 /**
@@ -1882,19 +1923,27 @@ const writeRecurring = async (
   transaction: Transaction,
   budget: UnlockedBudget,
   accountId: string,
-  { list, dismissedKeys, read, memberIds }: RecurringState,
+  { list, dismissedKeys, otherDismissedKeys, read, memberIds }: RecurringState,
 ) => {
   const ref = refs.recurring(accountId);
-  if (list.length === 0 && dismissedKeys.length === 0) {
+  const shared = memberIds.length > 1;
+  // Each member's own keys on a shared account; a member no longer on the account keeps none
+  const memberDismissedKeys = Object.fromEntries(
+    Object.entries({ ...otherDismissedKeys, [budget.uid]: dismissedKeys }).filter(
+      ([uid, keys]) => memberIds.includes(uid) && keys.length > 0,
+    ),
+  );
+  if (list.length === 0 && Object.keys(memberDismissedKeys).length === 0) {
     transaction.delete(ref);
     return;
   }
 
-  const shared = memberIds.length > 1;
   const readById = new Map(read.map((item) => [item.stored.id, item]));
   const payload: BudgetRecurringPayload = {
     recurring: list.map(({ accountId: _accountId, ...next }) => storeRecurring(next, readById.get(next.id), budget.uid, shared)),
-    ...(dismissedKeys.length > 0 && { dismissedKeys }),
+    ...(shared
+      ? Object.keys(memberDismissedKeys).length > 0 && { memberDismissedKeys }
+      : dismissedKeys.length > 0 && { dismissedKeys }),
   };
   const sealed = await encryptJson(payload, await getAccountKey(budget, accountId), paths.recurring(accountId));
   // Same 1 MiB document limit as a month

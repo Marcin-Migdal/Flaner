@@ -31,6 +31,7 @@ import {
 import { useAddBudgetTransactionMutation, useUpdateBudgetTransactionsMutation } from "../../hooks/api/mutation";
 import { useGetBudgetRulesQuery, useGetExchangeRateQuery } from "../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../hooks/useBudgetWriteErrorToast";
+import { SharedAccountMarker } from "../SharedAccountMarker";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { guessCategory } from "../../utils/categorizationRules";
 import { getBudgetTransactionSchema, type BudgetTransactionFormData } from "../../utils/schemas";
@@ -230,7 +231,10 @@ export const BudgetTransactionDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={styles.content}>
         <DialogHeader className={styles.header}>
-          <DialogTitle>{t(transaction ? "budget.transactionForm.editTitle" : "budget.transactionForm.title")}</DialogTitle>
+          <div className={styles.titleLine}>
+            <DialogTitle>{t(transaction ? "budget.transactionForm.editTitle" : "budget.transactionForm.title")}</DialogTitle>
+            <SharedAccountMarker account={accounts.find(({ id }) => id === accountField.value)} />
+          </div>
         </DialogHeader>
 
         <FormProvider {...methods}>

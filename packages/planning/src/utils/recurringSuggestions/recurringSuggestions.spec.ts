@@ -28,6 +28,8 @@ const account = (id: string, hidden = false): BudgetAccount => ({
   defaultCurrency: "PLN",
   hidden,
   shared: false,
+  ownerId: "me",
+  members: [],
   createdAt: 0,
 });
 

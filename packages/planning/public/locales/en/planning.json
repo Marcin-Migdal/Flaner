@@ -1220,8 +1220,16 @@
       "mainCurrency": {
         "label": "Main currency",
         "editable": "All totals are shown in this currency. You can change it until the first transaction.",
-        "locked": "All totals are shown in this currency. It is locked because transactions exist."
-      }
+        "locked": "All totals are shown in this currency. It is locked because transactions exist.",
+        "lockedShared": "All totals are shown in this currency. It is locked because every member of a shared account uses the same main currency."
+      },
+      "shared": "Shared",
+      "ownerYou": "{{currency}} · you are the Account owner",
+      "ownerName": "{{currency}} · owner: {{name}}",
+      "hideForYou": "Hide account for you",
+      "showForYou": "Show account for you",
+      "ownerOnly": "Only the Account owner can do this",
+      "sharedHint": "Hiding a shared account hides it only for you. Any account can be shared by inviting a friend from its member list."
     },
     "planner": {
       "monthHeader": {
@@ -1716,6 +1724,16 @@
       "mismatch": "Members of {{name}} use {{currency}} as their main currency and yours is {{own}}. Everyone in a shared account needs the same main currency. You can still reject it.",
       "accept": "Accept",
       "reject": "Reject"
+    },
+    "sharedAccount": {
+      "otherMembers": "Other members",
+      "tips": {
+        "account_one": "Shared account. {{names}} sees and edits its transactions; your category, confirmation and exclusions are yours alone.",
+        "account_other": "Shared account. {{names}} see and edit its transactions; your category, confirmation and exclusions are yours alone.",
+        "refund": "Shared account. Only refunds on the same shared account can be linked; the link and its exclusions apply to every member.",
+        "recurring": "Shared account. Every member sees the recurring transaction and can edit or stop it; your category stays yours.",
+        "delete": "Shared account. Deleting removes it for every member; Exclude hides it only for you."
+      }
     }
   }
 }

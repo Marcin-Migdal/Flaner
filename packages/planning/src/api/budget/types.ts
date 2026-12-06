@@ -123,6 +123,10 @@ export type BudgetAccount = {
   hidden: boolean;
   /** A Shared account: it has more than one Account member (ADR 0003). */
   shared: boolean;
+  /** The Account owner, one of `members`. */
+  ownerId: string;
+  /** Account members in join order; profiles (names, avatars) are read only for a shared account, else empty. */
+  members: BudgetPerson[];
   createdAt: number;
 };
 
@@ -573,8 +577,13 @@ export type BudgetRecurringDoc = {
 
 export type BudgetRecurringPayload = {
   recurring: StoredBudgetRecurring[];
-  /** Grouping keys of the Recurring suggestions marked Not recurring (#225). */
+  /**
+   * Grouping keys of the Recurring suggestions marked Not recurring (#225). On a shared account they are per member in
+   * `memberDismissedKeys`; keys left here belong to the document's first member (written before the account was shared).
+   */
   dismissedKeys?: string[];
+  /** Shared account: each member's dismissed suggestion keys (ADR 0003 §6). */
+  memberDismissedKeys?: Record<string, string[]>;
 };
 
 /** `budget_plans/{uid}_{YYYY-MM}`: one per planned month. `payload`: `BudgetPlanPayload` (user key). */

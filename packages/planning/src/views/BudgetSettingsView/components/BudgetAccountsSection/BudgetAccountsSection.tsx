@@ -1,3 +1,4 @@
+import { useAuth } from "@flaner/shared/context";
 import { useCurrencyOptions } from "@flaner/shared/hooks";
 import {
   Badge,
@@ -38,6 +39,18 @@ import { budgetAccountsSectionStyles as styles } from "./BudgetAccountsSection.s
 const showCode = (option: SelectOption, { context }: { context: string }) =>
   context === "value" ? option.value : option.label;
 
+/** A menu item's label; disabled for a Co-owner, with the reason under it. */
+const OwnerOnlyLabel = ({ label, disabled }: { label: string; disabled: boolean }) => {
+  const { t } = usePlanningTranslations();
+  if (!disabled) return label;
+  return (
+    <span className={styles.menuLabel}>
+      {label}
+      <span className={styles.menuReason}>{t("budget.accounts.ownerOnly")}</span>
+    </span>
+  );
+};
+
 /** The open account dialog: add, or edit the given account. */
 type AccountDialog = { mode: "add" } | { mode: "edit"; account: BudgetAccount };
 
@@ -47,6 +60,7 @@ type AccountDialog = { mode: "add" } | { mode: "edit"; account: BudgetAccount };
  */
 export const BudgetAccountsSection = () => {
   const { t, i18n } = usePlanningTranslations();
+  const { user } = useAuth();
   const currencyOptions = useCurrencyOptions();
   const isOnline = useIsOnline();
   const showWriteError = useBudgetWriteErrorToast();
@@ -68,8 +82,10 @@ export const BudgetAccountsSection = () => {
     [accounts.data, mainAccountId, i18n.language],
   );
   const usedAccountIds = new Set(withTransactions.data ?? []);
+  // Every member of a shared account uses the same main currency
+  const sharesAccount = sorted.some((account) => account.shared);
   // Unknown until loaded: locked, so nothing is offered that may turn out impossible
-  const mainCurrencyLocked = !withTransactions.isSuccess || usedAccountIds.size > 0;
+  const mainCurrencyLocked = !withTransactions.isSuccess || usedAccountIds.size > 0 || sharesAccount;
 
   const run = async (write: () => Promise<void>) => {
     try {
@@ -106,17 +122,26 @@ export const BudgetAccountsSection = () => {
         <ul className={styles.list}>
           {sorted.map((account) => {
             const isMain = account.id === mainAccountId;
+            // A Co-owner may make the account main and hide it for themselves; the rest is the Account owner's
+            const isCoOwner = account.ownerId !== user?.uid;
+            const ownerName = account.members.find(({ uid }) => uid === account.ownerId)?.username ?? "";
             return (
               <ListItem
                 key={account.id}
                 asChild
-                leading={<Wallet aria-hidden="true" />}
+                leading={account.shared ? <Users aria-hidden="true" /> : <Wallet aria-hidden="true" />}
                 title={
                   <span className={styles.nameLine}>
                     <span className={styles.name}>{account.name}</span>
                     {isMain && (
                       <Badge variant="brand" size="md">
                         {t("budget.accounts.main")}
+                      </Badge>
+                    )}
+                    {account.shared && (
+                      <Badge variant="info" shape="tag" size="md">
+                        <Users aria-hidden="true" />
+                        {t("budget.accounts.shared")}
                       </Badge>
                     )}
                     {account.hidden && (
@@ -126,7 +151,14 @@ export const BudgetAccountsSection = () => {
                     )}
                   </span>
                 }
-                description={account.defaultCurrency}
+                description={
+                  account.shared
+                    ? t(isCoOwner ? "budget.accounts.ownerName" : "budget.accounts.ownerYou", {
+                        currency: account.defaultCurrency,
+                        name: ownerName,
+                      })
+                    : account.defaultCurrency
+                }
                 trailing={
                   <span className={styles.actions}>
                     <Button
@@ -150,9 +182,9 @@ export const BudgetAccountsSection = () => {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className={styles.menu}>
-                        <DropdownMenuItem onClick={() => setDialog({ mode: "edit", account })}>
+                        <DropdownMenuItem disabled={isCoOwner} onClick={() => setDialog({ mode: "edit", account })}>
                           <Pencil aria-hidden="true" />
-                          {t("budget.accounts.edit")}
+                          <OwnerOnlyLabel label={t("budget.accounts.edit")} disabled={isCoOwner} />
                         </DropdownMenuItem>
                         {/* The main account is never hidden or deleted, and a hidden account never made main */}
                         {!isMain && (
@@ -165,11 +197,17 @@ export const BudgetAccountsSection = () => {
                             )}
                             <DropdownMenuItem onClick={() => void setHidden(account, !account.hidden)}>
                               {account.hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
-                              {t(account.hidden ? "budget.accounts.show" : "budget.accounts.hide")}
+                              {account.shared
+                                ? t(account.hidden ? "budget.accounts.showForYou" : "budget.accounts.hideForYou")
+                                : t(account.hidden ? "budget.accounts.show" : "budget.accounts.hide")}
                             </DropdownMenuItem>
-                            <DropdownMenuItem className={styles.destructiveItem} onClick={() => setToDelete(account)}>
+                            <DropdownMenuItem
+                              className={styles.destructiveItem}
+                              disabled={isCoOwner}
+                              onClick={() => setToDelete(account)}
+                            >
                               <Trash2 aria-hidden="true" />
-                              {t("budget.accounts.delete.action")}
+                              <OwnerOnlyLabel label={t("budget.accounts.delete.action")} disabled={isCoOwner} />
                             </DropdownMenuItem>
                           </>
                         )}
@@ -185,12 +223,17 @@ export const BudgetAccountsSection = () => {
         </ul>
       </Card>
       <p className={styles.footnote}>{t("budget.accounts.hiddenHint")}</p>
+      <p className={styles.footnote}>{t("budget.accounts.sharedHint")}</p>
 
       <Card className={styles.currencyCard}>
         <Select
           label={t("budget.accounts.mainCurrency.label")}
           description={t(
-            mainCurrencyLocked ? "budget.accounts.mainCurrency.locked" : "budget.accounts.mainCurrency.editable",
+            sharesAccount
+              ? "budget.accounts.mainCurrency.lockedShared"
+              : mainCurrencyLocked
+                ? "budget.accounts.mainCurrency.locked"
+                : "budget.accounts.mainCurrency.editable",
           )}
           options={currencyOptions}
           value={currencyOptions.find(({ value }) => value === mainCurrency) ?? null}

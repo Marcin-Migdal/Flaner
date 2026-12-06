@@ -10,6 +10,7 @@ import {
   type BudgetCategoryTree,
   type BudgetRecurring,
 } from "../../api/budget";
+import { SharedAccountMarker } from "../SharedAccountMarker";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { useRepeatRuleText } from "../../hooks/useRepeatRuleText";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../utils/budgetCategoryIcons";
@@ -69,7 +70,7 @@ export const BudgetRecurringList = ({
   const month = monthOfDate(today);
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short", year: "numeric" });
   const formatDay = (day: string) => dateFormat.format(parseISO(day));
-  const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
+  const accountsById = new Map(accounts.map((account) => [account.id, account]));
   const showAccount = accounts.length > 1;
 
   const statusBadge = (status: OccurrenceStatus | null) =>
@@ -113,9 +114,13 @@ export const BudgetRecurringList = ({
             />
           </span>
           <span className={styles.body}>
-            <span className={styles.payee}>{item.payee}</span>
+            <span className={styles.payeeLine}>
+              <span className={styles.payee}>{item.payee}</span>
+              {/* Static: the row is a button */}
+              <SharedAccountMarker account={accountsById.get(item.accountId)} interactive={false} />
+            </span>
             <span className={styles.meta}>
-              {[categoryName, describeRule(item.rule), showAccount ? accountNames.get(item.accountId) : null]
+              {[categoryName, describeRule(item.rule), showAccount ? accountsById.get(item.accountId)?.name : null]
                 .filter(Boolean)
                 .join(" · ")}
             </span>

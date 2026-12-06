@@ -80,7 +80,7 @@ export const BudgetTransactionList = ({
   const selectionAnchor = useRef<string | null>(null);
 
   const dayFormat = new Intl.DateTimeFormat(i18n.language, { weekday: "long", day: "numeric", month: "long" });
-  const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
+  const accountsById = new Map(accounts.map((account) => [account.id, account]));
   const showAccount = accounts.length > 1;
   const selectable = !!selectedIds && !!onSelectionChange;
   const selectionMode = selectable && selectedIds.size > 0;
@@ -118,7 +118,7 @@ export const BudgetTransactionList = ({
                 transaction={transaction}
                 categories={categories}
                 suggestedCategoryId={suggestCategory?.(transaction)}
-                accountName={accountNames.get(transaction.accountId) ?? ""}
+                account={accountsById.get(transaction.accountId)}
                 showAccount={showAccount}
                 mainCurrency={mainCurrency}
                 expanded={expandable && expandedId === transaction.id}

@@ -2115,6 +2115,39 @@ describe("budget shared accounts: per-member categories (ADR 0003 §6)", () => {
     expect(main.shared).toBe(false);
   });
 
+  it("a member makes a shared account main, hides it only for themselves and imports into it", async () => {
+    const { owner, partner, accountId, as, transactionsOf } = await setUp();
+    const household = async (budget: UnlockedBudget) =>
+      (await getBudgetAccounts(await as(budget))).find(({ id }) => id === accountId);
+
+    expect(await household(partner)).toMatchObject({
+      shared: true,
+      ownerId: ME,
+      members: [expect.objectContaining({ uid: ME }), expect.objectContaining({ uid: PARTNER })],
+    });
+    await setMainBudgetAccount(await as(partner), accountId);
+    expect((await getBudgetProfile(partner))?.mainAccountId).toBe(accountId);
+    await updateBudgetAccount(await as(owner), accountId, { hidden: true });
+    expect(await household(owner)).toMatchObject({ hidden: true });
+    expect(await household(partner)).toMatchObject({ hidden: false });
+
+    await importBudgetTransactions(await as(partner), [monthTransaction(accountId)]);
+    expect(await transactionsOf(owner)).toEqual([expect.objectContaining({ payee: "Shop" })]);
+    // Every member of a shared account keeps the same main currency
+    await expect(setBudgetMainCurrency(await as(partner), "EUR")).rejects.toThrow("planning:errors.budget.mainCurrencyLocked");
+  });
+
+  it("keeps dismissed recurring suggestions per member", async () => {
+    const { owner, partner, accountId, as } = await setUp();
+    const dismissed = async (budget: UnlockedBudget) => (await getBudgetRecurring(await as(budget))).dismissedKeys;
+
+    await dismissBudgetRecurringSuggestion(await as(owner), { accountId, key: "owner-key" });
+    await dismissBudgetRecurringSuggestion(await as(partner), { accountId, key: "partner-key" });
+
+    expect(await dismissed(owner)).toEqual({ [accountId]: ["owner-key"] });
+    expect(await dismissed(partner)).toEqual({ [accountId]: ["partner-key"] });
+  });
+
   it("each member reads their own category, confirmation and exclusion and writes only their own entry", async () => {
     const { owner, partner, accountId, as, storedMonth, transactionsOf } = await setUp();
     expect((await getBudgetAccounts(await as(partner))).find(({ id }) => id === accountId)).toMatchObject({ shared: true });
