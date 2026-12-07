@@ -781,7 +781,7 @@
       "label": "Budget passphrase",
       "submit": "Unlock",
       "remember": "Remember this device",
-      "rememberHint": "The budget opens here without the passphrase until you lock it in Settings.",
+      "rememberHint": "The budget opens here without the passphrase until you lock it or sign out. Don't tick this on a shared computer.",
       "useRecoveryKey": "Forgot the passphrase? Use your recovery key",
       "recovery": {
         "title": "Unlock with your recovery key",

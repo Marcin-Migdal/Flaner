@@ -44,7 +44,7 @@ export class BudgetGatePage {
     await this.page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
   }
 
-  /** Unlocks with the passphrase; "Remember this device" is on by default. */
+  /** Unlocks with the passphrase; ticks "Remember this device" unless told not to (the form leaves it off). */
   async unlock(passphrase: string, { remember = true }: { remember?: boolean } = {}) {
     const main = this.page.getByRole("main");
     await main.getByLabel(/^(budget passphrase|hasło budżetu)$/i).fill(passphrase);
@@ -52,11 +52,12 @@ export class BudgetGatePage {
     await main.getByRole("button", { name: /^(unlock|odblokuj)$/i }).click();
   }
 
-  /** Unlocks with the recovery key, then sets the new passphrase the unlock asks for. */
-  async unlockWithRecoveryKey(recoveryKey: string, newPassphrase: string) {
+  /** Unlocks with the recovery key, then sets the new passphrase the unlock asks for; remembers like `unlock`. */
+  async unlockWithRecoveryKey(recoveryKey: string, newPassphrase: string, { remember = true }: { remember?: boolean } = {}) {
     const main = this.page.getByRole("main");
     await main.getByRole("button", { name: /use your recovery key|użyj klucza odzyskiwania/i }).click();
     await main.getByLabel(/^(recovery key|klucz odzyskiwania)$/i).fill(recoveryKey);
+    await main.getByRole("checkbox", { name: /remember this device|zapamiętaj to urządzenie/i }).setChecked(remember);
     await main.getByRole("button", { name: /^(unlock|odblokuj)$/i }).click();
 
     await main.getByLabel(/^(new passphrase|nowe hasło)$/i).fill(newPassphrase);
