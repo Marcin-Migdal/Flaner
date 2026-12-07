@@ -133,6 +133,21 @@ describe("budget_recurring", () => {
     await assertFails(drop(FRIEND, false));
   });
 
+  it("lets a member leaving in a locked reset rewrite only memberIds, the payload untouched", async () => {
+    await seed({
+      [ACCOUNT]: budgetAccount(ME, { memberIds: [ME, FRIEND], wrappedKeys: { [ME]: bytes(60), [FRIEND]: bytes(60) } }),
+      [RECURRING_PATH]: budgetRecurring(ME, { memberIds: [ME, FRIEND] }),
+    });
+    const db = as(FRIEND);
+
+    await assertSucceeds(
+      writeBatch(db)
+        .update(doc(db, RECURRING_PATH), { memberIds: [ME] })
+        .update(doc(db, ACCOUNT), { memberIds: [ME], [`wrappedKeys.${FRIEND}`]: deleteField(), departedMemberIds: [FRIEND] })
+        .commit(),
+    );
+  });
+
   it("denies an id mismatch, an invalid envelope and an oversized payload", async () => {
     await seed({ [ACCOUNT]: budgetAccount(ME), "budget_accounts/account-3": budgetAccount(ME) });
     const db = as(ME);

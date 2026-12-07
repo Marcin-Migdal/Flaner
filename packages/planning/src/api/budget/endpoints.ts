@@ -14,6 +14,7 @@ import { FirebaseError } from "firebase/app";
 import { firestoreConverter } from "@flaner/shared/utils";
 import {
   Bytes,
+  arrayRemove,
   arrayUnion,
   collection,
   deleteField,
@@ -514,18 +515,17 @@ const deleteOwnInvitations = async (uid: string, accounts: QueryDocumentSnapshot
 };
 
 /**
- * Reset budget: the user's pending invitations go; unlocked (`budget` given), the user leaves every shared account
- * (an owner's passes to the earliest-joined Co-owner, ADR 0003 §8); then every budget document of the user left is
- * deleted, after which the Budget shows onboarding again. The keys and the public key go in a last batch of their own,
- * so a reset that fails half-way leaves the budget locked, not half set up, and can be run again.
+ * Reset budget: the user's pending invitations go; the user leaves every shared account (an owner's passes to the
+ * earliest-joined Co-owner, ADR 0003 §8): unlocked (`budget` given) with their entries stripped, locked marked as
+ * departed for the next member to unlock; then every budget document of the user left is deleted, after which the
+ * Budget shows onboarding again. The keys and the public key go in a last batch of their own, so a reset that fails
+ * half-way leaves the budget locked, not half set up, and can be run again.
  */
 export const resetBudget = async (uid: string, budget: UnlockedBudget | null = null): Promise<void> => {
   const accounts = (await getDocs(query(refs.storedAccounts(), where("memberIds", "array-contains", uid)))).docs;
   await deleteOwnInvitations(uid, accounts);
-  if (budget) {
-    for (const account of accounts.filter((shared) => shared.data().memberIds.length > 1)) {
-      await dropMember(budget, account.id, account.data(), uid, "budget_member_left");
-    }
+  for (const account of accounts.filter((shared) => shared.data().memberIds.length > 1)) {
+    await dropMember(uid, budget, account.id, account.data(), uid, "budget_member_left");
   }
 
   const owned = await Promise.all(
@@ -539,6 +539,12 @@ export const resetBudget = async (uid: string, budget: UnlockedBudget | null = n
   await deleteInBatches(owned.flat());
   await writeBatch(fb.firestore).delete(refs.publicKey(uid)).delete(refs.keys(uid)).commit();
 };
+
+/** How many shared accounts a reset would leave; readable while locked (the names are not). */
+export const countSharedBudgetAccounts = async (uid: string): Promise<number> =>
+  (await getDocs(query(refs.storedAccounts(), where("memberIds", "array-contains", uid)))).docs.filter(
+    (account) => account.data().memberIds.length > 1,
+  ).length;
 
 // ---------------------------------------------------------------------------
 // Profile, categories, accounts
@@ -654,6 +660,14 @@ export const getBudgetAccounts = async (budget: UnlockedBudget): Promise<BudgetA
   // A shared account the user left or was removed from leaves per-member settings behind: cleared once seen, never
   // from the offline cache (it may not hold every account)
   if (profile && legacyIds.length === 0 && !snapshot.metadata.fromCache) await forgetLostAccounts(budget, profile, new Set(accounts.map(({ id }) => id)));
+  if (!snapshot.metadata.fromCache) {
+    // Not fatal: the accounts still list, and the next read tries again
+    await Promise.all(
+      snapshot.docs
+        .filter((accountDoc) => accountDoc.data().departedMemberIds?.length)
+        .map((accountDoc) => clearDepartedMembers(budget, accountDoc.id, accountDoc.data()).catch(reportError)),
+    );
+  }
   return accounts.sort((a, b) => a.createdAt - b.createdAt);
 };
 
@@ -1200,52 +1214,77 @@ export const rejectBudgetInvitation = async ({ uid }: UnlockedBudget, accountId:
 // ---------------------------------------------------------------------------
 
 /**
- * Takes `memberId` off a shared account in one batch: out of `memberIds` (the account, every month and the recurring
- * document) and `wrappedKeys`, their per-member entries stripped from every payload (re-encrypted with the same account
- * key), and every remaining member but the caller notified. The account key is not rotated (accepted risk). An owner
- * taking themselves off (Reset budget only) hands the account to the earliest-joined Co-owner in the same write, who is
- * told so.
+ * Adds to `batch` every month and the recurring document of the account, re-encrypted with the same account key without
+ * the per-member entries of `uids` (and with `memberIds`, when given). Today's shape belongs to the account's first
+ * member (`legacyOwner`, `memberEntries`); stripping rewrites it per member first.
  */
-const dropMember = async (
+const stripMemberEntries = async (
+  batch: WriteBatch,
   budget: UnlockedBudget,
   accountId: string,
-  account: Pick<StoredBudgetAccountDoc, "memberIds" | "ownerId" | "wrappedKeys">,
-  memberId: string,
-  type: Extract<NotificationType, "budget_member_left" | "budget_member_removed">,
+  account: Pick<StoredBudgetAccountDoc, "memberIds" | "wrappedKeys">,
+  uids: string[],
+  memberIds?: string[],
 ) => {
-  const { uid } = budget;
   const accountKey = await getAccountKey(budget, accountId, account);
-  const memberIds = account.memberIds.filter((id) => id !== memberId);
-  // Today's shape belongs to the first member (`memberEntries`); stripping rewrites it per member first
   const legacyOwner = account.memberIds[0];
-  const [months, recurring, sender] = await Promise.all([
-    getDocs(accountMonthsQuery(uid, accountId)),
+  const [months, recurring] = await Promise.all([
+    getDocs(accountMonthsQuery(budget.uid, accountId)),
     getDoc(refs.recurring(accountId)),
-    getNotificationSender(uid),
   ]);
-
-  const handover = account.ownerId === memberId;
-  const batch = writeBatch(fb.firestore).update(refs.account(accountId), {
-    memberIds,
-    [`wrappedKeys.${memberId}`]: deleteField(),
-    ...(handover && { ownerId: memberIds[0] }),
-  });
   await Promise.all(
     months.docs.map(async (monthDoc) => {
       const { month, payload } = monthDoc.data();
       const path = paths.month(accountId, month);
       const stored = await decryptJson<BudgetMonthPayload>(payload.toUint8Array(), accountKey, path);
-      const sealed = await encryptJson(withoutMemberMonth(stored, memberId, legacyOwner), accountKey, path);
-      batch.update(monthDoc.ref, { memberIds, payload: toBytes(sealed) });
+      const stripped = uids.reduce((next, uid) => withoutMemberMonth(next, uid, legacyOwner), stored);
+      batch.update(monthDoc.ref, { ...(memberIds && { memberIds }), payload: toBytes(await encryptJson(stripped, accountKey, path)) });
     }),
   );
   const recurringData = recurring.data();
   if (recurringData) {
     const path = paths.recurring(accountId);
     const stored = await decryptJson<BudgetRecurringPayload>(recurringData.payload.toUint8Array(), accountKey, path);
-    const sealed = await encryptJson(withoutMemberRecurring(stored, memberId, legacyOwner), accountKey, path);
-    batch.update(refs.recurring(accountId), { memberIds, payload: toBytes(sealed) });
+    const stripped = uids.reduce((next, uid) => withoutMemberRecurring(next, uid, legacyOwner), stored);
+    batch.update(refs.recurring(accountId), { ...(memberIds && { memberIds }), payload: toBytes(await encryptJson(stripped, accountKey, path)) });
   }
+};
+
+/**
+ * Takes `memberId` off a shared account in one batch: out of `memberIds` (the account, every month and the recurring
+ * document) and `wrappedKeys`, and every remaining member but the caller (`uid`) notified. Unlocked (`budget` given),
+ * their per-member entries are stripped from every payload; locked (Reset budget without the keys) the payloads stay
+ * as they are and `memberId` is added to `departedMemberIds` for the next member to unlock (`clearDepartedMembers`).
+ * The account key is not rotated (accepted risk). An owner taking themselves off (Reset budget only) hands the account
+ * to the earliest-joined Co-owner in the same write, who is told so.
+ */
+const dropMember = async (
+  uid: string,
+  budget: UnlockedBudget | null,
+  accountId: string,
+  account: Pick<StoredBudgetAccountDoc, "memberIds" | "ownerId" | "wrappedKeys">,
+  memberId: string,
+  type: Extract<NotificationType, "budget_member_left" | "budget_member_removed">,
+) => {
+  const memberIds = account.memberIds.filter((id) => id !== memberId);
+  const handover = account.ownerId === memberId;
+  const batch = writeBatch(fb.firestore).update(refs.account(accountId), {
+    memberIds,
+    [`wrappedKeys.${memberId}`]: deleteField(),
+    ...(handover && { ownerId: memberIds[0] }),
+    ...(!budget && { departedMemberIds: arrayUnion(memberId) }),
+  });
+  if (budget) {
+    await stripMemberEntries(batch, budget, accountId, account, [memberId], memberIds);
+  } else {
+    const [months, recurring] = await Promise.all([
+      getDocs(accountMonthsQuery(uid, accountId)),
+      getDoc(refs.recurring(accountId)),
+    ]);
+    [...months.docs, ...(recurring.exists() ? [recurring] : [])].forEach(({ ref }) => batch.update(ref, { memberIds }));
+  }
+
+  const sender = await getNotificationSender(uid);
   memberIds
     .filter((id) => id !== uid)
     .forEach((recipient) => {
@@ -1263,13 +1302,25 @@ const dropMember = async (
 };
 
 /**
+ * Strips the entries of the members gone in a locked reset (`departedMemberIds`) from every month and the recurring
+ * document of the account and clears the marker, in one batch (A8). Run by the next member to read their accounts.
+ */
+const clearDepartedMembers = async (budget: UnlockedBudget, accountId: string, account: StoredBudgetAccountDoc) => {
+  const departed = account.departedMemberIds ?? [];
+  // Only the uids stripped here: one marked by a reset meanwhile stays for the next read
+  const batch = writeBatch(fb.firestore).update(refs.account(accountId), { departedMemberIds: arrayRemove(...departed) });
+  await stripMemberEntries(batch, budget, accountId, account, departed);
+  await batch.commit();
+};
+
+/**
  * A Co-owner leaves a shared account (ADR 0003 §7): the account and its transactions disappear from their Budget and
  * their own categorizations of it are erased. Fails with `errors.budget.ownerCannotLeave` for the Account owner.
  */
 export const leaveBudgetAccount = async (budget: UnlockedBudget, accountId: string): Promise<void> => {
   const account = await readAccount(accountId);
   if (account.ownerId === budget.uid) throw new Error("planning:errors.budget.ownerCannotLeave");
-  await dropMember(budget, accountId, account, budget.uid, "budget_member_left");
+  await dropMember(budget.uid, budget, accountId, account, budget.uid, "budget_member_left");
   cachedAccountKeys(budget).delete(accountId);
 };
 
@@ -1287,7 +1338,7 @@ export const removeBudgetAccountMember = async (
   if (memberId === budget.uid || !account.memberIds.includes(memberId)) {
     throw new Error("planning:errors.budget.memberNotFound");
   }
-  await dropMember(budget, accountId, account, memberId, "budget_member_removed");
+  await dropMember(budget.uid, budget, accountId, account, memberId, "budget_member_removed");
 };
 
 /**

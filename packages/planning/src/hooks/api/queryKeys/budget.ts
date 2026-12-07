@@ -8,6 +8,7 @@ import { monthOfDate } from "../../../utils/monthLedger";
 //   Onboarding and Reset budget write it with `setQueryData` instead of invalidating it, so a cached `null` always
 //   means "no stored keys" (never the stale read from before onboarding).
 // - `profile` / `categories` / `accounts`: decrypted per-user documents, read behind the gate.
+// - `sharedAccountCount`: how many shared accounts a reset would leave, read while locked (Reset budget at unlock).
 // - `transactions`: the decrypted transactions of all the user's accounts in one month (one month-range query).
 // - `rules`: the decrypted categorization rules (`budget_rules/{uid}`); every write that sets a category can teach one.
 // - `plan`: the decrypted plan of one month (`budget_plans/{uid}_{month}`), `null` while the month has none.
@@ -25,6 +26,7 @@ export const budgetKeys = {
   categories: (uid: string) => ["budget", "categories", uid],
   rules: (uid: string) => ["budget", "rules", uid],
   accounts: (uid: string) => ["budget", "accounts", uid],
+  sharedAccountCount: (uid: string) => ["budget", "sharedAccountCount", uid],
   /** Prefix of every month's transactions. */
   allTransactions: (uid: string) => ["budget", "transactions", uid],
   transactions: (uid: string, month: BudgetMonth) => [...budgetKeys.allTransactions(uid), month],
