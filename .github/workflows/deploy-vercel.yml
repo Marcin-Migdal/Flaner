@@ -40,7 +40,7 @@ jobs:
       apps: ${{ steps.apps.outputs.apps }}
     steps:
       - if: github.event_name == 'pull_request'
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - if: github.event_name == 'pull_request'
@@ -77,7 +77,7 @@ jobs:
       VERCEL_PROJECT_ID: ${{ fromJSON('{"core":"prj_y3CwC0JVLXuxYPKqMVCqJPw2eJTF","community":"prj_DS0mhcwEjzUsNiXgWlPruQ2Lcm8Y","planning":"prj_gQUxxeorvSYhfPml162k2IpSPb4p","settings":"prj_Uvc6G9GAZDJRuDz6ieMMCEsWcQqE","shopping":"prj_Cn1KLn3gEdtV0n2QwHmAHYYR0acm","tools":"prj_595lW069mZbcS819ygEOrsjEPtBn"}')[matrix.app] }}
       PROD_FLAG: ${{ github.event_name != 'pull_request' && github.ref_name == 'master' && '--prod' || '' }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       # Project settings (Root Directory packages/<app>) + env vars of the target environment.
       - run: npx --yes "$VERCEL_CLI" pull --yes --environment="$TARGET" --token="$VERCEL_TOKEN"
