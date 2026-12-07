@@ -3,8 +3,6 @@ import { useGetBudgetSafetyCodeQuery } from "../../../../hooks/api/query";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { safetyCodeStyles as styles } from "./SafetyCode.styles";
 
-const GROUP = /.{5}/g;
-
 export type SafetyCodeProps = {
   /** The member or friend the code is shared with. */
   otherId: string;
@@ -20,7 +18,7 @@ export const SafetyCode = ({ otherId }: SafetyCodeProps) => {
 
   return (
     <p className={styles.code} aria-label={t("budget.safetyCode.label")}>
-      {code.data.match(GROUP)?.map((group, index) => (
+      {code.data.groups.map((group, index) => (
         <span key={index}>{group}</span>
       ))}
     </p>

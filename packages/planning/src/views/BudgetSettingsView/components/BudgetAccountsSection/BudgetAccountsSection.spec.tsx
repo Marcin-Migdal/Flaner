@@ -11,6 +11,7 @@ import { BudgetAccountsSection } from "./BudgetAccountsSection";
 
 vi.mock("../../../../api/budget", () => ({
   MAX_BUDGET_ACCOUNT_MEMBERS: 6,
+  PUBLIC_KEY_CHANGED_ERROR: "planning:errors.budget.publicKeyChanged",
   getBudgetAccountMembers: vi.fn(),
   getBudgetInviteCandidates: vi.fn(),
   getBudgetSafetyCode: vi.fn(),
@@ -297,14 +298,14 @@ describe("BudgetAccountsSection", () => {
       // Only Bob can be invited
       expect(within(dialog).getAllByRole("button", { name: "Send invitation" })).toHaveLength(1);
       await events.click(within(dialog).getByRole("button", { name: "Send invitation" }));
-      await waitFor(() => expect(budgetApi.inviteToBudgetAccount).toHaveBeenCalledWith(budget, "cash", "bob", { trustNewKey: false }));
+      await waitFor(() => expect(budgetApi.inviteToBudgetAccount).toHaveBeenCalledWith(budget, "cash", "bob", { trustedFingerprint: undefined }));
     });
 
     it("shows the Key change warning for a changed key; trusting the new key sends the invitation", async () => {
       vi.mocked(budgetApi.inviteToBudgetAccount).mockRejectedValueOnce(
         new Error("planning:errors.budget.publicKeyChanged"),
       );
-      vi.mocked(budgetApi.getBudgetSafetyCode).mockResolvedValue("12345678901234567890");
+      vi.mocked(budgetApi.getBudgetSafetyCode).mockResolvedValue({ groups: ["12345", "67890", "12345", "67890"], fingerprint: "new-key" });
       const events = await renderSection();
       const panel = await openMembers(events);
       await events.click(await within(panel).findByRole("button", { name: "Invite a friend" }));
@@ -313,11 +314,11 @@ describe("BudgetAccountsSection", () => {
       await events.click(await within(dialog).findByRole("button", { name: "Send invitation" }));
       const warning = await screen.findByRole("dialog", { name: "Bob’s key has changed" });
 
-      expect(within(warning).getByLabelText("Safety code")).toHaveTextContent("12345678901234567890");
+      expect(await within(warning).findByLabelText("Safety code")).toHaveTextContent("12345678901234567890");
       expect(budgetApi.getBudgetSafetyCode).toHaveBeenCalledWith(budget, "bob");
       await events.click(within(warning).getByRole("button", { name: "Trust the new key and invite" }));
       await waitFor(() =>
-        expect(budgetApi.inviteToBudgetAccount).toHaveBeenLastCalledWith(budget, "cash", "bob", { trustNewKey: true }),
+        expect(budgetApi.inviteToBudgetAccount).toHaveBeenLastCalledWith(budget, "cash", "bob", { trustedFingerprint: "new-key" }),
       );
       await waitFor(() => expect(screen.queryByRole("dialog", { name: "Bob’s key has changed" })).not.toBeInTheDocument());
       expect(screen.queryByRole("dialog", { name: "Invite a friend to cash" })).not.toBeInTheDocument();
@@ -327,7 +328,7 @@ describe("BudgetAccountsSection", () => {
       vi.mocked(budgetApi.inviteToBudgetAccount).mockRejectedValueOnce(
         new Error("planning:errors.budget.publicKeyChanged"),
       );
-      vi.mocked(budgetApi.getBudgetSafetyCode).mockResolvedValue("12345678901234567890");
+      vi.mocked(budgetApi.getBudgetSafetyCode).mockResolvedValue({ groups: ["12345", "67890", "12345", "67890"], fingerprint: "new-key" });
       const events = await renderSection();
       const panel = await openMembers(events);
       await events.click(await within(panel).findByRole("button", { name: "Invite a friend" }));
@@ -348,7 +349,7 @@ describe("BudgetAccountsSection", () => {
         members: [person("user-1", "Me"), person("ana", "Ana")],
         invitations: [],
       });
-      vi.mocked(budgetApi.getBudgetSafetyCode).mockResolvedValue("12345678901234567890");
+      vi.mocked(budgetApi.getBudgetSafetyCode).mockResolvedValue({ groups: ["12345", "67890", "12345", "67890"], fingerprint: "new-key" });
       const events = await renderSection();
       const panel = await openMembers(events);
 

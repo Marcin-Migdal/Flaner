@@ -7,8 +7,8 @@ import { budgetInvalidation } from "../../queryKeys";
 export type BudgetInvitationVariables = {
   accountId: string;
   inviteeId: string;
-  /** The user confirmed the Key change warning: the friend's new key replaces the pin. */
-  trustNewKey?: boolean;
+  /** The user confirmed the Key change warning for this key (its fingerprint): it replaces the pin. */
+  trustedFingerprint?: string;
 };
 
 /** Invites a friend to an account the user owns. Errors are left to the caller (No connection toast with Retry). */
@@ -18,8 +18,8 @@ export const useInviteToBudgetAccountMutation = (options?: UseMutationOptions<vo
   return useUserMutation<void, BudgetInvitationVariables>(
     {
       mutationKey: ["inviteToBudgetAccount"],
-      mutationFn: ({ accountId, inviteeId, trustNewKey }) =>
-        inviteToBudgetAccount(budget, accountId, inviteeId, { trustNewKey }),
+      mutationFn: ({ accountId, inviteeId, trustedFingerprint }) =>
+        inviteToBudgetAccount(budget, accountId, inviteeId, { trustedFingerprint }),
       invalidates: budgetInvalidation.invitationsChanged,
       meta: { successMessageKey: "planning:toasts.budget.invitationSent", skipErrorToast: true },
     },

@@ -16,8 +16,8 @@ import { monthOfDate } from "../../../utils/monthLedger";
 // - `accountMembers` / `inviteCandidates`: one account's members and pending invitations (Members panel) and the
 //   friends offered by the invite dialog (`budget_invitations`, profiles, public keys).
 // - `invitations`: the invitations the user received, opened with their private key (Budget banner).
-// - `safetyCode`: the user's Safety code with another member or friend, from both published public keys. A key changes
-//   only by a reset (a new key pair), which drops every budget key; nothing here writes one, so it is never invalidated.
+// - `safetyCode`: the user's Safety code with another member or friend, from both published public keys. Nothing here
+//   writes a key, so it is never invalidated; the query keeps no cache (a friend's reset changes it).
 export const budgetKeys = {
   all: ["budget"],
   locked: (uid: string) => ["budget", "locked", uid],

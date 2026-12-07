@@ -183,7 +183,7 @@ export const keyPinStatus = (pin: string | undefined, fingerprint: string): "unp
 const SAFETY_CODE_INFO = "flaner-budget-safety-code";
 const SAFETY_CODE_GROUPS = 4;
 const SAFETY_CODE_GROUP_BYTES = 5;
-const SAFETY_CODE_GROUP_MODULUS = 100_000;
+const SAFETY_CODE_GROUP_DIGITS = 5;
 
 const compareBytes = (a: Uint8Array, b: Uint8Array) => {
   const index = a.findIndex((byte, i) => byte !== b[i]);
@@ -191,10 +191,10 @@ const compareBytes = (a: Uint8Array, b: Uint8Array) => {
 };
 
 /**
- * The Safety code of two members (ADR 0003 §3): 20 digits from SHA-256 over both raw public keys, sorted so both
- * sides get the same code. Each 5-byte slice of the digest gives one group of 5 digits.
+ * The Safety code of two members (ADR 0003 §3): 20 digits in 4 groups of 5, from SHA-256 over both raw public keys,
+ * sorted so both sides get the same code. Each 5-byte slice of the digest gives one group.
  */
-export const safetyCode = async (first: Uint8Array, second: Uint8Array): Promise<string> => {
+export const safetyCode = async (first: Uint8Array, second: Uint8Array): Promise<string[]> => {
   const [low, high] = [first, second].sort(compareBytes);
   const label = encoder.encode(SAFETY_CODE_INFO);
   const input = new Uint8Array(label.length + low.length + high.length);
@@ -207,11 +207,11 @@ export const safetyCode = async (first: Uint8Array, second: Uint8Array): Promise
     (
       digest
         .slice(group * SAFETY_CODE_GROUP_BYTES, (group + 1) * SAFETY_CODE_GROUP_BYTES)
-        .reduce((value, byte) => value * 256 + byte, 0) % SAFETY_CODE_GROUP_MODULUS
+        .reduce((value, byte) => value * 256 + byte, 0) % 10 ** SAFETY_CODE_GROUP_DIGITS
     )
       .toString()
-      .padStart(5, "0"),
-  ).join("");
+      .padStart(SAFETY_CODE_GROUP_DIGITS, "0"),
+  );
 };
 
 export const encryptJson = async <T>(value: T, key: CryptoKey, aad: string): Promise<Sealed> => {

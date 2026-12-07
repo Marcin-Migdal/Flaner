@@ -241,23 +241,26 @@ describe("budgetCrypto", () => {
       const [mine, theirs] = [await publicKey(), await publicKey()];
       const code = await safetyCode(mine, theirs);
 
-      expect(code).toMatch(/^\d{20}$/);
-      expect(await safetyCode(theirs, mine)).toBe(code);
+      expect(code).toHaveLength(4);
+      expect(code.join("")).toMatch(/^\d{20}$/);
+      expect(await safetyCode(theirs, mine)).toEqual(code);
     });
 
     it("changes when either key changes", async () => {
       const [mine, theirs, other] = [await publicKey(), await publicKey(), await publicKey()];
       const code = await safetyCode(mine, theirs);
 
-      expect(await safetyCode(mine, other)).not.toBe(code);
-      expect(await safetyCode(other, theirs)).not.toBe(code);
+      expect(await safetyCode(mine, other)).not.toEqual(code);
+      expect(await safetyCode(other, theirs)).not.toEqual(code);
     });
 
-    it("is stable for the same keys", async () => {
+    it("is stable for the same keys, in either order", async () => {
       const first = new Uint8Array(65).fill(1);
       const second = new Uint8Array(65).fill(2);
+      const code = await safetyCode(first, second);
 
-      expect(await safetyCode(first, second)).toBe(await safetyCode(new Uint8Array(first), new Uint8Array(second)));
+      expect(await safetyCode(new Uint8Array(first), new Uint8Array(second))).toEqual(code);
+      expect(await safetyCode(second, first)).toEqual(code);
     });
   });
 });

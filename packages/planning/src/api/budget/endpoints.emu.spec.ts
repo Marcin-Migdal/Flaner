@@ -1881,7 +1881,11 @@ describe("budget account invitations", () => {
     });
     expect(await read(`budget_invitations/${other.id}_${FRIEND}`)).toBeUndefined();
 
-    await inviteToBudgetAccount(budget, other.id, FRIEND, { trustNewKey: true });
+    // Trusting a key other than the published one (it changed again since the warning) still fails
+    await expect(
+      inviteToBudgetAccount(budget, other.id, FRIEND, { trustedFingerprint: "stale" }),
+    ).rejects.toMatchObject({ message: "planning:errors.budget.publicKeyChanged" });
+    await inviteToBudgetAccount(budget, other.id, FRIEND, { trustedFingerprint: await publicKeyFingerprint(swapped) });
 
     expect(await read(`budget_invitations/${other.id}_${FRIEND}`)).toBeDefined();
     expect((await getBudgetProfile(budget))?.publicKeyPins).toEqual({ [FRIEND]: await publicKeyFingerprint(swapped) });
@@ -1890,12 +1894,14 @@ describe("budget account invitations", () => {
   it("gives both members the same Safety code, and none without a readable key", async () => {
     const { budget, friend } = await setUp();
     const code = await getBudgetSafetyCode(budget, FRIEND);
-    expect(code).toMatch(/^\d{20}$/);
+    expect(code?.groups.join("")).toMatch(/^\d{20}$/);
+    const published = (await read(`budget_public_keys/${FRIEND}`))?.publicKey.toUint8Array();
+    expect(code?.fingerprint).toBe(await publicKeyFingerprint(published));
     expect(await getBudgetSafetyCode(budget, NO_BUDGET)).toBeNull();
     expect(await getBudgetSafetyCode(budget, OTHER)).toBeNull();
 
     await signInAs(FRIEND);
-    expect(await getBudgetSafetyCode(friend, ME)).toBe(code);
+    expect((await getBudgetSafetyCode(friend, ME))?.groups).toEqual(code?.groups);
   });
 
   it("lets only the account owner invite", async () => {
