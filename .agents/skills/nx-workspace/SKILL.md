@@ -31,7 +31,7 @@ npx nx run-many -t lint --projects=core,shared --fix
 
 ## 4. CI (GitHub Actions)
 `.github/workflows/ci.yml` runs on every PR to `develop` / `master`. Every job installs through `.github/actions/setup` (`node_modules` cached on `.node-version` + `package-lock.json`; `npm ci` only on a miss). Parallel jobs:
-- **Typecheck, lint**: `npm run lint:tokens`, then `npx nx affected -t typecheck lint build-storybook --base=<PR base sha>` (`fetch-depth: 0`)
+- **Typecheck, lint**: lockfile check (every `resolved` URL in `package-lock.json` on `https://registry.npmjs.org/`) and `npm audit signatures` (#306), `npm run lint:tokens`, then `npx nx affected -t typecheck lint build-storybook --base=<PR base sha>` (`fetch-depth: 0`)
 - **Unit tests**: `npx nx affected -t test`
 - Both restore the Nx cache (`actions/cache`, per job): `NX_CACHE_DIRECTORY=.nx/cache` (Nx 23 defaults to `~/.nx/<hash>/cache`, outside the repo) plus `.nx/workspace-data/*.db` (without the task records a restored cache still misses), so a re-push to the same PR skips unchanged tasks. Task hashes include root config through `nx.json` → `namedInputs.sharedGlobals` (`tsconfig.base.json`, `tsconfig.json`, `vitest.base.ts`, `vite.federation.ts`, `.node-version`): add any new root file that targets read there, or the cache can return a stale result. `typecheck` has `"cache": true` in each `project.json` (`targetDefaults` does not apply it).
 - App builds are not in `ci.yml`: `deploy-vercel.yml` builds every affected app (required check **Deploy result**, `vercel-project-setup` skill).
