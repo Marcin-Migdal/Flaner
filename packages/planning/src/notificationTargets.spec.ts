@@ -31,4 +31,8 @@ describe("planning notification targets", () => {
     expect(targetOf({ type: "budget_member_left", budgetAccountId: "a-1" })).toEqual({ pathname: "/planning/budget/settings" });
     expect(targetOf({ type: "budget_member_removed", budgetAccountId: "a-1" })).toEqual({ pathname: "/planning/budget/settings" });
   });
+
+  it("links budget_account_deleted to the Budget", () => {
+    expect(targetOf({ type: "budget_account_deleted", budgetAccountId: "a-1" })).toEqual({ pathname: "/planning/budget" });
+  });
 });

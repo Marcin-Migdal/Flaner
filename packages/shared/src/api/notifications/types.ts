@@ -23,7 +23,8 @@ export type NotificationType =
   | "budget_invitation_rejected"
   | "budget_member_left"
   | "budget_member_removed"
-  | "budget_ownership_transferred";
+  | "budget_ownership_transferred"
+  | "budget_account_deleted";
 
 /** Stored doc `users/{uid}/notifications/{id}` (rules spec: users.md). */
 export type AppNotification = {
@@ -73,7 +74,8 @@ export type NotificationContent =
         | "budget_invitation_rejected"
         | "budget_member_left"
         | "budget_member_removed"
-        | "budget_ownership_transferred";
+        | "budget_ownership_transferred"
+        | "budget_account_deleted";
     } & BudgetAccountFields);
 
 /** Types whose notification has a deterministic id `{type}_{sourceId}`. */

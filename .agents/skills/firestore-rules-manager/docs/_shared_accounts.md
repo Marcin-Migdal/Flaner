@@ -54,13 +54,12 @@ The pins (`uid → public key fingerprint`, #279) and the hidden account ids (#2
 
 `budgetAccountId`, the `budget_invitation` type and its resolver (N4: sender or the account's current owner) are implemented in `users.md` (#279).
 
-- **N2** Planned types (`budget_invitation_accepted` / `budget_invitation_rejected` are in force, #281, `budget_member_left` / `budget_member_removed` too, #284, `budget_ownership_transferred` too, #285): `budget_account_deleted` (random ids, outcome notifications). No notification carries the account name (budget names are encrypted). Reset deletes a user's pending invitations without notifying anyone.
+- **N2** Every outcome type is in force (`budget_invitation_accepted` / `budget_invitation_rejected`, #281, `budget_member_left` / `budget_member_removed`, #284, `budget_ownership_transferred`, #285, `budget_account_deleted`, #286). Still planned: reset deletes a user's pending invitations without notifying anyone.
 
 ## Write flows (all new or changed)
 
 | Flow | Writes | Atomic |
 | --- | --- | --- |
-| Delete a shared account (owner) | months, recurring, invitations, then the account + notify every member | ⚠️ batches of 500, account last (as today) |
 | Reset budget, unlocked | per shared account: handover (owner) + leave as above; private accounts deleted as today; own invitations (sent and received) deleted; `budget_public_keys/{me}` with the keys in the last batch | ⚠️ batches of 500, keys last |
 | Reset budget, locked | per shared account: account (A7 with `departedMemberIds`) + `memberIds` of its month and recurring docs (envelope only) | ⚠️ batches of 500, keys last |
 | Clear a departed member (next member to unlock) | every month and recurring doc (`payload` stripped) + account `departedMemberIds` (A8) | ✅ batch |

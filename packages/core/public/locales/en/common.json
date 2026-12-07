@@ -99,6 +99,7 @@
     "budgetMemberLeft": "Left a shared budget account.",
     "budgetMemberRemoved": "Removed a member from a shared budget account.",
     "budgetOwnershipTransferred": "Made you the owner of a shared budget account.",
+    "budgetAccountDeleted": "Deleted a shared budget account you were a member of.",
     "system": "You have a new notification.",
     "toast": {
       "dismiss": "Dismiss"

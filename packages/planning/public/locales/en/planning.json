@@ -1221,6 +1221,7 @@
         "countUnavailable": "Couldn't count the account's transactions.",
         "description_one": "{{name}} and its {{count}} transaction will be deleted. This can't be undone.",
         "description_other": "{{name}} and its {{count}} transactions will be deleted. This can't be undone.",
+        "sharedNote": "It is deleted for every member of this shared account, and each of them is notified.",
         "hideHint": "To keep its history but leave it out of totals, hide the account instead.",
         "hideInstead": "Hide instead",
         "confirm": "Delete account"

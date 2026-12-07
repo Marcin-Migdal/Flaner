@@ -846,7 +846,7 @@ service cloud.firestore {
             'group_ownership_transferred', 'group_deleted',
             'event_invitation', 'event_reopened', 'split_group_invitation', 'split_settlement_pending',
             'budget_invitation', 'budget_invitation_accepted', 'budget_invitation_rejected',
-            'budget_member_left', 'budget_member_removed', 'budget_ownership_transferred'
+            'budget_member_left', 'budget_member_removed', 'budget_ownership_transferred', 'budget_account_deleted'
           ];
         }
 

@@ -777,13 +777,20 @@ export const setBudgetMainCurrency = async ({ uid }: UnlockedBudget, mainCurrenc
  * Deletes an account with every document that belongs to it (its months and its recurring transactions) and forgets
  * it in the remembered bank-file mappings and the hidden accounts. Refunds linked across accounts are unlinked first: the other side, in
  * another account, is restored (its refund split-off removed, or its refund counted again). The main account is never
- * deleted (`errors.budget.mainAccountLocked`). Batches of 500 with the account in the last one, so a cascade that fails
- * half-way leaves the account listed and can be run again.
+ * deleted (`errors.budget.mainAccountLocked`); only the Account owner deletes (`errors.budget.notAccountOwner`), a shared
+ * account for every member, each other member notified (`budget_account_deleted`) in the batch that deletes the account.
+ * Batches of 500 with the account in the last one, so a cascade that fails half-way leaves the account listed and can be
+ * run again.
  */
 export const deleteBudgetAccount = async (budget: UnlockedBudget, accountId: string): Promise<void> => {
   const { uid } = budget;
-  const profile = await getBudgetProfile(budget);
+  const [profile, account, sender] = await Promise.all([
+    getBudgetProfile(budget),
+    readAccount(accountId),
+    getNotificationSender(uid),
+  ]);
   if (!profile || profile.mainAccountId === accountId) throw new Error("planning:errors.budget.mainAccountLocked");
+  if (account.ownerId !== uid) throw new Error("planning:errors.budget.notAccountOwner");
 
   const months = await getDocs(accountMonthsQuery(uid, accountId));
   const accountKey = await getAccountKey(budget, accountId);
@@ -820,6 +827,13 @@ export const deleteBudgetAccount = async (budget: UnlockedBudget, accountId: str
   const invitations = await getDocs(accountInvitationsQuery(accountId));
   const batch = writeBatch(fb.firestore).delete(refs.account(accountId));
   invitations.docs.forEach((invitation) => batch.delete(invitation.ref));
+  // Deleted for every member (ADR 0003): each other member is told in the batch that deletes the account
+  account.memberIds
+    .filter((memberId) => memberId !== uid)
+    .forEach((memberId) => {
+      const notification = createNotification(memberId, sender, { type: "budget_account_deleted", budgetAccountId: accountId });
+      batch.set(notification.ref, notification.data);
+    });
   // Deleting a missing document is denied by the rules: only an existing recurring document goes
   if ((await getDoc(refs.recurring(accountId))).exists()) batch.delete(refs.recurring(accountId));
   if (

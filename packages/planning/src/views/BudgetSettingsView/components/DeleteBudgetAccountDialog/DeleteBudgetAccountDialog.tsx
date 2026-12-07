@@ -23,7 +23,7 @@ export type DeleteBudgetAccountDialogProps = {
   actionsDisabled?: boolean;
 };
 
-/** Delete account: says how many transactions go with it and suggests hiding it instead. */
+/** Delete account: says how many transactions go with it (a shared one for every member) and suggests hiding it instead. */
 export const DeleteBudgetAccountDialog = ({ account, onClose, onHide, actionsDisabled }: DeleteBudgetAccountDialogProps) => {
   const { t } = usePlanningTranslations();
   const showWriteError = useBudgetWriteErrorToast();
@@ -54,6 +54,7 @@ export const DeleteBudgetAccountDialog = ({ account, onClose, onHide, actionsDis
           <DialogTitle>{t("budget.accounts.delete.title", { name: account?.name })}</DialogTitle>
           <DialogDescription aria-live="polite">{descriptionText()}</DialogDescription>
         </DialogHeader>
+        {account?.shared && <p className={styles.hint}>{t("budget.accounts.delete.sharedNote")}</p>}
         {!account?.hidden && <p className={styles.hint}>{t("budget.accounts.delete.hideHint")}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>

@@ -241,6 +241,19 @@ describe("BudgetAccountsSection", () => {
       );
     });
 
+    it("tells the Account owner a shared account is deleted for every member", async () => {
+      vi.mocked(budgetApi.getBudgetAccounts).mockResolvedValue([account("main", "mBank"), household("user-1")]);
+      const events = await renderSection();
+
+      await events.click(within(await openMenu(events, "Household")).getByRole("menuitem", { name: "Delete" }));
+      const dialog = await screen.findByRole("dialog", { name: "Delete Household?" });
+      expect(
+        within(dialog).getByText("It is deleted for every member of this shared account, and each of them is notified."),
+      ).toBeInTheDocument();
+      await events.click(await within(dialog).findByRole("button", { name: "Delete account" }));
+      await waitFor(() => expect(budgetApi.deleteBudgetAccount).toHaveBeenCalledWith(budget, "household"));
+    });
+
     it("locks the main currency while an account is shared", async () => {
       vi.mocked(budgetApi.getBudgetAccounts).mockResolvedValue([account("main", "mBank"), household("ana")]);
       await renderSection();
