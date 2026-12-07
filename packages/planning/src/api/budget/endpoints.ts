@@ -1178,8 +1178,8 @@ const answerInvitation = async (
 /**
  * Accepts an invitation in one batch (ADR 0003 §4): the account key, unwrapped with the private key, is re-wrapped with
  * the user key into the account's `wrappedKeys`, and the user is appended to `memberIds` of the account and of every
- * month and recurring document of it. The payloads stay as they are: an item in today's shape belongs to the first
- * member and the user's own entries are filled in by their rules on read (`memberEntries`). Fails with
+ * month and recurring document of it. The payloads stay as they are: the user's own entries are filled in by their
+ * rules on read (`memberEntries`). Fails with
  * `errors.budget.invitationNotFound`, `errors.budget.privateKeyMissing` or `errors.budget.invitationCurrencyMismatch`
  * (the user's main currency differs from the members').
  */
@@ -1215,8 +1215,7 @@ export const rejectBudgetInvitation = async ({ uid }: UnlockedBudget, accountId:
 
 /**
  * Adds to `batch` every month and the recurring document of the account, re-encrypted with the same account key without
- * the per-member entries of `uids` (and with `memberIds`, when given). Today's shape belongs to the account's first
- * member (`legacyOwner`, `memberEntries`); stripping rewrites it per member first.
+ * the per-member entries of `uids` (and with `memberIds`, when given).
  */
 const stripMemberEntries = async (
   batch: WriteBatch,
@@ -1227,7 +1226,6 @@ const stripMemberEntries = async (
   memberIds?: string[],
 ) => {
   const accountKey = await getAccountKey(budget, accountId, account);
-  const legacyOwner = account.memberIds[0];
   const [months, recurring] = await Promise.all([
     getDocs(accountMonthsQuery(budget.uid, accountId)),
     getDoc(refs.recurring(accountId)),
@@ -1237,7 +1235,7 @@ const stripMemberEntries = async (
       const { month, payload } = monthDoc.data();
       const path = paths.month(accountId, month);
       const stored = await decryptJson<BudgetMonthPayload>(payload.toUint8Array(), accountKey, path);
-      const stripped = uids.reduce((next, uid) => withoutMemberMonth(next, uid, legacyOwner), stored);
+      const stripped = uids.reduce(withoutMemberMonth, stored);
       batch.update(monthDoc.ref, { ...(memberIds && { memberIds }), payload: toBytes(await encryptJson(stripped, accountKey, path)) });
     }),
   );
@@ -1245,7 +1243,7 @@ const stripMemberEntries = async (
   if (recurringData) {
     const path = paths.recurring(accountId);
     const stored = await decryptJson<BudgetRecurringPayload>(recurringData.payload.toUint8Array(), accountKey, path);
-    const stripped = uids.reduce((next, uid) => withoutMemberRecurring(next, uid, legacyOwner), stored);
+    const stripped = uids.reduce(withoutMemberRecurring, stored);
     batch.update(refs.recurring(accountId), { ...(memberIds && { memberIds }), payload: toBytes(await encryptJson(stripped, accountKey, path)) });
   }
 };
@@ -1523,10 +1521,8 @@ const openMonth = async (budget: UnlockedBudget, data: BudgetMonthDoc, viewer: V
     await getAccountKey(budget, accountId),
     paths.month(accountId, month),
   );
-  // Today's shape was written on the account while it was private, by its only (first) member
-  const legacyOwner = memberIds[0];
-  const who = needsGuess(transactions, budget.uid, legacyOwner) ? await viewer() : ownEntriesOnly(budget.uid);
-  const read = transactions.map((stored) => ({ stored, resolved: resolveTransaction(stored, who, legacyOwner), legacyOwner }));
+  const who = needsGuess(transactions, budget.uid) ? await viewer() : ownEntriesOnly(budget.uid);
+  const read = transactions.map((stored) => ({ stored, resolved: resolveTransaction(stored, who) }));
   return { transactions: read.map(({ resolved }) => resolved), read, memberIds };
 };
 
@@ -1550,7 +1546,7 @@ const readMonth = async (
 
 /**
  * Encrypts and writes the month (deletes it once empty); fails with `errors.budget.monthTooLarge` above the size guard.
- * On a shared account only the viewer's own entries change (`storeTransaction`; `read`: every transaction this write
+ * Only the viewer's own entries change (`storeTransaction`; `read`: every transaction this write
  * read, by `accountId/id`, so one moved in from another month of the account keeps its entries too).
  */
 const writeMonth = async (
@@ -1566,9 +1562,8 @@ const writeMonth = async (
     return;
   }
 
-  const shared = memberIds.length > 1;
   const payload: BudgetMonthPayload = {
-    transactions: transactions.map((next) => storeTransaction(next, read.get(`${accountId}/${next.id}`), budget.uid, shared)),
+    transactions: transactions.map((next) => storeTransaction(next, read.get(`${accountId}/${next.id}`), budget.uid)),
   };
   const accountKey = await getAccountKey(budget, accountId);
   const sealed = await encryptJson(payload, accountKey, paths.month(accountId, month));
@@ -1787,7 +1782,7 @@ type LinkEnd = { target: BudgetLinkRef; sourceId: string } & (
   | { side: "refund" }
 );
 
-const linksOf = (stored: Pick<StoredBudgetTransaction, "id" | "refundOf" | "splitOffs">): LinkEnd[] => {
+const linksOf = (stored: Pick<BudgetTransaction, "id" | "refundOf"> & { splitOffs?: Pick<BudgetSplitOff, "refund">[] }): LinkEnd[] => {
   const ends: LinkEnd[] = [];
   if (stored.refundOf) {
     ends.push({ target: stored.refundOf, sourceId: stored.id, side: "purchase", splitOffId: stored.refundOf.splitOffId });
@@ -2156,18 +2151,14 @@ const decryptRecurring = async (
 ): Promise<RecurringState> => {
   const { accountId, memberIds } = data;
   const accountKey = await getAccountKey(budget, accountId);
-  const {
-    recurring,
-    dismissedKeys: legacyDismissedKeys = [],
-    memberDismissedKeys = {},
-  } = await decryptJson<BudgetRecurringPayload>(data.payload.toUint8Array(), accountKey, paths.recurring(accountId));
-  const legacyOwner = memberIds[0];
-  const { [budget.uid]: dismissedKeys = [], ...otherDismissedKeys } = {
-    ...(legacyOwner && legacyDismissedKeys.length > 0 && { [legacyOwner]: legacyDismissedKeys }),
-    ...memberDismissedKeys,
-  };
-  const who = recurringNeedsGuess(recurring, budget.uid, legacyOwner) ? await viewer() : ownEntriesOnly(budget.uid);
-  const read = recurring.map((stored) => ({ stored, resolved: resolveRecurring(stored, who, legacyOwner), legacyOwner }));
+  const { recurring, memberDismissedKeys = {} } = await decryptJson<BudgetRecurringPayload>(
+    data.payload.toUint8Array(),
+    accountKey,
+    paths.recurring(accountId),
+  );
+  const { [budget.uid]: dismissedKeys = [], ...otherDismissedKeys } = memberDismissedKeys;
+  const who = recurringNeedsGuess(recurring, budget.uid) ? await viewer() : ownEntriesOnly(budget.uid);
+  const read = recurring.map((stored) => ({ stored, resolved: resolveRecurring(stored, who) }));
   return {
     list: read.map(({ resolved }) => ({ ...resolved, accountId })),
     dismissedKeys,
@@ -2192,7 +2183,7 @@ const readRecurring = async (transaction: Transaction, budget: UnlockedBudget, a
 
 /**
  * Encrypts and writes an account's recurring transactions with its dismissed suggestion keys (deletes the document
- * once it holds neither). On a shared account only the viewer's own entries change (`storeRecurring`).
+ * once it holds neither). Only the viewer's own entries change (`storeRecurring`).
  */
 const writeRecurring = async (
   transaction: Transaction,
@@ -2201,8 +2192,7 @@ const writeRecurring = async (
   { list, dismissedKeys, otherDismissedKeys, read, memberIds }: RecurringState,
 ) => {
   const ref = refs.recurring(accountId);
-  const shared = memberIds.length > 1;
-  // Each member's own keys on a shared account; a member no longer on the account keeps none
+  // Each member's own keys; a member no longer on the account keeps none
   const memberDismissedKeys = Object.fromEntries(
     Object.entries({ ...otherDismissedKeys, [budget.uid]: dismissedKeys }).filter(
       ([uid, keys]) => memberIds.includes(uid) && keys.length > 0,
@@ -2215,10 +2205,8 @@ const writeRecurring = async (
 
   const readById = new Map(read.map((item) => [item.stored.id, item]));
   const payload: BudgetRecurringPayload = {
-    recurring: list.map(({ accountId: _accountId, ...next }) => storeRecurring(next, readById.get(next.id), budget.uid, shared)),
-    ...(shared
-      ? Object.keys(memberDismissedKeys).length > 0 && { memberDismissedKeys }
-      : dismissedKeys.length > 0 && { dismissedKeys }),
+    recurring: list.map(({ accountId: _accountId, ...next }) => storeRecurring(next, readById.get(next.id), budget.uid)),
+    ...(Object.keys(memberDismissedKeys).length > 0 && { memberDismissedKeys }),
   };
   const sealed = await encryptJson(payload, await getAccountKey(budget, accountId), paths.recurring(accountId));
   // Same 1 MiB document limit as a month

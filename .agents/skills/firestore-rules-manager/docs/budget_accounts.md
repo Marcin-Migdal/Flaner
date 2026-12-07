@@ -60,7 +60,6 @@ Shared accounts (#149, ADR 0003): A1–A3 and A9 are in force (#277), A6 (accept
 | pending invitee | ❌ | – | ❌ | ❌ | ❌ | – | ❌ | ✅ only appending themselves with their own wrapped key, deleting the invitation (A6) | ❌ | ❌ | ❌ | ❌ |
 
 ## Known gaps
-- **Locked reset by the account's creator (#288).** An item still in today's (private) shape belongs to `memberIds[0]` (`memberEntries`); a locked reset cannot rewrite it (no account key), so after the creator's locked reset such items read as the new first member's until they edit them, and the cleanup at the next unlock cannot tell them apart (it strips the per-member entries only). Closing it means converting those items to the per-member shape in the accept batch (#281).
 - **Departed member who rejoins (#288).** Nothing keeps `departedMemberIds` apart from `memberIds`: a user who reset while locked and is invited again may accept before the marker is cleared. The cleanup then strips their entries too (their own first account read, right after the accept, does it before they categorize anything; another member's cleanup later could drop entries they made in between).
 - **Marker limit (#288).** `departedMemberIds` holds at most 6 uids (A3): a seventh locked reset on one account before any member unlocks fails and can be retried after the next cleanup.
 

@@ -15,7 +15,7 @@ Terms (GLOSSARY.md): **Shared account**, **Account member**, **Account owner**, 
 Implemented in `budget_accounts.md`: schema (`ownerId`, `departedMemberIds`, no `hidden`), A1–A3 and A9 (#277), A6 (#281), A4 and a Co-owner's leave (#284), A5 (#285), the owner's leave with a handover (#287), `departedMemberIds` in a locked reset (A7) and A8 (#288). Invitees never read an account (A1): the invitation carries what the invitee needs.
 
 - **A5 (#285, decided):** a pending invitation stays valid after a handover; its payload names the members as they were when invited and accept / reject keep notifying the inviter (the invitee cannot read the account's current owner). The inviter is still a member after handing over, so they hear the outcome and can tell the new owner; nothing more is needed.
-- **Legacy-shaped items (#281):** accepting does not convert the account's months and recurring documents to the per-member shape; an item without `members` belongs to `memberIds[0]` (`memberEntries`). Unlocked flows that change `memberIds[0]` or strip a uid's entries rewrite those items into the `members` shape first (`withoutMemberMonth` / `withoutMemberRecurring`, #284); a locked reset cannot (known gap in `budget_accounts.md`, #288).
+- **Payload shape (#288):** every item stores its categorization per member in `members`, on private accounts too, so no flow converts payloads; leave / remove / a departed member's cleanup only strip a uid's entries (`withoutMemberMonth` / `withoutMemberRecurring`).
 
 ## budget_months and budget_recurring (M1, M2 / R1, R2)
 

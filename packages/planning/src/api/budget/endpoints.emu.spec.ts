@@ -2068,7 +2068,7 @@ describe("budget account invitations", () => {
   });
 
   describe("leaving and removal (ADR 0003 §7)", () => {
-    // ME owns "Household" with history in today's (private) shape; FRIEND (and FRIEND_2) join by accepting
+    // ME owns "Household" with history written while it was private; FRIEND (and FRIEND_2) join by accepting
     const shared = async (joiners = [FRIEND]) => {
       const { budget, friend, accountId } = await setUp("PLN");
       const purchase = await addBudgetTransaction(budget, {
@@ -2496,7 +2496,10 @@ describe("budget account invitations", () => {
         await getBudgetAccounts(budgets[FRIEND_2]);
         expect(reportError).not.toHaveBeenCalled();
         expect((await membership(accountId)).departed).toEqual([]);
+        // The new first member never sees the former owner's categorization
         await signInAs(FRIEND);
+        const [seen] = await getBudgetTransactions(budgets[FRIEND], { from: "2026-10", to: "2026-10" });
+        expect(seen).toMatchObject({ payee: "Shop", categoryId: null, confirmed: false });
         await updateBudgetAccount(budgets[FRIEND], accountId, { name: "Home" });
       });
     });
@@ -2560,7 +2563,7 @@ describe("budget shared accounts: per-member categories (ADR 0003 §6)", () => {
 
   const categorization = ({ categoryId, confirmed, excluded }: BudgetTransaction) => ({ categoryId, confirmed, excluded });
 
-  it("keeps a private account's payload in today's shape", async () => {
+  it("stores a private account's categorization per member too, so sharing never changes the shape", async () => {
     await signInAs(ME);
     const budget = await createBudget(ME, input());
     const [main] = await getBudgetAccounts(budget);
@@ -2574,8 +2577,8 @@ describe("budget shared accounts: per-member categories (ADR 0003 §6)", () => {
       `budget_months/${main.id}_2026-11`,
     );
     expect(data.memberIds).toEqual([ME]);
-    expect(transactions[0]).toMatchObject({ categoryId: "cat-food", confirmed: true, excluded: false });
-    expect(transactions[0]).not.toHaveProperty("members");
+    expect(transactions[0]).toMatchObject({ members: { [ME]: { categoryId: "cat-food", confirmed: true, excluded: false } } });
+    expect(transactions[0]).not.toHaveProperty("categoryId");
     expect(main.shared).toBe(false);
   });
 
