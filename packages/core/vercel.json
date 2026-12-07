@@ -14,7 +14,11 @@
       "headers": [
         {
           "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; script-src 'self' https://*.vercel.app https://apis.google.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://*.vercel.app; img-src 'self' data: blob: https://res.cloudinary.com https://api.dicebear.com https://lh3.googleusercontent.com; font-src 'self' data: https://*.vercel.app; connect-src 'self' https://*.vercel.app https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://api.cloudinary.com https://api.frankfurter.dev https://*.ingest.de.sentry.io; frame-src https://*.firebaseapp.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self' https://apis.google.com https://flaner-community.vercel.app https://flaner-planning.vercel.app https://flaner-settings.vercel.app https://flaner-shopping.vercel.app https://flaner-tools.vercel.app https://flaner-community-dev.vercel.app https://flaner-planning-dev.vercel.app https://flaner-settings-dev.vercel.app https://flaner-shopping-dev.vercel.app https://flaner-tools-dev.vercel.app; style-src 'self' 'unsafe-inline' https://flaner-community.vercel.app https://flaner-planning.vercel.app https://flaner-settings.vercel.app https://flaner-shopping.vercel.app https://flaner-tools.vercel.app https://flaner-community-dev.vercel.app https://flaner-planning-dev.vercel.app https://flaner-settings-dev.vercel.app https://flaner-shopping-dev.vercel.app https://flaner-tools-dev.vercel.app; img-src 'self' data: blob: https://res.cloudinary.com https://lh3.googleusercontent.com https://api.dicebear.com; font-src 'self' data: https://flaner-community.vercel.app https://flaner-planning.vercel.app https://flaner-settings.vercel.app https://flaner-shopping.vercel.app https://flaner-tools.vercel.app https://flaner-community-dev.vercel.app https://flaner-planning-dev.vercel.app https://flaner-settings-dev.vercel.app https://flaner-shopping-dev.vercel.app https://flaner-tools-dev.vercel.app; connect-src 'self' https://flaner-community.vercel.app https://flaner-planning.vercel.app https://flaner-settings.vercel.app https://flaner-shopping.vercel.app https://flaner-tools.vercel.app https://flaner-community-dev.vercel.app https://flaner-planning-dev.vercel.app https://flaner-settings-dev.vercel.app https://flaner-shopping-dev.vercel.app https://flaner-tools-dev.vercel.app https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.cloudinary.com https://api.frankfurter.dev https://o4512534402433024.ingest.de.sentry.io; frame-src https://flaner-v2.firebaseapp.com https://flaner-v2-dev.firebaseapp.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri https://o4512534402433024.ingest.de.sentry.io/api/4512534433497168/security/?sentry_key=a25bfe115821f10c795c9c76e0efa1ff; report-to csp"
+        },
+        {
+          "key": "Reporting-Endpoints",
+          "value": "csp=\"https://o4512534402433024.ingest.de.sentry.io/api/4512534433497168/security/?sentry_key=a25bfe115821f10c795c9c76e0efa1ff\""
         },
         {
           "key": "X-Content-Type-Options",
@@ -27,6 +31,10 @@
         {
           "key": "X-Frame-Options",
           "value": "DENY"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
         }
       ]
     }
