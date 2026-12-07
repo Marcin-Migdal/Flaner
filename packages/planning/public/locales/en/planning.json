@@ -1390,7 +1390,21 @@
       "noDates": "No dates left with this end.",
       "cancel": "Cancel",
       "save": "Make recurring",
-      "saveEdit": "Save rule"
+      "saveEdit": "Save rule",
+      "mode": "New or existing",
+      "modes": {
+        "new": "New recurring",
+        "existing": "Add to existing"
+      },
+      "existing": {
+        "description": "\"{{payee}}\" pays one unpaid occurrence of a recurring transaction.",
+        "candidates": "Recurring transactions",
+        "hint": "Same account, type and category, with an unpaid occurrence in the transaction's month. The payee may differ.",
+        "occurrence": "Occurrence",
+        "occurrenceHint": "Nearest to the transaction's date first; only unpaid ones.",
+        "excludedWarning": "This recurring transaction is excluded. The transaction is excluded too, so it stops counting in your totals.",
+        "save": "Add to recurring"
+      }
     },
     "recurring": {
       "groups": {
@@ -1447,6 +1461,18 @@
         "early_other": "{{count}} days early",
         "add": "Add as recurring",
         "dismiss": "Not recurring"
+      },
+      "excluded": "Excluded",
+      "notCounted": "Not counted",
+      "excludedDetails": "Excluded for you: not counted in the Planner or Summary, and every transaction matched to it is excluded. Including it again leaves those transactions excluded.",
+      "exclude": "Exclude",
+      "include": "Include",
+      "excludeConfirm": {
+        "title": "Exclude this recurring transaction?",
+        "description": "{{payee}} stops counting in the Planner and Summary, and every transaction matched to it later is excluded.",
+        "descriptionMatched_one": "{{payee}} stops counting in the Planner and Summary. Its {{count}} matched transaction is excluded too, and so is every one matched later.",
+        "descriptionMatched_other": "{{payee}} stops counting in the Planner and Summary. All {{count}} of its matched transactions are excluded too, and so is every one matched later.",
+        "confirm": "Exclude"
       }
     },
     "splitOff": {

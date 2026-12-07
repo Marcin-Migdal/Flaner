@@ -137,4 +137,25 @@ describe("BudgetRecurringList", () => {
     await user.click(gym);
     expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
   });
+
+  it("marks an excluded recurring transaction, leaves it out of the sum and offers Include (#264)", async () => {
+    const user = userEvent.setup();
+    const onSetExcluded = vi.fn();
+    renderList({ recurring: [list[0], recurring({ id: "savings", payee: "Savings", excluded: true })], onSetExcluded });
+
+    const expenses = screen.getByRole("region", { name: "Expenses" });
+    expect(within(expenses).getByText("This month: -PLN 2,600.00")).toBeInTheDocument();
+    const savings = within(expenses).getByRole("button", { name: /Savings/ });
+    expect(savings).toHaveTextContent("Excluded");
+    expect(savings).toHaveTextContent("Not counted");
+    expect(savings).not.toHaveTextContent("Overdue");
+
+    await user.click(savings);
+    await user.click(screen.getByRole("button", { name: "Include" }));
+    expect(onSetExcluded).toHaveBeenCalledWith(expect.objectContaining({ id: "savings" }), false);
+
+    await user.click(within(expenses).getByRole("button", { name: /Landlord/ }));
+    await user.click(screen.getByRole("button", { name: "Exclude" }));
+    expect(onSetExcluded).toHaveBeenCalledWith(expect.objectContaining({ id: "rent" }), true);
+  });
 });

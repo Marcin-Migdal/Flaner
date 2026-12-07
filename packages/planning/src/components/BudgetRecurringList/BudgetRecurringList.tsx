@@ -2,7 +2,7 @@ import { useMoneyFormatter } from "@flaner/shared/hooks";
 import { cn } from "@flaner/shared/utils";
 import { Badge, Button } from "@flaner/ui-components";
 import { parseISO } from "date-fns";
-import { ChevronDown, CircleHelp, CircleStop, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, CircleHelp, CircleStop, Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import {
   BUDGET_CATEGORY_TYPES,
@@ -44,13 +44,18 @@ export type BudgetRecurringListProps = {
   onEditRule?: (recurring: BudgetRecurring) => void;
   onStop?: (recurring: BudgetRecurring) => void;
   onDelete?: (recurring: BudgetRecurring) => void;
+  /** Exclude (`true`) or Include (`false`) the recurring transaction (#264). */
+  onSetExcluded?: (recurring: BudgetRecurring, excluded: boolean) => void;
   /** Disables the actions (e.g. offline). */
   actionsDisabled?: boolean;
   /** `YYYY-MM-DD`; today by default (statuses and the monthly sum are for its month). */
   today?: string;
 };
 
-/** The Recurring tab: recurring transactions grouped Expenses / Income with this month's sum and status. */
+/**
+ * The Recurring tab: recurring transactions grouped Expenses / Income with this month's sum and status. An excluded
+ * one is greyed out, marked and left out of the sum.
+ */
 export const BudgetRecurringList = ({
   recurring,
   categories,
@@ -59,6 +64,7 @@ export const BudgetRecurringList = ({
   onEditRule,
   onStop,
   onDelete,
+  onSetExcluded,
   actionsDisabled,
   today = todayDay(),
 }: BudgetRecurringListProps) => {
@@ -87,7 +93,8 @@ export const BudgetRecurringList = ({
       ? (resolved.subcategory?.name ?? resolved.category.name)
       : t("budget.transactionList.uncategorized");
     const nextDue = nextDueDate(item, today);
-    const overdue = overdueSince(item, today);
+    // Nothing is overdue on an excluded one: it is not expected to count
+    const overdue = item.excluded ? null : overdueSince(item, today);
     // An ended (stopped) rule says so; otherwise the first unpaid overdue day wins over the next one
     const nextText = !nextDue
       ? t("budget.recurring.ended")
@@ -99,7 +106,7 @@ export const BudgetRecurringList = ({
     const detailsId = `recurring-${item.id}`;
 
     return (
-      <li key={item.id}>
+      <li key={item.id} className={cn(item.excluded && styles.excluded)}>
         <button
           type="button"
           className={styles.summary}
@@ -116,6 +123,11 @@ export const BudgetRecurringList = ({
           <span className={styles.body}>
             <span className={styles.payeeLine}>
               <span className={styles.payee}>{item.payee}</span>
+              {item.excluded && (
+                <Badge variant="neutral" size="sm">
+                  {t("budget.recurring.excluded")}
+                </Badge>
+              )}
               {/* Static: the row is a button */}
               <SharedAccountMarker account={accountsById.get(item.accountId)} interactive={false} />
             </span>
@@ -131,13 +143,18 @@ export const BudgetRecurringList = ({
             <span className={cn(styles.amount, item.type === "income" && styles.income)}>
               {formatMoney(signedAmount(item.type, expected.amount), item.currency)}
             </span>
-            {statusBadge(monthStatus(item, month, today))}
+            {item.excluded ? (
+              <span className={styles.notCounted}>{t("budget.recurring.notCounted")}</span>
+            ) : (
+              statusBadge(monthStatus(item, month, today))
+            )}
           </span>
           <ChevronDown aria-hidden="true" className={cn(styles.chevron, expanded && styles.chevronOpen)} />
         </button>
 
         {expanded && (
           <div id={detailsId} className={styles.details}>
+            {item.excluded && <p className={styles.excludedDetails}>{t("budget.recurring.excludedDetails")}</p>}
             <p className={styles.occurrencesTitle}>{t("budget.recurring.occurrences")}</p>
             <ul className={styles.occurrences}>
               {recurringOccurrences(item, { from: shiftDay(today, -HISTORY_DAYS), to: nextDue ?? today }, today).map(
@@ -170,6 +187,18 @@ export const BudgetRecurringList = ({
                   {t("budget.recurring.stop")}
                 </Button>
               )}
+              {onSetExcluded && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={actionsDisabled}
+                  onClick={() => onSetExcluded(item, !item.excluded)}
+                >
+                  {item.excluded ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+                  {t(item.excluded ? "budget.recurring.include" : "budget.recurring.exclude")}
+                </Button>
+              )}
               {onDelete && (
                 <Button type="button" variant="destructive" size="sm" disabled={actionsDisabled} onClick={() => onDelete(item)}>
                   <Trash2 aria-hidden="true" />
@@ -188,7 +217,7 @@ export const BudgetRecurringList = ({
       {BUDGET_CATEGORY_TYPES.map((type) => {
         const group = recurring.filter((item) => item.type === type);
         if (group.length === 0) return null;
-        const sum = group.reduce((total, item) => total + monthAmountMain(item, month, today), 0);
+        const sum = group.reduce((total, item) => total + (item.excluded ? 0 : monthAmountMain(item, month, today)), 0);
         return (
           <section key={type} className={styles.group} aria-label={t(`budget.recurring.groups.${type}`)}>
             <header className={styles.groupHeader}>

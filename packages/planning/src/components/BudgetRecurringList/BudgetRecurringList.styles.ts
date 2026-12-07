@@ -18,6 +18,10 @@ export const budgetRecurringListStyles = {
   amounts: "flex shrink-0 flex-col items-end gap-1 text-right tabular-nums",
   amount: "text-sm font-semibold",
   income: "text-success-text",
+  // As an excluded transaction row: the summary greyed out, the details readable
+  excluded: "[&>button]:opacity-60",
+  notCounted: "text-xs text-muted-foreground",
+  excludedDetails: "text-xs text-muted-foreground",
   chevron: "size-4 shrink-0 text-muted-foreground transition-transform",
   chevronOpen: "rotate-180",
   details: "space-y-3 border-t border-border-subtle bg-muted/30 px-3 py-3 sm:px-4",

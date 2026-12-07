@@ -3,6 +3,7 @@ import {
   expectedAmount,
   monthAmountMain,
   monthStatus,
+  newMatchesToExclude,
   nextDueDate,
   overdueSince,
   recurringOccurrences,
@@ -164,6 +165,60 @@ describe("rematchRecurring", () => {
     );
 
     expect(result.occurrences["2026-02-10"].transactionId).toBe("other");
+  });
+
+  it("matches excluded transactions only to an excluded recurring transaction (#264)", () => {
+    const pool = [transaction("savings", "2026-02-10", { excluded: true })];
+
+    const [ordinary] = rematchRecurring([recurring()], pool, window);
+    const [excluded] = rematchRecurring([recurring({ excluded: true })], pool, window);
+
+    expect(ordinary.occurrences).toEqual({});
+    expect(excluded.occurrences["2026-02-10"].transactionId).toBe("savings");
+  });
+
+  it("keeps a manual link to an excluded transaction on an excluded recurring transaction (#264)", () => {
+    const link = { transactionId: "far", date: "2026-02-25", amount: 1, amountMain: 1, manual: true as const };
+    const pool = [transaction("far", "2026-02-25", { excluded: true })];
+
+    const [ordinary] = rematchRecurring([recurring({ occurrences: { "2026-02-10": link } })], pool, window);
+    const [excluded] = rematchRecurring([recurring({ excluded: true, occurrences: { "2026-02-10": link } })], pool, window);
+
+    expect(ordinary.occurrences).toEqual({});
+    expect(excluded.occurrences["2026-02-10"].transactionId).toBe("far");
+  });
+});
+
+describe("newMatchesToExclude", () => {
+  const match = (transactionId: string, date: string) => ({ transactionId, date, amount: 1, amountMain: 1 });
+
+  it("lists the transactions that newly match an excluded recurring transaction, not those matched before", () => {
+    const before = [recurring({ excluded: true, occurrences: { "2026-01-10": match("jan", "2026-01-10") } })];
+    // the re-match moved January's match to another due date: still not new
+    const after = [
+      recurring({
+        excluded: true,
+        occurrences: { "2026-01-11": match("jan", "2026-01-10"), "2026-02-10": match("feb", "2026-02-10") },
+      }),
+    ];
+
+    expect(newMatchesToExclude(before, after)).toEqual([match("feb", "2026-02-10")]);
+  });
+
+  it("lists nothing for an ordinary recurring transaction, and every match of a newly added excluded one", () => {
+    const ordinary = recurring({ occurrences: { "2026-02-10": match("feb", "2026-02-10") } });
+    const added = recurring({ id: "new", excluded: true, occurrences: { "2026-03-10": match("mar", "2026-03-10") } });
+
+    expect(newMatchesToExclude([], [ordinary, added])).toEqual([match("mar", "2026-03-10")]);
+  });
+
+  it("lists every match of a recurring transaction that was just excluded, history included", () => {
+    const occurrences = { "2026-01-10": match("jan", "2026-01-10"), "2026-02-10": match("feb", "2026-02-10") };
+
+    expect(newMatchesToExclude([recurring({ occurrences })], [recurring({ excluded: true, occurrences })])).toEqual([
+      match("jan", "2026-01-10"),
+      match("feb", "2026-02-10"),
+    ]);
   });
 });
 

@@ -323,6 +323,16 @@ describe("buildPlannerMonth: recurring amounts", () => {
     expect(planner.expenses.outside).toEqual([]);
   });
 
+  it("leaves out an excluded recurring transaction: it counts nowhere, so it raises no limit (#264)", () => {
+    const planner = buildWithRecurring([], plan({ limits: { food: 15000 } }), [
+      recurring("food", { excluded: true }),
+      recurring("home", { excluded: true }),
+    ]);
+
+    expect(planner.expenses.cards[0].recurring).toEqual([]);
+    expect(planner.expenses.outside).toEqual([]);
+  });
+
   it("mirrors income: received and expected recurring on the planned income card", () => {
     const salary = recurring("salary", { type: "income", amountMain: 845000, occurrences: paidOn("2026-11-10", 850000) });
     const planner = buildWithRecurring([], plan({ plannedIncome: { salary: 845000 } }), [salary]);

@@ -18,7 +18,7 @@ export const useLinkBudgetOccurrenceMutation = (options?: UseMutationOptions<voi
     {
       mutationKey: ["linkBudgetRecurringOccurrence"],
       mutationFn: ({ recurring, ...input }) => linkBudgetRecurringOccurrence(budget, recurring, input),
-      invalidates: budgetInvalidation.recurringChanged,
+      invalidates: budgetInvalidation.recurringMatchesChanged,
       meta: { skipErrorToast: true },
     },
     { networkMode: "always", ...options },

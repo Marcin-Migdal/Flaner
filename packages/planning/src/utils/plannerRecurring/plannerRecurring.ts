@@ -6,8 +6,9 @@ import type {
   BudgetSubcategory,
   BudgetTransaction,
 } from "../../api/budget";
+import { monthOfDate } from "../monthLedger";
 import { buildPlannerMonth, type PlannerMonth, type PlannerMonthInput, type PlanRecurring } from "../plannerMonth";
-import { daysApart, recurringTransactionIds } from "../recurringTransactions";
+import { canMatchExclusion, daysApart, monthOccurrences, recurringTransactionIds } from "../recurringTransactions";
 
 /**
  * The Planner's recurring rules (#182): which limits a new month's plan gets from recurring transactions, which
@@ -99,9 +100,18 @@ export type LinkCandidate = {
 };
 
 /**
- * What an unpaid occurrence can be linked to by hand: the month's transactions of the recurring transaction's
- * account, direction and category that are not excluded, nearest the due date first; already matched ones are
- * listed but marked.
+ * Whether a transaction can be linked by hand to the recurring transaction: same account, direction and category, and
+ * not excluded unless the recurring transaction is (#264). Shared by Planner → Link and Make recurring → Add to existing.
+ */
+const canLink = (recurring: BudgetRecurring, transaction: BudgetTransaction) =>
+  transaction.accountId === recurring.accountId &&
+  transaction.type === recurring.type &&
+  transaction.categoryId === recurring.categoryId &&
+  canMatchExclusion(recurring, transaction);
+
+/**
+ * What an unpaid occurrence can be linked to by hand: the month's transactions that `canLink`, nearest the due date
+ * first; already matched ones are listed but marked.
  */
 export const linkCandidates = (
   recurring: BudgetRecurring,
@@ -111,17 +121,33 @@ export const linkCandidates = (
 ): LinkCandidate[] => {
   const matchedIds = recurringTransactionIds(allRecurring);
   return monthTransactions
-    .filter(
-      (transaction) =>
-        transaction.accountId === recurring.accountId &&
-        transaction.type === recurring.type &&
-        transaction.categoryId === recurring.categoryId &&
-        !transaction.excluded,
-    )
+    .filter((transaction) => canLink(recurring, transaction))
     .map((transaction) => ({ transaction, matched: matchedIds.has(transaction.id) }))
     .sort(
       (a, b) =>
         daysApart(a.transaction.date, dueDate) - daysApart(b.transaction.date, dueDate) ||
         a.transaction.date.localeCompare(b.transaction.date),
     );
+};
+
+/** A recurring transaction a transaction can join, with its unpaid occurrences of the month, nearest first. */
+export type JoinCandidate = { recurring: BudgetRecurring; dueDates: string[] };
+
+/**
+ * Make recurring → Add to existing (#264): the recurring transactions the transaction `canLink` to that have an unpaid
+ * occurrence in its month, the nearest occurrence first (the payee may differ).
+ */
+export const joinCandidates = (transaction: BudgetTransaction, list: BudgetRecurring[], today: string): JoinCandidate[] => {
+  const nearest = (a: string, b: string) =>
+    daysApart(a, transaction.date) - daysApart(b, transaction.date) || a.localeCompare(b);
+  return list
+    .filter((recurring) => canLink(recurring, transaction))
+    .flatMap((recurring): JoinCandidate[] => {
+      const dueDates = monthOccurrences(recurring, monthOfDate(transaction.date), today)
+        .filter(({ status }) => status !== "paid")
+        .map(({ dueDate }) => dueDate)
+        .sort(nearest);
+      return dueDates.length > 0 ? [{ recurring, dueDates }] : [];
+    })
+    .sort((a, b) => nearest(a.dueDates[0], b.dueDates[0]));
 };

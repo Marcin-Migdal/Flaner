@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BudgetAccount, BudgetCategoryTree, BudgetRecurring, BudgetTransaction } from "../../api/budget";
 import { buildPlannerMonth } from "../plannerMonth";
-import { linkCandidates, missingLimits, prefillLimits, startingPlan } from "./plannerRecurring";
+import { joinCandidates, linkCandidates, missingLimits, prefillLimits, startingPlan } from "./plannerRecurring";
 
 const accounts: BudgetAccount[] = [{ id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, ownerId: "me", members: [], createdAt: 1 }];
 
@@ -160,6 +160,55 @@ describe("linkCandidates", () => {
       ["near", false],
       ["matched", true],
       ["far", false],
+    ]);
+  });
+});
+
+describe("joinCandidates (#264)", () => {
+  const transaction = (overrides: Partial<BudgetTransaction> = {}): BudgetTransaction => ({
+    id: "t",
+    accountId: "main",
+    date: "2026-11-12",
+    type: "expense",
+    amount: 5000,
+    currency: "PLN",
+    amountMain: 5000,
+    rate: 1,
+    rateDate: "2026-11-12",
+    rateOverridden: false,
+    payee: "NETFLIX.COM",
+    description: "",
+    categoryId: "subscriptions",
+    confirmed: true,
+    excluded: false,
+    ...overrides,
+  });
+  const paid = (dueDate: string) => ({ [dueDate]: { transactionId: "x", date: dueDate, amount: 1, amountMain: 1 } });
+  const monthly = (day: number) => ({ pattern: { frequency: "monthly" as const, interval: 1, day }, start: "2026-01-01", end: { type: "never" as const } });
+
+  it("offers the account's recurring transactions of the type and category with an unpaid occurrence in the month, nearest first", () => {
+    const list = [
+      recurring("far", "subscriptions", { rule: monthly(28) }),
+      recurring("near", "subscriptions", { rule: monthly(10) }),
+      recurring("paid", "subscriptions", { rule: monthly(11), occurrences: paid("2026-11-11") }),
+      recurring("excluded", "subscriptions", { rule: monthly(20), excluded: true }),
+      recurring("otherCategory", "rent"),
+      recurring("otherAccount", "subscriptions", { accountId: "savings" }),
+      recurring("income", "subscriptions", { type: "income" }),
+    ];
+
+    expect(joinCandidates(transaction(), list, "2026-11-25").map(({ recurring: { id }, dueDates }) => [id, dueDates])).toEqual([
+      ["near", ["2026-11-10"]],
+      ["excluded", ["2026-11-20"]],
+      ["far", ["2026-11-28"]],
+    ]);
+  });
+
+  it("offers an excluded transaction only excluded recurring transactions", () => {
+    const list = [recurring("ordinary", "subscriptions"), recurring("excluded", "subscriptions", { excluded: true })];
+
+    expect(joinCandidates(transaction({ excluded: true }), list, "2026-11-25").map(({ recurring: { id } }) => id)).toEqual([
+      "excluded",
     ]);
   });
 });

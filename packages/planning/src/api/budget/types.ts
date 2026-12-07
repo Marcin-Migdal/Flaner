@@ -402,6 +402,11 @@ export type BudgetRecurring = {
   occurrences: Record<string, BudgetRecurringMatch>;
   /** Due date → transactions unlinked by hand from that occurrence: automatic matching never picks them for it again. */
   unlinked?: Record<string, string[]>;
+  /**
+   * Excluded (GLOSSARY → Excluded transaction, #264): not counted in the Planner or the Summary; every transaction newly
+   * matched to it is excluded, and excluded transactions still match it. Per member; absent when not excluded.
+   */
+  excluded?: true;
   createdAt: number;
 };
 
@@ -544,7 +549,7 @@ export type BudgetTransactionMemberEntry = Pick<BudgetTransaction, "categoryId" 
 export type BudgetSplitOffMemberEntry = Pick<BudgetSplitOff, "categoryId" | "excluded">;
 
 /** Each member matches occurrences with their own categories, so the matches are per member too. */
-export type BudgetRecurringMemberEntry = Pick<BudgetRecurring, "categoryId" | "occurrences" | "unlinked">;
+export type BudgetRecurringMemberEntry = Pick<BudgetRecurring, "categoryId" | "occurrences" | "unlinked" | "excluded">;
 
 /** Member uid → that member's entry; a member without one sees a guess of their own rules (`utils/memberEntries`). */
 export type BudgetMemberEntries<E> = Partial<Record<string, E>>;

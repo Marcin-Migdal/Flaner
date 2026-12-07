@@ -16,7 +16,7 @@ export const useUpdateBudgetRecurringRuleMutation = (
     {
       mutationKey: ["updateBudgetRecurringRule"],
       mutationFn: ({ recurring, rule }) => updateBudgetRecurringRule(budget, recurring, rule),
-      invalidates: budgetInvalidation.recurringChanged,
+      invalidates: budgetInvalidation.recurringMatchesChanged,
       meta: { successMessageKey: "planning:toasts.budget.recurringSaved", skipErrorToast: true },
     },
     { networkMode: "always", ...options },
