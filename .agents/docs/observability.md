@@ -80,10 +80,12 @@ Remotes reach Sentry only through `@flaner/shared/utils` / `hooks`, which are si
 
 ## Content Security Policy
 
-`packages/core/vercel.json` (report-only today):
+`packages/core/vercel.json` (report-only today, exact hosts only, #305):
 
-- `connect-src` allows `https://*.ingest.de.sentry.io` (the project is in the EU region).
+- `connect-src` allows the org's ingest host `https://o4512534402433024.ingest.de.sentry.io` (the project is in the EU region).
 - `worker-src` allows `blob:` (Replay compresses in a worker built from a blob URL).
+- Violations go to Sentry's security endpoint (`report-uri` + `report-to csp` with a `Reporting-Endpoints: csp="…"` header, same URL `https://o4512534402433024.ingest.de.sentry.io/api/<project-id>/security/?sentry_key=<public-key>`, built from the DSN). They show up as issues of the `flaner` project.
+- One header serves PROD, DEV and Previews, so it lists both sets of remote origins (`flaner-<mfe>.vercel.app`, `flaner-<mfe>-dev.vercel.app`) and both Firebase auth domains. A new remote or third-party host needs a policy change in the same PR.
 
 # Alerts and uptime (#74)
 
