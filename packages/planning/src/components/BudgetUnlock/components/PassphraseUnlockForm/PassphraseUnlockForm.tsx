@@ -16,7 +16,7 @@ export const PassphraseUnlockForm = ({ locked, onUnlock, onUseRecoveryKey }: Pas
   const { t } = usePlanningTranslations();
   const methods = useForm<BudgetUnlockFormData>({
     resolver: zodResolver(getBudgetUnlockSchema(t)),
-    defaultValues: { passphrase: "", remember: true },
+    defaultValues: { passphrase: "", remember: false },
   });
 
   // Local crypto only (no Firestore write), so no mutation: a wrong passphrase is a field error, not a toast
