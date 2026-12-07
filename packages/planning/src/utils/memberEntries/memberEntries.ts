@@ -1,5 +1,7 @@
 import type {
   BudgetMemberEntries,
+  BudgetMonthPayload,
+  BudgetRecurringPayload,
   BudgetRecurring,
   BudgetRecurringMemberEntry,
   BudgetSplitOff,
@@ -227,3 +229,53 @@ export const needsGuess = (transactions: StoredBudgetTransaction[], uid: string,
 
 export const recurringNeedsGuess = (list: StoredBudgetRecurring[], uid: string, legacyOwner: string) =>
   list.some((stored) => recurringEntries(stored, legacyOwner)[uid] === undefined);
+
+const without = <E>(entries: BudgetMemberEntries<E>, uid: string): BudgetMemberEntries<E> => {
+  const { [uid]: _gone, ...rest } = entries;
+  return rest;
+};
+
+const transactionWithoutMember = (stored: StoredBudgetTransaction, uid: string, legacyOwner: string): StoredBudgetTransaction => {
+  const { splitOffs, ...fields } = transactionFields(stored);
+  return {
+    ...fields,
+    members: without(transactionEntries(stored, legacyOwner), uid),
+    ...(splitOffs && {
+      splitOffs: splitOffs.map((splitOff) => ({
+        ...splitOffFields(splitOff),
+        members: without(splitOffEntries(splitOff, legacyOwner), uid),
+      })),
+    }),
+  };
+};
+
+/**
+ * A month payload without `uid`'s per-member entries (leaving or removal, ADR 0003 §7). Every item is stored in the
+ * per-member shape, so a legacy-shaped one stays with its `legacyOwner` whoever is the account's first member next.
+ */
+export const withoutMemberMonth = (
+  { transactions }: BudgetMonthPayload,
+  uid: string,
+  legacyOwner: string,
+): BudgetMonthPayload => ({
+  transactions: transactions.map((stored) => transactionWithoutMember(stored, uid, legacyOwner)),
+});
+
+/** As `withoutMemberMonth`, for a recurring payload: also drops `uid`'s dismissed suggestion keys. */
+export const withoutMemberRecurring = (
+  { recurring, dismissedKeys = [], memberDismissedKeys = {} }: BudgetRecurringPayload,
+  uid: string,
+  legacyOwner: string,
+): BudgetRecurringPayload => {
+  const { [uid]: _gone, ...keys }: Record<string, string[]> = {
+    ...(dismissedKeys.length > 0 && { [legacyOwner]: dismissedKeys }),
+    ...memberDismissedKeys,
+  };
+  return {
+    recurring: recurring.map((stored) => ({
+      ...recurringFields(stored),
+      members: without(recurringEntries(stored, legacyOwner), uid),
+    })),
+    ...(Object.keys(keys).length > 0 && { memberDismissedKeys: keys }),
+  };
+};

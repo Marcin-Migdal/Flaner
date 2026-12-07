@@ -17,6 +17,8 @@ vi.mock("../../../../api/budget", () => ({
   getBudgetSafetyCode: vi.fn(),
   inviteToBudgetAccount: vi.fn(),
   cancelBudgetInvitation: vi.fn(),
+  leaveBudgetAccount: vi.fn(),
+  removeBudgetAccountMember: vi.fn(),
   getLockedBudget: vi.fn(),
   getBudgetProfile: vi.fn(),
   getBudgetAccounts: vi.fn(),
@@ -375,6 +377,44 @@ describe("BudgetAccountsSection", () => {
       expect(within(panel).queryByRole("button", { name: "Invite a friend" })).not.toBeInTheDocument();
       expect(within(panel).queryByRole("button", { name: /Cancel the invitation/ })).not.toBeInTheDocument();
       expect(within(panel).getByText("Only the Account owner, Ana, invites and removes members.")).toBeInTheDocument();
+    });
+
+    it("the owner removes a Co-owner after a confirmation", async () => {
+      vi.mocked(budgetApi.getBudgetAccountMembers).mockResolvedValue({
+        ownerId: "user-1",
+        members: [person("user-1", "Me"), person("ana", "Ana")],
+        invitations: [],
+      });
+      vi.mocked(budgetApi.removeBudgetAccountMember).mockResolvedValue();
+      const events = await renderSection();
+      const panel = await openMembers(events);
+
+      expect(within(panel).getAllByRole("button", { name: /^Remove .* from the account$/ })).toHaveLength(1);
+      await events.click(await within(panel).findByRole("button", { name: "Remove Ana from the account" }));
+      const dialog = await screen.findByRole("dialog", { name: "Remove Ana from cash?" });
+      expect(budgetApi.removeBudgetAccountMember).not.toHaveBeenCalled();
+      await events.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+      await waitFor(() => expect(budgetApi.removeBudgetAccountMember).toHaveBeenCalledWith(budget, "cash", "ana"));
+    });
+
+    it("a Co-owner leaves after a confirmation, and the panel closes", async () => {
+      vi.mocked(budgetApi.getBudgetAccountMembers).mockResolvedValue({
+        ownerId: "ana",
+        members: [person("ana", "Ana"), person("user-1", "Me")],
+        invitations: [],
+      });
+      vi.mocked(budgetApi.leaveBudgetAccount).mockResolvedValue();
+      const events = await renderSection();
+      const panel = await openMembers(events);
+
+      expect(within(panel).queryByRole("button", { name: /from the account$/ })).not.toBeInTheDocument();
+      await events.click(await within(panel).findByRole("button", { name: "Leave account" }));
+      const dialog = await screen.findByRole("dialog", { name: "Leave cash?" });
+      await events.click(within(dialog).getByRole("button", { name: "Leave account" }));
+
+      await waitFor(() => expect(budgetApi.leaveBudgetAccount).toHaveBeenCalledWith(budget, "cash"));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Members · cash" })).not.toBeInTheDocument());
     });
   });
 });

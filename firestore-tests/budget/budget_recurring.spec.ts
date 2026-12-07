@@ -1,5 +1,5 @@
 import { assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { collection, deleteDoc, doc, getDoc, getDocs, query, runTransaction, setDoc, where, writeBatch } from "firebase/firestore";
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, runTransaction, setDoc, where, writeBatch } from "firebase/firestore";
 import { useTestEnv } from "../support/testEnv";
 import {
   ACCOUNT_ID,
@@ -109,6 +109,28 @@ describe("budget_recurring", () => {
     await assertFails(getDocs(query(collection(as(OTHER), "budget_recurring"), where("accountId", "==", ACCOUNT_ID))));
     await assertFails(accept({ memberIds: [ME, FRIEND], payload: bytes(64) }));
     await assertSucceeds(accept({ memberIds: [ME, FRIEND] }));
+  });
+
+  it("lets a leaving Co-owner or the owner rewrite the document without the member, only together with the account", async () => {
+    const pair = { memberIds: [ME, FRIEND], wrappedKeys: { [ME]: bytes(60), [FRIEND]: bytes(60) } };
+    const reset = () => seed({ [ACCOUNT]: budgetAccount(ME, pair), [RECURRING_PATH]: budgetRecurring(ME, { memberIds: [ME, FRIEND] }) });
+    // Mirrors leaveBudgetAccount / removeBudgetAccountMember: the account and the document, stripped, in one batch
+    const drop = (by: string, withAccount = true) => {
+      const db = as(by);
+      const batch = writeBatch(db).update(doc(db, RECURRING_PATH), { memberIds: [ME], payload: bytes(48) });
+      if (withAccount) batch.update(doc(db, ACCOUNT), { memberIds: [ME], [`wrappedKeys.${FRIEND}`]: deleteField() });
+      return batch.commit();
+    };
+
+    await reset();
+    await assertFails(drop(FRIEND, false));
+    await assertSucceeds(drop(FRIEND));
+    await assertFails(getDoc(doc(as(FRIEND), RECURRING_PATH)));
+    await reset();
+    await assertSucceeds(drop(ME));
+    // A former member left on a stale copy cannot rewrite it
+    await seed({ [RECURRING_PATH]: budgetRecurring(ME, { memberIds: [ME, FRIEND] }) });
+    await assertFails(drop(FRIEND, false));
   });
 
   it("denies an id mismatch, an invalid envelope and an oversized payload", async () => {

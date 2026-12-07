@@ -16,6 +16,7 @@ import { useSearchParams } from "react-router";
 import type { BudgetMonth } from "../../api/budget";
 import { BudgetMonthSwitcher } from "../../components/BudgetMonthSwitcher";
 import { BudgetInvitationsBanner } from "../../components/BudgetInvitationsBanner";
+import { LostMainAccountDialog } from "../../components/LostMainAccountDialog";
 import { BudgetOfflineBanner } from "../../components/BudgetOfflineBanner";
 import {
   useGetBudgetAccountsQuery,
@@ -211,6 +212,7 @@ export const BudgetSummaryView = () => {
       />
       {!isOnline && <BudgetOfflineBanner />}
       <BudgetInvitationsBanner />
+      <LostMainAccountDialog />
       <Tabs
         value={tab}
         onValueChange={(next) => isSummaryTab(next) && setParam("tab", next === "overview" ? null : next)}

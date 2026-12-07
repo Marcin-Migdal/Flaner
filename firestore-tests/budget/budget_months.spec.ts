@@ -2,6 +2,7 @@ import { assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -129,6 +130,42 @@ describe("budget_months", () => {
       await assertFails(accept({ memberIds: [ME, FRIEND], payload: bytes(64) }));
       await assertSucceeds(accept({ memberIds: [ME, FRIEND] }));
       await assertSucceeds(getDoc(doc(as(FRIEND), MONTH_PATH)));
+    });
+  });
+
+  describe("leaving and removal (M1, M2)", () => {
+    const pair = { memberIds: [ME, FRIEND], wrappedKeys: { [ME]: bytes(60), [FRIEND]: bytes(60) } };
+    // Mirrors leaveBudgetAccount / removeBudgetAccountMember: the account and every month, stripped, in one batch
+    const drop = (by: string, month: Record<string, unknown>, account: Record<string, unknown> | null) => {
+      const db = as(by);
+      const batch = writeBatch(db).update(doc(db, MONTH_PATH), month);
+      if (account) batch.update(doc(db, ACCOUNT), account);
+      return batch.commit();
+    };
+    const without = { memberIds: [ME], [`wrappedKeys.${FRIEND}`]: deleteField() };
+
+    beforeEach(() =>
+      seed({ [ACCOUNT]: budgetAccount(ME, pair), [MONTH_PATH]: budgetMonth(ME, { memberIds: [ME, FRIEND] }) }),
+    );
+
+    it("lets a leaving Co-owner rewrite the months without themselves", async () => {
+      await assertSucceeds(drop(FRIEND, { memberIds: [ME], payload: bytes(48) }, without));
+      await assertFails(getDoc(doc(as(FRIEND), MONTH_PATH)));
+    });
+
+    it("lets the owner rewrite the months without a removed member", async () => {
+      await assertSucceeds(drop(ME, { memberIds: [ME], payload: bytes(48) }, without));
+    });
+
+    it("denies dropping a member from a month while they stay on the account, and an outsider's rewrite", async () => {
+      await assertFails(drop(FRIEND, { memberIds: [ME] }, null));
+      await assertFails(drop(OTHER, { memberIds: [ME] }, null));
+    });
+
+    it("denies a former member left on a stale copy rewriting it", async () => {
+      await seed({ [ACCOUNT]: budgetAccount(ME) });
+
+      await assertFails(drop(FRIEND, { memberIds: [ME], payload: bytes(48) }, null));
     });
   });
 

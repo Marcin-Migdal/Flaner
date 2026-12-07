@@ -7,6 +7,7 @@ import { useSearchParams } from "react-router";
 import type { BudgetCategoryType, BudgetMonth, BudgetPlan, BudgetRecurring, BudgetTransaction } from "../../api/budget";
 import { BudgetMonthSwitcher } from "../../components/BudgetMonthSwitcher";
 import { BudgetInvitationsBanner } from "../../components/BudgetInvitationsBanner";
+import { LostMainAccountDialog } from "../../components/LostMainAccountDialog";
 import { BudgetOfflineBanner } from "../../components/BudgetOfflineBanner";
 import {
   useDismissBudgetPlanRecurringMutation,
@@ -394,6 +395,7 @@ export const BudgetPlannerView = () => {
       <PageHeader title={t("nav.budgetPlanner")} />
       {!isOnline && <BudgetOfflineBanner />}
       <BudgetInvitationsBanner />
+      <LostMainAccountDialog />
       <div className={styles.monthBar}>
         <BudgetMonthSwitcher month={month} onChange={setMonth} />
       </div>

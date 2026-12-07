@@ -108,6 +108,58 @@ describe("budget_accounts", () => {
     await assertSucceeds(deleteDoc(doc(as(OTHER), ACCOUNT)));
   });
 
+  describe("leave (A7) and remove (A4)", () => {
+    const THIRD = "budget-third";
+    const three = [ME, FRIEND, THIRD];
+    const household = () =>
+      budgetAccount(ME, { memberIds: three, wrappedKeys: Object.fromEntries(three.map((uid) => [uid, bytes(60)])) });
+    // Mirrors leaveBudgetAccount / removeBudgetAccountMember: drop the uid and its wrapped key
+    const drop = (by: string, uid: string, extra: Record<string, unknown> = {}) =>
+      updateDoc(doc(as(by), ACCOUNT), {
+        memberIds: three.filter((memberId) => memberId !== uid),
+        [`wrappedKeys.${uid}`]: deleteField(),
+        ...extra,
+      });
+
+    beforeEach(() => seed({ [ACCOUNT]: household() }));
+
+    it("lets a Co-owner leave with their wrapped key, and read nothing afterwards", async () => {
+      await assertSucceeds(drop(FRIEND, FRIEND));
+      await assertFails(getDoc(doc(as(FRIEND), ACCOUNT)));
+    });
+
+    it("denies a leave that keeps the key, takes something else along, or by the owner", async () => {
+      await assertFails(updateDoc(doc(as(FRIEND), ACCOUNT), { memberIds: [ME, THIRD] }));
+      await assertFails(drop(FRIEND, FRIEND, { payload: bytes(64) }));
+      await assertFails(drop(FRIEND, FRIEND, { [`wrappedKeys.${THIRD}`]: bytes(61) }));
+      await assertFails(drop(FRIEND, FRIEND, { memberIds: [THIRD, ME] }));
+      await assertFails(drop(FRIEND, FRIEND, { departedMemberIds: [FRIEND] }));
+      await assertFails(drop(ME, ME, { ownerId: FRIEND }));
+      await assertFails(drop(ME, ME));
+    });
+
+    it("lets the owner remove one Co-owner with their key", async () => {
+      await assertSucceeds(drop(ME, THIRD));
+      await assertFails(getDoc(doc(as(THIRD), ACCOUNT)));
+      // The last Co-owner removed: an ordinary account again
+      await assertSucceeds(updateDoc(doc(as(ME), ACCOUNT), { memberIds: [ME], [`wrappedKeys.${FRIEND}`]: deleteField() }));
+    });
+
+    it("denies removing two members, keeping the key, another change along, or by a Co-owner", async () => {
+      await assertFails(
+        updateDoc(doc(as(ME), ACCOUNT), {
+          memberIds: [ME],
+          [`wrappedKeys.${FRIEND}`]: deleteField(),
+          [`wrappedKeys.${THIRD}`]: deleteField(),
+        }),
+      );
+      await assertFails(updateDoc(doc(as(ME), ACCOUNT), { memberIds: [ME, THIRD] }));
+      await assertFails(drop(ME, FRIEND, { payload: bytes(64) }));
+      await assertFails(drop(ME, FRIEND, { memberIds: [THIRD, ME] }));
+      await assertFails(drop(THIRD, FRIEND));
+    });
+  });
+
   describe("accept an invitation (A6)", () => {
     const invitation = `budget_invitations/${ACCOUNT_ID}_${FRIEND}`;
     // Mirrors acceptBudgetInvitation: join the account and delete the invitation in one batch

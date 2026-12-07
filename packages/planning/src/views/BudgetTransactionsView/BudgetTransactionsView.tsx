@@ -21,6 +21,7 @@ import type {
 } from "../../api/budget";
 import { BudgetMonthSwitcher } from "../../components/BudgetMonthSwitcher";
 import { BudgetInvitationsBanner } from "../../components/BudgetInvitationsBanner";
+import { LostMainAccountDialog } from "../../components/LostMainAccountDialog";
 import { SharedAccountMarker } from "../../components/SharedAccountMarker";
 import { BudgetOfflineBanner } from "../../components/BudgetOfflineBanner";
 import { BudgetTransactionDialog } from "../../components/BudgetTransactionDialog";
@@ -332,6 +333,7 @@ export const BudgetTransactionsView = () => {
 
       {!isOnline && <BudgetOfflineBanner />}
       <BudgetInvitationsBanner />
+      <LostMainAccountDialog />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className={styles.tabsList}>

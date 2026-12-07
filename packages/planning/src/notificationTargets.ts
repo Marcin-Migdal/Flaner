@@ -13,4 +13,7 @@ export const notificationTargets: NotificationTargets = {
   budget_invitation: () => ({ pathname: `${base}/budget` }),
   // The new member shows in the account's member list
   budget_invitation_accepted: () => ({ pathname: `${base}/budget/settings` }),
+  // The member list changed: shown in Budget Settings
+  budget_member_left: () => ({ pathname: `${base}/budget/settings` }),
+  budget_member_removed: () => ({ pathname: `${base}/budget/settings` }),
 };

@@ -137,7 +137,11 @@
       "invitationCancelError": "Nie udało się anulować zaproszenia",
       "invitationAccepted": "Zaproszenie przyjęte: wspólne konto jest już w Twoim Budżecie",
       "invitationRejected": "Zaproszenie odrzucone",
-      "invitationAnswerError": "Nie udało się odpowiedzieć na zaproszenie"
+      "invitationAnswerError": "Nie udało się odpowiedzieć na zaproszenie",
+      "accountLeft": "Opuszczono wspólne konto",
+      "memberRemoved": "Usunięto członka",
+      "leaveError": "Nie udało się opuścić konta",
+      "removeMemberError": "Nie udało się usunąć członka"
     }
   },
   "errors": {
@@ -194,7 +198,9 @@
       "profileMissing": "Brak profilu budżetu. Odblokuj Budżet ponownie.",
       "invitationNotFound": "To zaproszenie już nie istnieje. Odśwież stronę.",
       "invitationCurrencyMismatch": "Twoja waluta główna różni się od waluty członków konta, więc nie możesz przyjąć tego zaproszenia.",
-      "privateKeyMissing": "Twoja tożsamość budżetu nie jest jeszcze gotowa. Zablokuj i odblokuj Budżet, a potem spróbuj ponownie."
+      "privateKeyMissing": "Twoja tożsamość budżetu nie jest jeszcze gotowa. Zablokuj i odblokuj Budżet, a potem spróbuj ponownie.",
+      "ownerCannotLeave": "Właściciel konta nie może opuścić wspólnego konta.",
+      "memberNotFound": "Ta osoba nie jest już współwłaścicielem konta."
     }
   },
   "splits": {
@@ -1775,7 +1781,18 @@
       "ownerManages": "Tylko właściciel konta, {{name}}, zaprasza i usuwa członków.",
       "compareCodes": "Porównaj kody",
       "compareCodesShort": "Kod",
-      "compareCodesWith": "Porównaj kod bezpieczeństwa z {{name}}"
+      "compareCodesWith": "Porównaj kod bezpieczeństwa z {{name}}",
+      "remove": "Usuń",
+      "removeFor": "Usuń {{name}} z konta",
+      "leave": "Opuść konto",
+      "exit": {
+        "leaveTitle": "Opuścić {{name}}?",
+        "leaveDescription": "Konto i wszystkie jego transakcje znikną z Twojego budżetu. Twoje kategorie, potwierdzenia i wykluczenia na nim zostaną usunięte: nic nie zostaje. Pozostali członkowie zachowają konto i dostaną powiadomienie.",
+        "leaveConfirm": "Opuść konto",
+        "removeTitle": "Usunąć {{member}} z {{name}}?",
+        "removeDescription": "{{member}} straci konto i wszystkie jego transakcje. Jego kategorie, potwierdzenia i wykluczenia na nim zostaną usunięte: nic nie zostaje. Pozostali członkowie dostaną powiadomienie.",
+        "removeConfirm": "Usuń"
+      }
     },
     "invitation": {
       "banner": "{{inviter}} zaprasza Cię do wspólnego konta {{name}}",
@@ -1821,6 +1838,14 @@
       "compareFirst": "Zanim przejdziesz dalej, porównaj poniższy kod bezpieczeństwa z {{name}} osobiście lub podczas rozmowy.",
       "trustNote": "Zaufanie nowemu kluczowi zastąpi klucz zapamiętany dla {{name}} i wyśle zaproszenie.",
       "confirm": "Zaufaj nowemu kluczowi i zaproś"
+    },
+    "lostMain": {
+      "title": "Wybierz nowe konto główne",
+      "description": "Twoim kontem głównym było wspólne konto, które opuściłeś(-aś) lub z którego Cię usunięto. Wybierz inne dla nowych i importowanych transakcji.",
+      "makeMain": "Ustaw jako główne",
+      "makeMainFor": "Ustaw {{name}} jako konto główne",
+      "createDescription": "Twoim kontem głównym było wspólne konto, które opuściłeś(-aś) lub z którego Cię usunięto, i nie masz innego konta. Utwórz nowe konto główne.",
+      "create": "Utwórz konto"
     }
   }
 }

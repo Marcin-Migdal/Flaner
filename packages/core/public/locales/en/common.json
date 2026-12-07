@@ -96,6 +96,8 @@
     "budgetInvitation": "Invited you to a shared budget account.",
     "budgetInvitationAccepted": "Accepted your invitation to a shared budget account.",
     "budgetInvitationRejected": "Declined your invitation to a shared budget account.",
+    "budgetMemberLeft": "Left a shared budget account.",
+    "budgetMemberRemoved": "Removed a member from a shared budget account.",
     "system": "You have a new notification.",
     "toast": {
       "dismiss": "Dismiss"

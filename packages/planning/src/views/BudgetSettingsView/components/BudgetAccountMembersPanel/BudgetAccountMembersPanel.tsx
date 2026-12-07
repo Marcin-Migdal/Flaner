@@ -1,13 +1,14 @@
 import { useAuth } from "@flaner/shared/context";
 import { useIsMobile } from "@flaner/shared/hooks";
 import { Avatar, Badge, Button, EmptyState, ListItem, LoadingFallback, Sheet, SidePanel } from "@flaner/ui-components";
-import { UserPlus } from "lucide-react";
+import { LogOut, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { MAX_BUDGET_ACCOUNT_MEMBERS, type BudgetAccount, type BudgetPerson } from "../../../../api/budget";
 import { useCancelBudgetInvitationMutation } from "../../../../hooks/api/mutation";
 import { useGetBudgetAccountMembersQuery } from "../../../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../../../hooks/useBudgetWriteErrorToast";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
+import { BudgetMemberExitDialog, type BudgetMemberExit } from "../BudgetMemberExitDialog";
 import { InviteToBudgetAccountDialog } from "../InviteToBudgetAccountDialog";
 import { SafetyCodeDialog } from "../SafetyCodeDialog";
 import { budgetAccountMembersPanelStyles as styles } from "./BudgetAccountMembersPanel.styles";
@@ -21,7 +22,8 @@ export type BudgetAccountMembersPanelProps = {
 
 /**
  * Members of an account (side panel, bottom sheet on phone): the members with their role and the pending invitations.
- * Any member compares the Safety code with another member; the Account owner invites friends and cancels invitations.
+ * Any member compares the Safety code with another member; the Account owner invites friends, cancels invitations and
+ * removes Co-owners; a Co-owner leaves.
  */
 export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }: BudgetAccountMembersPanelProps) => {
   const { t, i18n } = usePlanningTranslations();
@@ -33,6 +35,7 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
   const [inviting, setInviting] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [comparing, setComparing] = useState<BudgetPerson | null>(null);
+  const [exit, setExit] = useState<BudgetMemberExit | null>(null);
 
   const cancel = async (accountId: string, inviteeId: string) => {
     setCancellingId(inviteeId);
@@ -86,14 +89,27 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
               }
               trailing={
                 member.uid !== user?.uid && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={t("budget.members.compareCodesWith", { name: member.username })}
-                    onClick={() => setComparing(member)}
-                  >
-                    {t(isMobile ? "budget.members.compareCodesShort" : "budget.members.compareCodes")}
-                  </Button>
+                  <span className={styles.actions}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={t("budget.members.compareCodesWith", { name: member.username })}
+                      onClick={() => setComparing(member)}
+                    >
+                      {t(isMobile ? "budget.members.compareCodesShort" : "budget.members.compareCodes")}
+                    </Button>
+                    {isOwner && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={actionsDisabled}
+                        aria-label={t("budget.members.removeFor", { name: member.username })}
+                        onClick={() => setExit({ account: target, member })}
+                      >
+                        {t("budget.members.remove")}
+                      </Button>
+                    )}
+                  </span>
                 )
               }
             >
@@ -151,11 +167,17 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
             })}
           </p>
           {!isOwner && (
-            <p className={styles.note}>
-              {t("budget.members.ownerManages", {
-                name: current.find(({ uid }) => uid === ownerId)?.username ?? "",
-              })}
-            </p>
+            <>
+              <p className={styles.note}>
+                {t("budget.members.ownerManages", {
+                  name: current.find(({ uid }) => uid === ownerId)?.username ?? "",
+                })}
+              </p>
+              <Button variant="outline" disabled={actionsDisabled} onClick={() => setExit({ account: target })}>
+                <LogOut aria-hidden="true" />
+                {t("budget.members.leave")}
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -181,6 +203,15 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
         actionsDisabled={actionsDisabled}
       />
       <SafetyCodeDialog member={comparing} onClose={() => setComparing(null)} />
+      <BudgetMemberExitDialog
+        exit={exit}
+        onClose={() => setExit(null)}
+        onLeft={() => {
+          setExit(null);
+          onClose();
+        }}
+        actionsDisabled={actionsDisabled}
+      />
     </>
   );
 };
