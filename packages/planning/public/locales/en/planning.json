@@ -137,7 +137,11 @@
       "invitationCancelError": "Couldn't cancel the invitation",
       "invitationAccepted": "Invitation accepted: the shared account is in your Budget",
       "invitationRejected": "Invitation rejected",
-      "invitationAnswerError": "Couldn't answer the invitation"
+      "invitationAnswerError": "Couldn't answer the invitation",
+      "accountLeft": "You left the shared account",
+      "memberRemoved": "Member removed",
+      "leaveError": "Couldn't leave the account",
+      "removeMemberError": "Couldn't remove the member"
     }
   },
   "errors": {
@@ -194,7 +198,9 @@
       "profileMissing": "Your budget profile is missing. Unlock the Budget again.",
       "invitationNotFound": "This invitation no longer exists. Reload the page.",
       "invitationCurrencyMismatch": "Your main currency differs from the account members', so you can't accept this invitation.",
-      "privateKeyMissing": "Your budget identity isn't ready yet. Lock and unlock the Budget, then try again."
+      "privateKeyMissing": "Your budget identity isn't ready yet. Lock and unlock the Budget, then try again.",
+      "ownerCannotLeave": "The Account owner can't leave a shared account.",
+      "memberNotFound": "This person is no longer a Co-owner of the account."
     }
   },
   "splits": {
@@ -1709,7 +1715,18 @@
       "ownerManages": "Only the Account owner, {{name}}, invites and removes members.",
       "compareCodes": "Compare codes",
       "compareCodesShort": "Code",
-      "compareCodesWith": "Compare the Safety code with {{name}}"
+      "compareCodesWith": "Compare the Safety code with {{name}}",
+      "remove": "Remove",
+      "removeFor": "Remove {{name}} from the account",
+      "leave": "Leave account",
+      "exit": {
+        "leaveTitle": "Leave {{name}}?",
+        "leaveDescription": "The account and all its transactions disappear from your Budget. Your categories, confirmations and exclusions on it are erased: you keep nothing. The other members keep the account and are notified.",
+        "leaveConfirm": "Leave account",
+        "removeTitle": "Remove {{member}} from {{name}}?",
+        "removeDescription": "{{member}} loses the account and all its transactions. Their categories, confirmations and exclusions on it are erased: they keep nothing. The other members are notified.",
+        "removeConfirm": "Remove"
+      }
     },
     "invitation": {
       "banner": "{{inviter}} invites you to the shared account {{name}}",
@@ -1753,6 +1770,14 @@
       "compareFirst": "Before you continue, compare the Safety code below with {{name}} in person or on a call.",
       "trustNote": "Trusting the new key replaces the one you remembered for {{name}} and sends the invitation.",
       "confirm": "Trust the new key and invite"
+    },
+    "lostMain": {
+      "title": "Choose a new main account",
+      "description": "Your main account was a shared account you left or were removed from. Pick another one for new and imported transactions.",
+      "makeMain": "Make main",
+      "makeMainFor": "Make {{name}} the main account",
+      "createDescription": "Your main account was a shared account you left or were removed from, and you have no other account. Create a new main account.",
+      "create": "Create account"
     }
   }
 }

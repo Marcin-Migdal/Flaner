@@ -94,7 +94,8 @@ service cloud.firestore {
         data.defaultCurrency is string && data.defaultCurrency.size() == 3 &&
         data.wrappedKeys is map &&
         data.wrappedKeys.keys().hasOnly(data.memberIds) && data.wrappedKeys.keys().hasAll(data.memberIds) &&
-        data.wrappedKeys[me] is bytes && data.wrappedKeys[me].size() <= 128 &&
+        // The caller's own key (a leaving Co-owner has none left)
+        (!(me in data.wrappedKeys) || (data.wrappedKeys[me] is bytes && data.wrappedKeys[me].size() <= 128)) &&
         data.payload is bytes && data.payload.size() <= 4096 &&
         data.createdAt is number;
       }
@@ -118,6 +119,28 @@ service cloud.firestore {
           !existsAfter(/databases/$(database)/documents/budget_invitations/$(accountId + '_' + me));
       }
 
+      // `memberIds` loses exactly `uid` (the order of the rest kept), `wrappedKeys` only its entry, nothing else changes
+      function dropsOnlyBudgetMember(uid) {
+        let before = resource.data;
+        let after = request.resource.data;
+        return uid in before.memberIds &&
+          after.memberIds == before.memberIds.removeAll([uid]) &&
+          after.diff(before).affectedKeys().hasOnly(['memberIds', 'wrappedKeys']) &&
+          after.wrappedKeys.diff(before.wrappedKeys).affectedKeys().hasOnly([uid]);
+      }
+
+      // A4: the owner removes one other member
+      function isRemovingBudgetMember() {
+        let removed = resource.data.memberIds.removeAll(request.resource.data.memberIds);
+        return isBudgetAccountOwner() && removed.size() == 1 && !(request.auth.uid in removed) &&
+          dropsOnlyBudgetMember(removed[0]);
+      }
+
+      // A7 (Co-owner part): a member who is not the owner removes themselves
+      function isLeavingBudgetAccount() {
+        return resource.data.get('ownerId', request.auth.uid) != request.auth.uid && dropsOnlyBudgetMember(request.auth.uid);
+      }
+
       // A1
       allow read: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
       // A2
@@ -126,9 +149,13 @@ service cloud.firestore {
         request.resource.data.ownerId == request.auth.uid &&
         !('departedMemberIds' in request.resource.data);
       allow update: if isAuthenticated() && isValidBudgetAccount() && (
-        // A4 (partial): the owner edits the name and the currency; the migration adds `ownerId` and drops `hidden`
+        // A4: the owner edits the name and the currency; the migration adds `ownerId` and drops `hidden`
         (isBudgetAccountOwner() && request.resource.data.ownerId == request.auth.uid &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payload', 'defaultCurrency', 'ownerId', 'hidden'])) ||
+        // A4: the owner removes another member
+        isRemovingBudgetMember() ||
+        // A7: a Co-owner leaves
+        isLeavingBudgetAccount() ||
         // A6
         isAcceptingBudgetInvitation()
       );
@@ -242,7 +269,7 @@ service cloud.firestore {
         return request.auth.uid in get(/databases/$(database)/documents/budget_accounts/$(accountId)).data.memberIds;
       }
 
-      // M2 + M3 + M4: the account's members (the caller among them), id == accountId_month, fixed envelope
+      // M2 + M3 + M4: the account's members, id == accountId_month, fixed envelope
       function isValidBudgetMonth() {
         let data = request.resource.data;
         return data.keys().hasOnly(['accountId', 'memberIds', 'month', 'payload']) &&
@@ -251,7 +278,6 @@ service cloud.firestore {
         data.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') &&
         monthId == data.accountId + '_' + data.month &&
         data.payload is bytes && data.payload.size() <= 900000 &&
-        request.auth.uid in data.memberIds &&
         data.memberIds == getAfter(/databases/$(database)/documents/budget_accounts/$(data.accountId)).data.memberIds;
       }
 
@@ -266,11 +292,16 @@ service cloud.firestore {
         (resource == null && isBudgetAccountMember(monthId.split('_')[0])) ||
         (resource != null && (request.auth.uid in resource.data.memberIds || isBudgetMonthInvitee()))
       );
-      allow create: if isAuthenticated() && isValidBudgetMonth();
-      // M1 + M2: by its members; a joining invitee changes only `memberIds` (M2 holds them to the account's after the write)
+      allow create: if isAuthenticated() && isValidBudgetMonth() && request.auth.uid in request.resource.data.memberIds;
+      // M1 + M2: by its members (a leaving one rewrites it without themselves); a joining invitee changes only `memberIds`
+      // (M2 holds them to the account's after the write)
       allow update: if isAuthenticated() && isValidBudgetMonth() && (
-        request.auth.uid in resource.data.memberIds ||
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+        // A member who stays, or one leaving in this batch (a member of the account before it: a former member left
+        // on a stale copy is not)
+        (request.auth.uid in resource.data.memberIds &&
+          (request.auth.uid in request.resource.data.memberIds || isBudgetAccountMember(request.resource.data.accountId))) ||
+        (request.auth.uid in request.resource.data.memberIds &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']))
       );
       allow delete: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
     }
@@ -351,14 +382,13 @@ service cloud.firestore {
         return request.auth.uid in get(/databases/$(database)/documents/budget_accounts/$(accountId)).data.memberIds;
       }
 
-      // R2 + R3 + R4: the account's members (the caller among them), id == accountId, fixed envelope
+      // R2 + R3 + R4: the account's members, id == accountId, fixed envelope
       function isValidBudgetRecurring() {
         let data = request.resource.data;
         return data.keys().hasOnly(['accountId', 'memberIds', 'payload']) &&
         data.keys().hasAll(['accountId', 'memberIds', 'payload']) &&
         data.accountId is string && data.accountId == recurringId &&
         data.payload is bytes && data.payload.size() <= 900000 &&
-        request.auth.uid in data.memberIds &&
         data.memberIds == getAfter(/databases/$(database)/documents/budget_accounts/$(data.accountId)).data.memberIds;
       }
 
@@ -373,11 +403,16 @@ service cloud.firestore {
         (resource == null && isRecurringAccountMember(recurringId)) ||
         (resource != null && (request.auth.uid in resource.data.memberIds || isBudgetRecurringInvitee()))
       );
-      allow create: if isAuthenticated() && isValidBudgetRecurring();
-      // R1 + R2: by its members; a joining invitee changes only `memberIds` (R2 holds them to the account's after the write)
+      allow create: if isAuthenticated() && isValidBudgetRecurring() && request.auth.uid in request.resource.data.memberIds;
+      // R1 + R2: by its members (a leaving one rewrites it without themselves); a joining invitee changes only `memberIds`
+      // (R2 holds them to the account's after the write)
       allow update: if isAuthenticated() && isValidBudgetRecurring() && (
-        request.auth.uid in resource.data.memberIds ||
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+        // A member who stays, or one leaving in this batch (a member of the account before it: a former member left
+        // on a stale copy is not)
+        (request.auth.uid in resource.data.memberIds &&
+          (request.auth.uid in request.resource.data.memberIds || isRecurringAccountMember(recurringId))) ||
+        (request.auth.uid in request.resource.data.memberIds &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']))
       );
       allow delete: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
     }
@@ -801,7 +836,8 @@ service cloud.firestore {
             'group_invitation_accepted', 'group_invitation_rejected', 'group_request_accepted', 'group_request_rejected',
             'group_ownership_transferred', 'group_deleted',
             'event_invitation', 'event_reopened', 'split_group_invitation', 'split_settlement_pending',
-            'budget_invitation', 'budget_invitation_accepted', 'budget_invitation_rejected'
+            'budget_invitation', 'budget_invitation_accepted', 'budget_invitation_rejected',
+            'budget_member_left', 'budget_member_removed'
           ];
         }
 

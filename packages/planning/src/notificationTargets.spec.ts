@@ -26,4 +26,9 @@ describe("planning notification targets", () => {
     });
     expect(targetOf({ type: "budget_invitation_rejected", budgetAccountId: "a-1" })).toBeUndefined();
   });
+
+  it("links budget_member_left and budget_member_removed to Budget Settings", () => {
+    expect(targetOf({ type: "budget_member_left", budgetAccountId: "a-1" })).toEqual({ pathname: "/planning/budget/settings" });
+    expect(targetOf({ type: "budget_member_removed", budgetAccountId: "a-1" })).toEqual({ pathname: "/planning/budget/settings" });
+  });
 });

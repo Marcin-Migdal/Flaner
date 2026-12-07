@@ -7,6 +7,8 @@ import {
   resolveTransaction,
   storeRecurring,
   storeTransaction,
+  withoutMemberMonth,
+  withoutMemberRecurring,
   type BudgetViewer,
 } from "./memberEntries";
 
@@ -234,5 +236,70 @@ describe("recurring transactions", () => {
       },
     });
     expect(storeRecurring(recurring, undefined, OWNER, false)).toEqual(recurring);
+  });
+});
+
+describe("withoutMember", () => {
+  const splitOff = { id: "s1", amount: 500, amountMain: 500, note: "", categoryId: "cat-food", excluded: false };
+
+  it("drops the member's entries from every transaction and split-off, keeping the others'", () => {
+    const stored: StoredBudgetTransaction = {
+      ...shared(),
+      splitOffs: [{ ...splitOff, members: { [OWNER]: { categoryId: "cat-food", excluded: false }, [PARTNER]: { categoryId: "p", excluded: true } } }],
+    };
+
+    const [stripped] = withoutMemberMonth({ transactions: [stored] }, PARTNER, OWNER).transactions;
+
+    expect(stripped).toMatchObject({
+      members: { [OWNER]: { categoryId: "cat-food", confirmed: true, excluded: false } },
+      splitOffs: [{ id: "s1", members: { [OWNER]: { categoryId: "cat-food", excluded: false } } }],
+    });
+    expect(stripped).not.toHaveProperty(`members.${PARTNER}`);
+    expect(stripped.splitOffs?.[0]).not.toHaveProperty(`members.${PARTNER}`);
+  });
+
+  it("keeps a legacy-shaped transaction for its legacy owner, and drops it when the legacy owner goes", () => {
+    const legacy: StoredBudgetTransaction = { ...transaction(), splitOffs: [splitOff] };
+
+    const [kept] = withoutMemberMonth({ transactions: [legacy] }, PARTNER, OWNER).transactions;
+    expect(resolveTransaction(kept, viewer(OWNER), PARTNER)).toEqual(resolveTransaction(legacy, viewer(OWNER), OWNER));
+
+    const [dropped] = withoutMemberMonth({ transactions: [legacy] }, OWNER, OWNER).transactions;
+    expect(dropped).toMatchObject({ members: {}, splitOffs: [{ id: "s1", members: {} }] });
+    expect(dropped).not.toHaveProperty("categoryId");
+  });
+
+  it("drops the member's recurring entries and dismissed suggestion keys", () => {
+    const paid = { "2026-11-10": { transactionId: "t1", date: "2026-11-10", amount: 2000, amountMain: 2000 } };
+    const base: Omit<StoredBudgetRecurring, "categoryId" | "occurrences" | "unlinked" | "members"> = {
+      id: "r1",
+      type: "expense",
+      payee: "Landlord",
+      amount: 2000,
+      currency: "PLN",
+      amountMain: 2000,
+      rule: { pattern: { frequency: "monthly", interval: 1, day: 10 }, start: "2026-11-10", end: { type: "never" } },
+      createdAt: 1,
+    };
+    const legacy: StoredBudgetRecurring = { ...base, categoryId: "cat-rent", occurrences: paid };
+    const perMember: StoredBudgetRecurring = {
+      ...base,
+      id: "r2",
+      members: { [OWNER]: { categoryId: "cat-rent", occurrences: {} }, [PARTNER]: { categoryId: "p", occurrences: paid } },
+    };
+
+    expect(
+      withoutMemberRecurring(
+        { recurring: [legacy, perMember], dismissedKeys: ["owner-key"], memberDismissedKeys: { [PARTNER]: ["partner-key"] } },
+        PARTNER,
+        OWNER,
+      ),
+    ).toEqual({
+      recurring: [
+        { ...base, members: { [OWNER]: { categoryId: "cat-rent", occurrences: paid } } },
+        { ...base, id: "r2", members: { [OWNER]: { categoryId: "cat-rent", occurrences: {} } } },
+      ],
+      memberDismissedKeys: { [OWNER]: ["owner-key"] },
+    });
   });
 });

@@ -6,7 +6,7 @@ Shared accounts (#149, ADR 0003): M2 is implemented (#280), M1's pending invitee
 
 ## Invariants
 - **M1** Only members read, update and delete a month; a month that does not exist yet can be read (inside a transaction) only by a member of its account. A user with a pending invitation to the account (`budget_invitations/{accountId}_{me}` exists) may also read its months (the query must filter `accountId == X`) and change only their `memberIds` (joining, M2 holds it to the account's after the write; the rule does not check the invitation itself: M2 requires the caller in the account's `memberIds` after the write, which only A6 lets a non-member reach): the accept batch needs the ids, and the invitee already holds the account key through the invitation.
-- **M2** On create and update, `memberIds` equals the account's `memberIds` after the write (`getAfter(budget_accounts/{accountId})`, same order) and contains the caller: any member of a shared account writes the month for every member.
+- **M2** On create and update, `memberIds` equals the account's `memberIds` after the write (`getAfter(budget_accounts/{accountId})`, same order) and contains the caller: any member of a shared account writes the month for every member. On update the caller may instead be a member before the write, of the month and of the account (`get`, the account before the batch): a leaving Co-owner rewrites the account's months without themselves in the leave batch (#284; A7 is what lets them out of the account), while a former member left on a stale copy cannot.
 - **M3** The id is `{accountId}_{month}`: `accountId` and `month` (`YYYY-MM`) match it, so they never change. Account ids are Firestore auto-ids (no `_`), so the first `_` splits the id (used when reading a month that does not exist yet).
 - **M4** The doc is a fixed envelope: exactly the schema fields, with the documented types and sizes. `payload` stays below `MAX_MONTH_PAYLOAD_BYTES` (900,000 bytes), which the client checks before writing (size guard, `errors.budget.monthTooLarge`). Content (amounts, categories) is checked on the client.
 
@@ -30,6 +30,7 @@ Shared accounts (#149, ADR 0003): M2 is implemented (#280), M1's pending invitee
 | Split-offs: add, edit / exclude, remove | `packages/planning/src/api/budget/endpoints.ts#addBudgetSplitOff`, `#updateBudgetSplitOff`, `#removeBudgetSplitOff` | get + set the transaction's month; removing a refund split-off also gets + sets the refund's month | ✅ transaction |
 | Link / unlink a refund | `packages/planning/src/api/budget/endpoints.ts#linkBudgetRefund`, `#unlinkBudgetRefund` | get the purchase's and the refund's months (any accounts and months), then set both | ✅ transaction |
 | Accept an invitation (invitee) | `packages/planning/src/api/budget/endpoints.ts#acceptBudgetInvitation` | update `memberIds` (`arrayUnion(me)`) of every month of the account, with the account (see `budget_accounts.md`) | ✅ batch |
+| Leave (Co-owner) / remove a member (owner) | `packages/planning/src/api/budget/endpoints.ts#leaveBudgetAccount` / `#removeBudgetAccountMember` | update `memberIds` (without the uid) and `payload` (re-encrypted without the uid's per-member entries) of every month of the account, with the account (see `budget_accounts.md`) | ✅ batch |
 | Delete a category (Settings → Categories) | `packages/planning/src/api/budget/endpoints.ts#deleteBudgetCategory` | per account: get every month of the account (ids from the member query), then set the months whose transactions or split-offs use the category, with `budget_recurring/{accountId}` when a recurring transaction does | ✅ one transaction per account |
 | Reset budget | `packages/planning/src/api/budget/endpoints.ts#resetBudget` | delete every `budget_months` doc where `memberIds array-contains me`, with every other budget document of the user; `budget_keys/{me}` in the last batch (see `budget_accounts.md`) | ⚠️ batches of 500 (keys last, so a failed reset stays locked and can be retried) |
 | Delete an account (cascade) | `packages/planning/src/api/budget/endpoints.ts#deleteBudgetAccount` | first get + set the other accounts' months holding the other side of a refund link (unlinked, one transaction), then delete every `budget_months` doc where `memberIds array-contains me` and `accountId == id`, before the account itself (see `budget_accounts.md`) | ⚠️ unlink in one transaction, then batches of 500 |
@@ -66,7 +67,7 @@ match /budget_months/{monthId} {
     return request.auth.uid in get(/databases/$(database)/documents/budget_accounts/$(accountId)).data.memberIds;
   }
 
-  // M2 + M3 + M4: the account's members (the caller among them), id == accountId_month, fixed envelope
+  // M2 + M3 + M4: the account's members, id == accountId_month, fixed envelope
   function isValidBudgetMonth() {
     let data = request.resource.data;
     return data.keys().hasOnly(['accountId', 'memberIds', 'month', 'payload']) &&
@@ -75,7 +76,6 @@ match /budget_months/{monthId} {
     data.month.matches('^[0-9]{4}-(0[1-9]|1[0-2])$') &&
     monthId == data.accountId + '_' + data.month &&
     data.payload is bytes && data.payload.size() <= 900000 &&
-    request.auth.uid in data.memberIds &&
     data.memberIds == getAfter(/databases/$(database)/documents/budget_accounts/$(data.accountId)).data.memberIds;
   }
 
@@ -90,16 +90,21 @@ match /budget_months/{monthId} {
     (resource == null && isBudgetAccountMember(monthId.split('_')[0])) ||
     (resource != null && (request.auth.uid in resource.data.memberIds || isBudgetMonthInvitee()))
   );
-  allow create: if isAuthenticated() && isValidBudgetMonth();
-  // M1 + M2: by its members; a joining invitee changes only `memberIds` (M2 holds them to the account's after the write)
+  allow create: if isAuthenticated() && isValidBudgetMonth() && request.auth.uid in request.resource.data.memberIds;
+  // M1 + M2: by its members (a leaving one rewrites it without themselves); a joining invitee changes only `memberIds`
+  // (M2 holds them to the account's after the write)
   allow update: if isAuthenticated() && isValidBudgetMonth() && (
-    request.auth.uid in resource.data.memberIds ||
-    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+    // A member who stays, or one leaving in this batch (a member of the account before it: a former member left
+    // on a stale copy is not)
+    (request.auth.uid in resource.data.memberIds &&
+      (request.auth.uid in request.resource.data.memberIds || isBudgetAccountMember(request.resource.data.accountId))) ||
+    (request.auth.uid in request.resource.data.memberIds &&
+      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']))
   );
   allow delete: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
 }
 ```
 
 ## Tests
-- `firestore-tests/budget/budget_months.spec.ts` — create / read / update / delete by the member, member-only query (reset), month-range query by `memberIds` + `month`, one account's months by `memberIds` + `accountId`, reading a missing month of an own vs a foreign account, other or extra members denied, both members of a shared account write its month with the account's `memberIds` (any other copy denied), a month on another user's account denied, id / `accountId` / `month` mismatch denied, invalid envelope (readable field, wrong types, oversized payload) denied, non-members / anonymous denied; a pending invitee lists the account's months by `accountId` (not another account's, not a stranger) and joins them in the accept batch, changing only `memberIds`.
+- `firestore-tests/budget/budget_months.spec.ts` — create / read / update / delete by the member, member-only query (reset), month-range query by `memberIds` + `month`, one account's months by `memberIds` + `accountId`, reading a missing month of an own vs a foreign account, other or extra members denied, both members of a shared account write its month with the account's `memberIds` (any other copy denied), a month on another user's account denied, id / `accountId` / `month` mismatch denied, invalid envelope (readable field, wrong types, oversized payload) denied, non-members / anonymous denied; a pending invitee lists the account's months by `accountId` (not another account's, not a stranger) and joins them in the accept batch, changing only `memberIds`; a leaving Co-owner rewrites them (`memberIds` and `payload`) without themselves in the leave batch, the owner rewrites them without a removed member; a member cannot drop themselves while staying on the account, and an outsider or a former member left on a stale copy cannot rewrite them.
 - `packages/planning/src/api/budget/endpoints.emu.spec.ts` — transactions round-trip encrypted (no readable payee or amount), month packing, month-range query, the size guard rejects an oversized write, an import writes several months at once and fails as a whole over the size guard, one account's months read document by document, edits in place, moves across months and accounts in one transaction, frozen import fields, bulk edit / delete, a missing transaction fails the whole write, another user denied; a category delete moves (or uncategorizes and unconfirms) transactions and split-offs across accounts and months; Reset budget deletes the user's months and keeps other users'; deleting an account deletes only its months; on a seeded two-member account each member reads and writes only their own category / confirmed / excluded (transactions, split-offs, recurring), a missing entry gets the viewer's rule guess, a linked refund is excluded for everyone and cannot link across a shared account, and a private account keeps today's payload shape.

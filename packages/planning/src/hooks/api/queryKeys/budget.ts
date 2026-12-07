@@ -120,6 +120,19 @@ export const budgetInvalidation = {
     budgetKeys.allTransactions(uid),
     budgetKeys.recurring(uid),
   ],
+  /** Leaving takes the account with its transactions and recurring transactions out of the Budget. */
+  accountLeft: ({ uid }: UserType) => [
+    budgetKeys.accounts(uid),
+    budgetKeys.profile(uid),
+    budgetKeys.allTransactions(uid),
+    budgetKeys.recurring(uid),
+  ],
+  /** A removed member leaves the account's member list (and the members shown on the account). */
+  memberRemoved: ({ uid }: UserType, { accountId }: { accountId: string }) => [
+    budgetKeys.accountMembers(uid, accountId),
+    budgetKeys.inviteCandidates(uid, accountId),
+    budgetKeys.accounts(uid),
+  ],
   /** Main account or main currency. */
   profileChanged: ({ uid }: UserType) => [budgetKeys.profile(uid)],
   /** The account's transactions go with it. */

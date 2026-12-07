@@ -2,7 +2,7 @@ import { Avatar } from "@flaner/ui-components";
 import { formatDistanceToNow } from "date-fns";
 import { pl, enUS } from "date-fns/locale";
 import { TFunction } from "i18next";
-import { Bell, Calendar, CheckCircle, Crown, HandCoins, Trash2, UserPlus, Users, Wallet, XCircle } from "lucide-react";
+import { Bell, Calendar, CheckCircle, Crown, HandCoins, LogOut, Trash2, UserMinus, UserPlus, Users, Wallet, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { AppNotification, NotificationType } from "@flaner/shared/api";
 
@@ -35,6 +35,10 @@ const getIcon = (notificationType: NotificationType) => {
       return <HandCoins className="size-4 text-warning-text" />;
     case "budget_invitation":
       return <Wallet className="size-4 text-brand-text" />;
+    case "budget_member_left":
+      return <LogOut className="size-4 text-warning-text" />;
+    case "budget_member_removed":
+      return <UserMinus className="size-4 text-warning-text" />;
     default:
       return <Bell className="size-4 text-brand-text" />;
   }
@@ -76,6 +80,10 @@ const getText = ({ type, groupName }: AppNotification, t: TFunction) => {
       return t("notifications.budgetInvitationAccepted");
     case "budget_invitation_rejected":
       return t("notifications.budgetInvitationRejected");
+    case "budget_member_left":
+      return t("notifications.budgetMemberLeft");
+    case "budget_member_removed":
+      return t("notifications.budgetMemberRemoved");
     default:
       return t("notifications.system");
   }

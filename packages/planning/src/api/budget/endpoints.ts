@@ -71,6 +71,8 @@ import {
   resolveTransaction,
   storeRecurring,
   storeTransaction,
+  withoutMemberMonth,
+  withoutMemberRecurring,
   type BudgetViewer,
   type ReadItem,
 } from "../../utils/memberEntries";
@@ -618,7 +620,32 @@ export const getBudgetAccounts = async (budget: UnlockedBudget): Promise<BudgetA
     }),
   );
 
+  // A shared account the user left or was removed from leaves per-member settings behind: cleared once seen, never
+  // from the offline cache (it may not hold every account)
+  if (profile && legacyIds.length === 0 && !snapshot.metadata.fromCache) await forgetLostAccounts(budget, profile, new Set(accounts.map(({ id }) => id)));
   return accounts.sort((a, b) => a.createdAt - b.createdAt);
+};
+
+/**
+ * Drops accounts the user no longer belongs to (they left, or were removed by the owner) from the hidden accounts and
+ * the remembered file mappings; writes nothing when none is stale. A lost main account stays: the Budget asks for a
+ * new one (ADR 0003 §7).
+ */
+const forgetLostAccounts = async (budget: UnlockedBudget, profile: BudgetProfile, accountIds: Set<string>) => {
+  const hiddenAccountIds = profile.hiddenAccountIds?.filter((id) => accountIds.has(id));
+  const fileAccountMappings = Object.fromEntries(
+    Object.entries(profile.fileAccountMappings).filter(([, mappedId]) => mappedId === null || accountIds.has(mappedId)),
+  );
+  if (
+    hiddenAccountIds?.length === profile.hiddenAccountIds?.length &&
+    Object.keys(fileAccountMappings).length === Object.keys(profile.fileAccountMappings).length
+  ) {
+    return;
+  }
+  await updateDoc(refs.profile(budget.uid), {
+    payload: await profilePayloadBytes(budget, profile, { hiddenAccountIds, fileAccountMappings }),
+    updatedAt: Date.now(),
+  });
 };
 
 // ---------------------------------------------------------------------------
@@ -1122,6 +1149,90 @@ export const acceptBudgetInvitation = async (budget: UnlockedBudget, accountId: 
 /** Rejects an invitation: it goes and the inviter is notified. */
 export const rejectBudgetInvitation = async ({ uid }: UnlockedBudget, accountId: string): Promise<void> =>
   answerInvitation(uid, await readInvitation(uid, accountId), "budget_invitation_rejected", writeBatch(fb.firestore));
+
+// ---------------------------------------------------------------------------
+// Leaving and removal (ADR 0003 §7): no key rotation, the departing member's entries are stripped
+// ---------------------------------------------------------------------------
+
+/**
+ * Takes `memberId` off a shared account in one batch: out of `memberIds` (the account, every month and the recurring
+ * document) and `wrappedKeys`, their per-member entries stripped from every payload (re-encrypted with the same account
+ * key), and every remaining member but the caller notified. The account key is not rotated (accepted risk).
+ */
+const dropMember = async (
+  budget: UnlockedBudget,
+  accountId: string,
+  account: BudgetAccountDoc,
+  memberId: string,
+  type: Extract<NotificationType, "budget_member_left" | "budget_member_removed">,
+) => {
+  const { uid } = budget;
+  const accountKey = await getAccountKey(budget, accountId, account);
+  const memberIds = account.memberIds.filter((id) => id !== memberId);
+  // Today's shape belongs to the first member (`memberEntries`); stripping rewrites it per member first
+  const legacyOwner = account.memberIds[0];
+  const [months, recurring, sender] = await Promise.all([
+    getDocs(accountMonthsQuery(uid, accountId)),
+    getDoc(refs.recurring(accountId)),
+    getNotificationSender(uid),
+  ]);
+
+  const batch = writeBatch(fb.firestore).update(refs.account(accountId), {
+    memberIds,
+    [`wrappedKeys.${memberId}`]: deleteField(),
+  });
+  await Promise.all(
+    months.docs.map(async (monthDoc) => {
+      const { month, payload } = monthDoc.data();
+      const path = paths.month(accountId, month);
+      const stored = await decryptJson<BudgetMonthPayload>(payload.toUint8Array(), accountKey, path);
+      const sealed = await encryptJson(withoutMemberMonth(stored, memberId, legacyOwner), accountKey, path);
+      batch.update(monthDoc.ref, { memberIds, payload: toBytes(sealed) });
+    }),
+  );
+  const recurringData = recurring.data();
+  if (recurringData) {
+    const path = paths.recurring(accountId);
+    const stored = await decryptJson<BudgetRecurringPayload>(recurringData.payload.toUint8Array(), accountKey, path);
+    const sealed = await encryptJson(withoutMemberRecurring(stored, memberId, legacyOwner), accountKey, path);
+    batch.update(refs.recurring(accountId), { memberIds, payload: toBytes(sealed) });
+  }
+  memberIds
+    .filter((id) => id !== uid)
+    .forEach((recipient) => {
+      const notification = createNotification(recipient, sender, { type, budgetAccountId: accountId });
+      batch.set(notification.ref, notification.data);
+    });
+  await batch.commit();
+};
+
+/**
+ * A Co-owner leaves a shared account (ADR 0003 §7): the account and its transactions disappear from their Budget and
+ * their own categorizations of it are erased. Fails with `errors.budget.ownerCannotLeave` for the Account owner.
+ */
+export const leaveBudgetAccount = async (budget: UnlockedBudget, accountId: string): Promise<void> => {
+  const account = await readAccount(accountId);
+  if (account.ownerId === budget.uid) throw new Error("planning:errors.budget.ownerCannotLeave");
+  await dropMember(budget, accountId, account, budget.uid, "budget_member_left");
+  cachedAccountKeys(budget).delete(accountId);
+};
+
+/**
+ * The Account owner removes a Co-owner, with the same effect as their leaving. Fails with
+ * `errors.budget.notAccountOwner` or `errors.budget.memberNotFound` (not a Co-owner of the account).
+ */
+export const removeBudgetAccountMember = async (
+  budget: UnlockedBudget,
+  accountId: string,
+  memberId: string,
+): Promise<void> => {
+  const account = await readAccount(accountId);
+  if (account.ownerId !== budget.uid) throw new Error("planning:errors.budget.notAccountOwner");
+  if (memberId === budget.uid || !account.memberIds.includes(memberId)) {
+    throw new Error("planning:errors.budget.memberNotFound");
+  }
+  await dropMember(budget, accountId, account, memberId, "budget_member_removed");
+};
 
 /**
  * Remembers which Flaner account (or `null`: skip) each bank account of an imported file goes to, merged into the

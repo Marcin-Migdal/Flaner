@@ -1,5 +1,6 @@
 import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@flaner/ui-components";
 import { BudgetInvitationsBanner } from "../../components/BudgetInvitationsBanner";
+import { LostMainAccountDialog } from "../../components/LostMainAccountDialog";
 import { useHashTab } from "../../hooks/useHashTab";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { budgetSettingsViewStyles as styles } from "./BudgetSettingsView.styles";
@@ -19,6 +20,7 @@ export const BudgetSettingsView = () => {
     <div className={styles.root}>
       <PageHeader title={t("nav.budgetSettings")} />
       <BudgetInvitationsBanner />
+      <LostMainAccountDialog />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className={styles.tabsList}>
