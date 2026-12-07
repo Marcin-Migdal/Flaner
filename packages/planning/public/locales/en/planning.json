@@ -141,7 +141,9 @@
       "accountLeft": "You left the shared account",
       "memberRemoved": "Member removed",
       "leaveError": "Couldn't leave the account",
-      "removeMemberError": "Couldn't remove the member"
+      "removeMemberError": "Couldn't remove the member",
+      "ownershipTransferred": "Ownership handed over",
+      "ownershipTransferError": "Couldn't hand ownership over"
     }
   },
   "errors": {
@@ -1719,6 +1721,14 @@
       "remove": "Remove",
       "removeFor": "Remove {{name}} from the account",
       "leave": "Leave account",
+      "makeOwner": "Make owner",
+      "makeOwnerFor": "Make {{name}} the Account owner",
+      "leaveAfterHandover": "To leave the account, make a Co-owner the owner first.",
+      "handover": {
+        "title": "Make {{member}} the owner of {{name}}?",
+        "description": "{{member}} becomes the Account owner at once and you become a Co-owner. Only the owner renames the account, invites and removes members and deletes it; pending invitations stay valid and {{member}} can cancel them. You can leave the account afterwards.",
+        "confirm": "Make owner"
+      },
       "exit": {
         "leaveTitle": "Leave {{name}}?",
         "leaveDescription": "The account and all its transactions disappear from your Budget. Your categories, confirmations and exclusions on it are erased: you keep nothing. The other members keep the account and are notified.",

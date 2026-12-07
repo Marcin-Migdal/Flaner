@@ -59,3 +59,4 @@ export * from "./useAcceptBudgetInvitationMutation";
 export * from "./useRejectBudgetInvitationMutation";
 export * from "./useLeaveBudgetAccountMutation";
 export * from "./useRemoveBudgetAccountMemberMutation";
+export * from "./useTransferBudgetAccountOwnershipMutation";

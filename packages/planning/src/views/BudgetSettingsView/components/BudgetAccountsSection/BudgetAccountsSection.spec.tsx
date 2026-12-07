@@ -19,6 +19,7 @@ vi.mock("../../../../api/budget", () => ({
   cancelBudgetInvitation: vi.fn(),
   leaveBudgetAccount: vi.fn(),
   removeBudgetAccountMember: vi.fn(),
+  transferBudgetAccountOwnership: vi.fn(),
   getLockedBudget: vi.fn(),
   getBudgetProfile: vi.fn(),
   getBudgetAccounts: vi.fn(),
@@ -396,6 +397,29 @@ describe("BudgetAccountsSection", () => {
       await events.click(within(dialog).getByRole("button", { name: "Remove" }));
 
       await waitFor(() => expect(budgetApi.removeBudgetAccountMember).toHaveBeenCalledWith(budget, "cash", "ana"));
+    });
+
+    it("the owner hands ownership to a Co-owner after a confirmation, and may leave only afterwards", async () => {
+      const owned = { ownerId: "user-1", members: [person("user-1", "Me"), person("ana", "Ana")], invitations: [] };
+      vi.mocked(budgetApi.getBudgetAccountMembers).mockResolvedValue(owned);
+      vi.mocked(budgetApi.transferBudgetAccountOwnership).mockImplementation(async () => {
+        vi.mocked(budgetApi.getBudgetAccountMembers).mockResolvedValue({ ...owned, ownerId: "ana" });
+      });
+      const events = await renderSection();
+      const panel = await openMembers(events);
+
+      expect(await within(panel).findByText("To leave the account, make a Co-owner the owner first.")).toBeInTheDocument();
+      expect(within(panel).queryByRole("button", { name: "Leave account" })).not.toBeInTheDocument();
+      expect(within(panel).getAllByRole("button", { name: /the Account owner$/ })).toHaveLength(1);
+      await events.click(within(panel).getByRole("button", { name: "Make Ana the Account owner" }));
+      const dialog = await screen.findByRole("dialog", { name: "Make Ana the owner of cash?" });
+      expect(budgetApi.transferBudgetAccountOwnership).not.toHaveBeenCalled();
+      await events.click(within(dialog).getByRole("button", { name: "Make owner" }));
+
+      await waitFor(() => expect(budgetApi.transferBudgetAccountOwnership).toHaveBeenCalledWith(budget, "cash", "ana"));
+      // Roles swapped: the former owner is a Co-owner who may leave
+      expect(await within(panel).findByRole("button", { name: "Leave account" })).toBeInTheDocument();
+      expect(within(panel).queryByRole("button", { name: /the Account owner$/ })).not.toBeInTheDocument();
     });
 
     it("a Co-owner leaves after a confirmation, and the panel closes", async () => {

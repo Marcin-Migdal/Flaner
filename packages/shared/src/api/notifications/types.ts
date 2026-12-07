@@ -22,7 +22,8 @@ export type NotificationType =
   | "budget_invitation_accepted"
   | "budget_invitation_rejected"
   | "budget_member_left"
-  | "budget_member_removed";
+  | "budget_member_removed"
+  | "budget_ownership_transferred";
 
 /** Stored doc `users/{uid}/notifications/{id}` (rules spec: users.md). */
 export type AppNotification = {
@@ -67,7 +68,12 @@ export type NotificationContent =
   | ({ type: "split_group_invitation" | "split_settlement_pending" } & Source & SplitGroupFields)
   | ({ type: "budget_invitation" } & Source & BudgetAccountFields)
   | ({
-      type: "budget_invitation_accepted" | "budget_invitation_rejected" | "budget_member_left" | "budget_member_removed";
+      type:
+        | "budget_invitation_accepted"
+        | "budget_invitation_rejected"
+        | "budget_member_left"
+        | "budget_member_removed"
+        | "budget_ownership_transferred";
     } & BudgetAccountFields);
 
 /** Types whose notification has a deterministic id `{type}_{sourceId}`. */

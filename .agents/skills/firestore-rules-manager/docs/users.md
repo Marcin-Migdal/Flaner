@@ -154,7 +154,7 @@ match /friendships/{friendId} {
 
 **Path:** `/users/{userId}/notifications/{notifId}` — inbox shown in the shell (`core`).
 
-Shared accounts (#149, ADR 0003): `budgetAccountId` and the `budget_invitation` type are in force (#279), `budget_invitation_accepted` / `budget_invitation_rejected` too (#281), `budget_member_left` / `budget_member_removed` too (#284); the other outcome types (`budget_ownership_transferred`, `budget_account_deleted`) are still planned in `_shared_accounts.md`.
+Shared accounts (#149, ADR 0003): `budgetAccountId` and the `budget_invitation` type are in force (#279), `budget_invitation_accepted` / `budget_invitation_rejected` too (#281), `budget_member_left` / `budget_member_removed` too (#284), `budget_ownership_transferred` too (#285); `budget_account_deleted` is still planned in `_shared_accounts.md`.
 
 ### Invariants
 - **N1** Only the recipient lists their inbox, marks notifications as read and deletes any of them.
@@ -178,7 +178,7 @@ Shared accounts (#149, ADR 0003): `budgetAccountId` and the `budget_invitation` 
 
 **TS type:** `packages/shared/src/api/notifications/types.ts#AppNotification`
 
-`type`: `friend_request`, `friend_request_accepted`, `friend_request_rejected`, `group_invitation`, `group_invitation_accepted`, `group_invitation_rejected`, `group_request_accepted`, `group_request_rejected`, `group_ownership_transferred`, `group_deleted`, `event_invitation`, `event_reopened`, `split_group_invitation`, `split_settlement_pending`, `budget_invitation` (id `budget_invitation_{accountId}`), `budget_invitation_accepted`, `budget_invitation_rejected`, `budget_member_left`, `budget_member_removed` (`shared/src/api/notifications/types.ts`).
+`type`: `friend_request`, `friend_request_accepted`, `friend_request_rejected`, `group_invitation`, `group_invitation_accepted`, `group_invitation_rejected`, `group_request_accepted`, `group_request_rejected`, `group_ownership_transferred`, `group_deleted`, `event_invitation`, `event_reopened`, `split_group_invitation`, `split_settlement_pending`, `budget_invitation` (id `budget_invitation_{accountId}`), `budget_invitation_accepted`, `budget_invitation_rejected`, `budget_member_left`, `budget_member_removed`, `budget_ownership_transferred` (`shared/src/api/notifications/types.ts`).
 
 ### Write flows
 | Flow | Endpoint | Writes |
@@ -194,6 +194,7 @@ Shared accounts (#149, ADR 0003): `budgetAccountId` and the `budget_invitation` 
 | Pending settlement | `createSettlement` (planning) | create in receiver's inbox, in the transaction |
 | Budget account invitation | `inviteToBudgetAccount` (planning) | create in the invitee's inbox, in the invitation batch (see `budget_invitations.md`) |
 | Budget account invitation accepted / rejected | `acceptBudgetInvitation`, `rejectBudgetInvitation` (planning) | create in the inviter's inbox (the invitee cannot read the account's current owner), in the answer batch |
+| Budget account ownership transferred | `transferBudgetAccountOwnership` (planning) | create in the new owner's inbox, in the handover batch |
 | Mark as read | `markNotificationAsRead`, `markAllNotificationsAsRead` (core) | update `read: true` (single / batch) |
 | Source resolved (N4) | group / friend / event / split flows (see their files) | `get` the deterministic-id notification, delete it in the resolving batch only while unread |
 
@@ -248,7 +249,7 @@ match /notifications/{notifId} {
       'group_ownership_transferred', 'group_deleted',
       'event_invitation', 'event_reopened', 'split_group_invitation', 'split_settlement_pending',
       'budget_invitation', 'budget_invitation_accepted', 'budget_invitation_rejected',
-      'budget_member_left', 'budget_member_removed'
+      'budget_member_left', 'budget_member_removed', 'budget_ownership_transferred'
     ];
   }
 

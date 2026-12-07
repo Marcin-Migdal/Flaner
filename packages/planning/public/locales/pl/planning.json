@@ -141,7 +141,9 @@
       "accountLeft": "Opuszczono wspólne konto",
       "memberRemoved": "Usunięto członka",
       "leaveError": "Nie udało się opuścić konta",
-      "removeMemberError": "Nie udało się usunąć członka"
+      "removeMemberError": "Nie udało się usunąć członka",
+      "ownershipTransferred": "Przekazano własność",
+      "ownershipTransferError": "Nie udało się przekazać własności"
     }
   },
   "errors": {
@@ -1785,6 +1787,14 @@
       "remove": "Usuń",
       "removeFor": "Usuń {{name}} z konta",
       "leave": "Opuść konto",
+      "makeOwner": "Przekaż własność",
+      "makeOwnerFor": "Przekaż własność konta użytkownikowi {{name}}",
+      "leaveAfterHandover": "Aby opuścić konto, najpierw przekaż własność współwłaścicielowi.",
+      "handover": {
+        "title": "Przekazać własność {{name}} użytkownikowi {{member}}?",
+        "description": "{{member}} od razu zostanie właścicielem konta, a Ty współwłaścicielem. Tylko właściciel zmienia nazwę konta, zaprasza i usuwa członków oraz usuwa konto; oczekujące zaproszenia pozostają ważne, a {{member}} może je anulować. Potem możesz opuścić konto.",
+        "confirm": "Przekaż własność"
+      },
       "exit": {
         "leaveTitle": "Opuścić {{name}}?",
         "leaveDescription": "Konto i wszystkie jego transakcje znikną z Twojego budżetu. Twoje kategorie, potwierdzenia i wykluczenia na nim zostaną usunięte: nic nie zostaje. Pozostali członkowie zachowają konto i dostaną powiadomienie.",

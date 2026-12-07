@@ -16,4 +16,6 @@ export const notificationTargets: NotificationTargets = {
   // The member list changed: shown in Budget Settings
   budget_member_left: () => ({ pathname: `${base}/budget/settings` }),
   budget_member_removed: () => ({ pathname: `${base}/budget/settings` }),
+  // The new owner manages the account in Budget Settings
+  budget_ownership_transferred: () => ({ pathname: `${base}/budget/settings` }),
 };
