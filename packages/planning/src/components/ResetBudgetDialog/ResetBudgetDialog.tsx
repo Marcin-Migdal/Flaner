@@ -13,7 +13,7 @@ import { useEffect } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { useBudgetSession } from "../../context/BudgetContext";
 import { useResetBudgetMutation } from "../../hooks/api/mutation";
-import { useGetBudgetAccountsQuery } from "../../hooks/api/query";
+import { useGetBudgetSharedAccountCountQuery, useGetBudgetAccountsQuery } from "../../hooks/api/query";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { getBudgetResetSchema, type BudgetResetFormData } from "../../utils/schemas";
 import { resetBudgetDialogStyles as styles } from "./ResetBudgetDialog.styles";
@@ -40,6 +40,15 @@ const SharedAccountsLeft = () => {
       </ul>
     </div>
   );
+};
+
+/** Locked: only how many shared accounts the reset leaves (their names are encrypted). */
+const SharedAccountsLeftCount = () => {
+  const { t } = usePlanningTranslations();
+  const { data: count = 0 } = useGetBudgetSharedAccountCountQuery();
+  if (count === 0) return null;
+
+  return <p className={styles.shared}>{t("budget.security.reset.sharedAccountsLeftCount", { count })}</p>;
 };
 
 /**
@@ -78,7 +87,7 @@ export const ResetBudgetDialog = ({ open, onOpenChange }: ResetBudgetDialogProps
           <DialogTitle>{t("budget.security.reset.dialogTitle")}</DialogTitle>
           <DialogDescription>{t("budget.security.reset.dialogDescription")}</DialogDescription>
         </DialogHeader>
-        {budget && <SharedAccountsLeft />}
+        {budget ? <SharedAccountsLeft /> : <SharedAccountsLeftCount />}
         <FormProvider {...methods}>
           <form onSubmit={methods.handleSubmit(submit)} noValidate className={styles.form}>
             <FormTextField<BudgetResetFormData>

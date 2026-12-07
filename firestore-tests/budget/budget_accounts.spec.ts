@@ -1,5 +1,7 @@
 import { assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
 import {
+  arrayRemove,
+  arrayUnion,
   collection,
   deleteDoc,
   deleteField,
@@ -160,7 +162,6 @@ describe("budget_accounts", () => {
       await assertFails(drop(FRIEND, FRIEND, { payload: bytes(64) }));
       await assertFails(drop(FRIEND, FRIEND, { [`wrappedKeys.${THIRD}`]: bytes(61) }));
       await assertFails(drop(FRIEND, FRIEND, { memberIds: [THIRD, ME] }));
-      await assertFails(drop(FRIEND, FRIEND, { departedMemberIds: [FRIEND] }));
       await assertFails(drop(FRIEND, FRIEND, { ownerId: THIRD }));
       await assertFails(drop(ME, ME));
     });
@@ -168,12 +169,24 @@ describe("budget_accounts", () => {
     it("lets the owner leave only by handing the account to the earliest-joined Co-owner (reset)", async () => {
       await assertFails(drop(ME, ME, { ownerId: THIRD }));
       await assertFails(drop(ME, ME, { ownerId: FRIEND, payload: bytes(64) }));
-      await assertFails(drop(ME, ME, { ownerId: FRIEND, departedMemberIds: [ME] }));
       await assertFails(drop(ME, ME, { ownerId: FRIEND, memberIds: [THIRD, FRIEND] }));
 
       await assertSucceeds(drop(ME, ME, { ownerId: FRIEND }));
       await assertFails(getDoc(doc(as(ME), ACCOUNT)));
       await assertSucceeds(updateDoc(doc(as(FRIEND), ACCOUNT), { payload: bytes(64) }));
+    });
+
+    it("lets a member leaving in a locked reset mark only themselves departed (A7)", async () => {
+      await assertFails(drop(FRIEND, FRIEND, { departedMemberIds: [THIRD] }));
+      await assertFails(drop(FRIEND, FRIEND, { departedMemberIds: [FRIEND, THIRD] }));
+      await assertFails(drop(ME, THIRD, { departedMemberIds: [THIRD] }));
+
+      await assertSucceeds(drop(FRIEND, FRIEND, { departedMemberIds: arrayUnion(FRIEND) }));
+      // The owner's locked reset keeps the marker already there and hands the account over
+      const afterFriend = { memberIds: [THIRD], [`wrappedKeys.${ME}`]: deleteField(), ownerId: THIRD };
+      await assertFails(updateDoc(doc(as(ME), ACCOUNT), { ...afterFriend, departedMemberIds: [ME] }));
+      await assertSucceeds(updateDoc(doc(as(ME), ACCOUNT), { ...afterFriend, departedMemberIds: arrayUnion(ME) }));
+      expect((await getDoc(doc(as(THIRD), ACCOUNT))).data()).toMatchObject({ departedMemberIds: [FRIEND, ME] });
     });
 
     it("lets the owner remove one Co-owner with their key", async () => {
@@ -195,6 +208,25 @@ describe("budget_accounts", () => {
       await assertFails(drop(ME, FRIEND, { payload: bytes(64) }));
       await assertFails(drop(ME, FRIEND, { memberIds: [THIRD, ME] }));
       await assertFails(drop(THIRD, FRIEND));
+    });
+  });
+
+  describe("clear departed members (A8)", () => {
+    const GONE = "budget-gone";
+    beforeEach(() =>
+      seed({ [ACCOUNT]: { ...sharedAccount(ME, FRIEND), departedMemberIds: [GONE, OTHER] } }),
+    );
+
+    it("lets any member drop departed uids or the whole marker", async () => {
+      await assertSucceeds(updateDoc(doc(as(FRIEND), ACCOUNT), { departedMemberIds: arrayRemove(GONE) }));
+      await assertSucceeds(updateDoc(doc(as(ME), ACCOUNT), { departedMemberIds: deleteField() }));
+    });
+
+    it("denies adding a uid, another change along, or a non-member clearing it", async () => {
+      await assertFails(updateDoc(doc(as(FRIEND), ACCOUNT), { departedMemberIds: [GONE, OTHER, ME] }));
+      await assertFails(updateDoc(doc(as(FRIEND), ACCOUNT), { departedMemberIds: [FRIEND] }));
+      await assertFails(updateDoc(doc(as(FRIEND), ACCOUNT), { departedMemberIds: deleteField(), payload: bytes(64) }));
+      await assertFails(updateDoc(doc(as(OTHER), ACCOUNT), { departedMemberIds: deleteField() }));
     });
   });
 

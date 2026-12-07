@@ -153,6 +153,10 @@ describe("budget_months", () => {
       await assertFails(getDoc(doc(as(FRIEND), MONTH_PATH)));
     });
 
+    it("lets a member leaving in a locked reset rewrite only memberIds, the payload untouched", async () => {
+      await assertSucceeds(drop(FRIEND, { memberIds: [ME] }, { ...without, departedMemberIds: [FRIEND] }));
+    });
+
     it("lets the owner rewrite the months without a removed member", async () => {
       await assertSucceeds(drop(ME, { memberIds: [ME], payload: bytes(48) }, without));
     });

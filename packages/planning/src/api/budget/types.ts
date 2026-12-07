@@ -538,7 +538,7 @@ export type BudgetMonthDoc = {
   payload: Bytes;
 };
 
-/** A member's own categorization of a transaction on a shared account (ADR 0003 §6). */
+/** A member's own categorization of a transaction (ADR 0003 §6). */
 export type BudgetTransactionMemberEntry = Pick<BudgetTransaction, "categoryId" | "confirmed" | "excluded">;
 
 export type BudgetSplitOffMemberEntry = Pick<BudgetSplitOff, "categoryId" | "excluded">;
@@ -550,10 +550,10 @@ export type BudgetRecurringMemberEntry = Pick<BudgetRecurring, "categoryId" | "o
 export type BudgetMemberEntries<E> = Partial<Record<string, E>>;
 
 /**
- * An item as stored in an encrypted payload: on a private account the per-member fields `E` sit on the item (today's
- * shape); on a shared account (more than one member) they are kept per member in `members` instead.
+ * An item as stored in an encrypted payload: the per-member fields `E` are kept per member in `members`, on every
+ * account (a private one holds its only member's entry), so sharing or leaving an account never changes the shape.
  */
-export type PerMember<T, E> = Omit<T, keyof E> & (E | { members: BudgetMemberEntries<E> });
+export type PerMember<T, E> = Omit<T, keyof E> & { members: BudgetMemberEntries<E> };
 
 export type StoredBudgetSplitOff = PerMember<BudgetSplitOff, BudgetSplitOffMemberEntry>;
 
@@ -580,12 +580,7 @@ export type BudgetRecurringDoc = {
 
 export type BudgetRecurringPayload = {
   recurring: StoredBudgetRecurring[];
-  /**
-   * Grouping keys of the Recurring suggestions marked Not recurring (#225). On a shared account they are per member in
-   * `memberDismissedKeys`; keys left here belong to the document's first member (written before the account was shared).
-   */
-  dismissedKeys?: string[];
-  /** Shared account: each member's dismissed suggestion keys (ADR 0003 §6). */
+  /** Each member's grouping keys of the Recurring suggestions they marked Not recurring (#225, ADR 0003 §6). */
   memberDismissedKeys?: Record<string, string[]>;
 };
 
