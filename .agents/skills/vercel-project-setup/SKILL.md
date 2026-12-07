@@ -73,6 +73,10 @@ Every subproject in `packages/<package-name>` MUST have its own `vercel.json` wi
         {
           "key": "Access-Control-Allow-Headers",
           "value": "X-Requested-With, content-type, Authorization"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
         }
       ]
     }
@@ -91,6 +95,7 @@ Every subproject in `packages/<package-name>` MUST have its own `vercel.json` wi
 2. **Build Command**: Use `cd ../.. && npx nx run <PACKAGE_NAME>:build`. This ensures Nx runs from the monorepo root.
 2a. **No Git deploys**: `"git": { "deploymentEnabled": false }` stops Vercel from building on push; `deploy-vercel.yml` deploys instead (section 0). `vercel build` in Actions still reads `buildCommand`, `outputDirectory`, `headers` and `rewrites` from this file. There is no `ignoreCommand` any more: the workflow picks affected apps itself.
 3. **CORS Headers**: `Access-Control-Allow-Origin: *` is strictly required for Module Federation remotes so the host can fetch `remoteEntry.js`.
+3a. **Security headers**: every remote also sends `X-Content-Type-Options: nosniff`. A new remote origin (`flaner-<mfe>.vercel.app` and `flaner-<mfe>-dev.vercel.app`) must be added to the host CSP in `packages/core/vercel.json` (`script-src`, `style-src`, `font-src`, `connect-src`) in the same PR; see `.agents/docs/observability.md` → Content Security Policy.
 4. **SPA Rewrites**: Always use regular expression `"/(.*)"` mapping to `"/index.html"` to avoid 404s on deep route refreshes. Never enable `"cleanUrls": true`.
 
 ---
