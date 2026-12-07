@@ -15,7 +15,7 @@ import {
 } from "@flaner/ui-components";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { getISODay, parseISO } from "date-fns";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FormProvider, useController, useForm, useWatch } from "react-hook-form";
 import {
   REPEAT_END_TYPES,
@@ -29,16 +29,20 @@ import {
 } from "../../api/budget";
 import {
   useAddBudgetRecurringFromSuggestionMutation,
+  useLinkBudgetOccurrenceMutation,
   useMakeBudgetRecurringMutation,
   useUpdateBudgetRecurringRuleMutation,
 } from "../../hooks/api/mutation";
+import { useGetBudgetRecurringQuery } from "../../hooks/api/query";
 import { SharedAccountMarker } from "../SharedAccountMarker";
 import { useBudgetWriteErrorToast } from "../../hooks/useBudgetWriteErrorToast";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { useRepeatRuleText, useWeekdayNames } from "../../hooks/useRepeatRuleText";
+import { joinCandidates } from "../../utils/plannerRecurring";
 import { groupRuleStart, type RecurringSuggestion } from "../../utils/recurringSuggestions";
 import { occurrences, resolveRepeatEnd, todayDay } from "../../utils/repeatRules";
 import { getBudgetRecurringSchema, toRepeatRuleInput, type BudgetRecurringFormData } from "../../utils/schemas";
+import { JoinRecurringPanel, type JoinPick } from "./components/JoinRecurringPanel";
 import { recurringRuleDialogStyles as styles } from "./RecurringRuleDialog.styles";
 
 const WEEKDAYS: IsoWeekday[] = [1, 2, 3, 4, 5, 6, 7];
@@ -58,6 +62,11 @@ export type RecurringRuleDialogProps = {
   /** Disables saving (e.g. offline). */
   saveDisabled?: boolean;
 };
+
+/** Make recurring's tabs (#264): a new recurring transaction, or an occurrence of an existing one. */
+type MakeMode = "new" | "existing";
+
+const isMakeMode = (value: string): value is MakeMode => value === "new" || value === "existing";
 
 const isFrequency = (value: string): value is BudgetRecurringFormData["frequency"] =>
   REPEAT_FREQUENCIES.some((frequency) => frequency === value);
@@ -95,7 +104,8 @@ const defaultValues = (start: Date, rule?: Pick<RepeatRule, "pattern" | "end">):
 
 /**
  * The repeat rule editor: Make recurring (from a transaction), Add as recurring (from a Recurring suggestion) or Edit
- * rule (of a recurring transaction).
+ * rule (of a recurring transaction). Make recurring also offers Add to existing: the transaction pays an unpaid
+ * occurrence of a recurring transaction it fits (`joinCandidates`).
  */
 export const RecurringRuleDialog = ({
   open,
@@ -113,7 +123,18 @@ export const RecurringRuleDialog = ({
   const { mutateAsync: makeRecurring, isPending: isMaking } = useMakeBudgetRecurringMutation();
   const { mutateAsync: updateRule, isPending: isUpdating } = useUpdateBudgetRecurringRuleMutation();
   const { mutateAsync: addFromSuggestion, isPending: isAdding } = useAddBudgetRecurringFromSuggestionMutation();
-  const isPending = isMaking || isUpdating || isAdding;
+  const { mutateAsync: linkOccurrence, isPending: isLinking } = useLinkBudgetOccurrenceMutation();
+  const isPending = isMaking || isUpdating || isAdding || isLinking;
+
+  const recurringList = useGetBudgetRecurringQuery();
+  const today = todayDay();
+  const candidates = useMemo(
+    () => (transaction ? joinCandidates(transaction, recurringList.data ?? [], today) : []),
+    [transaction, recurringList.data, today],
+  );
+  const [mode, setMode] = useState<MakeMode>("new");
+  const [pick, setPick] = useState<JoinPick | null>(null);
+  const joining = mode === "existing" && !!transaction;
 
   // A new rule starts on the transaction's date (or where a suggestion's group starts); an edited one today
   const startDay =
@@ -136,6 +157,32 @@ export const RecurringRuleDialog = ({
   useEffect(() => {
     if (open) reset(defaultValues(start, initialRule));
   }, [open, start, initialRule, reset]);
+
+  // Every close starts the next Make recurring on New recurring
+  const close = () => {
+    setMode("new");
+    setPick(null);
+    onOpenChange(false);
+  };
+
+  const changeMode = (value: string) => {
+    if (!isMakeMode(value)) return;
+    setMode(value);
+    const [first] = candidates;
+    if (value === "existing" && !pick && first) setPick({ recurring: first.recurring, dueDate: first.dueDates[0] });
+  };
+
+  const join = async () => {
+    if (!transaction || !pick) return;
+    try {
+      await linkOccurrence({ recurring: pick.recurring, dueDate: pick.dueDate, transaction });
+      close();
+    } catch (error) {
+      if (error instanceof Error) {
+        showWriteError(error, { retry: () => void join(), fallbackKey: "toasts.budget.recurringLinkError" });
+      }
+    }
+  };
 
   const values = useWatch({ control });
   const { field: weekdaysField, fieldState: weekdaysState } = useController({ control, name: "weekdays" });
@@ -175,7 +222,7 @@ export const RecurringRuleDialog = ({
       else if (suggestion) {
         await addFromSuggestion({ transactions: suggestion.transactions.map((item) => item.transaction), rule });
       }
-      onOpenChange(false);
+      close();
     } catch (error) {
       if (error instanceof Error) {
         showWriteError(error, { retry: () => void handleSubmit(onSubmit)(), fallbackKey: "toasts.budget.saveError" });
@@ -187,7 +234,7 @@ export const RecurringRuleDialog = ({
   const selectedWeekdays = weekdaysField.value;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent className={styles.content}>
         <DialogHeader className={styles.header}>
           <div className={styles.titleLine}>
@@ -202,8 +249,10 @@ export const RecurringRuleDialog = ({
                 payee: suggestion.counterparty,
                 date: dateFormat.format(parseISO(suggestion.transactions[0].transaction.date)),
               })}
+            {joining && t("budget.recurringForm.existing.description", { payee: transaction.payee })}
             {!recurring &&
               !suggestion &&
+              !joining &&
               t("budget.recurringForm.description", {
                   payee: transaction?.payee ?? "",
                   date: dateFormat.format(start),
@@ -212,127 +261,157 @@ export const RecurringRuleDialog = ({
         </DialogHeader>
 
         <FormProvider {...methods}>
-          <form onSubmit={handleSubmit(onSubmit)} noValidate>
+          <form
+            onSubmit={(event) => {
+              if (!joining) return void handleSubmit(onSubmit)(event);
+              event.preventDefault();
+              void join();
+            }}
+            noValidate
+          >
             <div className={styles.body}>
-              <Tabs
-                className={styles.frequencyTabs}
-                value={frequency}
-                onValueChange={(value) => isFrequency(value) && setValue("frequency", value)}
-              >
-                <TabsList className={styles.frequencyTabsList} aria-label={t("budget.recurringForm.frequency")}>
-                  {REPEAT_FREQUENCIES.map((value) => (
-                    <TabsTrigger key={value} value={value}>
-                      {t(`budget.recurringForm.frequencies.${value}`)}
+              {transaction && (
+                <Tabs className={styles.modeTabs} value={mode} onValueChange={changeMode}>
+                  <TabsList className={styles.modeTabsList} aria-label={t("budget.recurringForm.mode")}>
+                    <TabsTrigger value="new">{t("budget.recurringForm.modes.new")}</TabsTrigger>
+                    <TabsTrigger value="existing" disabled={candidates.length === 0}>
+                      {t("budget.recurringForm.modes.existing")}
                     </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-
-              <FormTextField
-                name="interval"
-                type="number"
-                min={1}
-                max={99}
-                label={t("budget.recurringForm.interval")}
-                description={t(`budget.recurringForm.units.${frequency}`, { count: values.interval ?? 1 })}
-              />
-
-              {frequency === "weekly" && (
-                <fieldset className={styles.weekdays}>
-                  <legend className={styles.weekdaysLabel}>{t("budget.recurringForm.weekdays")}</legend>
-                  <div className={styles.weekdayButtons}>
-                    {WEEKDAYS.map((weekday) => {
-                      const pressed = selectedWeekdays.includes(weekday);
-                      return (
-                        <Button
-                          key={weekday}
-                          type="button"
-                          size="sm"
-                          variant={pressed ? "brand" : "outline"}
-                          className={styles.weekdayButton}
-                          aria-pressed={pressed}
-                          onClick={() =>
-                            weekdaysField.onChange(
-                              pressed
-                                ? selectedWeekdays.filter((day) => day !== weekday)
-                                : [...selectedWeekdays, weekday],
-                            )
-                          }
-                        >
-                          {weekdayName(weekday)}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                  {weekdaysState.error && <p className={styles.error}>{weekdaysState.error.message}</p>}
-                </fieldset>
+                  </TabsList>
+                </Tabs>
               )}
 
-              {frequency === "monthly" && (
-                <Select
-                  label={t("budget.recurringForm.monthDay")}
-                  name={monthDayField.name}
-                  options={monthDayOptions}
-                  value={monthDayOptions.find((option) => option.value === String(monthDayField.value)) ?? null}
-                  onChange={(option) => option && monthDayField.onChange(option.value === "last" ? "last" : Number(option.value))}
-                  onBlur={monthDayField.onBlur}
-                  description={t("budget.recurringForm.monthDayHint")}
-                />
-              )}
+              {joining && <JoinRecurringPanel candidates={candidates} pick={pick} onPick={setPick} today={today} />}
 
-              {frequency === "yearly" && (
-                <div className={styles.grid}>
-                  <Select
-                    label={t("budget.recurringForm.yearMonth")}
-                    name={yearMonthField.name}
-                    options={monthOptions}
-                    value={monthOptions.find((option) => option.value === String(yearMonthField.value)) ?? null}
-                    onChange={(option) => option && yearMonthField.onChange(Number(option.value))}
-                    onBlur={yearMonthField.onBlur}
-                  />
-                  <Select
-                    label={t("budget.recurringForm.yearDay")}
-                    name={yearDayField.name}
-                    options={dayOptions}
-                    value={dayOptions.find((option) => option.value === String(yearDayField.value)) ?? null}
-                    onChange={(option) => option && yearDayField.onChange(Number(option.value))}
-                    onBlur={yearDayField.onBlur}
-                  />
-                </div>
-              )}
+              {!joining && (
+                <>
+                  <Tabs
+                    className={styles.frequencyTabs}
+                    value={frequency}
+                    onValueChange={(value) => isFrequency(value) && setValue("frequency", value)}
+                  >
+                    <TabsList className={styles.frequencyTabsList} aria-label={t("budget.recurringForm.frequency")}>
+                      {REPEAT_FREQUENCIES.map((value) => (
+                        <TabsTrigger key={value} value={value}>
+                          {t(`budget.recurringForm.frequencies.${value}`)}
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
 
-              <div className={styles.grid}>
-                <FormSelect name="endType" label={t("budget.recurringForm.end")} options={endOptions} />
-                {values.endType === "until" && <FormDatePicker name="endDate" label={t("budget.recurringForm.endDate")} />}
-                {values.endType === "after" && (
                   <FormTextField
-                    name="endCount"
+                    name="interval"
                     type="number"
                     min={1}
-                    max={999}
-                    label={t("budget.recurringForm.endCount")}
+                    max={99}
+                    label={t("budget.recurringForm.interval")}
+                    description={t(`budget.recurringForm.units.${frequency}`, { count: values.interval ?? 1 })}
                   />
-                )}
-              </div>
 
-              {preview && (
-                <div className={styles.preview} aria-live="polite">
-                  <p className={styles.previewRule}>{preview.text}</p>
-                  <p className={styles.previewNext}>
-                    {preview.next
-                      ? t("budget.recurringForm.nextDates", { dates: preview.next })
-                      : t("budget.recurringForm.noDates")}
-                  </p>
-                </div>
+                  {frequency === "weekly" && (
+                    <fieldset className={styles.weekdays}>
+                      <legend className={styles.weekdaysLabel}>{t("budget.recurringForm.weekdays")}</legend>
+                      <div className={styles.weekdayButtons}>
+                        {WEEKDAYS.map((weekday) => {
+                          const pressed = selectedWeekdays.includes(weekday);
+                          return (
+                            <Button
+                              key={weekday}
+                              type="button"
+                              size="sm"
+                              variant={pressed ? "brand" : "outline"}
+                              className={styles.weekdayButton}
+                              aria-pressed={pressed}
+                              onClick={() =>
+                                weekdaysField.onChange(
+                                  pressed
+                                    ? selectedWeekdays.filter((day) => day !== weekday)
+                                    : [...selectedWeekdays, weekday],
+                                )
+                              }
+                            >
+                              {weekdayName(weekday)}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                      {weekdaysState.error && <p className={styles.error}>{weekdaysState.error.message}</p>}
+                    </fieldset>
+                  )}
+
+                  {frequency === "monthly" && (
+                    <Select
+                      label={t("budget.recurringForm.monthDay")}
+                      name={monthDayField.name}
+                      options={monthDayOptions}
+                      value={monthDayOptions.find((option) => option.value === String(monthDayField.value)) ?? null}
+                      onChange={(option) => option && monthDayField.onChange(option.value === "last" ? "last" : Number(option.value))}
+                      onBlur={monthDayField.onBlur}
+                      description={t("budget.recurringForm.monthDayHint")}
+                    />
+                  )}
+
+                  {frequency === "yearly" && (
+                    <div className={styles.grid}>
+                      <Select
+                        label={t("budget.recurringForm.yearMonth")}
+                        name={yearMonthField.name}
+                        options={monthOptions}
+                        value={monthOptions.find((option) => option.value === String(yearMonthField.value)) ?? null}
+                        onChange={(option) => option && yearMonthField.onChange(Number(option.value))}
+                        onBlur={yearMonthField.onBlur}
+                      />
+                      <Select
+                        label={t("budget.recurringForm.yearDay")}
+                        name={yearDayField.name}
+                        options={dayOptions}
+                        value={dayOptions.find((option) => option.value === String(yearDayField.value)) ?? null}
+                        onChange={(option) => option && yearDayField.onChange(Number(option.value))}
+                        onBlur={yearDayField.onBlur}
+                      />
+                    </div>
+                  )}
+
+                  <div className={styles.grid}>
+                    <FormSelect name="endType" label={t("budget.recurringForm.end")} options={endOptions} />
+                    {values.endType === "until" && <FormDatePicker name="endDate" label={t("budget.recurringForm.endDate")} />}
+                    {values.endType === "after" && (
+                      <FormTextField
+                        name="endCount"
+                        type="number"
+                        min={1}
+                        max={999}
+                        label={t("budget.recurringForm.endCount")}
+                      />
+                    )}
+                  </div>
+
+                  {preview && (
+                    <div className={styles.preview} aria-live="polite">
+                      <p className={styles.previewRule}>{preview.text}</p>
+                      <p className={styles.previewNext}>
+                        {preview.next
+                          ? t("budget.recurringForm.nextDates", { dates: preview.next })
+                          : t("budget.recurringForm.noDates")}
+                      </p>
+                    </div>
+                  )}
+                </>
               )}
             </div>
 
             <div className={styles.footer}>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
+              <Button type="button" variant="outline" onClick={close} disabled={isPending}>
                 {t("budget.recurringForm.cancel")}
               </Button>
-              <Button type="submit" variant="brand" isBusy={isPending} disabled={saveDisabled}>
-                {t(recurring ? "budget.recurringForm.saveEdit" : "budget.recurringForm.save")}
+              <Button type="submit" variant="brand" isBusy={isPending} disabled={saveDisabled || (joining && !pick)}>
+                {t(
+                  joining
+                    ? "budget.recurringForm.existing.save"
+                    : recurring
+                      ? "budget.recurringForm.saveEdit"
+                      : "budget.recurringForm.save",
+                )}
               </Button>
             </div>
           </form>

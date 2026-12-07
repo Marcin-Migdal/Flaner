@@ -105,13 +105,13 @@ const rowRecurring = (recurring: PlanRecurring[]): RowRecurring => ({
   recurringExpected: recurring.reduce((sum, { expected }) => sum + expected, 0),
 });
 
-/** The recurring transactions due in `month` on accounts that are not hidden, with their month's amounts. */
+/** The recurring transactions due in `month` on accounts that are not hidden, not excluded, with their month's amounts. */
 const planRecurringOf = ({ month, accounts, recurring }: PlannerMonthInput): PlanRecurring[] => {
   if (!recurring) return [];
   const hiddenAccountIds = new Set(accounts.filter((account) => account.hidden).map((account) => account.id));
 
   return recurring.list.flatMap((item): PlanRecurring[] => {
-    if (hiddenAccountIds.has(item.accountId)) return [];
+    if (item.excluded || hiddenAccountIds.has(item.accountId)) return [];
     const occurrences = monthOccurrences(item, month, recurring.today);
     if (occurrences.length === 0) return [];
     const expectedNext = expectedAmount(item).amountMain;

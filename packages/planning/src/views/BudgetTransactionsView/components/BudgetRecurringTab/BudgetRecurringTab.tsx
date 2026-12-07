@@ -8,6 +8,7 @@ import { RecurringRuleDialog } from "../../../../components/RecurringRuleDialog"
 import {
   useDeleteBudgetRecurringMutation,
   useDismissBudgetRecurringSuggestionMutation,
+  useSetBudgetRecurringExcludedMutation,
   useStopBudgetRecurringMutation,
 } from "../../../../hooks/api/mutation";
 import {
@@ -22,11 +23,11 @@ import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslatio
 import { useRecurringSuggestions } from "../../../../hooks/useRecurringSuggestions";
 import type { RecurringSuggestion } from "../../../../utils/recurringSuggestions";
 
-type PendingAction = { kind: "stop" | "delete"; recurring: BudgetRecurring };
+type PendingAction = { kind: "stop" | "delete" | "exclude"; recurring: BudgetRecurring };
 
 /**
  * Transactions → Recurring (`#recurring`): the Recurring suggestions over the last 12 months (loaded only while this
- * tab is mounted, through Summary's per-month cache) and the list with Edit rule, Stop and Delete.
+ * tab is mounted, through Summary's per-month cache) and the list with Edit rule, Stop, Exclude / Include and Delete.
  */
 export const BudgetRecurringTab = () => {
   const { t } = usePlanningTranslations();
@@ -43,18 +44,34 @@ export const BudgetRecurringTab = () => {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const { mutateAsync: stopRecurring, isPending: isStopping } = useStopBudgetRecurringMutation();
   const { mutateAsync: deleteRecurring, isPending: isDeleting } = useDeleteBudgetRecurringMutation();
+  const { mutateAsync: setExcluded, isPending: isExcluding } = useSetBudgetRecurringExcludedMutation();
   const { mutateAsync: dismissSuggestion } = useDismissBudgetRecurringSuggestionMutation();
 
   const confirm = async (action: PendingAction) => {
     try {
-      await (action.kind === "stop" ? stopRecurring(action.recurring) : deleteRecurring(action.recurring));
+      await (action.kind === "stop"
+        ? stopRecurring(action.recurring)
+        : action.kind === "exclude"
+          ? setExcluded({ recurring: action.recurring, excluded: true })
+          : deleteRecurring(action.recurring));
       setPending(null);
     } catch (error) {
       if (error instanceof Error) {
         showWriteError(error, {
           retry: () => void confirm(action),
-          fallbackKey: action.kind === "stop" ? "toasts.budget.saveError" : "toasts.budget.deleteError",
+          fallbackKey: action.kind === "delete" ? "toasts.budget.deleteError" : "toasts.budget.saveError",
         });
+      }
+    }
+  };
+
+  // Include changes no transaction, so it asks nothing
+  const include = async (item: BudgetRecurring) => {
+    try {
+      await setExcluded({ recurring: item, excluded: false });
+    } catch (error) {
+      if (error instanceof Error) {
+        showWriteError(error, { retry: () => void include(item), fallbackKey: "toasts.budget.saveError" });
       }
     }
   };
@@ -70,6 +87,14 @@ export const BudgetRecurringTab = () => {
         });
       }
     }
+  };
+
+  // Exclude names how many matched transactions go with it (all of them end up excluded)
+  const describePending = ({ kind, recurring: item }: PendingAction) => {
+    const count = kind === "exclude" ? Object.keys(item.occurrences).length : 0;
+    return count > 0
+      ? t("budget.recurring.excludeConfirm.descriptionMatched", { payee: item.payee, count })
+      : t(`budget.recurring.${kind}Confirm.description`, { payee: item.payee });
   };
 
   if (recurring.isPending || profile.isPending || accounts.isPending || categories.isPending) return <LoadingFallback />;
@@ -115,6 +140,9 @@ export const BudgetRecurringTab = () => {
           }}
           onStop={(item) => setPending({ kind: "stop", recurring: item })}
           onDelete={(item) => setPending({ kind: "delete", recurring: item })}
+          onSetExcluded={(item, excluded) =>
+            excluded ? setPending({ kind: "exclude", recurring: item }) : void include(item)
+          }
         />
       )}
 
@@ -131,10 +159,10 @@ export const BudgetRecurringTab = () => {
         open={pending !== null}
         onOpenChange={(open) => !open && setPending(null)}
         title={pending ? t(`budget.recurring.${pending.kind}Confirm.title`) : ""}
-        description={pending ? t(`budget.recurring.${pending.kind}Confirm.description`, { payee: pending.recurring.payee }) : undefined}
+        description={pending ? describePending(pending) : undefined}
         confirmLabel={pending ? t(`budget.recurring.${pending.kind}Confirm.confirm`) : ""}
         variant={pending?.kind === "delete" ? "destructive" : "primary"}
-        isConfirming={isStopping || isDeleting}
+        isConfirming={isStopping || isDeleting || isExcluding}
         onConfirm={() => pending && void confirm(pending)}
       />
     </>

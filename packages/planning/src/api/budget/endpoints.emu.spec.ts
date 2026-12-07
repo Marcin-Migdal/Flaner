@@ -87,6 +87,7 @@ import {
   removeBudgetAccountMember,
   setMainBudgetAccount,
   startBudgetPlan,
+  setBudgetRecurringExcluded,
   stopBudgetRecurring,
   transferBudgetAccountOwnership,
   unlinkBudgetRecurringOccurrence,
@@ -1347,6 +1348,54 @@ describe("budget recurring transactions", () => {
     expect(await read(`budget_recurring/${accountId}`)).toBeUndefined();
     // The transaction stays
     expect(await getBudgetTransactions(budget, { from: "2000-01", to: "2100-12" })).toEqual([first]);
+  });
+
+  it("excludes a recurring transaction with its matched transactions, now and as new ones match (#264)", async () => {
+    const { budget, accountId } = await setUp();
+    const first = await addBudgetTransaction(budget, rent(accountId, dayIn(-2, 10)));
+    const later = await addBudgetTransaction(budget, rent(accountId, dayIn(-1, 12)));
+    const recurring = await makeBudgetTransactionRecurring(budget, first, monthlyOn10th);
+    const excludedIds = async () =>
+      (await getBudgetTransactions(budget, { from: "2000-01", to: "2100-12" }))
+        .filter(({ excluded }) => excluded)
+        .map(({ id }) => id)
+        .sort();
+
+    await setBudgetRecurringExcluded(budget, recurring, true);
+    expect((await getBudgetRecurring(budget)).recurring[0].excluded).toBe(true);
+    expect(await excludedIds()).toEqual([first.id, later.id].sort());
+    // Excluded transactions stay matched
+    expect(await matchedIds(budget)).toEqual({ [dayIn(-2, 10)]: first.id, [dayIn(-1, 10)]: later.id });
+
+    // A new match is excluded as it matches
+    const next = await addBudgetTransaction(budget, rent(accountId, dayIn(0, 9)));
+    expect(await matchedIds(budget)).toEqual(expect.objectContaining({ [dayIn(0, 10)]: next.id }));
+    expect(await excludedIds()).toEqual([first.id, later.id, next.id].sort());
+
+    // Restored by hand: stays counted and matched
+    await updateBudgetTransactions(budget, [{ ref: later, patch: { excluded: false } }]);
+    expect(await excludedIds()).toEqual([first.id, next.id].sort());
+    expect(await matchedIds(budget)).toEqual(expect.objectContaining({ [dayIn(-1, 10)]: later.id }));
+
+    // Included again: no transaction changes
+    await setBudgetRecurringExcluded(budget, recurring, false);
+    expect((await getBudgetRecurring(budget)).recurring[0].excluded).toBeUndefined();
+    expect(await excludedIds()).toEqual([first.id, next.id].sort());
+  });
+
+  it("excludes a transaction linked by hand to an excluded recurring transaction (#264)", async () => {
+    const { budget, accountId } = await setUp();
+    const first = await addBudgetTransaction(budget, rent(accountId, dayIn(-2, 10)));
+    const recurring = await makeBudgetTransactionRecurring(budget, first, monthlyOn10th);
+    await setBudgetRecurringExcluded(budget, recurring, true);
+    // Another payee: automatic matching skips it
+    const other = await addBudgetTransaction(budget, { ...rent(accountId, dayIn(-1, 20)), payee: "Bank transfer" });
+
+    await linkBudgetRecurringOccurrence(budget, recurring, { dueDate: dayIn(-1, 10), transaction: other });
+
+    const [stored] = (await getBudgetTransactions(budget, { from: "2000-01", to: "2100-12" })).filter(({ id }) => id === other.id);
+    expect(stored.excluded).toBe(true);
+    expect(await matchedIds(budget)).toEqual(expect.objectContaining({ [dayIn(-1, 10)]: other.id }));
   });
 
   it("dismisses a suggestion without a recurring document and keeps dismissals after the last recurring transaction goes", async () => {

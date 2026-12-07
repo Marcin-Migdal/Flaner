@@ -215,7 +215,7 @@ export type RecurringMonth = {
   stillExpected: number;
 };
 
-/** The month's occurrences of the recurring transactions on accounts that are not hidden ("N of M done"). */
+/** The month's occurrences of the recurring transactions, not excluded, on accounts that are not hidden ("N of M done"). */
 export const summarizeRecurringMonth = ({
   recurring,
   accounts,
@@ -231,7 +231,7 @@ export const summarizeRecurringMonth = ({
   const range = { from: `${month}-01`, to: format(endOfMonth(parseISO(`${month}-01`)), "yyyy-MM-dd") };
 
   const occurrences = recurring
-    .filter((item) => !hidden.has(item.accountId))
+    .filter((item) => !item.excluded && !hidden.has(item.accountId))
     .flatMap((item) => {
       const expected = expectedAmount(item).amountMain;
       return recurringOccurrences(item, range, today).map(

@@ -82,6 +82,7 @@ import { linkRefOf, refundRoom, splitRest } from "../../utils/splitOffs";
 import {
   MATCH_WINDOW_DAYS,
   daysApart,
+  newMatchesToExclude,
   recurringTransactionIds,
   rematchRecurring,
   toMatch,
@@ -134,6 +135,7 @@ import type {
   BudgetPerson,
   BudgetReceivedInvitation,
   BudgetRecurringPayload,
+  BudgetRecurringMatch,
   BudgetRecurringRef,
   BudgetOccurrenceLinkInput,
   BudgetTransaction,
@@ -2249,6 +2251,35 @@ const rematchAccount = async (
 };
 
 /**
+ * Excludes the matched transactions (#264: they are new matches of an excluded recurring transaction) in `months`,
+ * reading the account's months this write does not hold yet into it, so the caller's `writeMonths` stores them. Reads
+ * only; a month is added only when one of its transactions changes, and a match whose transaction is gone is skipped.
+ */
+const excludeMatched = async (
+  transaction: Transaction,
+  budget: UnlockedBudget,
+  months: LoadedMonths,
+  accountId: string,
+  matches: BudgetRecurringMatch[],
+) => {
+  const bySlot = new Map<string, { slot: MonthSlot; ids: Set<string> }>();
+  for (const { transactionId, date } of matches) {
+    const slot = slotOf({ accountId, date });
+    const entry = bySlot.get(slotId(slot)) ?? { slot, ids: new Set<string>() };
+    entry.ids.add(transactionId);
+    bySlot.set(slotId(slot), entry);
+  }
+  await Promise.all(
+    [...bySlot.values()].map(async ({ slot, ids }) => {
+      const month = months.get(slotId(slot)) ?? { slot, ...(await readMonth(transaction, budget, accountId, slot.month)) };
+      if (!month.transactions.some((stored) => ids.has(stored.id) && !stored.excluded)) return;
+      month.transactions = month.transactions.map((stored) => (ids.has(stored.id) ? { ...stored, excluded: true } : stored));
+      months.set(slotId(slot), month);
+    }),
+  );
+};
+
+/**
  * Keeps the matches in step with a write to month documents: for each account with recurring transactions, the
  * occurrences due within 7 days of a touched day (the old and new day of every added, edited, moved or deleted
  * transaction) are re-matched. Reads only, so it runs before the write's first write; returns the changed lists.
@@ -2274,6 +2305,7 @@ const syncRecurring = async (
         to: shiftDay(sorted[sorted.length - 1], MATCH_WINDOW_DAYS),
       };
       const next = await rematchAccount(transaction, budget, months, accountId, list, window);
+      await excludeMatched(transaction, budget, months, accountId, newMatchesToExclude(list, next));
       return JSON.stringify(next) === JSON.stringify(list) ? null : { ...state, accountId, list: next };
     }),
   );
@@ -2425,7 +2457,10 @@ export const dismissBudgetRecurringSuggestion = (
     await writeRecurring(transaction, budget, accountId, { ...state, dismissedKeys: [...state.dismissedKeys, key] });
   });
 
-/** Reads the account's list, applies `change` to the recurring transaction `ref` and writes the result. */
+/**
+ * Reads the account's list, applies `change` to the recurring transaction `ref` and writes the result, with the
+ * transactions it newly matched to an excluded recurring transaction excluded (#264).
+ */
 const changeRecurring = (
   budget: UnlockedBudget,
   { id, accountId }: BudgetRecurringRef,
@@ -2435,7 +2470,26 @@ const changeRecurring = (
     const state = await readRecurring(transaction, budget, accountId);
     const recurring = state.list.find((candidate) => candidate.id === id);
     if (!recurring) throw new Error("planning:errors.budget.recurringMissing");
-    await writeRecurring(transaction, budget, accountId, { ...state, list: await change(recurring, state.list, transaction) });
+    const list = await change(recurring, state.list, transaction);
+    const months: LoadedMonths = new Map();
+    await excludeMatched(transaction, budget, months, accountId, newMatchesToExclude(state.list, list));
+    await writeRecurring(transaction, budget, accountId, { ...state, list });
+    await writeMonths(transaction, budget, months);
+  });
+
+/**
+ * Recurring tab → Exclude / Include (#264), for the viewer only. Excluding also excludes every transaction matched to
+ * it (and later ones as they match); including changes no transaction.
+ */
+export const setBudgetRecurringExcluded = (
+  budget: UnlockedBudget,
+  ref: BudgetRecurringRef,
+  excluded: boolean,
+): Promise<void> =>
+  changeRecurring(budget, ref, async (recurring, list) => {
+    const { excluded: _excluded, ...rest } = recurring;
+    const next: BudgetRecurring = excluded ? { ...rest, excluded: true } : rest;
+    return list.map((candidate) => (candidate.id === ref.id ? next : candidate));
   });
 
 /**

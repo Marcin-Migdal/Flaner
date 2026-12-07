@@ -1432,7 +1432,21 @@
       "noDates": "Przy tym końcu nie zostały żadne terminy.",
       "cancel": "Anuluj",
       "save": "Ustaw jako cykliczną",
-      "saveEdit": "Zapisz regułę"
+      "saveEdit": "Zapisz regułę",
+      "mode": "Nowa czy istniejąca",
+      "modes": {
+        "new": "Nowa cykliczna",
+        "existing": "Dołącz do istniejącej"
+      },
+      "existing": {
+        "description": "\"{{payee}}\" opłaca jedno nieopłacone wystąpienie transakcji cyklicznej.",
+        "candidates": "Transakcje cykliczne",
+        "hint": "To samo konto, typ i kategoria, z nieopłaconym wystąpieniem w miesiącu transakcji. Odbiorca może być inny.",
+        "occurrence": "Wystąpienie",
+        "occurrenceHint": "Najbliższe dacie transakcji najpierw; tylko nieopłacone.",
+        "excludedWarning": "Ta transakcja cykliczna jest wykluczona. Transakcja też zostanie wykluczona, więc przestanie się liczyć w Twoich sumach.",
+        "save": "Dołącz do cyklicznej"
+      }
     },
     "recurring": {
       "groups": {
@@ -1501,6 +1515,20 @@
         "early_other": "{{count}} dnia wcześniej",
         "add": "Dodaj jako cykliczną",
         "dismiss": "Nie jest cykliczna"
+      },
+      "excluded": "Wykluczona",
+      "notCounted": "Nie liczy się",
+      "excludedDetails": "Wykluczona u Ciebie: nie liczy się w Plannerze ani w Podsumowaniu, a każda dopasowana do niej transakcja jest wykluczana. Przywrócenie jej zostawia te transakcje wykluczone.",
+      "exclude": "Wyklucz",
+      "include": "Przywróć",
+      "excludeConfirm": {
+        "title": "Wykluczyć tę transakcję cykliczną?",
+        "description": "{{payee}} przestaje się liczyć w Plannerze i Podsumowaniu, a każda transakcja dopasowana do niej później zostanie wykluczona.",
+        "descriptionMatched_one": "{{payee}} przestaje się liczyć w Plannerze i Podsumowaniu. Jej {{count}} dopasowana transakcja też zostanie wykluczona, tak jak każda dopasowana później.",
+        "descriptionMatched_few": "{{payee}} przestaje się liczyć w Plannerze i Podsumowaniu. Wszystkie {{count}} dopasowane transakcje też zostaną wykluczone, tak jak każda dopasowana później.",
+        "descriptionMatched_many": "{{payee}} przestaje się liczyć w Plannerze i Podsumowaniu. Wszystkie {{count}} dopasowanych transakcji też zostanie wykluczonych, tak jak każda dopasowana później.",
+        "descriptionMatched_other": "{{payee}} przestaje się liczyć w Plannerze i Podsumowaniu. Wszystkie {{count}} dopasowanych transakcji też zostanie wykluczonych, tak jak każda dopasowana później.",
+        "confirm": "Wyklucz"
       }
     },
     "splitOff": {

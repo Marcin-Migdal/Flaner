@@ -28,11 +28,20 @@ type ResolvedRecurring = Omit<BudgetRecurring, "accountId">;
 /** An item as it was read: stored, and resolved for the viewer. */
 export type ReadItem<Stored, Resolved> = { stored: Stored; resolved: Resolved };
 
-/** A recurring transaction's per-member part: the category and the matches made with it (`unlinked` only when set). */
-const recurringEntryOf = ({ categoryId, occurrences, unlinked }: BudgetRecurringMemberEntry): BudgetRecurringMemberEntry => ({
+/**
+ * A recurring transaction's per-member part: the category, the matches made with it and its exclusion (`unlinked` and
+ * `excluded` only when set).
+ */
+const recurringEntryOf = ({
+  categoryId,
+  occurrences,
+  unlinked,
+  excluded,
+}: BudgetRecurringMemberEntry): BudgetRecurringMemberEntry => ({
   categoryId,
   occurrences,
   ...(unlinked && { unlinked }),
+  ...(excluded && { excluded }),
 });
 
 /**
@@ -140,7 +149,7 @@ export const storeRecurring = (
   read: ReadItem<StoredBudgetRecurring, ResolvedRecurring> | undefined,
   uid: string,
 ): StoredBudgetRecurring => {
-  const { categoryId: _categoryId, occurrences: _occurrences, unlinked: _unlinked, ...fields } = next;
+  const { categoryId: _categoryId, occurrences: _occurrences, unlinked: _unlinked, excluded: _excluded, ...fields } = next;
   return {
     ...fields,
     members: withOwnEntry(read?.stored.members ?? {}, uid, recurringEntryOf(next), read && recurringEntryOf(read.resolved)),

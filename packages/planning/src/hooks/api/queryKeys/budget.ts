@@ -159,8 +159,13 @@ export const budgetInvalidation = {
     budgetKeys.allTransactions(uid),
     budgetKeys.recurring(uid),
   ],
-  /** Make recurring, add from / dismiss a suggestion, edit rule, stop, delete: only the recurring data changes. */
+  /** Make recurring, add from / dismiss a suggestion, stop, delete: only the recurring data changes. */
   recurringChanged: ({ uid }: UserType) => [budgetKeys.recurring(uid)],
+  /**
+   * Exclude / include a recurring transaction, edit its rule or link an occurrence by hand: a new match of an excluded
+   * recurring transaction excludes its transaction, which may sit in any month (#264).
+   */
+  recurringMatchesChanged: ({ uid }: UserType) => [budgetKeys.recurring(uid), budgetKeys.allTransactions(uid)],
   /** A limit or planned income changes its month's plan only. */
   planChanged: ({ uid }: UserType, { month }: { month: BudgetMonth }) => [
     budgetKeys.plan(uid, month),

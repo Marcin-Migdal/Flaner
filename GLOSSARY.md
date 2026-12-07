@@ -260,7 +260,7 @@ A sub-transaction carved out of a transaction: it takes part of the amount and h
 _Avoid_: transaction part, part, split (that word is for split groups), share, line
 
 **Excluded transaction**:
-A transaction left out of summaries, the budget and charts. It is hidden from the transaction list unless the user asks to see excluded transactions, so the exclusion can be undone. A single split-off can be excluded too; it stays visible, greyed out, under its transaction. On a shared account each account member excludes for themselves, except for the exclusions a linked refund makes, which apply to everyone.
+A transaction left out of summaries, the budget and charts. It is hidden from the transaction list unless the user asks to see excluded transactions, so the exclusion can be undone. A single split-off can be excluded too; it stays visible, greyed out, under its transaction. On a shared account each account member excludes for themselves, except for the exclusions a linked refund makes, which apply to everyone. A recurring transaction can be excluded too (e.g. a monthly transfer to savings): its occurrences no longer count in the Planner, and every transaction matched to it, before or after, becomes excluded. Including it again leaves those transactions excluded.
 _Avoid_: irrelevant, hidden, ignored
 
 **Unconfirmed transaction**:

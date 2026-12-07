@@ -217,6 +217,19 @@ describe("recurring transactions", () => {
     });
     expect(storeRecurring(recurring, undefined, OWNER)).toEqual(stored);
   });
+
+  it("excludes per member: only the viewer's own entry carries it (#264)", () => {
+    const read = { stored, resolved: resolveRecurring(stored, viewer(OWNER)) };
+    const excluded = storeRecurring({ ...read.resolved, excluded: true }, read, OWNER);
+
+    expect(excluded.members[OWNER]).toEqual({ categoryId: "cat-rent", occurrences: paid, excluded: true });
+    expect(resolveRecurring(excluded, viewer(OWNER)).excluded).toBe(true);
+    expect(resolveRecurring(excluded, viewer(PARTNER)).excluded).toBeUndefined();
+    // Included again: the entry goes back to its old shape
+    expect(storeRecurring(recurring, { stored: excluded, resolved: resolveRecurring(excluded, viewer(OWNER)) }, OWNER)).toEqual(
+      stored,
+    );
+  });
 });
 
 describe("withoutMember", () => {

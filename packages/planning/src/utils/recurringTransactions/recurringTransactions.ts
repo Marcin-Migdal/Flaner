@@ -22,11 +22,15 @@ const normalizePayee = (payee: string) => payee.trim().toLocaleLowerCase();
 /** Calendar days between two `YYYY-MM-DD` days, either order. */
 export const daysApart = (a: string, b: string) => Math.abs(differenceInCalendarDays(parseISO(a), parseISO(b)));
 
-/** Same account, direction, payee and category, not excluded, within ±7 days of `dueDate`. */
+/** An excluded transaction can only belong to an excluded recurring transaction (#264). */
+export const canMatchExclusion = (recurring: BudgetRecurring, transaction: BudgetTransaction) =>
+  !!recurring.excluded || !transaction.excluded;
+
+/** Same account, direction, payee and category, within ±7 days of `dueDate`; excluded only for an excluded one. */
 export const matchesOccurrence = (recurring: BudgetRecurring, transaction: BudgetTransaction, dueDate: string) =>
   transaction.accountId === recurring.accountId &&
   transaction.type === recurring.type &&
-  !transaction.excluded &&
+  canMatchExclusion(recurring, transaction) &&
   transaction.categoryId === recurring.categoryId &&
   normalizePayee(transaction.payee) === normalizePayee(recurring.payee) &&
   daysApart(transaction.date, dueDate) <= MATCH_WINDOW_DAYS;
@@ -42,7 +46,7 @@ export const toMatch = ({ id, date, amount, amountMain }: BudgetTransaction): Bu
  * Re-matches the occurrences due in `from`..`to` against `pool` — every transaction of the account dated within
  * 7 days of that window (so every candidate of those occurrences is known). Matches due outside the window stay;
  * a stored match that is not on the current rule (history from before an edit) stays while its transaction still
- * fits; a manual link stays while its transaction exists (and is not excluded). Each occurrence on the rule takes the closest fitting transaction no other occurrence uses, closest pairs
+ * fits; a manual link stays while its transaction exists (and may match: `canMatchExclusion`). Each occurrence on the rule takes the closest fitting transaction no other occurrence uses, closest pairs
  * first, skipping transactions unlinked from it by hand; recurring transactions earlier in `list` choose first.
  */
 export const rematchRecurring = (
@@ -64,7 +68,9 @@ export const rematchRecurring = (
         const transaction = byId.get(match.transactionId);
         if (match.manual) {
           if (match.date < poolFrom || match.date > poolTo) return [[dueDate, match]];
-          return transaction && !transaction.excluded ? [[dueDate, { ...toMatch(transaction), manual: true }]] : [];
+          return transaction && canMatchExclusion(recurring, transaction)
+            ? [[dueDate, { ...toMatch(transaction), manual: true }]]
+            : [];
         }
         if (dueDate < from || dueDate > to) return [[dueDate, match]];
         if (onRule.has(dueDate) || !transaction || !matchesOccurrence(recurring, transaction, dueDate)) return [];
@@ -101,6 +107,24 @@ export const rematchRecurring = (
     }
     return { ...recurring, occurrences };
   });
+};
+
+/**
+ * The matches `after` gained on excluded recurring transactions (by transaction, so a match moved to another due date
+ * is not new): their transactions get excluded (#264). A recurring transaction excluded only in `after` gives all its
+ * matches, history included; one excluded in both only those it did not have.
+ */
+export const newMatchesToExclude = (before: BudgetRecurring[], after: BudgetRecurring[]): BudgetRecurringMatch[] => {
+  const matchedBefore = new Map(
+    before
+      .filter((recurring) => recurring.excluded)
+      .map(({ id, occurrences }) => [id, new Set(Object.values(occurrences).map((match) => match.transactionId))]),
+  );
+  return after
+    .filter((recurring) => recurring.excluded)
+    .flatMap(({ id, occurrences }) =>
+      Object.values(occurrences).filter((match) => !matchedBefore.get(id)?.has(match.transactionId)),
+    );
 };
 
 /** The amount expected next: the last paid occurrence's, else the amount the recurring transaction was made from. */
