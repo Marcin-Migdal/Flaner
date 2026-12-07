@@ -312,7 +312,7 @@ A long random code shown once when the budget passphrase is set, kept by the use
 _Avoid_: backup code, recovery phrase
 
 **Remembered device**:
-A browser where the user ticked "Remember this device" while unlocking: it keeps a copy of the key that cannot be read out, so the Budget opens there without the passphrase. It stops being remembered when the user locks the budget, or when the budget was reset elsewhere.
+A browser where the user ticked "Remember this device" while unlocking (it is off by default): it keeps a copy of the key that cannot be read out, so the Budget opens there without the passphrase. It stops being remembered when the user locks the budget, signs out, or when the budget was reset elsewhere.
 _Avoid_: trusted device, saved login
 
 **Lock budget**:

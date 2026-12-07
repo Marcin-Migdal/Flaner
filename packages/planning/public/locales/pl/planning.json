@@ -787,7 +787,7 @@
       "label": "Hasło budżetu",
       "submit": "Odblokuj",
       "remember": "Zapamiętaj to urządzenie",
-      "rememberHint": "Budżet otworzy się tutaj bez hasła, dopóki nie zablokujesz go w Ustawieniach.",
+      "rememberHint": "Budżet otworzy się tutaj bez hasła, dopóki go nie zablokujesz albo się nie wylogujesz. Nie zaznaczaj tego na wspólnym komputerze.",
       "useRecoveryKey": "Nie pamiętasz hasła? Użyj klucza odzyskiwania",
       "recovery": {
         "title": "Odblokuj kluczem odzyskiwania",

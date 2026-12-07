@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
+import { AppShellPage } from "../support/pages/AppShell.page";
+import { LoginPage } from "../support/pages/LoginPage.page";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetSettingsPage } from "../support/pages/BudgetSettings.page";
 import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page";
@@ -44,6 +46,32 @@ test.describe("Budget lock and unlock", () => {
     await gate.unlock(PASSPHRASE, { remember: false });
     await expect(settings.lockButton).toBeVisible();
     await page.reload();
+    await expect(gate.unlockHeading).toBeVisible();
+  });
+
+  test("signing out forgets the remembered device", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    const gate = new BudgetGatePage(page);
+    const transactions = new BudgetTransactionsPage(page);
+
+    await page.goto("/planning/budget/transactions");
+    await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Cash" });
+    await expect(transactions.emptyStateTitle).toBeVisible();
+    await page.reload();
+    await gate.unlock(PASSPHRASE);
+    await expect(transactions.emptyStateTitle).toBeVisible();
+    // Remembered: a reload opens the budget straight away
+    await page.reload();
+    await expect(transactions.emptyStateTitle).toBeVisible();
+    await expect(gate.unlockHeading).toBeHidden();
+
+    // Sign back in on the login page the sign-out lands on
+    await new AppShellPage(page, user).signOut();
+    const login = new LoginPage(page);
+    await login.fillCredentials(user.email, user.password);
+    await login.submit();
+    await expect(page).not.toHaveURL(/\/login/);
+    await page.goto("/planning/budget/transactions");
     await expect(gate.unlockHeading).toBeVisible();
   });
 

@@ -49,20 +49,22 @@ const renderUnlock = () => {
 };
 
 describe("BudgetUnlock", () => {
-  it("unlocks with the passphrase and remembers this device by default", async () => {
+  it("unlocks with the passphrase without remembering this device by default", async () => {
     vi.mocked(budgetApi.unlockWithPassphrase).mockResolvedValueOnce(unlocked);
     const { onUnlock, events } = renderUnlock();
 
-    expect(screen.getByRole("checkbox", { name: /Remember this device/ })).toBeChecked();
+    const remember = screen.getByRole("checkbox", { name: /Remember this device/ });
+    expect(remember).not.toBeChecked();
+    expect(screen.getByText(/shared computer/)).toBeInTheDocument();
     await events.type(screen.getByLabelText("Budget passphrase"), "purple tractor sings loudly");
     await events.click(screen.getByRole("button", { name: "Unlock" }));
 
     await waitFor(() => expect(onUnlock).toHaveBeenCalledWith(unlocked));
     expect(budgetApi.unlockWithPassphrase).toHaveBeenCalledWith(locked, "purple tractor sings loudly");
-    expect(budgetDevice.rememberBudget).toHaveBeenCalledWith(unlocked);
+    expect(budgetDevice.rememberBudget).not.toHaveBeenCalled();
   });
 
-  it("does not remember the device when the user opts out", async () => {
+  it("remembers the device when the user ticks the checkbox", async () => {
     vi.mocked(budgetApi.unlockWithPassphrase).mockResolvedValueOnce(unlocked);
     const { onUnlock, events } = renderUnlock();
 
@@ -71,7 +73,7 @@ describe("BudgetUnlock", () => {
     await events.click(screen.getByRole("button", { name: "Unlock" }));
 
     await waitFor(() => expect(onUnlock).toHaveBeenCalledWith(unlocked));
-    expect(budgetDevice.rememberBudget).not.toHaveBeenCalled();
+    expect(budgetDevice.rememberBudget).toHaveBeenCalledWith(unlocked);
   });
 
   it("explains a wrong passphrase and points to the recovery key", async () => {
@@ -92,6 +94,8 @@ describe("BudgetUnlock", () => {
 
     await events.click(screen.getByRole("button", { name: /Use your recovery key/ }));
     await events.type(screen.getByLabelText("Recovery key"), "abcdefghjkmnpqrstvwxyz0123456789");
+    expect(screen.getByRole("checkbox", { name: /Remember this device/ })).not.toBeChecked();
+    await events.click(screen.getByRole("checkbox", { name: /Remember this device/ }));
     await events.click(screen.getByRole("button", { name: "Unlock" }));
 
     expect(await screen.findByRole("heading", { name: "Choose a new passphrase" })).toBeInTheDocument();
