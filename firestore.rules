@@ -148,6 +148,18 @@ service cloud.firestore {
         return resource.data.get('ownerId', request.auth.uid) != request.auth.uid && dropsOnlyBudgetMember(request.auth.uid);
       }
 
+      // A7 (owner part, reset): the owner removes themselves, handing the account to the earliest-joined Co-owner
+      function isOwnerLeavingBudgetAccount() {
+        let before = resource.data;
+        let after = request.resource.data;
+        let me = request.auth.uid;
+        return before.get('ownerId', null) == me && me in before.memberIds &&
+          after.memberIds == before.memberIds.removeAll([me]) &&
+          after.ownerId == after.memberIds[0] &&
+          after.diff(before).affectedKeys().hasOnly(['memberIds', 'wrappedKeys', 'ownerId']) &&
+          after.wrappedKeys.diff(before.wrappedKeys).affectedKeys().hasOnly([me]);
+      }
+
       // A1
       allow read: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
       // A2
@@ -163,8 +175,9 @@ service cloud.firestore {
         isRemovingBudgetMember() ||
         // A5
         isHandingBudgetAccountOver() ||
-        // A7: a Co-owner leaves
+        // A7: a Co-owner leaves, or the owner leaves handing over (reset)
         isLeavingBudgetAccount() ||
+        isOwnerLeavingBudgetAccount() ||
         // A6
         isAcceptingBudgetInvitation()
       );

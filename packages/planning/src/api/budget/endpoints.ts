@@ -29,6 +29,7 @@ import {
   where,
   writeBatch,
   type DocumentReference,
+  type QueryDocumentSnapshot,
   type Transaction,
   type WriteBatch,
 } from "firebase/firestore";
@@ -485,12 +486,48 @@ const RESET_COLLECTIONS: { name: string; owner: "docId" | "memberIds" | "ownerId
 // Firestore's limit of writes per batch
 const BATCH_LIMIT = 500;
 
+const deleteInBatches = async (toDelete: DocumentReference[]) => {
+  for (let start = 0; start < toDelete.length; start += BATCH_LIMIT) {
+    const batch = writeBatch(fb.firestore);
+    toDelete.slice(start, start + BATCH_LIMIT).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
+};
+
 /**
- * Deletes every budget document of the user (Reset budget), after which the Budget shows onboarding again.
- * The keys and the public key go in a last batch of their own, so a reset that fails half-way leaves the budget
- * locked, not half set up, and can be run again.
+ * The user's pending invitations, received and on the accounts they own (sent), with the invitees' unread
+ * notifications of them; nobody is notified (ADR 0003 §8). Runs before any account changes hands.
  */
-export const resetBudget = async (uid: string): Promise<void> => {
+const deleteOwnInvitations = async (uid: string, accounts: QueryDocumentSnapshot<StoredBudgetAccountDoc>[]) => {
+  const [received, ...sent] = await Promise.all([
+    getDocs(query(refs.invitations(), where("inviteeId", "==", uid))),
+    ...accounts.filter((account) => account.data().ownerId === uid).map(({ id }) => getDocs(accountInvitationsQuery(id))),
+  ]);
+  const invitations = [received, ...sent].flatMap(({ docs }) => docs);
+  const unread = await getUnreadNotificationRefs(
+    invitations.map((invitation) => {
+      const { inviteeId, accountId } = invitation.data();
+      return sourceNotificationRef(inviteeId, "budget_invitation", accountId);
+    }),
+  );
+  await deleteInBatches([...invitations.map(({ ref }) => ref), ...unread]);
+};
+
+/**
+ * Reset budget: the user's pending invitations go; unlocked (`budget` given), the user leaves every shared account
+ * (an owner's passes to the earliest-joined Co-owner, ADR 0003 §8); then every budget document of the user left is
+ * deleted, after which the Budget shows onboarding again. The keys and the public key go in a last batch of their own,
+ * so a reset that fails half-way leaves the budget locked, not half set up, and can be run again.
+ */
+export const resetBudget = async (uid: string, budget: UnlockedBudget | null = null): Promise<void> => {
+  const accounts = (await getDocs(query(refs.storedAccounts(), where("memberIds", "array-contains", uid)))).docs;
+  await deleteOwnInvitations(uid, accounts);
+  if (budget) {
+    for (const account of accounts.filter((shared) => shared.data().memberIds.length > 1)) {
+      await dropMember(budget, account.id, account.data(), uid, "budget_member_left");
+    }
+  }
+
   const owned = await Promise.all(
     RESET_COLLECTIONS.map(async ({ name, owner }): Promise<DocumentReference[]> => {
       if (owner === "docId") return [doc(fb.firestore, name, uid)];
@@ -499,13 +536,7 @@ export const resetBudget = async (uid: string): Promise<void> => {
       return snapshot.docs.map((ownedDoc) => ownedDoc.ref);
     }),
   );
-  const toDelete = owned.flat();
-
-  for (let start = 0; start < toDelete.length; start += BATCH_LIMIT) {
-    const batch = writeBatch(fb.firestore);
-    toDelete.slice(start, start + BATCH_LIMIT).forEach((ref) => batch.delete(ref));
-    await batch.commit();
-  }
+  await deleteInBatches(owned.flat());
   await writeBatch(fb.firestore).delete(refs.publicKey(uid)).delete(refs.keys(uid)).commit();
 };
 
@@ -1171,12 +1202,14 @@ export const rejectBudgetInvitation = async ({ uid }: UnlockedBudget, accountId:
 /**
  * Takes `memberId` off a shared account in one batch: out of `memberIds` (the account, every month and the recurring
  * document) and `wrappedKeys`, their per-member entries stripped from every payload (re-encrypted with the same account
- * key), and every remaining member but the caller notified. The account key is not rotated (accepted risk).
+ * key), and every remaining member but the caller notified. The account key is not rotated (accepted risk). An owner
+ * taking themselves off (Reset budget only) hands the account to the earliest-joined Co-owner in the same write, who is
+ * told so.
  */
 const dropMember = async (
   budget: UnlockedBudget,
   accountId: string,
-  account: BudgetAccountDoc,
+  account: Pick<StoredBudgetAccountDoc, "memberIds" | "ownerId" | "wrappedKeys">,
   memberId: string,
   type: Extract<NotificationType, "budget_member_left" | "budget_member_removed">,
 ) => {
@@ -1191,9 +1224,11 @@ const dropMember = async (
     getNotificationSender(uid),
   ]);
 
+  const handover = account.ownerId === memberId;
   const batch = writeBatch(fb.firestore).update(refs.account(accountId), {
     memberIds,
     [`wrappedKeys.${memberId}`]: deleteField(),
+    ...(handover && { ownerId: memberIds[0] }),
   });
   await Promise.all(
     months.docs.map(async (monthDoc) => {
@@ -1217,6 +1252,13 @@ const dropMember = async (
       const notification = createNotification(recipient, sender, { type, budgetAccountId: accountId });
       batch.set(notification.ref, notification.data);
     });
+  if (handover) {
+    const notification = createNotification(memberIds[0], sender, {
+      type: "budget_ownership_transferred",
+      budgetAccountId: accountId,
+    });
+    batch.set(notification.ref, notification.data);
+  }
   await batch.commit();
 };
 

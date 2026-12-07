@@ -879,6 +879,7 @@
         "action": "Reset budget",
         "dialogTitle": "Reset the budget?",
         "dialogDescription": "This permanently deletes all your budget data: accounts, transactions, categories, rules and plans. It cannot be undone.",
+        "sharedAccountsLeft": "You will leave these shared accounts instead: their other members keep them and their transactions, and only your own categorizations on them are erased.",
         "confirmationWord": "RESET",
         "confirmationLabel": "Type {{word}} to confirm",
         "submit": "Delete all budget data"

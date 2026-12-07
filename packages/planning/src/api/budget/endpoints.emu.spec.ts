@@ -42,6 +42,7 @@ import {
   countBudgetAccountTransactions,
   countBudgetCategoryTransactions,
   createBudget,
+  PUBLIC_KEY_CHANGED_ERROR,
   deleteBudgetAccount,
   deleteBudgetCategory,
   deleteBudgetRule,
@@ -2307,6 +2308,113 @@ describe("budget account invitations", () => {
       await expect(deleteBudgetAccount(friend, accountId)).rejects.toThrow("planning:errors.budget.notAccountOwner");
       expect(await read(`budget_accounts/${accountId}`)).toBeDefined();
       expect(await read(`budget_months/${accountId}_2026-10`)).toBeDefined();
+    });
+  });
+
+  describe("unlocked Reset budget (#287)", () => {
+    // ME owns "Household" with history, shared with FRIEND then FRIEND_2; ME has invited FRIEND to the private
+    // "Savings" and FRIEND_2 has invited ME to their "Trip"
+    const household = async () => {
+      const { budget, friend, accountId } = await setUp("PLN");
+      const purchase = await addBudgetTransaction(budget, {
+        ...monthTransaction(accountId, "2026-10-05"),
+        categoryId: "cat-food",
+        confirmed: true,
+      });
+      await makeBudgetTransactionRecurring(budget, { ...purchase, categoryId: "cat-food" }, {
+        pattern: { frequency: "monthly", interval: 1, day: 5 },
+        end: { type: "never" },
+      });
+      const budgets: Record<string, UnlockedBudget> = { [ME]: budget, [FRIEND]: friend };
+      for (const uid of [FRIEND, FRIEND_2]) {
+        await signInAs(ME);
+        await inviteToBudgetAccount(budget, accountId, uid);
+        await signInAs(uid);
+        budgets[uid] ??= await unlockWithPassphrase(await lockedBudget(uid), "purple tractor sings loudly");
+        await acceptBudgetInvitation(budgets[uid], accountId);
+      }
+      const trip = await addBudgetAccount(budgets[FRIEND_2], { name: "Trip", defaultCurrency: "PLN" });
+      await inviteToBudgetAccount(budgets[FRIEND_2], trip.id, ME);
+      await signInAs(ME);
+      const savings = await addBudgetAccount(budget, { name: "Savings", defaultCurrency: "PLN" });
+      await inviteToBudgetAccount(budget, savings.id, FRIEND);
+      return { budgets, accountId, savingsId: savings.id, tripId: trip.id };
+    };
+    const typesIn = async (uid: string) => Object.values(await list(`users/${uid}/notifications`)).map(({ type }) => type);
+    const membership = async (accountId: string) => {
+      const [account, month, recurring] = await Promise.all([
+        read(`budget_accounts/${accountId}`),
+        read(`budget_months/${accountId}_2026-10`),
+        read(`budget_recurring/${accountId}`),
+      ]);
+      return {
+        memberIds: account?.memberIds,
+        ownerId: account?.ownerId,
+        keyHolders: Object.keys(account?.wrappedKeys ?? {}),
+        mirrored: [month?.memberIds, recurring?.memberIds],
+      };
+    };
+
+    it("an owner's shared account passes to the earliest-joined Co-owner; the rest of the budget and the invitations go", async () => {
+      const { budgets, accountId, savingsId, tripId } = await household();
+      const publicKey = (await read(`budget_public_keys/${ME}`))?.publicKey;
+
+      await resetBudget(ME, budgets[ME]);
+
+      expect(await membership(accountId)).toEqual({
+        memberIds: [FRIEND, FRIEND_2],
+        ownerId: FRIEND,
+        keyHolders: [FRIEND, FRIEND_2],
+        mirrored: [[FRIEND, FRIEND_2], [FRIEND, FRIEND_2]],
+      });
+      expect(await read(`budget_accounts/${savingsId}`)).toBeUndefined();
+      expect(await read(`budget_accounts/${tripId}`)).toBeDefined();
+      expect(await list("budget_invitations")).toEqual({});
+      expect(await read(`budget_public_keys/${ME}`)).toBeUndefined();
+      expect(await read(`budget_keys/${ME}`)).toBeUndefined();
+      // Nobody hears of the reset; the members only hear that ME left, the new owner that the account is theirs
+      expect(await typesIn(FRIEND)).toEqual(
+        expect.arrayContaining(["budget_member_left", "budget_ownership_transferred"]),
+      );
+      expect(await typesIn(FRIEND)).not.toContain("budget_invitation");
+      expect(await typesIn(FRIEND_2)).toEqual(["budget_member_left"]);
+      expect(await typesIn(ME)).not.toContain("budget_invitation");
+
+      // The household keeps the data without ME's entries; the new owner manages it
+      await signInAs(FRIEND);
+      const [seen] = await getBudgetTransactions(budgets[FRIEND], { from: "2026-10", to: "2026-10" });
+      expect(seen).toMatchObject({ payee: "Shop", categoryId: null, confirmed: false });
+      expect((await getBudgetRecurring(budgets[FRIEND])).recurring).toHaveLength(1);
+      await updateBudgetAccount(budgets[FRIEND], accountId, { name: "Home" });
+
+      // The next onboarding makes a new key pair
+      await signInAs(ME);
+      await createBudget(ME, input());
+      expect((await read(`budget_public_keys/${ME}`))?.publicKey.isEqual(publicKey)).toBe(false);
+    });
+
+    it("a Co-owner's reset leaves the account to the others, and the owner sees the Key change warning on re-inviting", async () => {
+      const { budgets, accountId, tripId } = await household();
+
+      await signInAs(FRIEND);
+      await resetBudget(FRIEND, budgets[FRIEND]);
+
+      expect(await membership(accountId)).toEqual({
+        memberIds: [ME, FRIEND_2],
+        ownerId: ME,
+        keyHolders: [ME, FRIEND_2],
+        mirrored: [[ME, FRIEND_2], [ME, FRIEND_2]],
+      });
+      // Only FRIEND's received invitation (to "Savings") goes
+      expect(Object.keys(await list("budget_invitations"))).toEqual([`${tripId}_${ME}`]);
+      expect(await typesIn(FRIEND)).not.toContain("budget_invitation");
+      expect(await typesIn(ME)).toContain("budget_member_left");
+      expect(await typesIn(ME)).not.toContain("budget_invitation_rejected");
+
+      const friend = await createBudget(FRIEND, input());
+      expect((await getBudgetAccounts(friend)).map(({ name }) => name)).toEqual(["Secret Bank Account"]);
+      await signInAs(ME);
+      await expect(inviteToBudgetAccount(budgets[ME], accountId, FRIEND)).rejects.toThrow(PUBLIC_KEY_CHANGED_ERROR);
     });
   });
 
