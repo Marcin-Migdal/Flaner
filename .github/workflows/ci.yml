@@ -38,20 +38,31 @@ jobs:
             targets: bundle-size
             cache: bundle-size
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
       # Re-pushes to the same PR reuse unchanged task results; hashes include root config (nx.json namedInputs.sharedGlobals).
       # Nx 23 keeps its cache in ~/.nx/<hash>/cache unless NX_CACHE_DIRECTORY is set, and a hit also needs
       # the task records in .nx/workspace-data/*.db, so both are cached.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             .nx/cache
             .nx/workspace-data/*.db
           key: nx-${{ matrix.cache }}-${{ github.sha }}
           restore-keys: nx-${{ matrix.cache }}-
+      # Supply chain (#306): every package comes from the npm registry, and its registry signature / provenance is valid.
+      - if: matrix.name == 'Typecheck, lint'
+        name: Lockfile resolves only from registry.npmjs.org
+        run: |
+          bad=$(jq -r '.packages | to_entries[]
+            | select(.value.link != true and .value.resolved != null)
+            | select(.value.resolved | startswith("https://registry.npmjs.org/") | not)
+            | "\(.key) -> \(.value.resolved)"' package-lock.json)
+          [ -z "$bad" ] || { echo "::error::package-lock.json resolves packages outside https://registry.npmjs.org/:"; echo "$bad"; exit 1; }
+      - if: matrix.name == 'Typecheck, lint'
+        run: npm audit signatures
       # Design tokens: no raw colours / arbitrary sizes outside theme.css (#61).
       - if: matrix.name == 'Typecheck, lint'
         run: npm run lint:tokens
@@ -65,9 +76,9 @@ jobs:
     name: Firestore rules tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: "21"
@@ -82,7 +93,7 @@ jobs:
     outputs:
       projects: ${{ steps.affected.outputs.projects }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
@@ -101,13 +112,13 @@ jobs:
       matrix:
         project: ${{ fromJSON(needs.e2e-plan.outputs.projects) }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/setup
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: "21"
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -116,7 +127,7 @@ jobs:
       # Emulators (demo-flaner) + `npm run dev` are started by the Playwright config — no secrets. `setup` runs as a dependency.
       - run: npx playwright test --config=e2e/playwright.config.ts --project=${{ matrix.project }}
       - if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: playwright-report-${{ matrix.project }}
           path: playwright-report/
