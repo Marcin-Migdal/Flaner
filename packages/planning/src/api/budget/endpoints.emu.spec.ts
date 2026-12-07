@@ -86,6 +86,7 @@ import {
   setMainBudgetAccount,
   startBudgetPlan,
   stopBudgetRecurring,
+  transferBudgetAccountOwnership,
   unlinkBudgetRecurringOccurrence,
   unlinkBudgetRefund,
   unlockWithPassphrase,
@@ -2192,6 +2193,72 @@ describe("budget account invitations", () => {
       const months = Object.values(await list("budget_months")).filter((month) => month.accountId === accountId);
       expect(months).toHaveLength(120);
       expect(months.every(({ memberIds }) => JSON.stringify(memberIds) === JSON.stringify([ME]))).toBe(true);
+    });
+  });
+
+  describe("managing a shared account (#285)", () => {
+    // ME owns "Household" (no month yet), shared with FRIEND
+    const shared = async () => {
+      const { budget, friend, accountId } = await setUp("PLN");
+      await inviteToBudgetAccount(budget, accountId, FRIEND);
+      await signInAs(FRIEND);
+      await acceptBudgetInvitation(friend, accountId);
+      await signInAs(ME);
+      return { budget, friend, accountId };
+    };
+    const accountOf = async (member: UnlockedBudget, accountId: string) => {
+      await signInAs(member.uid);
+      return (await getBudgetAccounts(member)).find(({ id }) => id === accountId);
+    };
+
+    it("the owner renames it and changes its currency for every member, the currency only while it has no month", async () => {
+      const { budget, friend, accountId } = await shared();
+
+      await updateBudgetAccount(budget, accountId, { name: "Home", defaultCurrency: "EUR" });
+
+      expect(await accountOf(friend, accountId)).toMatchObject({ name: "Home", defaultCurrency: "EUR", shared: true });
+      await expect(updateBudgetAccount(friend, accountId, { name: "Mine" })).rejects.toMatchObject(DENIED);
+      await signInAs(ME);
+      await addBudgetTransaction(budget, monthTransaction(accountId));
+      await expect(updateBudgetAccount(budget, accountId, { defaultCurrency: "PLN" })).rejects.toThrow(
+        "planning:errors.budget.accountHasTransactions",
+      );
+    });
+
+    it("hands ownership to a Co-owner: roles swap, the new owner is notified and manages the previous owner's invitations", async () => {
+      const { budget, friend, accountId } = await shared();
+      await inviteToBudgetAccount(budget, accountId, FRIEND_2);
+
+      await transferBudgetAccountOwnership(budget, accountId, FRIEND);
+
+      expect(await accountOf(budget, accountId)).toMatchObject({ ownerId: FRIEND });
+      const outcomes = Object.values(await list(`users/${FRIEND}/notifications`)).filter(
+        ({ type }) => type === "budget_ownership_transferred",
+      );
+      expect(outcomes).toEqual([expect.objectContaining({ budgetAccountId: accountId, senderUid: ME, read: false })]);
+      // The new owner cancels the invitation the previous owner sent
+      await signInAs(FRIEND);
+      await cancelBudgetInvitation(friend, accountId, FRIEND_2);
+      expect(await read(`budget_invitations/${accountId}_${FRIEND_2}`)).toBeUndefined();
+      expect(await read(`users/${FRIEND_2}/notifications/budget_invitation_${accountId}`)).toBeUndefined();
+      // The former owner is a Co-owner now: no more owner actions, and may leave
+      await signInAs(ME);
+      await expect(transferBudgetAccountOwnership(budget, accountId, ME)).rejects.toThrow(
+        "planning:errors.budget.notAccountOwner",
+      );
+      await leaveBudgetAccount(budget, accountId);
+      expect(await read(`budget_accounts/${accountId}`)).toMatchObject({ memberIds: [FRIEND], ownerId: FRIEND });
+    });
+
+    it("hands ownership only to another member", async () => {
+      const { budget, accountId } = await shared();
+
+      await expect(transferBudgetAccountOwnership(budget, accountId, ME)).rejects.toThrow(
+        "planning:errors.budget.memberNotFound",
+      );
+      await expect(transferBudgetAccountOwnership(budget, accountId, FRIEND_2)).rejects.toThrow(
+        "planning:errors.budget.memberNotFound",
+      );
     });
   });
 

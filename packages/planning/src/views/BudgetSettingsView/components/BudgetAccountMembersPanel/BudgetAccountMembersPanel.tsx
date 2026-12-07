@@ -9,6 +9,7 @@ import { useGetBudgetAccountMembersQuery } from "../../../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../../../hooks/useBudgetWriteErrorToast";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BudgetMemberExitDialog, type BudgetMemberExit } from "../BudgetMemberExitDialog";
+import { HandOwnershipOverDialog, type BudgetHandover } from "../HandOwnershipOverDialog";
 import { InviteToBudgetAccountDialog } from "../InviteToBudgetAccountDialog";
 import { SafetyCodeDialog } from "../SafetyCodeDialog";
 import { budgetAccountMembersPanelStyles as styles } from "./BudgetAccountMembersPanel.styles";
@@ -22,8 +23,8 @@ export type BudgetAccountMembersPanelProps = {
 
 /**
  * Members of an account (side panel, bottom sheet on phone): the members with their role and the pending invitations.
- * Any member compares the Safety code with another member; the Account owner invites friends, cancels invitations and
- * removes Co-owners; a Co-owner leaves.
+ * Any member compares the Safety code with another member; the Account owner invites friends, cancels invitations,
+ * removes Co-owners and hands ownership to one; a Co-owner leaves (the owner only after handing ownership over).
  */
 export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }: BudgetAccountMembersPanelProps) => {
   const { t, i18n } = usePlanningTranslations();
@@ -36,6 +37,7 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [comparing, setComparing] = useState<BudgetPerson | null>(null);
   const [exit, setExit] = useState<BudgetMemberExit | null>(null);
+  const [handover, setHandover] = useState<BudgetHandover | null>(null);
 
   const cancel = async (accountId: string, inviteeId: string) => {
     setCancellingId(inviteeId);
@@ -99,15 +101,26 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
                       {t(isMobile ? "budget.members.compareCodesShort" : "budget.members.compareCodes")}
                     </Button>
                     {isOwner && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={actionsDisabled}
-                        aria-label={t("budget.members.removeFor", { name: member.username })}
-                        onClick={() => setExit({ account: target, member })}
-                      >
-                        {t("budget.members.remove")}
-                      </Button>
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={actionsDisabled}
+                          aria-label={t("budget.members.makeOwnerFor", { name: member.username })}
+                          onClick={() => setHandover({ account: target, member })}
+                        >
+                          {t("budget.members.makeOwner")}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={actionsDisabled}
+                          aria-label={t("budget.members.removeFor", { name: member.username })}
+                          onClick={() => setExit({ account: target, member })}
+                        >
+                          {t("budget.members.remove")}
+                        </Button>
+                      </>
                     )}
                   </span>
                 )
@@ -166,6 +179,7 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
               max: MAX_BUDGET_ACCOUNT_MEMBERS,
             })}
           </p>
+          {isOwner && current.length > 1 && <p className={styles.note}>{t("budget.members.leaveAfterHandover")}</p>}
           {!isOwner && (
             <>
               <p className={styles.note}>
@@ -203,6 +217,7 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
         actionsDisabled={actionsDisabled}
       />
       <SafetyCodeDialog member={comparing} onClose={() => setComparing(null)} />
+      <HandOwnershipOverDialog handover={handover} onClose={() => setHandover(null)} actionsDisabled={actionsDisabled} />
       <BudgetMemberExitDialog
         exit={exit}
         onClose={() => setExit(null)}

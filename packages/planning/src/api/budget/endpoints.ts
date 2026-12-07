@@ -1235,6 +1235,30 @@ export const removeBudgetAccountMember = async (
 };
 
 /**
+ * The Account owner hands ownership to a Co-owner at once (no acceptance) and becomes a Co-owner; the new owner is
+ * notified in the same batch. Pending invitations stay valid and pass to the new owner. Fails with
+ * `errors.budget.notAccountOwner` or `errors.budget.memberNotFound` (not a Co-owner of the account).
+ */
+export const transferBudgetAccountOwnership = async (
+  { uid }: UnlockedBudget,
+  accountId: string,
+  memberId: string,
+): Promise<void> => {
+  const [account, sender] = await Promise.all([readAccount(accountId), getNotificationSender(uid)]);
+  if (account.ownerId !== uid) throw new Error("planning:errors.budget.notAccountOwner");
+  if (memberId === uid || !account.memberIds.includes(memberId)) throw new Error("planning:errors.budget.memberNotFound");
+
+  const notification = createNotification(memberId, sender, {
+    type: "budget_ownership_transferred",
+    budgetAccountId: accountId,
+  });
+  await writeBatch(fb.firestore)
+    .update(refs.account(accountId), { ownerId: memberId })
+    .set(notification.ref, notification.data)
+    .commit();
+};
+
+/**
  * Remembers which Flaner account (or `null`: skip) each bank account of an imported file goes to, merged into the
  * mappings already stored in the encrypted profile. Writes nothing when nothing changes.
  */

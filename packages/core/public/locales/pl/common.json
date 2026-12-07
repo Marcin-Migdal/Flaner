@@ -98,6 +98,7 @@
     "budgetInvitationRejected": "Odrzucił(a) Twoje zaproszenie do wspólnego konta w budżecie.",
     "budgetMemberLeft": "Opuścił(a) wspólne konto w budżecie.",
     "budgetMemberRemoved": "Usunął(-ęła) członka ze wspólnego konta w budżecie.",
+    "budgetOwnershipTransferred": "Przekazał(a) Ci własność wspólnego konta w budżecie.",
     "system": "Masz nowe powiadomienie.",
     "toast": {
       "dismiss": "Zamknij"

@@ -21,6 +21,7 @@ const getIcon = (notificationType: NotificationType) => {
     case "group_request_rejected":
       return <XCircle className="size-4 text-danger-text" />;
     case "group_ownership_transferred":
+    case "budget_ownership_transferred":
       return <Crown className="size-4 text-warning-text" />;
     case "group_deleted":
       return <Trash2 className="size-4 text-danger-text" />;
@@ -84,6 +85,8 @@ const getText = ({ type, groupName }: AppNotification, t: TFunction) => {
       return t("notifications.budgetMemberLeft");
     case "budget_member_removed":
       return t("notifications.budgetMemberRemoved");
+    case "budget_ownership_transferred":
+      return t("notifications.budgetOwnershipTransferred");
     default:
       return t("notifications.system");
   }

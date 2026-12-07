@@ -108,6 +108,33 @@ describe("budget_accounts", () => {
     await assertSucceeds(deleteDoc(doc(as(OTHER), ACCOUNT)));
   });
 
+  it("lets the owner rename a shared account and change its currency for every member (A4)", async () => {
+    await seed({ [ACCOUNT]: sharedAccount(ME, FRIEND) });
+
+    await assertSucceeds(updateDoc(doc(as(ME), ACCOUNT), { payload: bytes(64), defaultCurrency: "EUR" }));
+    await assertFails(updateDoc(doc(as(FRIEND), ACCOUNT), { payload: bytes(64) }));
+    await assertFails(updateDoc(doc(as(FRIEND), ACCOUNT), { defaultCurrency: "USD" }));
+  });
+
+  describe("hand ownership over (A5)", () => {
+    beforeEach(() => seed({ [ACCOUNT]: sharedAccount(ME, FRIEND) }));
+
+    it("lets the owner make a Co-owner the owner, becoming a Co-owner", async () => {
+      await assertSucceeds(updateDoc(doc(as(ME), ACCOUNT), { ownerId: FRIEND }));
+      // Roles swapped: the new owner manages, the former one may leave
+      await assertFails(updateDoc(doc(as(ME), ACCOUNT), { payload: bytes(64) }));
+      await assertSucceeds(updateDoc(doc(as(FRIEND), ACCOUNT), { payload: bytes(64) }));
+      await assertSucceeds(updateDoc(doc(as(ME), ACCOUNT), { memberIds: [FRIEND], [`wrappedKeys.${ME}`]: deleteField() }));
+    });
+
+    it("denies a handover to a non-member, by a Co-owner, or with another change", async () => {
+      await assertFails(updateDoc(doc(as(ME), ACCOUNT), { ownerId: OTHER }));
+      await assertFails(updateDoc(doc(as(FRIEND), ACCOUNT), { ownerId: FRIEND }));
+      await assertFails(updateDoc(doc(as(ME), ACCOUNT), { ownerId: FRIEND, payload: bytes(64) }));
+      await assertFails(updateDoc(doc(as(ME), ACCOUNT), { ownerId: FRIEND, memberIds: [FRIEND, ME] }));
+    });
+  });
+
   describe("leave (A7) and remove (A4)", () => {
     const THIRD = "budget-third";
     const three = [ME, FRIEND, THIRD];

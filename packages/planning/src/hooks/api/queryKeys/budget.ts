@@ -133,6 +133,11 @@ export const budgetInvalidation = {
     budgetKeys.inviteCandidates(uid, accountId),
     budgetKeys.accounts(uid),
   ],
+  /** Roles swap: the member list and the owner-only actions on the account. */
+  ownershipTransferred: ({ uid }: UserType, { accountId }: { accountId: string }) => [
+    budgetKeys.accountMembers(uid, accountId),
+    budgetKeys.accounts(uid),
+  ],
   /** Main account or main currency. */
   profileChanged: ({ uid }: UserType) => [budgetKeys.profile(uid)],
   /** The account's transactions go with it. */

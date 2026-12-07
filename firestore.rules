@@ -136,6 +136,13 @@ service cloud.firestore {
           dropsOnlyBudgetMember(removed[0]);
       }
 
+      // A5: the owner makes another member the owner, nothing else changes
+      function isHandingBudgetAccountOver() {
+        let after = request.resource.data;
+        return isBudgetAccountOwner() && after.ownerId != request.auth.uid && after.ownerId in resource.data.memberIds &&
+          after.diff(resource.data).affectedKeys().hasOnly(['ownerId']);
+      }
+
       // A7 (Co-owner part): a member who is not the owner removes themselves
       function isLeavingBudgetAccount() {
         return resource.data.get('ownerId', request.auth.uid) != request.auth.uid && dropsOnlyBudgetMember(request.auth.uid);
@@ -154,6 +161,8 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payload', 'defaultCurrency', 'ownerId', 'hidden'])) ||
         // A4: the owner removes another member
         isRemovingBudgetMember() ||
+        // A5
+        isHandingBudgetAccountOver() ||
         // A7: a Co-owner leaves
         isLeavingBudgetAccount() ||
         // A6
@@ -837,7 +846,7 @@ service cloud.firestore {
             'group_ownership_transferred', 'group_deleted',
             'event_invitation', 'event_reopened', 'split_group_invitation', 'split_settlement_pending',
             'budget_invitation', 'budget_invitation_accepted', 'budget_invitation_rejected',
-            'budget_member_left', 'budget_member_removed'
+            'budget_member_left', 'budget_member_removed', 'budget_ownership_transferred'
           ];
         }
 

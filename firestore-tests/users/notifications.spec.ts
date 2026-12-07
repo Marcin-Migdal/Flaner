@@ -92,6 +92,7 @@ describe("users/{userId}/notifications/{notifId}", () => {
       { type: "budget_invitation_rejected", budgetAccountId: "a1" },
       { type: "budget_member_left", budgetAccountId: "a1" },
       { type: "budget_member_removed", budgetAccountId: "a1" },
+      { type: "budget_ownership_transferred", budgetAccountId: "a1" },
     ];
 
     for (const shape of shapes) {
