@@ -10,6 +10,7 @@ import {
   type NotificationType,
 } from "@flaner/shared/api";
 import { fb } from "@flaner/shared/firebase";
+import { FirebaseError } from "firebase/app";
 import { firestoreConverter } from "@flaner/shared/utils";
 import {
   Bytes,
@@ -42,7 +43,9 @@ import {
   generateKeyPair,
   generateSalt,
   parseRecoveryKey,
+  keyPinStatus,
   publicKeyFingerprint,
+  safetyCode,
   unwrapDataKey,
   unwrapFromSender,
   unwrapPrivateKey,
@@ -88,6 +91,7 @@ import type {
   BudgetAccountDoc,
   BudgetAccountInput,
   BudgetAccountMembers,
+  BudgetSafetyCode,
   BudgetAccountPayload,
   BudgetCategoriesDoc,
   BudgetCategoryDeleteInput,
@@ -887,14 +891,23 @@ export const getBudgetInviteCandidates = async (
     .sort((a, b) => a.username.localeCompare(b.username));
 };
 
+/** Thrown by `inviteToBudgetAccount` when the friend's published key differs from the pin (Key change warning). */
+export const PUBLIC_KEY_CHANGED_ERROR = "planning:errors.budget.publicKeyChanged";
+
 /**
  * Invites a friend to an account the user owns (ADR 0003 §4): pins the friend's public key on the first share (trust
  * on first use), wraps the account key to it and creates the invitation with the friend's notification (which never
  * names the account) in one batch. Fails with `errors.budget.notAccountOwner`, `errors.budget.inviteBlocked.<reason>`
  * (`notFriend`, `noBudget`, `member`, `invited`, `full`) or `errors.budget.publicKeyChanged` (the published key
- * differs from the pin: the Key change warning).
+ * differs from the pin: the Key change warning). With `trustedFingerprint` (the user confirmed the warning for the key
+ * whose Safety code they saw) that key replaces the pin in the same batch; a key changed again meanwhile still fails.
  */
-export const inviteToBudgetAccount = async (budget: UnlockedBudget, accountId: string, inviteeId: string): Promise<void> => {
+export const inviteToBudgetAccount = async (
+  budget: UnlockedBudget,
+  accountId: string,
+  inviteeId: string,
+  { trustedFingerprint }: { trustedFingerprint?: string } = {},
+): Promise<void> => {
   const { uid } = budget;
   const blocked = (reason: NonNullable<BudgetInviteBlock> | "notFriend") =>
     new Error(`planning:errors.budget.inviteBlocked.${reason}`);
@@ -919,9 +932,8 @@ export const inviteToBudgetAccount = async (budget: UnlockedBudget, accountId: s
 
   const fingerprint = await publicKeyFingerprint(publicKey);
   const pins = profile.publicKeyPins ?? {};
-  if (pins[inviteeId] !== undefined && pins[inviteeId] !== fingerprint) {
-    throw new Error("planning:errors.budget.publicKeyChanged");
-  }
+  const pin = keyPinStatus(pins[inviteeId], fingerprint);
+  if (pin === "changed" && trustedFingerprint !== fingerprint) throw new Error(PUBLIC_KEY_CHANGED_ERROR);
 
   const accountKey = await getAccountKey(budget, accountId, account);
   const { name } = await decryptJson<BudgetAccountPayload>(account.payload.toUint8Array(), accountKey, paths.account(accountId));
@@ -954,13 +966,34 @@ export const inviteToBudgetAccount = async (budget: UnlockedBudget, accountId: s
   const batch = writeBatch(fb.firestore)
     .set(refs.invitation(accountId, inviteeId), invitation)
     .set(notification.ref, notification.data);
-  if (pins[inviteeId] === undefined) {
+  if (pin !== "match") {
     batch.update(refs.profile(uid), {
       payload: await profilePayloadBytes(budget, profile, { publicKeyPins: { ...pins, [inviteeId]: fingerprint } }),
       updatedAt: Date.now(),
     });
   }
   await batch.commit();
+};
+
+/**
+ * The Safety code of the user and another member or friend (ADR 0003 §3), from both published public keys, with the
+ * fingerprint of the other's key (what trusting it after the Key change warning pins); `null` when either key cannot
+ * be read (no budget identity, or the other side is no longer a friend: PK1).
+ */
+export const getBudgetSafetyCode = async ({ uid }: UnlockedBudget, otherId: string): Promise<BudgetSafetyCode | null> => {
+  const [mine, theirs] = await Promise.all(
+    [uid, otherId].map((id) =>
+      getDoc(refs.publicKey(id)).then(
+        (key) => key.data()?.publicKey.toUint8Array(),
+        (error) => {
+          if (error instanceof FirebaseError && error.code === "permission-denied") return undefined;
+          throw error;
+        },
+      ),
+    ),
+  );
+  if (!mine || !theirs) return null;
+  return { groups: await safetyCode(mine, theirs), fingerprint: await publicKeyFingerprint(theirs) };
 };
 
 /** Cancels a pending invitation (account owner): the invitation and the invitee's notification, while unread, go. */

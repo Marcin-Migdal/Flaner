@@ -20,5 +20,6 @@ export * from "./useGetLastBudgetPlanBeforeQuery";
 export * from "./useGetBudgetTransactionsMonthsQuery";
 export * from "./useGetBudgetCategoryTransactionCountQuery";
 export * from "./useGetBudgetAccountMembersQuery";
+export * from "./useGetBudgetSafetyCodeQuery";
 export * from "./useGetBudgetInviteCandidatesQuery";
 export * from "./useGetBudgetInvitationsQuery";

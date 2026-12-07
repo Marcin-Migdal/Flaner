@@ -12,9 +12,11 @@ import {
   generateRecoveryKey,
   generateSalt,
   importPublicKey,
+  keyPinStatus,
   nonExtractableCopy,
   parseRecoveryKey,
   publicKeyFingerprint,
+  safetyCode,
   unwrapDataKey,
   unwrapFromSender,
   unwrapPrivateKey,
@@ -221,6 +223,44 @@ describe("budgetCrypto", () => {
       const second = await exportPublicKey((await generateKeyPair()).publicKey);
 
       expect(await publicKeyFingerprint(first)).not.toBe(await publicKeyFingerprint(second));
+    });
+  });
+
+  describe("keyPinStatus", () => {
+    it("tells an unpinned friend, a matching pin and a changed key apart", () => {
+      expect(keyPinStatus(undefined, "aa")).toBe("unpinned");
+      expect(keyPinStatus("aa", "aa")).toBe("match");
+      expect(keyPinStatus("aa", "bb")).toBe("changed");
+    });
+  });
+
+  describe("safetyCode", () => {
+    const publicKey = async () => exportPublicKey((await generateKeyPair()).publicKey);
+
+    it("is 20 digits and the same on both sides", async () => {
+      const [mine, theirs] = [await publicKey(), await publicKey()];
+      const code = await safetyCode(mine, theirs);
+
+      expect(code).toHaveLength(4);
+      expect(code.join("")).toMatch(/^\d{20}$/);
+      expect(await safetyCode(theirs, mine)).toEqual(code);
+    });
+
+    it("changes when either key changes", async () => {
+      const [mine, theirs, other] = [await publicKey(), await publicKey(), await publicKey()];
+      const code = await safetyCode(mine, theirs);
+
+      expect(await safetyCode(mine, other)).not.toEqual(code);
+      expect(await safetyCode(other, theirs)).not.toEqual(code);
+    });
+
+    it("is stable for the same keys, in either order", async () => {
+      const first = new Uint8Array(65).fill(1);
+      const second = new Uint8Array(65).fill(2);
+      const code = await safetyCode(first, second);
+
+      expect(await safetyCode(new Uint8Array(first), new Uint8Array(second))).toEqual(code);
+      expect(await safetyCode(second, first)).toEqual(code);
     });
   });
 });

@@ -164,6 +164,9 @@ export type BudgetReceivedInvitation = Omit<BudgetInvitationPayload, "memberIds"
 /** A friend in the invite dialog. */
 export type BudgetInviteCandidate = BudgetPerson & { blocked: BudgetInviteBlock };
 
+/** The Safety code with another member or friend (4 groups of 5 digits) and the fingerprint of their published key. */
+export type BudgetSafetyCode = { groups: string[]; fingerprint: string };
+
 /** A user's stored keys, still locked: pass it to an unlock function. */
 export type LockedBudget = {
   uid: string;

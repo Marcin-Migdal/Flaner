@@ -174,6 +174,46 @@ export const publicKeyFingerprint = async (raw: Uint8Array): Promise<string> =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
 
+/** A friend's published key against the user's pin: `changed` raises the Key change warning (ADR 0003 §3). */
+export const keyPinStatus = (pin: string | undefined, fingerprint: string): "unpinned" | "match" | "changed" => {
+  if (pin === undefined) return "unpinned";
+  return pin === fingerprint ? "match" : "changed";
+};
+
+const SAFETY_CODE_INFO = "flaner-budget-safety-code";
+const SAFETY_CODE_GROUPS = 4;
+const SAFETY_CODE_GROUP_BYTES = 5;
+const SAFETY_CODE_GROUP_DIGITS = 5;
+
+const compareBytes = (a: Uint8Array, b: Uint8Array) => {
+  const index = a.findIndex((byte, i) => byte !== b[i]);
+  return index === -1 ? a.length - b.length : a[index] - (b[index] ?? -1);
+};
+
+/**
+ * The Safety code of two members (ADR 0003 §3): 20 digits in 4 groups of 5, from SHA-256 over both raw public keys,
+ * sorted so both sides get the same code. Each 5-byte slice of the digest gives one group.
+ */
+export const safetyCode = async (first: Uint8Array, second: Uint8Array): Promise<string[]> => {
+  const [low, high] = [first, second].sort(compareBytes);
+  const label = encoder.encode(SAFETY_CODE_INFO);
+  const input = new Uint8Array(label.length + low.length + high.length);
+  input.set(label);
+  input.set(low, label.length);
+  input.set(high, label.length + low.length);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", input));
+
+  return Array.from({ length: SAFETY_CODE_GROUPS }, (_, group) =>
+    (
+      digest
+        .slice(group * SAFETY_CODE_GROUP_BYTES, (group + 1) * SAFETY_CODE_GROUP_BYTES)
+        .reduce((value, byte) => value * 256 + byte, 0) % 10 ** SAFETY_CODE_GROUP_DIGITS
+    )
+      .toString()
+      .padStart(SAFETY_CODE_GROUP_DIGITS, "0"),
+  );
+};
+
 export const encryptJson = async <T>(value: T, key: CryptoKey, aad: string): Promise<Sealed> => {
   const iv = randomBytes(IV_BYTES);
   return seal(iv, await crypto.subtle.encrypt(gcm(iv, aad), key, encoder.encode(JSON.stringify(value))));
