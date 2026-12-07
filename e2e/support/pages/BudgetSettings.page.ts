@@ -27,6 +27,45 @@ export class BudgetSettingsPage {
     await this.page.getByRole("menuitem", { name: item }).click();
   }
 
+  /** Opens the Members sheet of an account from its row. */
+  async openMembers(account: string): Promise<Locator> {
+    await this.page.getByRole("button", { name: new RegExp(`^(members of|członkowie konta) ${account}$`, "i") }).click();
+    return this.page.getByRole("dialog", { name: new RegExp(`^(members|członkowie) · ${account}$`, "i") });
+  }
+
+  /** Invites the only friend listed in the invite dialog to an account; resolves with the still open Members sheet. */
+  async inviteFriend(account: string): Promise<Locator> {
+    const members = await this.openMembers(account);
+    await members.getByRole("button", { name: /^(invite a friend|zaproś znajomego)$/i }).click();
+    await this.page
+      .getByRole("dialog", { name: new RegExp(`^(invite a friend to|zaproś znajomego do konta) ${account}$`, "i") })
+      .getByRole("button", { name: /^(send invitation|wyślij zaproszenie)$/i })
+      .click();
+    return members;
+  }
+
+  /** A member row of the open Members sheet, by username. */
+  member(members: Locator, username: string): Locator {
+    return members.getByRole("listitem").filter({ hasText: username });
+  }
+
+  /** Accepts the only pending Account invitation from the banner of a Budget page. */
+  async acceptInvitation() {
+    await this.page.getByRole("main").getByRole("button", { name: /^(review invitation|zobacz zaproszenie)$/i }).click();
+    const dialog = this.page.getByRole("dialog", { name: /^(invitation to a shared account|zaproszenie do wspólnego konta)$/i });
+    await dialog.getByRole("button", { name: /^(accept|akceptuj)$/i }).click();
+    await dialog.waitFor({ state: "hidden" });
+  }
+
+  /** A Co-owner leaves a shared account from its Members sheet, after confirmation. */
+  async leaveAccount(account: string) {
+    const members = await this.openMembers(account);
+    await members.getByRole("button", { name: /^(leave account|opuść konto)$/i }).click();
+    const dialog = this.page.getByRole("dialog", { name: new RegExp(`^(leave|opuścić) ${account}\\?$`, "i") });
+    await dialog.getByRole("button", { name: /^(leave account|opuść konto)$/i }).click();
+    await dialog.waitFor({ state: "hidden" });
+  }
+
   /** Opens the view from the sidebar (in-app navigation keeps the budget unlocked). */
   async openFromNav() {
     await this.page.getByRole("link", { name: /^(settings|ustawienia)$/i }).click();

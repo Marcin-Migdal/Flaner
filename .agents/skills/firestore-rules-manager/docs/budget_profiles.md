@@ -2,7 +2,7 @@
 
 The Budget's per-user settings (MFE `planning`, Budget; ADR 0002). One doc per user (doc id == uid). Readable: the main currency and the main account id. Encrypted in `payload` with the user key: remembered bank-file account → Flaner account (or skipped) mappings, import templates (column mappings of CSV files no bank parser recognizes; #175) the ids of the accounts the user hid (hiding is per member; #277) and the pinned public key fingerprints of friends the user shared an account with (trust on first use, ADR 0003 §3; #279). Only the budget API module `packages/planning/src/api/budget` reads and writes it.
 
-Shared accounts (#149, ADR 0003) change this collection: planned invariants in `_shared_accounts.md`, not implemented yet.
+Shared accounts (#149, ADR 0003): the hidden account ids (#277) and the pins (#279) are in the encrypted `payload`, so the rules do not change. `mainAccountId` may point at a shared account; when the user loses it (left, removed, account deleted), the client asks for a new main account (`LostMainAccountDialog`); the rules do not check it.
 
 ## Invariants
 - **P1** Only the user reads, writes and deletes their own profile.
