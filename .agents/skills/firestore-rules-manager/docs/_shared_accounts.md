@@ -10,16 +10,16 @@ Terms (GLOSSARY.md): **Shared account**, **Account member**, **Account owner**, 
 - Membership is decided on `budget_accounts/{id}`; month and recurring documents mirror its `memberIds` after every write (`getAfter`), so a batch that changes membership must rewrite them all.
 - Friendship: `exists(/databases/$(database)/documents/users/$(a)/friendships/$(b))` (`users.md`).
 
-## budget_accounts (rest of A7, A8)
+## budget_accounts (A7 locked reset, A8)
 
-Schema (`ownerId`, `departedMemberIds`, no `hidden`), A1–A3 and A9 are implemented in `budget_accounts.md` (#277), A6 (accept) too (#281), A4 and a Co-owner's leave (A7) too (#284), the handover (A5) too (#285). Invitees never read an account (A1): the invitation carries what the invitee needs.
+Schema (`ownerId`, `departedMemberIds`, no `hidden`), A1–A3 and A9 are implemented in `budget_accounts.md` (#277), A6 (accept) too (#281), A4 and a Co-owner's leave (A7) too (#284), the handover (A5) too (#285), the owner's leave with a handover (A7, unlocked reset) too (#287). Invitees never read an account (A1): the invitation carries what the invitee needs.
 
 - **A5 (#285, decided):** a pending invitation stays valid after a handover; its payload names the members as they were when invited and accept / reject keep notifying the inviter (the invitee cannot read the account's current owner). The inviter is still a member after handing over, so they hear the outcome and can tell the new owner; nothing more is needed.
-- **A7** Leave: a Co-owner's leave is in force (#284). Still planned: adding their uid to `departedMemberIds` in the same write (locked reset), and an owner may leave only in a write that also sets `ownerId` to the new `memberIds[0]` (reset hands ownership to the earliest Co-owner; the client offers it only there).
+- **A7** Leave: a Co-owner's leave is in force (#284), the owner's with `ownerId` set to the new `memberIds[0]` too (#287). Still planned: adding the uid to `departedMemberIds` in the same write (locked reset).
 - **Legacy-shaped items (#281):** accepting does not convert the account's months and recurring documents to the per-member shape; an item without `members` belongs to `memberIds[0]` (`memberEntries`). Any flow that changes `memberIds[0]` (A7: the owner leaves or resets) or strips a uid's entries must first rewrite those items into the `members` shape (attributing them to the current `memberIds[0]`) in the same batch; leave / remove do (`withoutMemberMonth` / `withoutMemberRecurring`, #284).
 - **A8** Any member may remove uids from `departedMemberIds` (after stripping their entries), and nothing else in that write; an empty list may be dropped.
 
-**Rules sketch (rest of A7, A8 as alternatives of `update`, next to A4 / A5 / A6 / the Co-owner's leave):**
+**Rules sketch (A7 with the marker, A8 as alternatives of `update`, next to A4 / A5 / A6 / both leaves):**
 ```text
 let before = resource.data; let after = request.resource.data; let me = request.auth.uid;
 let changed = after.diff(before).affectedKeys();
@@ -54,13 +54,12 @@ The pins (`uid → public key fingerprint`, #279) and the hidden account ids (#2
 
 `budgetAccountId`, the `budget_invitation` type and its resolver (N4: sender or the account's current owner) are implemented in `users.md` (#279).
 
-- **N2** Every outcome type is in force (`budget_invitation_accepted` / `budget_invitation_rejected`, #281, `budget_member_left` / `budget_member_removed`, #284, `budget_ownership_transferred`, #285, `budget_account_deleted`, #286). Still planned: reset deletes a user's pending invitations without notifying anyone.
+- **N2** Every outcome type is in force (`budget_invitation_accepted` / `budget_invitation_rejected`, #281, `budget_member_left` / `budget_member_removed`, #284, `budget_ownership_transferred`, #285, `budget_account_deleted`, #286). Reset deletes a user's pending invitations without notifying anyone (#287).
 
 ## Write flows (all new or changed)
 
 | Flow | Writes | Atomic |
 | --- | --- | --- |
-| Reset budget, unlocked | per shared account: handover (owner) + leave as above; private accounts deleted as today; own invitations (sent and received) deleted; `budget_public_keys/{me}` with the keys in the last batch | ⚠️ batches of 500, keys last |
 | Reset budget, locked | per shared account: account (A7 with `departedMemberIds`) + `memberIds` of its month and recurring docs (envelope only) | ⚠️ batches of 500, keys last |
 | Clear a departed member (next member to unlock) | every month and recurring doc (`payload` stripped) + account `departedMemberIds` (A8) | ✅ batch |
 

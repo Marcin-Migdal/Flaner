@@ -885,6 +885,7 @@
         "action": "Zresetuj budżet",
         "dialogTitle": "Zresetować budżet?",
         "dialogDescription": "Wszystkie dane budżetu zostaną trwale usunięte: konta, transakcje, kategorie, reguły i plany. Tego nie można cofnąć.",
+        "sharedAccountsLeft": "Te konta współdzielone opuścisz zamiast je usuwać: pozostali członkowie zachowają je razem z transakcjami, a usunięte zostaną tylko Twoje kategoryzacje.",
         "confirmationWord": "RESETUJ",
         "confirmationLabel": "Wpisz {{word}}, aby potwierdzić",
         "submit": "Usuń wszystkie dane budżetu"

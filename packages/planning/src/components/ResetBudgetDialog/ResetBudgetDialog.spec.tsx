@@ -5,12 +5,12 @@ import { describe, expect, it, vi } from "vitest";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import en from "../../../public/locales/en/planning.json";
 import * as budgetApi from "../../api/budget";
-import type { UnlockedBudget } from "../../api/budget";
+import type { BudgetAccount, UnlockedBudget } from "../../api/budget";
 import { BudgetProvider, useBudgetSession } from "../../context/BudgetContext";
 import * as budgetDevice from "../../utils/budgetDevice";
 import { ResetBudgetDialog } from "./ResetBudgetDialog";
 
-vi.mock("../../api/budget", () => ({ resetBudget: vi.fn() }));
+vi.mock("../../api/budget", () => ({ resetBudget: vi.fn(), getBudgetAccounts: vi.fn().mockResolvedValue([]) }));
 vi.mock("../../utils/budgetDevice", () => ({ forgetBudget: vi.fn().mockResolvedValue(undefined) }));
 
 const i18n = createTestI18n({ en: { planning: en } });
@@ -52,8 +52,19 @@ const renderDialog = async () => {
   );
   const events = userEvent.setup();
   await events.click(screen.getByRole("button", { name: "test-open" }));
-  return { onOpenChange, events };
+  return { onOpenChange, events, budget: { uid: "user-1", keyId: "key-1", userKey } };
 };
+
+const account = (id: string, name: string, shared: boolean): BudgetAccount => ({
+  id,
+  name,
+  defaultCurrency: "PLN",
+  hidden: false,
+  shared,
+  ownerId: "user-1",
+  members: [],
+  createdAt: 1,
+});
 
 describe("ResetBudgetDialog", () => {
   it("does nothing until the confirmation word is typed", async () => {
@@ -68,14 +79,33 @@ describe("ResetBudgetDialog", () => {
 
   it("deletes the budget, forgets this device and locks the session", async () => {
     vi.mocked(budgetApi.resetBudget).mockResolvedValueOnce();
-    const { onOpenChange, events } = await renderDialog();
+    const { onOpenChange, events, budget } = await renderDialog();
 
     await events.type(screen.getByLabelText("Type RESET to confirm"), "RESET");
     await events.click(screen.getByRole("button", { name: "Delete all budget data" }));
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-    expect(budgetApi.resetBudget).toHaveBeenCalledWith("user-1");
+    expect(budgetApi.resetBudget).toHaveBeenCalledWith("user-1", budget);
     expect(budgetDevice.forgetBudget).toHaveBeenCalledWith("user-1");
     expect(screen.getByTestId("session")).toHaveTextContent("locked");
+  });
+
+  it("names the shared accounts the user will leave instead of deleting them", async () => {
+    vi.mocked(budgetApi.getBudgetAccounts).mockResolvedValueOnce([
+      account("a-1", "Private", false),
+      account("a-2", "Household", true),
+    ]);
+    await renderDialog();
+
+    expect(await screen.findByText("Household")).toBeInTheDocument();
+    expect(screen.getByText(/You will leave these shared accounts/)).toBeInTheDocument();
+    expect(screen.queryByText("Private")).not.toBeInTheDocument();
+  });
+
+  it("says nothing about shared accounts when there are none", async () => {
+    await renderDialog();
+
+    await waitFor(() => expect(budgetApi.getBudgetAccounts).toHaveBeenCalled());
+    expect(screen.queryByText(/You will leave these shared accounts/)).not.toBeInTheDocument();
   });
 });

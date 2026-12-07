@@ -13,6 +13,7 @@ import { useEffect } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { useBudgetSession } from "../../context/BudgetContext";
 import { useResetBudgetMutation } from "../../hooks/api/mutation";
+import { useGetBudgetAccountsQuery } from "../../hooks/api/query";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { getBudgetResetSchema, type BudgetResetFormData } from "../../utils/schemas";
 import { resetBudgetDialogStyles as styles } from "./ResetBudgetDialog.styles";
@@ -22,13 +23,32 @@ export type ResetBudgetDialogProps = {
   onOpenChange: (open: boolean) => void;
 };
 
+/** Unlocked only: the shared accounts the reset leaves instead of deleting (ADR 0003 §8). */
+const SharedAccountsLeft = () => {
+  const { t } = usePlanningTranslations();
+  const { data: accounts = [] } = useGetBudgetAccountsQuery();
+  const shared = accounts.filter((account) => account.shared);
+  if (shared.length === 0) return null;
+
+  return (
+    <div className={styles.shared}>
+      <p>{t("budget.security.reset.sharedAccountsLeft")}</p>
+      <ul className={styles.sharedList}>
+        {shared.map(({ id, name }) => (
+          <li key={id}>{name}</li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
 /**
  * Reset budget: the user types RESET / RESETUJ (the page's language, case-sensitive); every budget document goes
- * and the Budget shows onboarding.
+ * (while unlocked, shared accounts are left instead) and the Budget shows onboarding.
  */
 export const ResetBudgetDialog = ({ open, onOpenChange }: ResetBudgetDialogProps) => {
   const { t } = usePlanningTranslations();
-  const { setBudget } = useBudgetSession();
+  const { budget, setBudget } = useBudgetSession();
   const { mutateAsync: resetBudget, isPending } = useResetBudgetMutation();
   const confirmationWord = t("budget.security.reset.confirmationWord");
 
@@ -43,7 +63,7 @@ export const ResetBudgetDialog = ({ open, onOpenChange }: ResetBudgetDialogProps
 
   const submit = async () => {
     try {
-      await resetBudget();
+      await resetBudget(budget);
       onOpenChange(false);
       setBudget(null);
     } catch {
@@ -58,6 +78,7 @@ export const ResetBudgetDialog = ({ open, onOpenChange }: ResetBudgetDialogProps
           <DialogTitle>{t("budget.security.reset.dialogTitle")}</DialogTitle>
           <DialogDescription>{t("budget.security.reset.dialogDescription")}</DialogDescription>
         </DialogHeader>
+        {budget && <SharedAccountsLeft />}
         <FormProvider {...methods}>
           <form onSubmit={methods.handleSubmit(submit)} noValidate className={styles.form}>
             <FormTextField<BudgetResetFormData>

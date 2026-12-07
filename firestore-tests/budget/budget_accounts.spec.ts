@@ -161,8 +161,19 @@ describe("budget_accounts", () => {
       await assertFails(drop(FRIEND, FRIEND, { [`wrappedKeys.${THIRD}`]: bytes(61) }));
       await assertFails(drop(FRIEND, FRIEND, { memberIds: [THIRD, ME] }));
       await assertFails(drop(FRIEND, FRIEND, { departedMemberIds: [FRIEND] }));
-      await assertFails(drop(ME, ME, { ownerId: FRIEND }));
+      await assertFails(drop(FRIEND, FRIEND, { ownerId: THIRD }));
       await assertFails(drop(ME, ME));
+    });
+
+    it("lets the owner leave only by handing the account to the earliest-joined Co-owner (reset)", async () => {
+      await assertFails(drop(ME, ME, { ownerId: THIRD }));
+      await assertFails(drop(ME, ME, { ownerId: FRIEND, payload: bytes(64) }));
+      await assertFails(drop(ME, ME, { ownerId: FRIEND, departedMemberIds: [ME] }));
+      await assertFails(drop(ME, ME, { ownerId: FRIEND, memberIds: [THIRD, FRIEND] }));
+
+      await assertSucceeds(drop(ME, ME, { ownerId: FRIEND }));
+      await assertFails(getDoc(doc(as(ME), ACCOUNT)));
+      await assertSucceeds(updateDoc(doc(as(FRIEND), ACCOUNT), { payload: bytes(64) }));
     });
 
     it("lets the owner remove one Co-owner with their key", async () => {
