@@ -1,0 +1,18 @@
+# Dependabot (#306): keeps the SHA-pinned actions current; one grouped PR a week into develop.
+# No npm entry on purpose: no npm version updates (Nx, Vite and Module Federation are upgraded by hand).
+# npm security-update PRs come from the repo setting (Settings → Code security → Dependabot security updates).
+# GitHub always opens those against the default branch (develop here), whatever this file says.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    # "/" covers .github/workflows; the composite action is listed on its own.
+    directories:
+      - /
+      - /.github/actions/setup
+    schedule:
+      interval: weekly
+    target-branch: develop
+    groups:
+      github-actions:
+        patterns:
+          - "*"
