@@ -2262,6 +2262,54 @@ describe("budget account invitations", () => {
     });
   });
 
+  describe("deleting a shared account (#286)", () => {
+    // ME owns "Household" with a month and a recurring transaction, shared with FRIEND; FRIEND_2 is still invited
+    const shared = async () => {
+      const { budget, friend, accountId } = await setUp("PLN");
+      const purchase = await addBudgetTransaction(budget, monthTransaction(accountId, "2026-10-05"));
+      await makeBudgetTransactionRecurring(budget, purchase, {
+        pattern: { frequency: "monthly", interval: 1, day: 5 },
+        end: { type: "never" },
+      });
+      await inviteToBudgetAccount(budget, accountId, FRIEND);
+      await signInAs(FRIEND);
+      await acceptBudgetInvitation(friend, accountId);
+      await signInAs(ME);
+      await inviteToBudgetAccount(budget, accountId, FRIEND_2);
+      return { budget, friend, accountId };
+    };
+
+    it("the owner deletes it for every member: months, recurring, invitations and the account go, every member is notified", async () => {
+      const { budget, friend, accountId } = await shared();
+
+      await deleteBudgetAccount(budget, accountId);
+
+      expect(await read(`budget_accounts/${accountId}`)).toBeUndefined();
+      expect(await read(`budget_months/${accountId}_2026-10`)).toBeUndefined();
+      expect(await read(`budget_recurring/${accountId}`)).toBeUndefined();
+      expect(await list("budget_invitations")).toEqual({});
+      const outcomes = Object.values(await list(`users/${FRIEND}/notifications`)).filter(
+        ({ type }) => type === "budget_account_deleted",
+      );
+      expect(outcomes).toEqual([expect.objectContaining({ budgetAccountId: accountId, senderUid: ME, read: false })]);
+      // The owner is not notified of their own delete
+      expect(Object.values(await list(`users/${ME}/notifications`))).not.toContainEqual(
+        expect.objectContaining({ type: "budget_account_deleted" }),
+      );
+      await signInAs(FRIEND);
+      expect((await getBudgetAccounts(friend)).map(({ id }) => id)).not.toContain(accountId);
+    });
+
+    it("a Co-owner cannot delete it", async () => {
+      const { friend, accountId } = await shared();
+
+      await signInAs(FRIEND);
+      await expect(deleteBudgetAccount(friend, accountId)).rejects.toThrow("planning:errors.budget.notAccountOwner");
+      expect(await read(`budget_accounts/${accountId}`)).toBeDefined();
+      expect(await read(`budget_months/${accountId}_2026-10`)).toBeDefined();
+    });
+  });
+
   it("deleting an account deletes its pending invitations", async () => {
     const { budget, accountId } = await setUp();
     await inviteToBudgetAccount(budget, accountId, FRIEND);

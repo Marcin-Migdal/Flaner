@@ -24,6 +24,7 @@ const getIcon = (notificationType: NotificationType) => {
     case "budget_ownership_transferred":
       return <Crown className="size-4 text-warning-text" />;
     case "group_deleted":
+    case "budget_account_deleted":
       return <Trash2 className="size-4 text-danger-text" />;
     case "group_invitation":
       return <Users className="size-4 text-brand-text" />;
@@ -87,6 +88,8 @@ const getText = ({ type, groupName }: AppNotification, t: TFunction) => {
       return t("notifications.budgetMemberRemoved");
     case "budget_ownership_transferred":
       return t("notifications.budgetOwnershipTransferred");
+    case "budget_account_deleted":
+      return t("notifications.budgetAccountDeleted");
     default:
       return t("notifications.system");
   }

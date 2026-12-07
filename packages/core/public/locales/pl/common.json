@@ -99,6 +99,7 @@
     "budgetMemberLeft": "Opuścił(a) wspólne konto w budżecie.",
     "budgetMemberRemoved": "Usunął(-ęła) członka ze wspólnego konta w budżecie.",
     "budgetOwnershipTransferred": "Przekazał(a) Ci własność wspólnego konta w budżecie.",
+    "budgetAccountDeleted": "Usunął(-ęła) wspólne konto w budżecie, którego byłeś(-aś) członkiem.",
     "system": "Masz nowe powiadomienie.",
     "toast": {
       "dismiss": "Zamknij"

@@ -18,4 +18,6 @@ export const notificationTargets: NotificationTargets = {
   budget_member_removed: () => ({ pathname: `${base}/budget/settings` }),
   // The new owner manages the account in Budget Settings
   budget_ownership_transferred: () => ({ pathname: `${base}/budget/settings` }),
+  // The account is gone: the Budget asks for a new main account if it was the member's main one
+  budget_account_deleted: () => ({ pathname: `${base}/budget` }),
 };

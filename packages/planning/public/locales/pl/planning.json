@@ -1247,6 +1247,7 @@
         "description_few": "Konto {{name}} i jego {{count}} transakcje zostaną usunięte. Tego nie można cofnąć.",
         "description_many": "Konto {{name}} i jego {{count}} transakcji zostaną usunięte. Tego nie można cofnąć.",
         "description_other": "Konto {{name}} i jego {{count}} transakcji zostaną usunięte. Tego nie można cofnąć.",
+        "sharedNote": "To wspólne konto zostanie usunięte dla wszystkich członków, a każdy z nich dostanie powiadomienie.",
         "hideHint": "Aby zachować historię, ale nie wliczać jej do sum, ukryj konto.",
         "hideInstead": "Ukryj zamiast tego",
         "confirm": "Usuń konto"
