@@ -7,7 +7,6 @@ import {
   AccordionTrigger,
   Alert,
   AlertDescription,
-  Badge,
   Button,
   buttonVariants,
   PlanProgressBar,
@@ -27,7 +26,8 @@ import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslatio
 import { signedAmount } from "../../../../utils/monthLedger";
 import type { PlannerRow } from "../../../../utils/plannerMonth";
 import { linkCandidates } from "../../../../utils/plannerRecurring";
-import { expectedAmount, type OccurrenceStatus } from "../../../../utils/recurringTransactions";
+import { expectedAmount } from "../../../../utils/recurringTransactions";
+import { RecurringStatusBadge } from "../../../../components/RecurringStatusBadge";
 import { LinkOccurrenceDialog } from "../LinkOccurrenceDialog";
 import { PlanAmountField } from "../PlanAmountField";
 import { planDetailsSheetStyles as styles } from "./PlanDetailsSheet.styles";
@@ -53,13 +53,8 @@ export type PlanDetailsSheetProps = {
   onLink: (recurring: BudgetRecurring, dueDate: string, transaction: BudgetTransaction) => Promise<void>;
   onUnlink: (recurring: BudgetRecurring, dueDate: string) => Promise<void>;
   disabled?: boolean;
-};
-
-// As on the Recurring tab
-const STATUS_BADGES: Record<OccurrenceStatus, "success" | "info" | "warning"> = {
-  paid: "success",
-  upcoming: "info",
-  overdue: "warning",
+  /** Accounts whose statuses the running recurring sync may change (#326): a spinner instead. */
+  syncPendingAccountIds?: ReadonlySet<string>;
 };
 
 type LinkTarget = { recurring: BudgetRecurring; dueDate: string };
@@ -81,6 +76,7 @@ export const PlanDetailsSheet = ({
   onLink,
   onUnlink,
   disabled,
+  syncPendingAccountIds,
 }: PlanDetailsSheetProps) => {
   const { t, i18n } = usePlanningTranslations();
   const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null);
@@ -211,9 +207,7 @@ export const PlanDetailsSheet = ({
                                 .join(" · ")}
                             </span>
                           </span>
-                          <Badge variant={STATUS_BADGES[status]} size="sm">
-                            {t(`budget.recurring.status.${status}`)}
-                          </Badge>
+                          <RecurringStatusBadge status={status} pending={syncPendingAccountIds?.has(item.accountId)} />
                           <span className={styles.amount}>
                             {format(match?.amountMain ?? expectedAmount(item).amountMain, mainCurrency)}
                           </span>

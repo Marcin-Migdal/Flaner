@@ -296,7 +296,7 @@ The income a user expects in one income category or subcategory in one calendar 
 _Avoid_: income limit, income target
 
 **Recurring occurrence**:
-One expected appearance of a recurring transaction in a given month, derived from its repeat rule. It is paid once a real transaction is matched to it; until then it is upcoming, and overdue after its due date.
+One expected appearance of a recurring transaction in a given month, derived from its repeat rule. It is paid once a real transaction is matched to it; until then it is upcoming, and overdue after its due date. On a shared account each account member's matches follow their own categories: a transaction another member adds is matched for them the next time their Budget opens.
 _Avoid_: instalment, scheduled transaction, planned payment
 
 **Recurring suggestion**:

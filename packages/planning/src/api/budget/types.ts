@@ -423,7 +423,22 @@ export type BudgetOccurrenceLinkInput = {
 export type BudgetRecurringData = {
   recurring: BudgetRecurring[];
   dismissedKeys: Record<string, string[]>;
+  /** By recurring id, for those the viewer has no entry for yet: their source transaction's match (shared sync, #326). */
+  sources: Record<string, BudgetRecurringMatch>;
 };
+
+/** The shared-account recurring sync (#326): its inputs come from the views' caches, so it adds no read of its own. */
+export type BudgetRecurringSyncInput = {
+  /** The viewer's recurring data as cached (`getBudgetRecurring`). */
+  data: BudgetRecurringData;
+  /** The accounts with more than one member: only their recurring transactions are synced. */
+  sharedAccountIds: string[];
+  /** Every transaction of the user's accounts dated in a month, through the shared per-month cache. */
+  loadMonth: (month: BudgetMonth) => Promise<BudgetTransaction[]>;
+};
+
+/** `null` when nothing was written; else the months whose transactions it excluded (#264), to refetch. */
+export type BudgetRecurringSyncResult = { months: BudgetMonth[] } | null;
 
 /** Not recurring: a Recurring suggestion's grouping key and the account whose document stores it. */
 export type BudgetRecurringDismissInput = { accountId: string; key: string };

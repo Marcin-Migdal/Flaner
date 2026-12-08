@@ -3,6 +3,7 @@ import type { BudgetRecurring, BudgetTransaction, StoredBudgetRecurring, StoredB
 import {
   needsGuess,
   recurringNeedsGuess,
+  recurringSource,
   resolveRecurring,
   resolveTransaction,
   storeRecurring,
@@ -229,6 +230,15 @@ describe("recurring transactions", () => {
     expect(storeRecurring(recurring, { stored: excluded, resolved: resolveRecurring(excluded, viewer(OWNER)) }, OWNER)).toEqual(
       stored,
     );
+  });
+
+  it("gives a viewer without an entry the source transaction: another member's match of the first occurrence (#326)", () => {
+    expect(recurringSource(stored, PARTNER)).toEqual(paid["2026-11-10"]);
+    // The viewer's own entry needs no source
+    expect(recurringSource(stored, OWNER)).toBeUndefined();
+    // Nobody matched the first occurrence (only a later one): no source, the guess stays
+    const later = { "2026-12-10": { transactionId: "t3", date: "2026-12-10", amount: 2000, amountMain: 2000 } };
+    expect(recurringSource({ ...fields, members: { [OWNER]: { categoryId: "cat-rent", occurrences: later } } }, PARTNER)).toBeUndefined();
   });
 });
 

@@ -118,7 +118,7 @@ const setUp = ({
   vi.mocked(budgetApi.deleteBudgetTransaction).mockResolvedValue(undefined);
   vi.mocked(budgetApi.deleteBudgetTransactions).mockResolvedValue(undefined);
   vi.mocked(budgetApi.updateBudgetTransactions).mockResolvedValue([]);
-  vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue({ recurring: recurring, dismissedKeys: {} });
+  vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue({ recurring: recurring, dismissedKeys: {}, sources: {} });
   vi.mocked(budgetApi.stopBudgetRecurring).mockResolvedValue(undefined);
 };
 
@@ -569,7 +569,7 @@ describe("BudgetTransactionsView", () => {
         occurrences: { "2026-11-10": { transactionId: "rent", date: "2026-11-10", amount: 1250, amountMain: 1250 } },
         createdAt: 1,
       };
-      vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue({ recurring: [made], dismissedKeys: {} });
+      vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue({ recurring: [made], dismissedKeys: {}, sources: {} });
       return made;
     });
     const userEvents = userEvent.setup();

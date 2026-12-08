@@ -14,6 +14,7 @@ import { monthOfDate } from "../../../utils/monthLedger";
 // - `plan`: the decrypted plan of one month (`budget_plans/{uid}_{month}`), `null` while the month has none.
 // - `lastPlanBefore`: the latest plan before a month (Copy from <last planned month>); every plan write makes it stale.
 // - `recurring`: every recurring transaction of the user's accounts with its matches (`budget_recurring`).
+// - `recurringSync`: the shared-account recurring sync (#326), run once per page load; never invalidated.
 // - `accountMembers` / `inviteCandidates`: one account's members and pending invitations (Members panel) and the
 //   friends offered by the invite dialog (`budget_invitations`, profiles, public keys).
 // - `invitations`: the invitations the user received, opened with their private key (Budget banner).
@@ -53,6 +54,7 @@ export const budgetKeys = {
     categoryIds.join(","),
   ],
   recurring: (uid: string) => ["budget", "recurring", uid],
+  recurringSync: (uid: string) => ["budget", "recurringSync", uid],
   accountMembers: (uid: string, accountId: string) => ["budget", "accountMembers", uid, accountId],
   inviteCandidates: (uid: string, accountId: string) => ["budget", "inviteCandidates", uid, accountId],
   safetyCode: (uid: string, otherId: string) => ["budget", "safetyCode", uid, otherId],
@@ -161,6 +163,11 @@ export const budgetInvalidation = {
   ],
   /** Make recurring, add from / dismiss a suggestion, stop, delete: only the recurring data changes. */
   recurringChanged: ({ uid }: UserType) => [budgetKeys.recurring(uid)],
+  /** The shared-account sync (#326) wrote the viewer's matches and excluded new matches in `months`. */
+  recurringSynced: ({ uid }: Pick<UserType, "uid">, months: BudgetMonth[]) => [
+    budgetKeys.recurring(uid),
+    ...months.map((month) => budgetKeys.transactions(uid, month)),
+  ],
   /**
    * Exclude / include a recurring transaction, edit its rule or link an occurrence by hand: a new match of an excluded
    * recurring transaction excludes its transaction, which may sit in any month (#264).

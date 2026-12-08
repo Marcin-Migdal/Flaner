@@ -1415,7 +1415,8 @@
       "status": {
         "paid": "Paid",
         "upcoming": "Upcoming",
-        "overdue": "Overdue"
+        "overdue": "Overdue",
+        "pending": "Syncing…"
       },
       "next": "Next: {{date}}",
       "ended": "Ended",

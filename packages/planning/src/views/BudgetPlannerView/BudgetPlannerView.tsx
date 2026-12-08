@@ -27,6 +27,7 @@ import {
 } from "../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../hooks/useBudgetWriteErrorToast";
 import { useIsOnline } from "../../hooks/useIsOnline";
+import { useRecurringSyncPending } from "../../hooks/useRecurringSyncPending";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { buildPlannerMonth, findPlannerRow } from "../../utils/plannerMonth";
 import { missingLimits, prefillLimits, startingPlan, type PrefillLimit } from "../../utils/plannerRecurring";
@@ -74,6 +75,7 @@ export const BudgetPlannerView = () => {
   const transactions = useGetBudgetTransactionsQuery(month);
   const plan = useGetBudgetPlanQuery(month);
   const recurring = useGetBudgetRecurringQuery();
+  const syncPendingAccountIds = useRecurringSyncPending();
   // An empty month offers Copy from <last planned month>
   const isUnplanned = plan.isSuccess && plan.data === null;
   const lastPlan = useGetLastBudgetPlanBeforeQuery(month, { enabled: isUnplanned });
@@ -385,6 +387,7 @@ export const BudgetPlannerView = () => {
           allRecurring={recurring.data ?? []}
           onLink={link}
           onUnlink={unlink}
+          syncPendingAccountIds={syncPendingAccountIds}
         />
       </>
     );

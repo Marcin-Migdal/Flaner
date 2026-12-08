@@ -69,6 +69,7 @@ import { monthOfDate } from "../../utils/monthLedger";
 import {
   needsGuess,
   recurringNeedsGuess,
+  recurringSource,
   resolveRecurring,
   resolveTransaction,
   storeRecurring,
@@ -85,6 +86,10 @@ import {
   newMatchesToExclude,
   recurringTransactionIds,
   rematchRecurring,
+  sameRecurring,
+  syncMonths,
+  syncRecurringEntries,
+  syncWindow,
   toMatch,
 } from "../../utils/recurringTransactions";
 import { recurringFromGroup } from "../../utils/recurringSuggestions";
@@ -136,6 +141,8 @@ import type {
   BudgetReceivedInvitation,
   BudgetRecurringPayload,
   BudgetRecurringMatch,
+  BudgetRecurringSyncInput,
+  BudgetRecurringSyncResult,
   BudgetRecurringRef,
   BudgetOccurrenceLinkInput,
   BudgetTransaction,
@@ -2341,7 +2348,63 @@ export const getBudgetRecurring = async (budget: UnlockedBudget): Promise<Budget
     dismissedKeys: Object.fromEntries(
       states.filter(({ dismissedKeys }) => dismissedKeys.length > 0).map(({ accountId, dismissedKeys }) => [accountId, dismissedKeys]),
     ),
+    sources: Object.fromEntries(states.flatMap(({ read }) => Object.entries(sourcesOf(read, budget.uid)))),
   };
+};
+
+/** By recurring id: the source transactions of the recurring transactions the viewer has no entry for (#326). */
+const sourcesOf = (read: RecurringRead[], uid: string): Record<string, BudgetRecurringMatch> =>
+  Object.fromEntries(
+    read.flatMap(({ stored }) => {
+      const source = recurringSource(stored, uid);
+      return source ? [[stored.id, source]] : [];
+    }),
+  );
+
+/**
+ * Shared accounts (#326, ADR 0003 §6): re-matches the viewer's own entries of the recurring transactions on shared
+ * accounts with the viewer's own categories, so other members' transactions get paid for them too. Run once per
+ * Budget page load. Months are read through `loadMonth` only around occurrences the viewer has not got paid
+ * (`syncWindow`); an account is written only when its entries changed: its recurring document (re-read in the write,
+ * so another member's concurrent write is kept, and only the viewer's entries change) and the months whose
+ * transactions an excluded one newly matches (#264). The month inputs are not re-read: the next sync corrects them.
+ * An account that fails is reported and skipped (the next page load syncs it again).
+ */
+export const syncSharedRecurring = async (
+  budget: UnlockedBudget,
+  { data, sharedAccountIds, loadMonth }: BudgetRecurringSyncInput,
+): Promise<BudgetRecurringSyncResult> => {
+  const today = todayDay();
+  const written = await Promise.all(
+    sharedAccountIds.map(async (accountId): Promise<BudgetMonth[] | null> => {
+      const list = data.recurring.filter((recurring) => recurring.accountId === accountId);
+      const window = syncWindow(list, today);
+      if (!window) return null;
+      const pool = (await Promise.all(syncMonths(window).map(loadMonth)))
+        .flat()
+        .filter((transaction) => transaction.accountId === accountId);
+      if (sameRecurring(syncRecurringEntries(list, data.sources, pool, window), list)) return null;
+
+      return runTransaction(fb.firestore, async (transaction) => {
+        const state = await readRecurring(transaction, budget, accountId);
+        const next = syncRecurringEntries(state.list, sourcesOf(state.read, budget.uid), pool, window);
+        if (sameRecurring(next, state.list)) return null;
+        const months: LoadedMonths = new Map();
+        await excludeMatched(transaction, budget, months, accountId, newMatchesToExclude(state.list, next));
+        await writeRecurring(transaction, budget, accountId, { ...state, list: next });
+        await writeMonths(transaction, budget, months);
+        return [...months.values()].map(({ slot }) => slot.month);
+      });
+    }).map((written) =>
+      // One account failing (offline, a conflict) keeps the others' writes, refetched by the caller
+      written.catch((error) => {
+        reportError(error);
+        return null;
+      }),
+    ),
+  );
+  const changed = written.filter((months) => months !== null);
+  return changed.length > 0 ? { months: [...new Set(changed.flat())] } : null;
 };
 
 /**
