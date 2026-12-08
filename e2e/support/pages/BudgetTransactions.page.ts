@@ -220,6 +220,67 @@ export class BudgetTransactionsPage {
     await this.page.getByRole("tab", { name: /^(recurring|cykliczne)$/i }).click();
   }
 
+  /** Restores an excluded transaction from its expanded row (it has to be listed: `?relevance=excluded` / `all`). */
+  async restoreTransaction(payee: string) {
+    await this.expandRow(payee);
+    await this.row(payee).getByRole("button", { name: /^(restore|przywróć)$/i }).click();
+  }
+
+  /** Make recurring → Add to existing from the expanded row, with `recurring` picked; resolves with the open dialog. */
+  async openAddToExisting(payee: string, recurring: string): Promise<Locator> {
+    await this.expandRow(payee);
+    await this.row(payee).getByRole("button", { name: /^(make recurring|ustaw jako cykliczną)$/i }).click();
+    const dialog = this.page.getByRole("dialog", { name: /^(make recurring|ustaw jako cykliczną)$/i });
+    await dialog.getByRole("tab", { name: /^(add to existing|dołącz do istniejącej)$/i }).click();
+    await dialog.getByRole("radio", { name: new RegExp(`^${recurring}\\b`) }).check();
+    return dialog;
+  }
+
+  /** Saves the open Make recurring dialog in Add to existing mode. */
+  async saveAddToExisting(dialog: Locator) {
+    await dialog.getByRole("button", { name: /^(add to recurring|dołącz do cyklicznej)$/i }).click();
+    await dialog.waitFor({ state: "hidden" });
+  }
+
+  /** Recurring tab: a row of the recurring list, by its payee. */
+  recurringRow(payee: string): Locator {
+    return this.page
+      .getByRole("main")
+      .getByRole("listitem")
+      .filter({ has: this.page.getByRole("button", { name: new RegExp(`^${payee}\\b`) }) });
+  }
+
+  /** Recurring tab: the Excluded badge of a row. */
+  recurringExcludedBadge(payee: string): Locator {
+    return this.recurringRow(payee).getByText(/^(excluded|wykluczona)$/i);
+  }
+
+  /** Recurring tab: expands a row (left as it is when already expanded). */
+  async expandRecurring(payee: string) {
+    const summary = this.recurringRow(payee).getByRole("button", { name: new RegExp(`^${payee}\\b`) });
+    if ((await summary.getAttribute("aria-expanded")) === "false") await summary.click();
+  }
+
+  /** Recurring tab: Exclude on a recurring transaction; resolves with the confirmation dialog, still open. */
+  async openExcludeRecurring(payee: string): Promise<Locator> {
+    await this.expandRecurring(payee);
+    await this.recurringRow(payee).getByRole("button", { name: /^(exclude|wyklucz)$/i }).click();
+    return this.page.getByRole("dialog", {
+      name: /^(exclude this recurring transaction\?|wykluczyć tę transakcję cykliczną\?)$/i,
+    });
+  }
+
+  async confirmExcludeRecurring(dialog: Locator) {
+    await dialog.getByRole("button", { name: /^(exclude|wyklucz)$/i }).click();
+    await dialog.waitFor({ state: "hidden" });
+  }
+
+  /** Recurring tab: Include on an excluded recurring transaction (no confirmation). */
+  async includeRecurring(payee: string) {
+    await this.expandRecurring(payee);
+    await this.recurringRow(payee).getByRole("button", { name: /^(include|przywróć)$/i }).click();
+  }
+
   /** Recurring tab: a recurring transaction of the list, by its payee. */
   recurringItem(payee: string): Locator {
     return this.page.getByRole("main").getByText(payee, { exact: true }).first();

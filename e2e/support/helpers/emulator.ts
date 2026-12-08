@@ -142,6 +142,14 @@ export const readDocument = async (path: string): Promise<StoredData | undefined
   return fromFirestoreFields(body.fields ?? {});
 };
 
+/** `user`'s notifications as stored (any order); assert with `expect.objectContaining({ … } satisfies Partial<AppNotification>)`. */
+export const readNotifications = async (user: E2EUser): Promise<StoredData[]> => {
+  const collectionPath = `users/${user.uid}/notifications`;
+  const ids = await listDocumentIds(collectionPath);
+  const notifications = await Promise.all(ids.map((id) => readDocument(`${collectionPath}/${id}`)));
+  return notifications.filter((notification) => notification !== undefined);
+};
+
 /** Deletes a document bypassing security rules (e.g. a change made on another device). */
 export const deleteDocument = async (path: string) => {
   await request(`${FIRESTORE_URL}/${path}`, { method: "DELETE", headers: { Authorization: "Bearer owner" } });

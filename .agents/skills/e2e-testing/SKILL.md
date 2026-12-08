@@ -17,7 +17,7 @@ All E2E tests, configuration, and test utilities live strictly in the root `e2e/
 e2e/
 ├── playwright.config.ts    # Projects per domain, emulators + dev servers as webServer
 ├── support/
-│   ├── helpers/            # auth.ts (sign-in), emulator.ts (typed seeds / reads), budget.ts (seedBudget), viewport.ts
+│   ├── helpers/            # auth.ts (sign-in), emulator.ts (typed seeds / reads), budget.ts (Budget seeds / reads), viewport.ts
 │   └── pages/              # Page objects (`*.page.ts`)
 ├── core/ community/ settings/ planning/ shopping/ tools/   # Specs per domain (= Playwright project)
 ├── mobile/                 # Dedicated mobile render stability & viewport tests
@@ -39,7 +39,9 @@ E2E never touches a real Firebase project. `e2e/playwright.config.ts` starts the
   - `createUser()` + `signIn(page, user)` — when a test needs several users (open each in its own `browser.newContext()`).
 - **Seed, don't click, the preconditions.** `e2e/support/helpers/emulator.ts` writes docs with emulator admin access (bypasses rules). Drive through the UI only the flow under test.
   - One typed helper per collection: `createUser`, `seedProfile`, `seedFriendship`, `seedNotification`, `seedGroup`, `seedGroupMember`, `seedGroupInvitation`, `seedEvent`, `seedSplitGroup`, `seedTemplate`, `seedSpool`, `seedLookupMaterial`. Each builds the app's own document type from `packages/*/src/api/**/types.ts` (kept equal to the rules' Schema tables by `scripts/firestore-schema-check.mjs`), so a schema change fails `e2e:typecheck`. A new collection gets a new helper; the raw `seedDocument` is called only by typed seed helpers in `helpers/`.
-  - `seedBudget(user, { passphrase, accountName })` (`budget.ts`) writes an onboarded Budget (keys, public key, profile, default categories, main account in USD) with the app's own `budgetCrypto` and resolves with the recovery key. A spec then unlocks it in the UI (`BudgetGatePage.unlock(passphrase, { remember: false })`, unremembered like after the wizard). Only `planning/budget-onboarding.spec.ts` walks the onboarding wizard.
+  - `seedBudget(user, { passphrase, accountName, publicKeyPins? })` (`budget.ts`) writes an onboarded Budget (keys, public key, profile, default categories, main account in USD) with the app's own `budgetCrypto` and resolves with a `SeededBudget` (recovery key, user key, public key, category tree, main account with its key). Seeding the same user again replaces their keys, like a reset followed by a new onboarding. A spec then unlocks it in the UI (`BudgetGatePage.unlock(passphrase, { remember: false })`, unremembered like after the wizard), or with `openBudgetAs(browser, budget, passphrase)` (new context, signed in, unlocked and remembered on Budget Settings, so `page.goto` / `reload` keep it open). Only `planning/budget-onboarding.spec.ts` walks the onboarding wizard.
+  - Shared accounts skip the invite / accept UI unless that is the flow under test: `seedSharedAccount(owner, members, { name })` (account key wrapped for every member, join order as given), `seedBudgetInvitation(inviter, account, invitee)` (a pending invitation), `pinPublicKeys(friends)` (key pins for `publicKeyPins`) and `expectedSafetyCode(viewer, other)`.
+  - Encrypted data: `seedTransactions(account, inputs)` writes month documents with per-member categories (`expenseCategoryId(budget, "Groceries")`); `readTransactions(account, month)` / `readRecurring(account)` decrypt them back as stored (per-member entries in `members`). `readNotifications(user)` (`emulator.ts`) lists a user's notifications.
   - Reads: `readDocument(path)` returns the fields as plain values (`undefined` when the doc does not exist), `listDocumentIds(collection)` the ids. Assert with a typed partial, never on the REST JSON:
     ```typescript
     await expect.poll(() => readDocument(`events/${event.id}`))

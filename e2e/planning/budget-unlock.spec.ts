@@ -14,6 +14,19 @@ test.describe("Budget lock and unlock", () => {
   // Every unlock / passphrase change runs 600,000 PBKDF2 rounds in the browser
   test.slow();
 
+  // #310: remembering is opt-in, so a shared computer never keeps the budget open by accident
+  test("Remember this device is unticked by default, with the passphrase and with the recovery key", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });
+    const gate = new BudgetGatePage(page);
+
+    await page.goto("/planning/budget/transactions");
+    await expect(gate.unlockHeading).toBeVisible();
+    await expect(gate.rememberCheckbox).not.toBeChecked();
+    await gate.openRecoveryKeyForm();
+    await expect(gate.rememberCheckbox).not.toBeChecked();
+  });
+
   test("a remembered device opens without a prompt until the budget is locked", async ({ page }) => {
     const user = await signInAsNewUser(page);
     await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });
@@ -73,7 +86,7 @@ test.describe("Budget lock and unlock", () => {
 
   test("the recovery key unlocks and replaces a forgotten passphrase", async ({ page }) => {
     const user = await signInAsNewUser(page);
-    const recoveryKey = await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });
+    const { recoveryKey } = await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });
     const gate = new BudgetGatePage(page);
     const transactions = new BudgetTransactionsPage(page);
 
