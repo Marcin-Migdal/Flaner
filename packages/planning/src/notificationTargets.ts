@@ -9,8 +9,8 @@ export const notificationTargets: NotificationTargets = {
   event_reopened: ({ eventId }) => ({ pathname: `${base}/scheduling`, hash: eventId ?? "" }),
   split_group_invitation: ({ splitGroupId }) => ({ pathname: `${base}/splits`, hash: splitGroupId ?? "" }),
   split_settlement_pending: ({ splitGroupId }) => ({ pathname: `${base}/splits`, hash: splitGroupId ?? "" }),
-  // The invitation is opened from the Budget (unlocked: the account name is encrypted)
-  budget_invitation: () => ({ pathname: `${base}/budget` }),
+  // The invitation banner shows in Budget Settings (unlocked: the account name is encrypted)
+  budget_invitation: () => ({ pathname: `${base}/budget/settings` }),
   // The new member shows in the account's member list
   budget_invitation_accepted: () => ({ pathname: `${base}/budget/settings` }),
   // The member list changed: shown in Budget Settings

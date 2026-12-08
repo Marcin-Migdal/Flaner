@@ -795,7 +795,7 @@
         "label": "Klucz odzyskiwania",
         "hint": "32 litery i cyfry. Myślniki, spacje i wielkie litery są opcjonalne.",
         "usePassphrase": "Użyj hasła",
-        "lostBoth": "Zgubiłeś też klucz odzyskiwania?"
+        "lostBoth": "Nie masz też klucza odzyskiwania?"
       },
       "newPassphrase": {
         "title": "Ustaw nowe hasło",
@@ -1834,7 +1834,7 @@
         "leaveDescription": "Konto i wszystkie jego transakcje znikną z Twojego budżetu. Twoje kategorie, potwierdzenia i wykluczenia na nim zostaną usunięte: nic nie zostaje. Pozostali członkowie zachowają konto i dostaną powiadomienie.",
         "leaveConfirm": "Opuść konto",
         "removeTitle": "Usunąć {{member}} z {{name}}?",
-        "removeDescription": "{{member}} straci konto i wszystkie jego transakcje. Jego kategorie, potwierdzenia i wykluczenia na nim zostaną usunięte: nic nie zostaje. Pozostali członkowie dostaną powiadomienie.",
+        "removeDescription": "{{member}} straci konto i wszystkie jego transakcje. Kategorie, potwierdzenia i wykluczenia tej osoby na tym koncie zostaną usunięte: nic nie zostaje. Pozostali członkowie dostaną powiadomienie.",
         "removeConfirm": "Usuń"
       }
     },

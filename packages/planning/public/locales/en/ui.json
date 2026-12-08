@@ -14,7 +14,7 @@
     "networkImageDefaultName": "Network image",
     "cloudImageDesc": "Cloud image",
     "noImageSelectedTitle": "No image selected",
-    "noImageSelectedDesc": "Drag and drop or click dropzone",
+    "noImageSelectedDesc": "Choose an image to upload.",
     "dropzoneActiveText": "Drop file here...",
     "dropzoneIdleText": "Click to select or drag and drop a file",
     "acceptedFormatsDesc": "JPG, PNG, GIF or WEBP",

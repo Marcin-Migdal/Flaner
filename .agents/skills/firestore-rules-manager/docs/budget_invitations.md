@@ -28,7 +28,7 @@ Pending invitations count toward the limit of 6 Account members, but the rules c
 | Flow | Endpoint | Writes | Atomic |
 | --- | --- | --- | --- |
 | Invite a friend (owner, unlocked) | `packages/planning/src/api/budget/endpoints.ts#inviteToBudgetAccount` | create `budget_invitations/{accountId}_{invitee}` + set `users/{invitee}/notifications/budget_invitation_{accountId}` + (first share with that friend) update `budget_profiles/{me}` `payload` (key pin), `updatedAt` | ✅ batch |
-| Cancel an invitation (owner) | `packages/planning/src/api/budget/endpoints.ts#cancelBudgetInvitation` | delete the invitation + the invitee's notification while unread (N4) | ✅ batch |
+| Cancel an invitation (owner) | `packages/planning/src/api/budget/endpoints.ts#cancelBudgetInvitation` | delete the invitation + the invitee's notification while unread (N4); nothing when the invitee already answered (queried first) | ✅ batch |
 | Accept (invitee, unlocked) | `packages/planning/src/api/budget/endpoints.ts#acceptBudgetInvitation` | unwrap the account key with the private key; blocked when the payload's `mainCurrency` differs from the invitee's; join the account and its month / recurring documents (see `budget_accounts.md`, A6) + delete the invitation + the invitee's unread `budget_invitation` notification + create `budget_invitation_accepted` in the inviter's inbox | ✅ batch |
 | Reject (invitee) | `packages/planning/src/api/budget/endpoints.ts#rejectBudgetInvitation` | delete the invitation + the invitee's unread notification + create `budget_invitation_rejected` in the inviter's inbox | ✅ batch |
 | Delete an account | `packages/planning/src/api/budget/endpoints.ts#deleteBudgetAccount` | delete the account's pending invitations in the last batch, with the account (see `budget_accounts.md`) | ⚠️ batches of 500, account last |
@@ -39,7 +39,7 @@ Pending invitations count toward the limit of 6 Account members, but the rules c
 | --- | --- | --- |
 | `budget_invitations` where `inviteeId == me` | `getBudgetInvitations` (Budget banner), `resetBudget` | read: invitee (I2) |
 | `get budget_invitations/{accountId}_{me}` | `acceptBudgetInvitation`, `rejectBudgetInvitation` | read: invitee (I2) |
-| `budget_invitations` where `accountId == X` | `getBudgetAccountMembers`, `getBudgetInviteCandidates`, `inviteToBudgetAccount`, `deleteBudgetAccount`, `resetBudget` | read: member of X (I2) |
+| `budget_invitations` where `accountId == X` (`cancelBudgetInvitation`: `and inviteeId == Y`) | `getBudgetAccountMembers`, `getBudgetInviteCandidates`, `inviteToBudgetAccount`, `cancelBudgetInvitation`, `deleteBudgetAccount`, `resetBudget` | read: member of X (I2) |
 
 ## Access matrix
 | Actor \ operation | read / query own (`inviteeId == me`) | read / query `accountId == X` | create (valid, for a friend with a key) | create for a non-friend / no key / member / at 6 members / overwrite | update | delete |
