@@ -14,7 +14,7 @@
     "networkImageDefaultName": "Obraz sieciowy",
     "cloudImageDesc": "Obraz z chmury",
     "noImageSelectedTitle": "Brak wybranego obrazu",
-    "noImageSelectedDesc": "Przeciągnij plik lub kliknij dropzone",
+    "noImageSelectedDesc": "Wybierz obraz do przesłania.",
     "dropzoneActiveText": "Upuść plik tutaj...",
     "dropzoneIdleText": "Kliknij, aby wybrać lub przeciągnij plik",
     "acceptedFormatsDesc": "JPG, PNG, GIF lub WEBP",

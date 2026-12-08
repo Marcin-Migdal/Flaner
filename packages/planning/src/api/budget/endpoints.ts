@@ -1086,6 +1086,11 @@ export const getBudgetSafetyCode = async ({ uid }: UnlockedBudget, otherId: stri
 
 /** Cancels a pending invitation (account owner): the invitation and the invitee's notification, while unread, go. */
 export const cancelBudgetInvitation = async (_budget: UnlockedBudget, accountId: string, inviteeId: string): Promise<void> => {
+  // Already answered (the member list was stale): nothing to cancel, and deleting the missing doc is denied (I4 reads it)
+  const pending = await getDocs(
+    query(refs.invitations(), where("accountId", "==", accountId), where("inviteeId", "==", inviteeId)),
+  );
+  if (pending.empty) return;
   const unread = await getUnreadNotificationRefs([sourceNotificationRef(inviteeId, "budget_invitation", accountId)]);
   const batch = writeBatch(fb.firestore).delete(refs.invitation(accountId, inviteeId));
   unread.forEach((ref) => batch.delete(ref));

@@ -1993,6 +1993,17 @@ describe("budget account invitations", () => {
     await inviteToBudgetAccount(budget, accountId, FRIEND);
   });
 
+  it("cancelling an invitation the invitee already rejected does nothing", async () => {
+    const { budget, friend, accountId } = await setUp();
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+    await signInAs(FRIEND);
+    await rejectBudgetInvitation(friend, accountId);
+
+    await signInAs(ME);
+    await expect(cancelBudgetInvitation(budget, accountId, FRIEND)).resolves.toBeUndefined();
+    expect(await list("budget_invitations")).toEqual({});
+  });
+
   it("lists the invitee's invitations with the account, its currency, the inviter and the members", async () => {
     const { budget, friend, accountId } = await setUp();
     await seedMembers(accountId, [ME, FRIEND_2]);
