@@ -23,8 +23,42 @@ export class BudgetSettingsPage {
 
   /** Opens the ⋯ menu of an account and picks an item. */
   async accountAction(name: string, item: RegExp) {
+    await (await this.accountMenuItem(name, item)).click();
+  }
+
+  /** Opens the ⋯ menu of an account; resolves with one of its items (e.g. to check it is disabled). */
+  async accountMenuItem(name: string, item: RegExp): Promise<Locator> {
     await this.page.getByRole("button", { name: new RegExp(`^(actions for|akcje dla) ${name}$`, "i") }).click();
-    await this.page.getByRole("menuitem", { name: item }).click();
+    return this.page.getByRole("menuitem", { name: item });
+  }
+
+  /** An account row of the Accounts list, by name. */
+  accountRow(name: string): Locator {
+    return this.accountRows.filter({ hasText: name });
+  }
+
+  /** The Shared badge of an account row. */
+  sharedBadge(name: string): Locator {
+    return this.accountRow(name).getByText(/^(shared|wspólne)$/i);
+  }
+
+  /** Deletes an account (the owner) from its ⋯ menu, after confirmation. */
+  async deleteAccount(name: string) {
+    await this.accountAction(name, /^(delete|usuń)$/i);
+    const dialog = this.page.getByRole("dialog", { name: new RegExp(`^(delete|usunąć) ${name}\\?$`, "i") });
+    await dialog.getByRole("button", { name: /^(delete account|usuń konto)$/i }).click();
+    await dialog.waitFor({ state: "hidden" });
+  }
+
+  /** The shared accounts an open Reset budget dialog lists (unlocked only: locked it counts them). */
+  resetSharedAccounts(dialog: Locator): Locator {
+    return dialog.getByRole("listitem");
+  }
+
+  /** Opens Reset budget from the Security section; resolves with its dialog. */
+  async openReset(): Promise<Locator> {
+    await this.page.getByRole("main").getByRole("button", { name: /^(reset budget|zresetuj budżet)$/i }).click();
+    return this.page.getByRole("dialog", { name: /^(reset the budget\?|zresetować budżet\?)$/i });
   }
 
   /** Opens the Members sheet of an account from its row. */
@@ -33,15 +67,92 @@ export class BudgetSettingsPage {
     return this.page.getByRole("dialog", { name: new RegExp(`^(members|członkowie) · ${account}$`, "i") });
   }
 
-  /** Invites the only friend listed in the invite dialog to an account; resolves with the still open Members sheet. */
-  async inviteFriend(account: string): Promise<Locator> {
+  /**
+   * Invites a friend to an account (the only one listed, unless `friend` names them); resolves with the still open
+   * Members sheet. With a Key change warning the invitation waits for it (`keyChangeWarning`).
+   */
+  async inviteFriend(account: string, friend?: string): Promise<Locator> {
     const members = await this.openMembers(account);
-    await members.getByRole("button", { name: /^(invite a friend|zaproś znajomego)$/i }).click();
-    await this.page
-      .getByRole("dialog", { name: new RegExp(`^(invite a friend to|zaproś znajomego do konta) ${account}$`, "i") })
-      .getByRole("button", { name: /^(send invitation|wyślij zaproszenie)$/i })
-      .click();
+    await this.sendInvitation(members, account, friend);
     return members;
+  }
+
+  /** Invites a friend from an already open Members sheet (see `inviteFriend`). */
+  async sendInvitation(members: Locator, account: string, friend?: string) {
+    await members.getByRole("button", { name: /^(invite a friend|zaproś znajomego)$/i }).click();
+    await this.sendFromInviteDialog(account, friend);
+  }
+
+  /** Clicks Send invitation in the open invite dialog (the only friend listed, unless `friend` names them). */
+  async sendFromInviteDialog(account: string, friend?: string) {
+    const dialog = this.inviteDialog(account);
+    const rows = friend ? dialog.getByRole("listitem").filter({ hasText: friend }) : dialog;
+    await rows.getByRole("button", { name: /^(send invitation|wyślij zaproszenie)$/i }).click();
+  }
+
+  /** The invite dialog of an account (closed once the invitation is sent). */
+  inviteDialog(account: string): Locator {
+    return this.page.getByRole("dialog", {
+      name: new RegExp(`^(invite a friend to|zaproś znajomego do konta) ${account}$`, "i"),
+    });
+  }
+
+  /** The Key change warning about `friend`, shown instead of sending the invitation. */
+  keyChangeWarning(friend: string): Locator {
+    return this.page.getByRole("dialog", { name: new RegExp(`^(${friend}’s key has changed|zmiana klucza: ${friend})$`, "i") });
+  }
+
+  /** Cancel on the Key change warning: nothing is sent, the invite dialog stays open. */
+  async cancelKeyChange(friend: string) {
+    const warning = this.keyChangeWarning(friend);
+    await warning.getByRole("button", { name: /^(cancel|anuluj)$/i }).click();
+    await warning.waitFor({ state: "hidden" });
+  }
+
+  /** "Trust the new key and invite" on the Key change warning. */
+  async trustNewKey(friend: string) {
+    const warning = this.keyChangeWarning(friend);
+    await warning.getByRole("button", { name: /^(trust the new key and invite|zaufaj nowemu kluczowi i zaproś)$/i }).click();
+    await warning.waitFor({ state: "hidden" });
+  }
+
+  /** The Safety code a dialog shows (its digits, without the group spacing). */
+  safetyCode(dialog: Locator): Locator {
+    return dialog.getByLabel(/^(safety code|kod bezpieczeństwa)$/i);
+  }
+
+  /** Closes the open sheet, dialog or menu. */
+  async closeOverlay() {
+    await this.page.keyboard.press("Escape");
+  }
+
+  /** The owner cancels a pending invitation from the open Members sheet. */
+  async cancelInvitation(members: Locator, invitee: string) {
+    await members
+      .getByRole("button", { name: new RegExp(`^(cancel the invitation of|anuluj zaproszenie dla) ${invitee}$`, "i") })
+      .click();
+  }
+
+  /** The owner removes a Co-owner from the open Members sheet, after confirmation. */
+  async removeMember(members: Locator, member: string) {
+    await members.getByRole("button", { name: new RegExp(`^(remove|usuń) ${member} (from the account|z konta)$`, "i") }).click();
+    const dialog = this.page.getByRole("dialog", { name: new RegExp(`^(remove|usunąć) ${member} (from|z) `, "i") });
+    await dialog.getByRole("button", { name: /^(remove|usuń)$/i }).click();
+    await dialog.waitFor({ state: "hidden" });
+  }
+
+  /** The owner hands the account over to a Co-owner from the open Members sheet, after confirmation. */
+  async makeOwner(members: Locator, member: string) {
+    await members
+      .getByRole("button", {
+        name: new RegExp(`^(make ${member} the account owner|przekaż własność konta użytkownikowi ${member})$`, "i"),
+      })
+      .click();
+    const dialog = this.page.getByRole("dialog", {
+      name: new RegExp(`^(make ${member} the owner of .+|przekazać własność .+ użytkownikowi ${member})\\?$`, "i"),
+    });
+    await dialog.getByRole("button", { name: /^(make owner|przekaż własność)$/i }).click();
+    await dialog.waitFor({ state: "hidden" });
   }
 
   /** A member row of the open Members sheet, by username. */
@@ -49,11 +160,25 @@ export class BudgetSettingsPage {
     return members.getByRole("listitem").filter({ hasText: username });
   }
 
+  /** The Review button of the pending Account invitation banner on a Budget page. */
+  get reviewInvitationButton(): Locator {
+    return this.page.getByRole("main").getByRole("button", { name: /^(review invitation|zobacz zaproszenie)$/i });
+  }
+
   /** Accepts the only pending Account invitation from the banner of a Budget page. */
   async acceptInvitation() {
-    await this.page.getByRole("main").getByRole("button", { name: /^(review invitation|zobacz zaproszenie)$/i }).click();
+    await this.answerInvitation(/^(accept|akceptuj)$/i);
+  }
+
+  /** Rejects the only pending Account invitation from the banner of a Budget page. */
+  async rejectInvitation() {
+    await this.answerInvitation(/^(reject|odrzuć)$/i);
+  }
+
+  private async answerInvitation(answer: RegExp) {
+    await this.reviewInvitationButton.click();
     const dialog = this.page.getByRole("dialog", { name: /^(invitation to a shared account|zaproszenie do wspólnego konta)$/i });
-    await dialog.getByRole("button", { name: /^(accept|akceptuj)$/i }).click();
+    await dialog.getByRole("button", { name: answer }).click();
     await dialog.waitFor({ state: "hidden" });
   }
 
