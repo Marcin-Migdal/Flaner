@@ -2350,6 +2350,8 @@ describe("budget account invitations", () => {
       expect(await read(`budget_months/${accountId}_2026-10`)).toBeUndefined();
       expect(await read(`budget_recurring/${accountId}`)).toBeUndefined();
       expect(await list("budget_invitations")).toEqual({});
+      // The pending invitee's unread invitation notification goes with the invitation (#325)
+      expect(await read(`users/${FRIEND_2}/notifications/budget_invitation_${accountId}`)).toBeUndefined();
       const outcomes = Object.values(await list(`users/${FRIEND}/notifications`)).filter(
         ({ type }) => type === "budget_account_deleted",
       );
@@ -2360,6 +2362,16 @@ describe("budget account invitations", () => {
       );
       await signInAs(FRIEND);
       expect((await getBudgetAccounts(friend)).map(({ id }) => id)).not.toContain(accountId);
+    });
+
+    it("keeps a pending invitee's invitation notification they already read", async () => {
+      const { budget, accountId } = await shared();
+      const readNotification = `users/${FRIEND_2}/notifications/budget_invitation_${accountId}`;
+      await seed({ [readNotification]: { ...(await read(readNotification)), read: true } });
+
+      await deleteBudgetAccount(budget, accountId);
+
+      expect(await read(readNotification)).toMatchObject({ read: true });
     });
 
     it("a Co-owner cannot delete it", async () => {

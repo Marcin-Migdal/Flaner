@@ -429,6 +429,24 @@ describe("BudgetTransactionsView", () => {
       expect(screen.getByRole("heading", { name: "No transactions match these filters" })).toBeInTheDocument();
     });
 
+    it("keeps the filters in a month with only excluded rows, so Excluded can list them", async () => {
+      setUp({ transactions: [tx({ id: "c", payee: "Old fridge", excluded: true })] });
+      const userEvents = userEvent.setup();
+      renderView();
+
+      expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
+
+      await userEvents.click(screen.getByRole("button", { name: "Type" }));
+      await userEvents.click(screen.getByRole("menuitemradio", { name: "Excluded" }));
+      await userEvents.keyboard("{Escape}");
+      expect(screen.getByDisplayValue("Old fridge")).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "No transactions yet" })).not.toBeInTheDocument();
+
+      // A filter matching nothing says so, not that the month is empty
+      await userEvents.type(screen.getByRole("searchbox", { name: "Search payee or description" }), "nothing");
+      expect(screen.getByRole("heading", { name: "No transactions match these filters" })).toBeInTheDocument();
+    });
+
     it("saves an inline edit and confirms a guessed category", async () => {
       setUp({ transactions: rows });
       const userEvents = userEvent.setup();

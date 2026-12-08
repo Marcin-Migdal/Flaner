@@ -30,10 +30,8 @@ test.describe("Excluded recurring transaction", () => {
     const today = new Date();
     // Monthly from two months ago: the first payment is matched, last month's occurrence is unpaid
     const [twoAgo, oneAgo, thisMonth] = [subMonths(today, 2), subMonths(today, 1), today].map(monthOf);
-    const [firstId, , familyId] = await seedTransactions(account, [
+    const [firstId, familyId] = await seedTransactions(account, [
       { date: day(subMonths(today, 2)), payee: "Streamly", amount: 4300, categories },
-      // Keeps the month non-empty once Streamly is excluded: a month with only excluded rows shows the empty state
-      { date: day(subMonths(today, 2)), payee: "Bakery", amount: 500, categories },
       // Another payee: never matched automatically, only added to the recurring transaction by hand
       { date: day(subMonths(today, 1)), payee: "Streamly Family", amount: 4300, categories },
     ]);
@@ -58,10 +56,11 @@ test.describe("Excluded recurring transaction", () => {
     await transactions.confirmExcludeRecurring(exclude);
     await expect(transactions.recurringExcludedBadge("Streamly")).toBeVisible();
     await expect.poll(() => isExcluded(twoAgo, firstId)).toBe(true);
+    // A month with only excluded rows is empty, but its filters still reach them (#325)
     await openMonth(twoAgo);
-    await expect(transactions.row("Bakery")).toBeVisible();
+    await expect(transactions.emptyStateTitle).toBeVisible();
     await expect(transactions.row("Streamly")).toHaveCount(0);
-    await openMonth(twoAgo, "excluded");
+    await transactions.showExcluded();
     await expect(transactions.row("Streamly")).toBeVisible();
 
     // A new matching transaction is excluded and pays this month's occurrence

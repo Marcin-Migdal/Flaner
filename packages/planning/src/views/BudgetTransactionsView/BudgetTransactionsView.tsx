@@ -55,6 +55,7 @@ import { categoryPatch } from "../../utils/transactionEdits";
 import {
   DEFAULT_TRANSACTION_FILTERS,
   filterTransactions,
+  hasActiveTransactionFilters,
   readTransactionFilters,
   writeTransactionFilters,
   type TransactionFilters,
@@ -234,7 +235,14 @@ export const BudgetTransactionsView = () => {
     return (
       <>
         <BudgetMonthTotals totals={ledger.totals} mainCurrency={profile.data.mainCurrency} />
-        {ledger.days.length === 0 ? (
+        {/* Above the empty month too: a month with only excluded rows is empty, and Relevance → Excluded lists them */}
+        <BudgetTransactionFilters
+          filters={filters}
+          onChange={setFilters}
+          accounts={sortBudgetAccounts(accounts.data, profile.data.mainAccountId, i18n.language)}
+          categories={categories.data}
+        />
+        {ledger.days.length === 0 && visibleDays.length === 0 && !hasActiveTransactionFilters(filters) ? (
           <EmptyState
             icon={<ReceiptText aria-hidden="true" />}
             title={t("budget.transactionsEmpty.title")}
@@ -250,12 +258,6 @@ export const BudgetTransactionsView = () => {
           />
         ) : (
           <>
-            <BudgetTransactionFilters
-              filters={filters}
-              onChange={setFilters}
-              accounts={sortBudgetAccounts(accounts.data, profile.data.mainAccountId, i18n.language)}
-              categories={categories.data}
-            />
             {visibleDays.length === 0 ? (
               <EmptyState
                 icon={<SearchX aria-hidden="true" />}

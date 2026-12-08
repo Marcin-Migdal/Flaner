@@ -872,8 +872,14 @@ export const deleteBudgetAccount = async (budget: UnlockedBudget, accountId: str
   );
   const hiddenAccountIds = profile.hiddenAccountIds?.filter((id) => id !== accountId);
   const invitations = await getDocs(accountInvitationsQuery(accountId));
+  // The invitees' unread invitation notifications go with the invitations; read ones stay
+  const unread = await getUnreadNotificationRefs(
+    invitations.docs.map((invitation) => sourceNotificationRef(invitation.data().inviteeId, "budget_invitation", accountId)),
+  );
   const batch = writeBatch(fb.firestore).delete(refs.account(accountId));
   invitations.docs.forEach((invitation) => batch.delete(invitation.ref));
+  // The resolver rule reads the account with `get()`, which sees it as before this batch
+  unread.forEach((ref) => batch.delete(ref));
   // Deleted for every member (ADR 0003): each other member is told in the batch that deletes the account
   account.memberIds
     .filter((memberId) => memberId !== uid)
