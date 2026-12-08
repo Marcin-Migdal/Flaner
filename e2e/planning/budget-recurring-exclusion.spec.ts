@@ -58,6 +58,9 @@ test.describe("Excluded recurring transaction", () => {
     await transactions.confirmExcludeRecurring(exclude);
     await expect(transactions.recurringExcludedBadge("Streamly")).toBeVisible();
     await expect.poll(() => isExcluded(twoAgo, firstId)).toBe(true);
+    await openMonth(twoAgo);
+    await expect(transactions.row("Bakery")).toBeVisible();
+    await expect(transactions.row("Streamly")).toHaveCount(0);
     await openMonth(twoAgo, "excluded");
     await expect(transactions.row("Streamly")).toBeVisible();
 

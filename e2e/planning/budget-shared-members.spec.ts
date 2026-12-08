@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { BudgetAccountDoc } from "../../packages/planning/src/api/budget/types";
-import type { AppNotification } from "../../packages/shared/src/api/notifications/types";
-import { openBudgetAs, seedBudget, seedSharedAccount, type SeededBudget } from "../support/helpers/budget";
-import { createUser, readDocument, readNotifications, seedFriendship, type E2EUser } from "../support/helpers/emulator";
+import { expectBudgetNotification, openBudgetAs, seedBudget, seedSharedAccount, type SeededBudget } from "../support/helpers/budget";
+import { createUser, readDocument, seedFriendship } from "../support/helpers/emulator";
 import { BudgetSettingsPage } from "../support/pages/BudgetSettings.page";
 
 const PASSPHRASE = "purple tractor sings loudly";
@@ -16,12 +15,6 @@ const budgetsFor = async (count: number): Promise<SeededBudget[]> => {
 };
 
 /** Polls `recipient`'s notifications for one of `type` from `sender` about `accountId`. */
-const expectNotified = (recipient: E2EUser, type: AppNotification["type"], sender: E2EUser, accountId: string) =>
-  expect
-    .poll(() => readNotifications(recipient))
-    .toContainEqual(
-      expect.objectContaining({ type, senderUid: sender.uid, budgetAccountId: accountId } satisfies Partial<AppNotification>),
-    );
 
 const readAccount = (accountId: string) => readDocument(`budget_accounts/${accountId}`);
 
@@ -49,12 +42,12 @@ test.describe("Budget shared account members", () => {
     await expect
       .poll(() => readAccount(household.id))
       .toMatchObject({ memberIds: [owner.user.uid, kept.user.uid] } satisfies Partial<BudgetAccountDoc>);
-    await expectNotified(kept.user, "budget_member_removed", owner.user, household.id);
+    await expectBudgetNotification(kept.user, "budget_member_removed", owner.user, household.id);
 
     // Leave: the owner is told, and with only the owner left the account is no longer shared
     await keptSettings.leaveAccount(SHARED);
     await expect(keptSettings.accountRows).toHaveCount(1);
-    await expectNotified(owner.user, "budget_member_left", kept.user, household.id);
+    await expectBudgetNotification(owner.user, "budget_member_left", kept.user, household.id);
     await expect
       .poll(() => readAccount(household.id))
       .toMatchObject({ memberIds: [owner.user.uid] } satisfies Partial<BudgetAccountDoc>);
@@ -78,13 +71,13 @@ test.describe("Budget shared account members", () => {
     await ownerSettings.makeOwner(members, member.user.username);
     await expect(ownerSettings.member(members, member.user.username)).toContainText(/account owner|właściciel konta/i);
     await expect(ownerSettings.member(members, owner.user.username)).toContainText(/co-owner|współwłaściciel/i);
-    await expectNotified(member.user, "budget_ownership_transferred", owner.user, household.id);
+    await expectBudgetNotification(member.user, "budget_ownership_transferred", owner.user, household.id);
 
     // Now a Co-owner, the former owner can leave; the new owner is told
     await ownerSettings.closeOverlay();
     await ownerSettings.leaveAccount(SHARED);
     await expect(ownerSettings.accountRows).toHaveCount(1);
-    await expectNotified(member.user, "budget_member_left", owner.user, household.id);
+    await expectBudgetNotification(member.user, "budget_member_left", owner.user, household.id);
     await expect
       .poll(() => readAccount(household.id))
       .toMatchObject({ ownerId: member.user.uid, memberIds: [member.user.uid] } satisfies Partial<BudgetAccountDoc>);
@@ -121,7 +114,7 @@ test.describe("Budget shared account members", () => {
 
     await expect.poll(() => readAccount(household.id)).toBeUndefined();
     await expect.poll(() => readDocument(invitationPath)).toBeUndefined();
-    await expectNotified(member.user, "budget_account_deleted", owner.user, household.id);
+    await expectBudgetNotification(member.user, "budget_account_deleted", owner.user, household.id);
     await memberPage.reload();
     await expect(memberSettings.lockButton).toBeVisible();
     await expect(memberSettings.accountRows).toHaveCount(1);

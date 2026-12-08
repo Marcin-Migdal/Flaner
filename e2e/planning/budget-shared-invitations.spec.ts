@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
+import type { BudgetInvitationDoc } from "../../packages/planning/src/api/budget/types";
 import type { AppNotification } from "../../packages/shared/src/api/notifications/types";
-import { expectedSafetyCode, openBudgetAs, pinPublicKeys, seedBudget } from "../support/helpers/budget";
-import { createUser, readDocument, readNotifications, seedFriendship } from "../support/helpers/emulator";
+import { expectBudgetNotification, expectedSafetyCode, openBudgetAs, pinPublicKeys, seedBudget } from "../support/helpers/budget";
+import { createUser, readDocument, seedFriendship } from "../support/helpers/emulator";
 import { AppShellPage } from "../support/pages/AppShell.page";
 import { BudgetSettingsPage } from "../support/pages/BudgetSettings.page";
 
@@ -29,11 +30,7 @@ test.describe("Budget account invitations", () => {
     const invitationPath = `budget_invitations/${accountId}_${friendUser.uid}`;
     const invitedNotificationPath = `users/${friendUser.uid}/notifications/budget_invitation_${accountId}`;
     const ownerToldOf = (type: AppNotification["type"]) =>
-      expect
-        .poll(() => readNotifications(ownerUser))
-        .toContainEqual(
-          expect.objectContaining({ type, senderUid: friendUser.uid, budgetAccountId: accountId } satisfies Partial<AppNotification>),
-        );
+      expectBudgetNotification(ownerUser, type, friendUser, accountId);
 
     // Cancel: the invitation and the friend's notification of it are gone, the friend sees no banner
     let members = await ownerSettings.inviteFriend("Wallet");
@@ -102,6 +99,6 @@ test.describe("Budget account invitations", () => {
     await settings.trustNewKey(friendUser.username);
     await expect(settings.inviteDialog("Wallet")).toBeHidden();
     await expect(settings.member(members, friendUser.username)).toContainText(INVITED);
-    await expect.poll(() => readDocument(invitationPath)).toMatchObject({ inviteeId: friendUser.uid });
+    await expect.poll(() => readDocument(invitationPath)).toMatchObject({ inviteeId: friendUser.uid } satisfies Partial<BudgetInvitationDoc>);
   });
 });

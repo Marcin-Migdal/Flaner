@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { format } from "date-fns";
 import type { BudgetAccountDoc } from "../../packages/planning/src/api/budget/types";
-import type { AppNotification } from "../../packages/shared/src/api/notifications/types";
 import { signIn } from "../support/helpers/auth";
 import {
   expenseCategoryId,
@@ -12,14 +12,15 @@ import {
   seedTransactions,
   type SeededAccount,
   type SeededBudget,
+  expectBudgetNotification,
 } from "../support/helpers/budget";
-import { createUser, readDocument, readNotifications, type E2EUser } from "../support/helpers/emulator";
+import { createUser, readDocument } from "../support/helpers/emulator";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetSettingsPage } from "../support/pages/BudgetSettings.page";
 
 const PASSPHRASE = "purple tractor sings loudly";
 const SHARED = "Household";
-const TODAY = new Date().toISOString().slice(0, 10);
+const TODAY = format(new Date(), "yyyy-MM-dd");
 
 type ResetScenario = {
   /** Owns the shared account; the one who resets. */
@@ -58,12 +59,6 @@ const seedScenario = async (): Promise<ResetScenario> => {
   return { resetting, next, last, household, invitationPath };
 };
 
-const expectNotified = (recipient: E2EUser, type: AppNotification["type"], sender: E2EUser, accountId: string) =>
-  expect
-    .poll(() => readNotifications(recipient))
-    .toContainEqual(
-      expect.objectContaining({ type, senderUid: sender.uid, budgetAccountId: accountId } satisfies Partial<AppNotification>),
-    );
 
 /** Who has their own categorization of the shared transaction. */
 const categorizedBy = async (household: SeededAccount) =>
@@ -71,9 +66,9 @@ const categorizedBy = async (household: SeededAccount) =>
 
 /** What every reset with the scenario ends in: the account handed to the next member, who is told, and the invitation gone. */
 const expectLeftAndHandedOver = async ({ resetting, next, last, household, invitationPath }: ResetScenario) => {
-  await expectNotified(next.user, "budget_member_left", resetting.user, household.id);
-  await expectNotified(next.user, "budget_ownership_transferred", resetting.user, household.id);
-  await expectNotified(last.user, "budget_member_left", resetting.user, household.id);
+  await expectBudgetNotification(next.user, "budget_member_left", resetting.user, household.id);
+  await expectBudgetNotification(next.user, "budget_ownership_transferred", resetting.user, household.id);
+  await expectBudgetNotification(last.user, "budget_member_left", resetting.user, household.id);
   expect(await readDocument(invitationPath)).toBeUndefined();
   expect(await readDocument(`budget_keys/${resetting.user.uid}`)).toBeUndefined();
 };

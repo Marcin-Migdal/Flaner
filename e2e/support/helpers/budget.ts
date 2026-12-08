@@ -39,7 +39,8 @@ import { buildDefaultCategoryTree } from "../../../packages/planning/src/utils/d
 import { BudgetGatePage } from "../pages/BudgetGate.page";
 import { BudgetSettingsPage } from "../pages/BudgetSettings.page";
 import { signIn } from "./auth";
-import { readDocument, seedDocument, uniqueId, type E2EUser, type Seed } from "./emulator";
+import type { AppNotification } from "../../../packages/shared/src/api/notifications/types";
+import { readDocument, readNotifications, seedDocument, uniqueId, type E2EUser, type Seed } from "./emulator";
 
 export type SeedBudgetOptions = Pick<BudgetProfilePayload, "publicKeyPins"> & { passphrase: string; accountName: string };
 
@@ -316,3 +317,16 @@ export const openBudgetAs = async (browser: Browser, { user }: SeededBudget, pas
   await expect(new BudgetSettingsPage(page).lockButton).toBeVisible();
   return page;
 };
+
+/** Polls `recipient`'s notifications for a Budget one of `type` from `sender` about the account `accountId`. */
+export const expectBudgetNotification = (
+  recipient: E2EUser,
+  type: AppNotification["type"],
+  sender: E2EUser,
+  accountId: string,
+) =>
+  expect
+    .poll(() => readNotifications(recipient))
+    .toContainEqual(
+      expect.objectContaining({ type, senderUid: sender.uid, budgetAccountId: accountId } satisfies Partial<AppNotification>),
+    );
