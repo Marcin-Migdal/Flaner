@@ -24,7 +24,7 @@ Errors, performance and error replays of the whole app (host + every MFE) go to 
 ### Tags and user
 
 - `scope` (`query` / `mutation` / `listener` / `route` / `global`), `operation` (query key, mutation key), `code` (Firebase error code): set by `logError`.
-- `mfe` (first path segment if it names an MFE, else `core`) and `route` (`location.pathname`): added to every event in `beforeSend`, so no call site sets them.
+- `mfe` (first path segment if it names an MFE, else `core`) and `route` (`location.pathname`): added to every event in `beforeSend` (as tags) and to every span and log in `beforeSendSpan` / `beforeSendLog` (as attributes), so no call site sets them. Spans are streamed (SDK v11 default `traceLifecycle: 'stream'`), which skips `beforeSendTransaction` / `ignoreTransactions`: use `beforeSendSpan` / `ignoreSpans`.
 - `environment`: `production` on `flaner.vercel.app`, `development` on `flaner-dev.vercel.app` (and localhost), `preview` elsewhere.
 - `release`: `VITE_SENTRY_RELEASE`, the commit SHA the *Deploy Vercel* workflow builds (a PR's head commit); the source maps are uploaded under the same release.
 - User: `{ id: uid }` only, set on every auth state change.
@@ -32,7 +32,7 @@ Errors, performance and error replays of the whole app (host + every MFE) go to 
 ### Privacy
 
 - `dataCollection` turns off user info, cookies, headers, bodies and query params (SDK v11's replacement for `sendDefaultPii: false`).
-- `beforeSend` / `beforeSendTransaction` / `beforeSendLog` scrub the whole event or log: emails → `[email]`, JWTs and secret URL params (`oobCode`, `apiKey`, `key`, `code`, `token`, `access_token`, `id_token`, `refresh_token`) → `[token]`.
+- `beforeSend` / `beforeSendSpan` / `beforeSendLog` scrub the whole event, span or log: emails → `[email]`, JWTs and secret URL params (`oobCode`, `apiKey`, `key`, `code`, `token`, `access_token`, `id_token`, `refresh_token`) → `[token]`.
 - Never in Sentry: mutation variables, document contents, emails. Breadcrumbs carry mutation names only.
 
 ### Noise filters
@@ -82,6 +82,7 @@ Remotes reach Sentry only through `@flaner/shared/utils` / `hooks`, which are si
 
 `packages/core/vercel.json` (report-only today, exact hosts only, #305):
 
+- The SDK sends every envelope (errors, spans, logs, replays) to the same-origin `tunnel: "/monitoring"`; a `vercel.json` rewrite (before the SPA fallback) proxies it to `https://o4512534402433024.ingest.de.sentry.io/api/<project-id>/envelope/`, which authenticates it by the DSN in the envelope header. Ad blockers drop requests to `*.sentry.io` (`ERR_BLOCKED_BY_CLIENT`), not to the app's own origin. Covered by `connect-src 'self'`; the project id is copied by hand like the report URL below.
 - `connect-src` allows the org's ingest host `https://o4512534402433024.ingest.de.sentry.io` (the project is in the EU region).
 - `worker-src` allows `blob:` (Replay compresses in a worker built from a blob URL).
 - Violations go to Sentry's security endpoint (`report-uri` + `report-to csp` with a `Reporting-Endpoints: csp="…"` header, same URL `https://o4512534402433024.ingest.de.sentry.io/api/<project-id>/security/?sentry_key=<public-key>`). `vercel.json` cannot read env vars, so the project id and public key are copied by hand from `VITE_SENTRY_DSN` (`https://<public-key>@o…ingest.de.sentry.io/<project-id>`) into both places. They show up as issues of the `flaner` project.

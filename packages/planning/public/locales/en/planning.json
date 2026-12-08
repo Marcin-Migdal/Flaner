@@ -834,6 +834,8 @@
     "transactionsEmpty": {
       "title": "No transactions yet",
       "description": "Import a bank statement file or add a transaction to get started.",
+      "monthTitle": "No transactions this month",
+      "monthDescription": "Add a transaction or import a bank statement file covering this month.",
       "import": "Import file"
     },
     "actions": {
