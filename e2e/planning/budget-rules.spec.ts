@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
+import { seedBudget } from "../support/helpers/budget";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page";
 
@@ -10,14 +11,13 @@ test.describe("Budget categorization rules", () => {
   test("a category set on the list teaches a rule that prefills the next manual entry and is tuned in Settings", async ({
     page,
   }) => {
-    // Onboarding runs 600,000 PBKDF2 rounds in the browser
-    test.slow();
-    await signInAsNewUser(page);
+    const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });
     const gate = new BudgetGatePage(page);
     const transactions = new BudgetTransactionsPage(page);
 
     await page.goto("/planning/budget/transactions");
-    await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Cash" });
+    await gate.unlock(PASSPHRASE, { remember: false });
     await transactions.addExpense({ amount: "20", payee: "Bakery Central 12" });
     await expect(transactions.addDialog).toBeHidden();
 

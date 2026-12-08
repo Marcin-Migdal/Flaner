@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
+import { seedBudget } from "../support/helpers/budget";
+import type { E2EUser } from "../support/helpers/emulator";
 import { AppShellPage } from "../support/pages/AppShell.page";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { LoginPage } from "../support/pages/LoginPage.page";
@@ -7,10 +9,12 @@ import { LoginPage } from "../support/pages/LoginPage.page";
 const BUDGET_PASSPHRASE = "purple tractor sings loudly";
 
 test.describe("Core Host Shell & Navigation E2E", () => {
+  let user: E2EUser;
   let shell: AppShellPage;
 
   test.beforeEach(async ({ page }) => {
-    shell = new AppShellPage(page, await signInAsNewUser(page, { username: "Tester User", darkMode: true }));
+    user = await signInAsNewUser(page, { username: "Tester User", darkMode: true });
+    shell = new AppShellPage(page, user);
   });
 
   test("renders shell layout with authenticated user and sidebar navigation", async () => {
@@ -53,9 +57,10 @@ test.describe("Core Host Shell & Navigation E2E", () => {
   });
 
   test("reaches a Budget view through the three-level sidebar and keeps its tab on refresh", async ({ page }) => {
-    // Budget onboarding and unlock each run 600,000 PBKDF2 rounds in the browser
+    // Each unlock runs 600,000 PBKDF2 rounds in the browser
     test.slow();
     const budgetGate = new BudgetGatePage(page);
+    await seedBudget(user, { passphrase: BUDGET_PASSPHRASE, accountName: "Cash" });
     await shell.goto("/");
 
     // Level 1 → level 2: Planning expands to show Budget, which has its own chevron
@@ -63,13 +68,9 @@ test.describe("Core Host Shell & Navigation E2E", () => {
     await expect(shell.navToggle("Budget")).toHaveAttribute("aria-expanded", "false");
     await shell.navLink("Budget").click();
 
-    // A first visit sets the budget up; it then opens Transactions
+    // A locked budget asks for the passphrase first; /planning/budget is a tiles page of the four Budget views
     await expect(page).toHaveURL(/\/planning\/budget$/);
-    await budgetGate.completeOnboarding({ passphrase: BUDGET_PASSPHRASE, accountName: "Cash" });
-    await expect(page).toHaveURL(/\/planning\/budget\/transactions$/);
-    await shell.navLink("Budget").click();
-
-    // /planning/budget is a tiles page of the four Budget views
+    await budgetGate.unlock(BUDGET_PASSPHRASE, { remember: false });
     await expect(page).toHaveURL(/\/planning\/budget$/);
     await expect(page.getByRole("heading", { level: 1, name: "Budget" })).toBeVisible();
     for (const view of ["Summary", "Transactions", "Planner", "Settings"]) {

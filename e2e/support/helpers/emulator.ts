@@ -1,4 +1,4 @@
-import type { DocumentReference } from "firebase/firestore";
+import type { Bytes, DocumentReference } from "firebase/firestore";
 import type { FriendRequest, FriendshipDoc } from "../../../packages/community/src/api/users/types";
 import type { Group, GroupInvitation, GroupMember, GroupRole } from "../../../packages/community/src/api/groups/types";
 import type { EventVotes, ProposedDateSlot, SchedulerEvent } from "../../../packages/planning/src/api/events/types";
@@ -32,10 +32,20 @@ class DocRef {
   constructor(readonly path: string) {}
 }
 
-type SeedValue = string | boolean | number | null | undefined | DocRef | SeedValue[] | { [key: string]: SeedValue };
+type SeedValue =
+  | string
+  | boolean
+  | number
+  | null
+  | undefined
+  | DocRef
+  | Uint8Array
+  | SeedValue[]
+  | { [key: string]: SeedValue };
 type SeedData = { [key: string]: SeedValue };
-/** A stored document type as seeded: `DocumentReference` fields become `DocRef`s. */
-type Seed<T> = { [K in keyof T]: T[K] extends DocumentReference ? DocRef : T[K] };
+type SeedField<V> = V extends DocumentReference ? DocRef : V extends Bytes ? Uint8Array : V extends SeedValue ? V : Seed<V>;
+/** A stored document type as seeded: `DocumentReference` fields become `DocRef`s, `Bytes` fields `Uint8Array`s. */
+export type Seed<T> = { [K in keyof T]: SeedField<T[K]> };
 
 /** A field as read back: plain JS values (timestamps as ISO strings, references as document paths, bytes as base64). */
 export type StoredValue = string | boolean | number | null | StoredValue[] | { [key: string]: StoredValue };
@@ -59,6 +69,7 @@ const toFirestoreValue = (value: Exclude<SeedValue, undefined>): FirestoreValue 
   if (typeof value === "number") return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
   if (typeof value === "string") return { stringValue: value };
   if (value instanceof DocRef) return { referenceValue: `${DOCUMENTS_ROOT}/${value.path}` };
+  if (value instanceof Uint8Array) return { bytesValue: Buffer.from(value).toString("base64") };
   if (Array.isArray(value)) {
     return { arrayValue: { values: value.flatMap((item) => (item === undefined ? [] : [toFirestoreValue(item)])) } };
   }
@@ -101,8 +112,8 @@ const request = async (url: string, init: RequestInit) => {
 /** Unique per call: tests run in parallel against one shared emulator. */
 export const uniqueId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
-/** Writes a document bypassing security rules (emulator admin access). Only the typed seeds below call it. */
-const seedDocument = async (path: string, data: SeedData) => {
+/** Writes a document bypassing security rules (emulator admin access). Only the typed seed helpers in this folder call it. */
+export const seedDocument = async (path: string, data: SeedData) => {
   await request(`${FIRESTORE_URL}/${path}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Authorization: "Bearer owner" },

@@ -2,6 +2,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { addMonths, format, setDate } from "date-fns";
 import { signInAsNewUser } from "../support/helpers/auth";
+import { seedBudget } from "../support/helpers/budget";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page";
 
@@ -39,9 +40,7 @@ test.describe("Budget statement import", () => {
   test("a Millennium file is mapped, previewed, imported and listed; importing it again finds only duplicates", async ({
     page,
   }) => {
-    // Onboarding runs 600,000 PBKDF2 rounds in the browser
-    test.slow();
-    // The main currency follows the browser locale (not PLN), so every row needs a PLN rate: served locally
+    // The seeded main currency is USD (not PLN), so every row needs a PLN rate: served locally
     const rateRequests: string[] = [];
     await page.route("https://api.frankfurter.dev/**", async (route) => {
       const url = new URL(route.request().url());
@@ -51,12 +50,13 @@ test.describe("Budget statement import", () => {
         json: [{ date, base: url.searchParams.get("base"), quote: url.searchParams.get("quotes"), rate: 0.25 }],
       });
     });
-    await signInAsNewUser(page);
+    const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Millennium" });
     const gate = new BudgetGatePage(page);
     const transactions = new BudgetTransactionsPage(page);
 
     await page.goto("/planning/budget/transactions");
-    await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Millennium" });
+    await gate.unlock(PASSPHRASE, { remember: false });
     await expect(transactions.emptyStateTitle).toBeVisible();
 
     // Both bank accounts of the file go to the one Flaner account
@@ -96,15 +96,16 @@ test.describe("Budget statement import", () => {
   test("a row continuing a 3-month pattern is toggled Recurring? and becomes recurring; another suggestion is dismissed", async ({
     page,
   }) => {
-    // Onboarding runs 600,000 PBKDF2 rounds in the browser
+    // Both unlocks run 600,000 PBKDF2 rounds in the browser
     test.slow();
     const gate = new BudgetGatePage(page);
     const transactions = new BudgetTransactionsPage(page);
     await transactions.serveRates();
-    await signInAsNewUser(page);
+    const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Other bank" });
 
     await page.goto("/planning/budget/transactions");
-    await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Other bank" });
+    await gate.unlock(PASSPHRASE, { remember: false });
     await expect(transactions.emptyStateTitle).toBeVisible();
 
     // History: Streamly twice (no pattern yet), Gym Max three times (a suggestion, left off)
