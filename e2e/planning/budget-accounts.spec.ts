@@ -61,7 +61,7 @@ test.describe("Budget accounts", () => {
     await settings.accountAction("alpha", /^(hide|ukryj)$/i);
     await expect(settings.accountRows.filter({ hasText: "alpha" })).toContainText(/hidden|ukryte/i);
     await open("transactions");
-    await expect(transactions.emptyStateTitle).toBeVisible();
+    await expect(transactions.emptyMonthTitle).toBeVisible();
 
     // Delete alpha: the confirmation counts its transaction, and its month goes with it
     await open("settings");
