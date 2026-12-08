@@ -58,7 +58,7 @@ test.describe("Excluded recurring transaction", () => {
     await expect.poll(() => isExcluded(twoAgo, firstId)).toBe(true);
     // A month with only excluded rows is empty, but its filters still reach them (#325)
     await openMonth(twoAgo);
-    await expect(transactions.emptyStateTitle).toBeVisible();
+    await expect(transactions.emptyMonthTitle).toBeVisible();
     await expect(transactions.row("Streamly")).toHaveCount(0);
     await transactions.showExcluded();
     await expect(transactions.row("Streamly")).toBeVisible();

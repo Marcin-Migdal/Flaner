@@ -35,6 +35,7 @@ import {
 } from "../../hooks/api/mutation";
 import {
   useGetBudgetAccountsQuery,
+  useGetBudgetAccountsWithTransactionsQuery,
   useGetBudgetCategoriesQuery,
   useGetBudgetProfileQuery,
   useGetBudgetRulesQuery,
@@ -97,6 +98,8 @@ export const BudgetTransactionsView = () => {
 
   const profile = useGetBudgetProfileQuery();
   const accounts = useGetBudgetAccountsQuery();
+  // Onboarding copy only for a budget with no transactions in any month; while unknown, the month-only copy
+  const isNewBudget = useGetBudgetAccountsWithTransactionsQuery(accounts.data).data?.length === 0;
   const categories = useGetBudgetCategoriesQuery();
   // Only marks suggestions in the pickers: the list renders without it
   const rules = useGetBudgetRulesQuery();
@@ -245,8 +248,10 @@ export const BudgetTransactionsView = () => {
         {ledger.days.length === 0 && visibleDays.length === 0 && !hasActiveTransactionFilters(filters) ? (
           <EmptyState
             icon={<ReceiptText aria-hidden="true" />}
-            title={t("budget.transactionsEmpty.title")}
-            description={t("budget.transactionsEmpty.description")}
+            title={t(isNewBudget ? "budget.transactionsEmpty.title" : "budget.transactionsEmpty.monthTitle")}
+            description={t(
+              isNewBudget ? "budget.transactionsEmpty.description" : "budget.transactionsEmpty.monthDescription",
+            )}
             action={
               <div className={styles.emptyActions}>
                 <Button variant="outline" disabled={!isOnline || !canAdd} onClick={() => setIsImportOpen(true)}>

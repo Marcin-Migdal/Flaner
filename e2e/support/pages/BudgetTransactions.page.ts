@@ -7,6 +7,8 @@ export class BudgetTransactionsPage {
   readonly page: Page;
   readonly heading: Locator;
   readonly emptyStateTitle: Locator;
+  /** An empty month of a budget with transactions in other months. */
+  readonly emptyMonthTitle: Locator;
   readonly importButton: Locator;
   readonly addTransactionButton: Locator;
   readonly addDialog: Locator;
@@ -18,6 +20,7 @@ export class BudgetTransactionsPage {
     const main = page.getByRole("main");
     this.heading = main.getByRole("heading", { level: 1, name: /^(transactions|transakcje)$/i });
     this.emptyStateTitle = main.getByRole("heading", { name: /^(no transactions yet|brak transakcji)$/i });
+    this.emptyMonthTitle = main.getByRole("heading", { name: /^(no transactions this month|brak transakcji w tym miesiącu)$/i });
     this.importButton = main.getByRole("button", { name: /^(import file|importuj plik)$/i });
     this.addTransactionButton = main.getByRole("button", { name: /^(add transaction|dodaj transakcję)$/i });
     this.addDialog = page.getByRole("dialog", { name: /^(add transaction|dodaj transakcję)$/i });

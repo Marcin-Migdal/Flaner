@@ -4,6 +4,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/monitoring",
+      "destination": "https://o4512534402433024.ingest.de.sentry.io/api/4512534433497168/envelope/"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

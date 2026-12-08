@@ -34,6 +34,7 @@ vi.mock("../../api/budget", async (importOriginal) => ({
   getBudgetCategories: vi.fn(),
   getBudgetTransactions: vi.fn(),
   getBudgetRules: vi.fn(),
+  getBudgetAccountsWithTransactions: vi.fn(),
   addBudgetTransaction: vi.fn(),
   deleteBudgetTransaction: vi.fn(),
   deleteBudgetTransactions: vi.fn(),
@@ -99,13 +100,17 @@ const setUp = ({
   transactions = [],
   recurring = [],
   rules = [],
+  accountsWithTransactions = [],
 }: {
   accounts?: BudgetAccount[];
   transactions?: BudgetTransaction[];
   recurring?: BudgetRecurring[];
   rules?: BudgetRule[];
+  /** Ids of the accounts holding a transaction in any month: empty for a new budget. */
+  accountsWithTransactions?: string[];
 } = {}) => {
   vi.mocked(budgetApi.getBudgetRules).mockResolvedValue(rules);
+  vi.mocked(budgetApi.getBudgetAccountsWithTransactions).mockResolvedValue(accountsWithTransactions);
   vi.mocked(budgetApi.getBudgetProfile).mockResolvedValue({
     mainCurrency: "PLN",
     mainAccountId: "main",
@@ -335,6 +340,15 @@ describe("BudgetTransactionsView", () => {
 
     await waitFor(() => expect(budgetApi.deleteBudgetTransaction).toHaveBeenCalledWith(budget, row));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("says only this month is empty when the budget has transactions in other months", async () => {
+    setUp({ accountsWithTransactions: ["main"] });
+    renderView();
+
+    expect(await screen.findByRole("heading", { name: "No transactions this month" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "No transactions yet" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import file" })).toBeEnabled();
   });
 
   it("keeps a loaded month browsable offline, with a banner and writes disabled", async () => {
