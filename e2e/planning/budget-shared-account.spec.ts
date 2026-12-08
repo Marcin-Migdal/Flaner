@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import type { BudgetAccountDoc } from "../../packages/planning/src/api/budget/types";
 import { signIn } from "../support/helpers/auth";
+import { seedBudget } from "../support/helpers/budget";
 import { createUser, readDocument, seedFriendship, type E2EUser } from "../support/helpers/emulator";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetSettingsPage } from "../support/pages/BudgetSettings.page";
@@ -13,10 +14,11 @@ const TOYS = /toys|zabawki/i;
 
 // Each member needs their own auth session and their own unlocked Budget
 const openBudgetAs = async (browser: Browser, user: E2EUser, accountName: string): Promise<Page> => {
+  await seedBudget(user, { passphrase: PASSPHRASE, accountName });
   const page = await (await browser.newContext()).newPage();
   await signIn(page, user);
   await page.goto("/planning/budget/transactions");
-  await new BudgetGatePage(page).completeOnboarding({ passphrase: PASSPHRASE, accountName });
+  await new BudgetGatePage(page).unlock(PASSPHRASE, { remember: false });
   await expect(new BudgetTransactionsPage(page).emptyStateTitle).toBeVisible();
   return page;
 };
@@ -25,11 +27,11 @@ test.describe("Budget shared account", () => {
   test("the owner invites a friend, both categorize the same transaction their own way, and the friend leaves", async ({
     browser,
   }) => {
-    // Two onboardings (600,000 PBKDF2 rounds each) and a multi-step flow across two contexts
+    // Three unlocks (600,000 PBKDF2 rounds each) and a multi-step flow across two contexts
     test.slow();
     const [owner, friend] = await Promise.all([createUser(), createUser()]);
     await seedFriendship(owner, friend);
-    // The friend sets the Budget up first: only a friend with a public key can be invited
+    // Both have a Budget (the friend's public key included): only a friend with a public key can be invited
     const [ownerPage, friendPage] = await Promise.all([
       openBudgetAs(browser, owner, "Wallet"),
       openBudgetAs(browser, friend, "Pocket"),

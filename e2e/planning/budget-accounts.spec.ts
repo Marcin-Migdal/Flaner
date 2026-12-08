@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
+import { seedBudget } from "../support/helpers/budget";
 import { listDocumentIds, readDocument } from "../support/helpers/emulator";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetSettingsPage } from "../support/pages/BudgetSettings.page";
@@ -14,15 +15,14 @@ test.describe("Budget accounts", () => {
   test("accounts are listed main first, made main, hidden from the list and deleted with their transactions", async ({
     page,
   }) => {
-    // Onboarding runs 600,000 PBKDF2 rounds in the browser
-    test.slow();
     const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Wallet" });
     const gate = new BudgetGatePage(page);
     const settings = new BudgetSettingsPage(page);
     const transactions = new BudgetTransactionsPage(page);
 
     await page.goto("/planning/budget/transactions");
-    await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Wallet" });
+    await gate.unlock(PASSPHRASE, { remember: false });
     await expect(transactions.emptyStateTitle).toBeVisible();
     // In-app navigation keeps the budget unlocked (a reload would ask for the passphrase)
     const open = (view: "settings" | "transactions") => page.locator(`a[href="/planning/budget/${view}"]`).first().click();

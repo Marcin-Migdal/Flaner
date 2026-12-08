@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
+import { seedBudget } from "../support/helpers/budget";
 import { readDocument } from "../support/helpers/emulator";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page";
@@ -12,14 +13,15 @@ test.describe("Budget manual transactions", () => {
   test("a transaction added by hand is listed, stored encrypted, kept after unlock and deleted after confirmation", async ({
     page,
   }) => {
-    // Onboarding and unlock each run 600,000 PBKDF2 rounds in the browser
+    // Each unlock runs 600,000 PBKDF2 rounds in the browser
     test.slow();
     const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Wallet" });
     const gate = new BudgetGatePage(page);
     const transactions = new BudgetTransactionsPage(page);
 
     await page.goto("/planning/budget/transactions");
-    await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Wallet" });
+    await gate.unlock(PASSPHRASE, { remember: false });
     await expect(transactions.emptyStateTitle).toBeVisible();
 
     // Main account currency == main currency, so no exchange rate is fetched
@@ -51,12 +53,13 @@ test.describe("Budget manual transactions", () => {
 
   test("a row is edited in place, filtered by the Type filter and deleted in bulk with another row", async ({ page }) => {
     test.slow();
-    await signInAsNewUser(page);
+    const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Wallet" });
     const gate = new BudgetGatePage(page);
     const transactions = new BudgetTransactionsPage(page);
 
     await page.goto("/planning/budget/transactions");
-    await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Wallet" });
+    await gate.unlock(PASSPHRASE, { remember: false });
     await transactions.addExpense({ amount: "10", payee: "Kiosk" });
     await expect(transactions.addDialog).toBeHidden();
     await transactions.addExpense({ amount: "20", payee: "Bakery" });

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
+import { seedBudget } from "../support/helpers/budget";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page";
 
@@ -22,9 +23,7 @@ test.describe("Budget import template", () => {
   test("an unknown CSV is mapped, saved as a template and imported; the next file of its kind is recognized", async ({
     page,
   }) => {
-    // Onboarding runs 600,000 PBKDF2 rounds in the browser
-    test.slow();
-    // The main currency follows the browser locale (not PLN): rates are served locally
+    // The seeded main currency is USD (not PLN): rates are served locally
     await page.route("https://api.frankfurter.dev/**", async (route) => {
       const url = new URL(route.request().url());
       const date = url.searchParams.get("date") ?? "";
@@ -32,12 +31,13 @@ test.describe("Budget import template", () => {
         json: [{ date, base: url.searchParams.get("base"), quote: url.searchParams.get("quotes"), rate: 0.25 }],
       });
     });
-    await signInAsNewUser(page);
+    const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Other bank" });
     const gate = new BudgetGatePage(page);
     const transactions = new BudgetTransactionsPage(page);
 
     await page.goto("/planning/budget/transactions");
-    await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Other bank" });
+    await gate.unlock(PASSPHRASE, { remember: false });
     await expect(transactions.emptyStateTitle).toBeVisible();
 
     // Not recognized: the Settings step opens on column mapping

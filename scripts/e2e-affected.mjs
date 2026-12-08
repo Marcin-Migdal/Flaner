@@ -1,13 +1,15 @@
 // Picks the Playwright projects (e2e/playwright.config.ts) affected by a PR.
 // Usage: node scripts/e2e-affected.mjs <base-sha>
-// Writes to $GITHUB_OUTPUT (and stdout) `projects`: a JSON array of Playwright project names
-// (all of them for a full run, `[]` for none); ci.yml runs one E2E job per entry.
+// Writes to $GITHUB_OUTPUT (and stdout) `projects`: a JSON array of `{ project, shard, total }`, one per Playwright
+// shard (all projects for a full run, `[]` for none); ci.yml runs one E2E job per entry.
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 
 const MFES = ["community", "settings", "planning", "shopping", "tools"];
 // Playwright projects in e2e/playwright.config.ts, slowest first so the longest job starts first.
 const ALL_PROJECTS = ["community", "core", "planning", "tools", "settings", "mobile", "shopping"];
+// Playwright shards per project (#312); every other project runs as one job
+const SHARDS = { planning: 2 };
 const FULL_SUITE_PACKAGES = ["core", "shared", "ui-components", "test-utils"];
 // Files outside packages/ that cannot affect E2E.
 const IGNORED = [/^\.agents\//, /^\.claude\//, /\.md$/];
@@ -47,7 +49,11 @@ for (const file of changedFiles) {
 }
 
 const selected = full ? ALL_PROJECTS : ALL_PROJECTS.filter((p) => projects.has(p));
-const output = `projects=${JSON.stringify(selected)}\n`;
+const jobs = selected.flatMap((project) => {
+  const total = SHARDS[project] ?? 1;
+  return Array.from({ length: total }, (_, index) => ({ project, shard: index + 1, total }));
+});
+const output = `projects=${JSON.stringify(jobs)}\n`;
 console.log(`nx affected: ${affected.join(", ") || "-"}`);
 console.log(output);
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);

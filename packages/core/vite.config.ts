@@ -4,7 +4,7 @@ import { federation } from '@module-federation/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
-import { sharedFederationConfig, sharedOptimizeDeps } from '../../vite.federation';
+import { federationDts, sharedFederationConfig, sharedOptimizeDeps } from '../../vite.federation';
 import { sentryPlugins } from '../../vite.sentry';
 
 const PORT = 4200;
@@ -41,6 +41,7 @@ export default defineConfig({
       // No build-time `remotes:` block - the consumer registers them at
       // runtime in src/mf.ts at module load time.
       shared: sharedFederationConfig,
+      dts: federationDts,
     }),
     react(),
     VitePWA({
