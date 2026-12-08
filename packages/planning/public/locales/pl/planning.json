@@ -881,7 +881,7 @@
       },
       "reset": {
         "title": "Zresetuj budżet",
-        "description": "Usuń wszystkie dane budżetu i zacznij od nowa. Tylko jeśli zgubiłeś i hasło, i klucz odzyskiwania.",
+        "description": "Usuń wszystkie dane budżetu i zacznij od nowa. Tylko jeśli nie masz ani hasła, ani klucza odzyskiwania.",
         "action": "Zresetuj budżet",
         "dialogTitle": "Zresetować budżet?",
         "dialogDescription": "Wszystkie dane budżetu zostaną trwale usunięte: konta, transakcje, kategorie, reguły i plany. Tego nie można cofnąć.",
