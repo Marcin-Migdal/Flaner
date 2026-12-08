@@ -9,7 +9,7 @@ const MFES = ["community", "settings", "planning", "shopping", "tools"];
 // Playwright projects in e2e/playwright.config.ts, slowest first so the longest job starts first.
 const ALL_PROJECTS = ["community", "core", "planning", "tools", "settings", "mobile", "shopping"];
 // Playwright shards per project (#312); every other project runs as one job
-const SHARDS = { planning: 2 };
+const SHARDS = { planning: 3, community: 2 };
 const FULL_SUITE_PACKAGES = ["core", "shared", "ui-components", "test-utils"];
 // Files outside packages/ that cannot affect E2E.
 const IGNORED = [/^\.agents\//, /^\.claude\//, /\.md$/];
