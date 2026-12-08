@@ -220,6 +220,13 @@ export class BudgetTransactionsPage {
     await this.page.getByRole("tab", { name: /^(recurring|cykliczne)$/i }).click();
   }
 
+  /** Type → Relevance: Excluded, from the filter toolbar (shown in an empty month too). */
+  async showExcluded() {
+    await this.page.getByRole("main").getByRole("button", { name: /^(type|typ)$/i }).click();
+    await this.page.getByRole("menuitemradio", { name: /^(excluded|wykluczone)$/i }).click();
+    await this.page.keyboard.press("Escape");
+  }
+
   /** Restores an excluded transaction from its expanded row (it has to be listed: `?relevance=excluded` / `all`). */
   async restoreTransaction(payee: string) {
     await this.expandRow(payee);

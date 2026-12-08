@@ -99,6 +99,7 @@ test.describe("Budget shared account members", () => {
     const ownerSettings = new BudgetSettingsPage(ownerPage);
     const memberSettings = new BudgetSettingsPage(memberPage);
     const invitationPath = `budget_invitations/${household.id}_${invitee.user.uid}`;
+    const invitationNotificationPath = `users/${invitee.user.uid}/notifications/budget_invitation_${household.id}`;
 
     // A Co-owner cannot delete it
     await expect(await memberSettings.accountMenuItem(SHARED, /^(delete|usuń)/i)).toBeDisabled();
@@ -108,12 +109,15 @@ test.describe("Budget shared account members", () => {
     const members = await ownerSettings.inviteFriend(SHARED, invitee.user.username);
     await expect(ownerSettings.member(members, invitee.user.username)).toContainText(/invited|zaproszony/i);
     await expect.poll(() => readDocument(invitationPath)).toBeDefined();
+    await expect.poll(() => readDocument(invitationNotificationPath)).toBeDefined();
     await ownerSettings.closeOverlay();
     await ownerSettings.deleteAccount(SHARED);
     await expect(ownerSettings.accountRow(SHARED)).toHaveCount(0);
 
     await expect.poll(() => readAccount(household.id)).toBeUndefined();
     await expect.poll(() => readDocument(invitationPath)).toBeUndefined();
+    // The invitee's unread invitation notification goes with it (#325)
+    await expect.poll(() => readDocument(invitationNotificationPath)).toBeUndefined();
     await expectBudgetNotification(member.user, "budget_account_deleted", owner.user, household.id);
     await memberPage.reload();
     await expect(memberSettings.lockButton).toBeVisible();

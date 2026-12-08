@@ -37,7 +37,7 @@ npx nx run-many -t lint --projects=core,shared --fix
 - App builds are not in `ci.yml`: `deploy-vercel.yml` builds every affected app (required check **Deploy result**, `vercel-project-setup` skill).
 - `rules`: `npm run rules:check` (generated `firestore.rules` matches the spec; schema tables match the TS types), `tsc -p firestore-tests`, `npm run test:rules` (Firestore emulator, Temurin 21)
 - **Emulator endpoint tests**: `npm run test:emulator` (`*.emu.spec.ts` on the Firestore + Auth emulators, Temurin 21), own runner in parallel to **Firestore rules tests**; both are required checks
-- E2E: one runner per affected Playwright project (`planning` in three shards, `community` in two: `SHARDS`) — `scripts/e2e-affected.mjs` (details in `e2e-testing` skill §6)
+- E2E: one runner per affected Playwright project (`planning` in four shards, `community` in two: `SHARDS`) — `scripts/e2e-affected.mjs` (details in `e2e-testing` skill §6)
 - `nx.json` → `defaultBase: "develop"`, so locally `npx nx affected -t typecheck lint test build` compares with `develop`.
 
 `.github/workflows/deploy-firestore.yml` deploys Firestore rules and indexes on push to `develop` (DEV) / `master` (PROD), and on a manual run of a feature branch (DEV only) — see the `firestore-rules-manager` skill, sections 6–7.
