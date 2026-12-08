@@ -19,6 +19,7 @@ import {
 } from "../../../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../../../hooks/useBudgetWriteErrorToast";
 import { useIsOnline } from "../../../../hooks/useIsOnline";
+import { useRecurringSyncPending } from "../../../../hooks/useRecurringSyncPending";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { useRecurringSuggestions } from "../../../../hooks/useRecurringSuggestions";
 import type { RecurringSuggestion } from "../../../../utils/recurringSuggestions";
@@ -37,6 +38,7 @@ export const BudgetRecurringTab = () => {
   const accounts = useGetBudgetAccountsQuery();
   const categories = useGetBudgetCategoriesQuery();
   const recurring = useGetBudgetRecurringQuery();
+  const syncPendingAccountIds = useRecurringSyncPending();
   const { suggestions, isUnavailable: suggestionsUnavailable } = useRecurringSuggestions({ accounts: accounts.data });
   const [editing, setEditing] = useState<BudgetRecurring | null>(null);
   const [adding, setAdding] = useState<RecurringSuggestion | null>(null);
@@ -133,6 +135,7 @@ export const BudgetRecurringTab = () => {
           accounts={accounts.data}
           mainCurrency={profile.data.mainCurrency}
           actionsDisabled={!isOnline}
+          syncPendingAccountIds={syncPendingAccountIds}
           onEditRule={(item) => {
             setAdding(null);
             setEditing(item);

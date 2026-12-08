@@ -3,7 +3,7 @@ import { EmptyState, LoadingFallback } from "@flaner/ui-components";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useResolvedPath } from "react-router";
 import { openBudget } from "../../api/budget";
-import { useGetLockedBudgetQuery } from "../../hooks/api/query";
+import { useGetLockedBudgetQuery, useSyncBudgetRecurringQuery } from "../../hooks/api/query";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { useBudgetSession } from "../../context/BudgetContext";
 import { getRememberedBudget } from "../../utils/budgetDevice";
@@ -11,6 +11,12 @@ import { BudgetOnboarding } from "../BudgetOnboarding";
 import { BudgetUnlock } from "../BudgetUnlock";
 
 export type BudgetGateProps = { children: ReactNode };
+
+/** Runs the shared-account recurring sync (#326) in the background, once per page load after the unlock. */
+const RecurringSync = () => {
+  useSyncBudgetRecurringQuery();
+  return null;
+};
 
 /**
  * Wraps every Budget page: shows onboarding (no keys yet) or the unlock screen instead of the page until the
@@ -55,7 +61,14 @@ export const BudgetGate = ({ children }: BudgetGateProps) => {
     };
   }, [locked, lockedId, budget, setBudget]);
 
-  if (isOwnBudget) return children;
+  if (isOwnBudget) {
+    return (
+      <>
+        {children}
+        <RecurringSync />
+      </>
+    );
+  }
   if (isPending) return <LoadingFallback />;
   if (isError) return <EmptyState title={t("errors.fetchError", { ns: "common" })} />;
 

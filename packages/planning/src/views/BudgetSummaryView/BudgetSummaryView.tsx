@@ -27,6 +27,7 @@ import {
   useGetBudgetTransactionsMonthsQuery,
 } from "../../hooks/api/query";
 import { useIsOnline } from "../../hooks/useIsOnline";
+import { useRecurringSyncPending } from "../../hooks/useRecurringSyncPending";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import {
   buildMonthlyTotals,
@@ -91,6 +92,7 @@ export const BudgetSummaryView = () => {
   const categories = useGetBudgetCategoriesQuery();
   const plan = useGetBudgetPlanQuery(month);
   const recurring = useGetBudgetRecurringQuery();
+  const syncPendingAccountIds = useRecurringSyncPending();
   // Analysis loads its own range: Overview's months (around `?month`) are read only on Overview
   const transactions = useGetBudgetTransactionsMonthsQuery(tab === "overview" ? months : []);
 
@@ -198,6 +200,7 @@ export const BudgetSummaryView = () => {
             recurring={summary.recurring}
             mainCurrency={mainCurrency}
             recurringHref={transactionsHref(month, {}, "#recurring")}
+            syncPendingAccountIds={syncPendingAccountIds}
           />
         </div>
       </div>

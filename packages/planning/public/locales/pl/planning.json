@@ -1457,7 +1457,8 @@
       "status": {
         "paid": "Opłacone",
         "upcoming": "Nadchodzące",
-        "overdue": "Zaległe"
+        "overdue": "Zaległe",
+        "pending": "Synchronizacja…"
       },
       "next": "Następna: {{date}}",
       "ended": "Zakończona",

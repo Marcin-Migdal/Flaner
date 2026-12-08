@@ -89,6 +89,7 @@ import {
   startBudgetPlan,
   setBudgetRecurringExcluded,
   stopBudgetRecurring,
+  syncSharedRecurring,
   transferBudgetAccountOwnership,
   unlinkBudgetRecurringOccurrence,
   unlinkBudgetRefund,
@@ -1404,7 +1405,7 @@ describe("budget recurring transactions", () => {
 
     await dismissBudgetRecurringSuggestion(budget, { accountId, key });
     await dismissBudgetRecurringSuggestion(budget, { accountId, key });
-    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: { [accountId]: [key] } });
+    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: { [accountId]: [key] }, sources: {} });
     expect(JSON.stringify(await read(`budget_recurring/${accountId}`))).not.toContain("landlord");
 
     const first = await addBudgetTransaction(budget, rent(accountId, dayIn(-2, 10)));
@@ -1412,7 +1413,7 @@ describe("budget recurring transactions", () => {
     expect((await getBudgetRecurring(budget)).dismissedKeys).toEqual({ [accountId]: [key] });
 
     await deleteBudgetRecurring(budget, recurring);
-    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: { [accountId]: [key] } });
+    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: { [accountId]: [key] }, sources: {} });
   });
 
   it("adds a recurring transaction from a suggestion: oldest starts it, newest gives the category, all are occurrences", async () => {
@@ -1467,7 +1468,7 @@ describe("budget recurring transactions", () => {
     const middle = await addBudgetTransaction(budget, rent(accountId, dayIn(-2, 10)));
 
     await importBudgetTransactions(budget, [rent(accountId, dayIn(-1, 10))]);
-    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: {} });
+    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: {}, sources: {} });
 
     // The recurring transaction and the months are one write: a group already recurring fails the whole import
     await addBudgetRecurringFromSuggestion(budget, [oldest, middle], monthlyOn10th);
@@ -1536,7 +1537,7 @@ describe("budget recurring transactions", () => {
     const recurring = await makeBudgetTransactionRecurring(budget, first, monthlyOn10th);
 
     await signInAs(OTHER);
-    await expect(getBudgetRecurring({ ...budget, uid: OTHER })).resolves.toEqual({ recurring: [], dismissedKeys: {} });
+    await expect(getBudgetRecurring({ ...budget, uid: OTHER })).resolves.toEqual({ recurring: [], dismissedKeys: {}, sources: {} });
     await expect(getBudgetRecurring(budget)).rejects.toMatchObject(DENIED);
     await expect(deleteBudgetRecurring(budget, recurring)).rejects.toMatchObject(DENIED);
   });
@@ -2827,5 +2828,111 @@ describe("budget shared accounts: per-member categories (ADR 0003 §6)", () => {
 
     const stored = await read(`budget_recurring/${accountId}`);
     expect(stored?.memberIds).toEqual([ME, PARTNER]);
+  });
+
+  describe("recurring sync (#326)", () => {
+    // Relative to the real today: the sync looks back from it
+    const dayIn = (monthsFromNow: number, day: number) => format(setDate(addMonths(new Date(), monthsFromNow), day), "yyyy-MM-dd");
+    const landlord = (accountId: string, date: string): BudgetTransactionInput => ({
+      ...monthTransaction(accountId, date),
+      payee: "Landlord",
+      categoryId: "cat-food",
+      confirmed: true,
+    });
+    const monthly = { pattern: { frequency: "monthly", interval: 1, day: 10 }, end: { type: "never" } } as const;
+
+    // The member's sync with what their views would have cached
+    const sync = async (budget: UnlockedBudget, sharedAccountIds: string[]) => {
+      const loaded: string[] = [];
+      const result = await syncSharedRecurring(budget, {
+        data: await getBudgetRecurring(budget),
+        sharedAccountIds,
+        loadMonth: (month) => {
+          loaded.push(month);
+          return getBudgetTransactions(budget, { from: month, to: month });
+        },
+      });
+      return { result, loaded };
+    };
+    const paidIds = async (budget: UnlockedBudget) =>
+      (await getBudgetRecurring(budget)).recurring.map(({ occurrences }) =>
+        Object.fromEntries(Object.entries(occurrences).map(([dueDate, match]) => [dueDate, match.transactionId])),
+      );
+
+    it("matches another member's transactions for a member without an entry, and writes only their own entry", async () => {
+      const { owner, partner, accountId, accountKey, as } = await setUp();
+      const storedEntries = async () => {
+        const data = await read(`budget_recurring/${accountId}`);
+        if (!data) throw new Error("recurring missing");
+        const path = `budget_recurring/${accountId}`;
+        return { data, ...(await decryptJson<BudgetRecurringPayload>(data.payload.toUint8Array(), accountKey, path)).recurring[0] };
+      };
+      await as(owner);
+      const first = await addBudgetTransaction(owner, landlord(accountId, dayIn(-2, 10)));
+      await makeBudgetTransactionRecurring(owner, first, monthly);
+      const later = await addBudgetTransaction(owner, landlord(accountId, dayIn(-1, 10)));
+      const ownerBefore = (await storedEntries()).members[ME];
+
+      expect(await paidIds(await as(partner))).toEqual([{}]);
+      expect((await sync(partner, [accountId])).result).toEqual({ months: [] });
+
+      expect(await paidIds(partner)).toEqual([{ [dayIn(-2, 10)]: first.id, [dayIn(-1, 10)]: later.id }]);
+      const { members, data } = await storedEntries();
+      expect(members[ME]).toEqual(ownerBefore);
+      expect(members[PARTNER]).toMatchObject({ categoryId: null });
+
+      // Nothing new: nothing is written
+      expect((await sync(partner, [accountId])).result).toBeNull();
+      expect((await read(`budget_recurring/${accountId}`))?.payload.isEqual(data.payload)).toBe(true);
+      // Only shared accounts are synced: none given, no month is read
+      expect((await sync(partner, [])).loaded).toEqual([]);
+    });
+
+    it("gives a member without an entry their own category of the source transaction, not a guess", async () => {
+      const { owner, partner, accountId, as } = await setUp();
+      await as(owner);
+      const first = await addBudgetTransaction(owner, landlord(accountId, dayIn(-2, 10)));
+      await makeBudgetTransactionRecurring(owner, first, monthly);
+      const later = await addBudgetTransaction(owner, landlord(accountId, dayIn(-1, 10)));
+      // The partner files them under two categories of theirs; their rules learn the last one (the guess)
+      await updateBudgetTransactions(await as(partner), [
+        { ref: first, patch: { categoryId: "cat-food" } },
+        { ref: later, patch: { categoryId: "sub-groceries" } },
+      ]);
+
+      await sync(partner, [accountId]);
+
+      const [recurring] = (await getBudgetRecurring(partner)).recurring;
+      expect(recurring.categoryId).toBe("cat-food");
+      // The later one is in another category of the partner's: unpaid for them, paid for the owner
+      expect(await paidIds(partner)).toEqual([{ [dayIn(-2, 10)]: first.id }]);
+      expect(await paidIds(await as(owner))).toEqual([{ [dayIn(-2, 10)]: first.id, [dayIn(-1, 10)]: later.id }]);
+    });
+
+    it("excludes new matches of an excluded one for the member only and never re-matches a hand unlink", async () => {
+      const { owner, partner, accountId, as } = await setUp();
+      await as(owner);
+      const first = await addBudgetTransaction(owner, landlord(accountId, dayIn(-3, 10)));
+      await makeBudgetTransactionRecurring(owner, first, monthly);
+      await sync(await as(partner), [accountId]);
+      await setBudgetRecurringExcluded(partner, (await getBudgetRecurring(partner)).recurring[0], true);
+
+      await as(owner);
+      const second = await addBudgetTransaction(owner, landlord(accountId, dayIn(-2, 10)));
+      const third = await addBudgetTransaction(owner, landlord(accountId, dayIn(-1, 10)));
+      const { result } = await sync(await as(partner), [accountId]);
+
+      expect(result?.months.sort()).toEqual([monthOfDate(second.date), monthOfDate(third.date)]);
+      expect(await paidIds(partner)).toEqual([
+        { [dayIn(-3, 10)]: first.id, [dayIn(-2, 10)]: second.id, [dayIn(-1, 10)]: third.id },
+      ]);
+      const range = { from: monthOfDate(first.date), to: monthOfDate(third.date) };
+      expect((await getBudgetTransactions(partner, range)).map(({ excluded }) => excluded)).toEqual([true, true, true]);
+      expect((await getBudgetTransactions(await as(owner), range)).map(({ excluded }) => excluded)).toEqual([false, false, false]);
+
+      await unlinkBudgetRecurringOccurrence(await as(partner), (await getBudgetRecurring(partner)).recurring[0], dayIn(-2, 10));
+      expect((await sync(partner, [accountId])).result).toBeNull();
+      expect(await paidIds(partner)).toEqual([{ [dayIn(-3, 10)]: first.id, [dayIn(-1, 10)]: third.id }]);
+    });
   });
 });

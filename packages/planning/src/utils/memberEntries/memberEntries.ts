@@ -3,6 +3,7 @@ import type {
   BudgetMonthPayload,
   BudgetRecurringPayload,
   BudgetRecurring,
+  BudgetRecurringMatch,
   BudgetRecurringMemberEntry,
   BudgetSplitOff,
   BudgetTransaction,
@@ -11,6 +12,7 @@ import type {
   StoredBudgetTransaction,
 } from "../../api/budget";
 import type { RuleSubject } from "../categorizationRules";
+import { nextOccurrence } from "../repeatRules";
 
 /**
  * Per-member categories, confirmations and exclusions (ADR 0003 §6). Pure: the budget API resolves every stored item
@@ -141,6 +143,16 @@ export const resolveRecurring = ({ members, ...fields }: StoredBudgetRecurring, 
     occurrences: {},
   };
   return { ...fields, ...recurringEntryOf(entry) };
+};
+
+/**
+ * For a viewer without an entry: the match another member's entry holds for the rule's first occurrence (its source
+ * transaction), whose category for the viewer becomes theirs at their first sync (#326); `undefined` otherwise.
+ */
+export const recurringSource = ({ members, rule }: StoredBudgetRecurring, uid: string): BudgetRecurringMatch | undefined => {
+  const first = nextOccurrence(rule, rule.start);
+  if (members[uid] || !first) return undefined;
+  return Object.values(members).find((entry) => entry?.occurrences[first])?.occurrences[first];
 };
 
 /** As `storeTransaction`, for a recurring transaction. */

@@ -24,3 +24,4 @@ export * from "./useGetBudgetSafetyCodeQuery";
 export * from "./useGetBudgetInviteCandidatesQuery";
 export * from "./useGetBudgetInvitationsQuery";
 export * from "./useGetBudgetSharedAccountCountQuery";
+export * from "./useSyncBudgetRecurringQuery";

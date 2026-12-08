@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, endOfMonth, format, parseISO } from "date-fns";
+import { differenceInCalendarDays, eachMonthOfInterval, endOfMonth, format, parseISO, subMonths } from "date-fns";
 import type {
   BudgetMonth,
   BudgetRecurring,
@@ -48,14 +48,17 @@ export const toMatch = ({ id, date, amount, amountMain }: BudgetTransaction): Bu
  * a stored match that is not on the current rule (history from before an edit) stays while its transaction still
  * fits; a manual link stays while its transaction exists (and may match: `canMatchExclusion`). Each occurrence on the rule takes the closest fitting transaction no other occurrence uses, closest pairs
  * first, skipping transactions unlinked from it by hand; recurring transactions earlier in `list` choose first.
+ * `starts` (by recurring id, within the window) narrows one recurring transaction's window to begin later.
  */
 export const rematchRecurring = (
   list: BudgetRecurring[],
   pool: BudgetTransaction[],
   { from, to }: { from: string; to: string },
+  starts?: Map<string, string>,
 ): BudgetRecurring[] => {
   const byId = new Map(pool.map((transaction) => [transaction.id, transaction]));
-  const dues = list.map((recurring) => occurrencesBetween(recurring.rule, from, to));
+  const fromOf = ({ id }: BudgetRecurring) => starts?.get(id) ?? from;
+  const dues = list.map((recurring) => occurrencesBetween(recurring.rule, fromOf(recurring), to));
 
   // `pool` holds every transaction of the account dated in this range, so a match dated in it but missing is gone
   const poolFrom = shiftDay(from, -MATCH_WINDOW_DAYS);
@@ -72,7 +75,7 @@ export const rematchRecurring = (
             ? [[dueDate, { ...toMatch(transaction), manual: true }]]
             : [];
         }
-        if (dueDate < from || dueDate > to) return [[dueDate, match]];
+        if (dueDate < fromOf(recurring) || dueDate > to) return [[dueDate, match]];
         if (onRule.has(dueDate) || !transaction || !matchesOccurrence(recurring, transaction, dueDate)) return [];
         return [[dueDate, toMatch(transaction)]];
       }),
@@ -211,3 +214,70 @@ export const monthAmountMain = (recurring: BudgetRecurring, month: BudgetMonth, 
 /** Transaction ids matched to any recurring transaction (the list's recurring marker). */
 export const recurringTransactionIds = (list: BudgetRecurring[]) =>
   new Set(list.flatMap((recurring) => Object.values(recurring.occurrences).map((match) => match.transactionId)));
+
+// ---------------------------------------------------------------------------
+// Shared-account sync (#326, ADR 0003 §6): each member re-matches their own entries once per Budget page load
+// ---------------------------------------------------------------------------
+
+/** How far back the sync looks for occurrences the viewer has not got paid. */
+export const SYNC_MONTHS_BACK = 12;
+
+/** The first occurrence due in `from`..`to` (and on or after the rule start) the viewer has not got paid. */
+const firstUnpaid = ({ rule, occurrences }: BudgetRecurring, from: string, to: string) =>
+  occurrencesBetween(rule, rule.start > from ? rule.start : from, to).find((dueDate) => !occurrences[dueDate]);
+
+/**
+ * The days one account's sync re-matches: from the earliest occurrence the viewer has not got paid (due from the later
+ * of its rule start and 12 months back) to 7 days after `today`; `null` when all of them are paid.
+ */
+export const syncWindow = (list: BudgetRecurring[], today: string): { from: string; to: string } | null => {
+  const to = shiftDay(today, MATCH_WINDOW_DAYS);
+  const monthsBack = format(subMonths(parseISO(today), SYNC_MONTHS_BACK), "yyyy-MM-dd");
+  const [from] = list.flatMap((recurring) => firstUnpaid(recurring, monthsBack, to) ?? []).sort();
+  return from ? { from, to } : null;
+};
+
+
+/** The months holding every transaction the sync of `window` can match (7 days either side). */
+export const syncMonths = ({ from, to }: { from: string; to: string }): BudgetMonth[] =>
+  eachMonthOfInterval({
+    start: parseISO(shiftDay(from, -MATCH_WINDOW_DAYS)),
+    end: parseISO(shiftDay(to, MATCH_WINDOW_DAYS)),
+  }).map((month) => format(month, "yyyy-MM"));
+
+/**
+ * The viewer's entries of one account's recurring transactions after the sync: one the viewer has no entry for first
+ * takes the viewer's category of its source transaction (`sources`, by recurring id) when `pool` holds it, so its first
+ * occurrence matches; then each is re-matched (`rematchRecurring`, same rules as a write) from its own first unpaid
+ * occurrence in `window` to its end, so occurrences already paid before it stay as they are.
+ */
+export const syncRecurringEntries = (
+  list: BudgetRecurring[],
+  sources: Record<string, BudgetRecurringMatch>,
+  pool: BudgetTransaction[],
+  window: { from: string; to: string },
+): BudgetRecurring[] => {
+  const categories = new Map(pool.map((transaction) => [transaction.id, transaction.categoryId]));
+  const withSources = list.map((recurring) => {
+    const source = sources[recurring.id];
+    return source && categories.has(source.transactionId)
+      ? { ...recurring, categoryId: categories.get(source.transactionId) ?? null }
+      : recurring;
+  });
+  // Nothing unpaid: starts after the window, so nothing of it is re-matched
+  const starts = new Map(
+    withSources.map((recurring) => [recurring.id, firstUnpaid(recurring, window.from, window.to) ?? shiftDay(window.to, 1)]),
+  );
+  return rematchRecurring(withSources, pool, window, starts);
+};
+
+// Object keys sorted: a re-match may store the same occurrences in another order
+const canonical = (value: BudgetRecurring[]) =>
+  JSON.stringify(value, (_key, item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)))
+      : item,
+  );
+
+/** Whether two lists hold the same entries, whatever order their fields and occurrences are in. */
+export const sameRecurring = (a: BudgetRecurring[], b: BudgetRecurring[]) => canonical(a) === canonical(b);

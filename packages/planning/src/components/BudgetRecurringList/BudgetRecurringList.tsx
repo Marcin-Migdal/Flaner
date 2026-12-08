@@ -24,17 +24,12 @@ import {
   recurringOccurrences,
   type OccurrenceStatus,
 } from "../../utils/recurringTransactions";
+import { RecurringStatusBadge } from "../RecurringStatusBadge";
 import { shiftDay, todayDay } from "../../utils/repeatRules";
 import { budgetRecurringListStyles as styles } from "./BudgetRecurringList.styles";
 
 /** How far back an expanded row lists occurrences. */
 const HISTORY_DAYS = 365;
-
-const STATUS_BADGES: Record<OccurrenceStatus, "success" | "info" | "warning"> = {
-  paid: "success",
-  upcoming: "info",
-  overdue: "warning",
-};
 
 export type BudgetRecurringListProps = {
   recurring: BudgetRecurring[];
@@ -50,6 +45,8 @@ export type BudgetRecurringListProps = {
   actionsDisabled?: boolean;
   /** `YYYY-MM-DD`; today by default (statuses and the monthly sum are for its month). */
   today?: string;
+  /** Accounts whose statuses the running recurring sync may change (#326): a spinner instead. */
+  syncPendingAccountIds?: ReadonlySet<string>;
 };
 
 /**
@@ -67,6 +64,7 @@ export const BudgetRecurringList = ({
   onSetExcluded,
   actionsDisabled,
   today = todayDay(),
+  syncPendingAccountIds,
 }: BudgetRecurringListProps) => {
   const { t, i18n } = usePlanningTranslations();
   const { format: formatMoney } = useMoneyFormatter();
@@ -79,14 +77,10 @@ export const BudgetRecurringList = ({
   const accountsById = new Map(accounts.map((account) => [account.id, account]));
   const showAccount = accounts.length > 1;
 
-  const statusBadge = (status: OccurrenceStatus | null) =>
-    status && (
-      <Badge variant={STATUS_BADGES[status]} size="sm">
-        {t(`budget.recurring.status.${status}`)}
-      </Badge>
-    );
-
   const renderRow = (item: BudgetRecurring) => {
+    const pending = syncPendingAccountIds?.has(item.accountId);
+    const statusBadge = (status: OccurrenceStatus | null) =>
+      status && <RecurringStatusBadge status={status} pending={pending} />;
     const resolved = resolveTransactionCategory(categories, item);
     const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[resolved.category.icon] : CircleHelp;
     const categoryName = resolved
