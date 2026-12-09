@@ -22,6 +22,7 @@ import {
   isStatementTransactionRow,
   maskFileAccount,
   STATEMENT_BANKS,
+  validateImportColumns,
 } from "../../../../utils/statementImport";
 import {
   CUSTOM_MAPPING,
@@ -139,6 +140,8 @@ export const ImportSettingsStep = ({
   );
 
   const isMapping = bank === CUSTOM_MAPPING;
+  // A mapping without its required columns (date, amount, payee or description) cannot read a row: nothing to submit
+  const missingColumns = isMapping && validateImportColumns(mapping?.columns ?? []) !== null;
   const singleAccountSelect = !isMultiAccount && fileAccounts.size === 1 && (
     <div className={styles.field}>
       <TargetSelect
@@ -290,7 +293,7 @@ export const ImportSettingsStep = ({
             <ChevronLeft aria-hidden="true" />
             {t("budget.import.back")}
           </Button>
-          <Button type="submit" variant="brand" isBusy={isBusy}>
+          <Button type="submit" variant="brand" isBusy={isBusy} disabled={missingColumns}>
             {source?.kind === "template" && source.isNew
               ? t("budget.import.settings.saveAndPreview")
               : t("budget.import.settings.nextCount", { count: readCount })}

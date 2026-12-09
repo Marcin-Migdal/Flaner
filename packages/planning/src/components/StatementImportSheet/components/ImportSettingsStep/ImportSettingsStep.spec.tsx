@@ -168,10 +168,14 @@ describe("ImportSettingsStep: column mapping", () => {
     expect(screen.getByRole("cell", { name: "Pracodawca" })).toBeInTheDocument();
     // Beside the Bank select: a hint whose tooltip says the mapping is saved as a template
     expect(screen.getByRole("button", { name: /^Point at its columns once/ })).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Save template and preview" }));
+    // Nothing mapped yet: the required columns are missing, so it cannot be submitted
+    expect(screen.getByRole("button", { name: "Save template and preview" })).toBeDisabled();
 
-    expect(await screen.findByText("Choose exactly one date column.")).toBeInTheDocument();
-    expect(screen.getByText("Name the template.")).toBeInTheDocument();
+    await choose(/^Data$/, "Date");
+    await choose(/^Kwota$/, "Amount (minus = expense)");
+    await choose(/^Kontrahent$/, "Payee");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Save template and preview" }));
+    expect(await screen.findByText("Name the template.")).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
