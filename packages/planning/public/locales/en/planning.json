@@ -1086,7 +1086,14 @@
         "templatesGroup": "Your import templates",
         "otherGroup": "Other",
         "customMapping": "Other bank: map columns",
-        "templateSaveError": "Couldn't save the import template (no connection?). Try again."
+        "templateSaveError": "Couldn't save the import template (no connection?). Try again.",
+        "nextCount_one": "Preview {{count}} row",
+        "nextCount_other": "Preview {{count}} rows",
+        "changeFile": "Change file",
+        "fileAccountsCount_one": "{{count}} account",
+        "fileAccountsCount_other": "{{count}} accounts",
+        "selectPlaceholder": "Choose…",
+        "categoriesInfo": "Categories come from your rules and stay unconfirmed until you check them. You can change them in the next step."
       },
       "validation": {
         "bankRequired": "Choose a bank.",
@@ -1131,7 +1138,9 @@
           "onWithRule": "Recurring · {{rule}}",
           "add": "Add as recurring: {{rule}}",
           "willAdd": "Will be added as recurring: {{rule}}"
-        }
+        },
+        "willImport": "{{count}} of {{total}} rows will be imported",
+        "hint": "Checked rows are imported"
       },
       "rowErrors": {
         "columns": "wrong number of columns",

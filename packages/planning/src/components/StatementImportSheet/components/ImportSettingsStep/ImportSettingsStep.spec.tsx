@@ -66,7 +66,7 @@ describe("ImportSettingsStep", () => {
     const { onSubmit } = renderStep([CHECKING, CHECKING]);
 
     expect(screen.queryByText("Bank accounts in this file")).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Preview" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Preview \d+ rows?$/ }));
 
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(
@@ -89,7 +89,7 @@ describe("ImportSettingsStep", () => {
   it("requires a choice for every bank account with no remembered mapping", async () => {
     const { onSubmit } = renderStep([CHECKING, SAVINGS]);
 
-    await userEvent.setup().click(screen.getByRole("button", { name: "Preview" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Preview \d+ rows?$/ }));
 
     expect(await screen.findAllByText("Choose an account.")).toHaveLength(2);
     expect(onSubmit).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ describe("ImportSettingsStep", () => {
 
     await choose(/9694/, "Savings");
     await choose(/0369/, "Don't import");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Preview" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Preview \d+ rows?$/ }));
 
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(
@@ -165,7 +165,7 @@ describe("ImportSettingsStep: column mapping", () => {
     expect(screen.getByLabelText("Kontrahent")).toBeInTheDocument();
     expect(screen.getByText("Sklep · Pracodawca")).toBeInTheDocument();
     expect(screen.getByText("0 of 2 rows read with this mapping")).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Preview" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Preview \d+ rows?$/ }));
 
     expect(await screen.findByText("Choose exactly one date column.")).toBeInTheDocument();
     expect(screen.getByText("Name the template.")).toBeInTheDocument();
@@ -184,7 +184,7 @@ describe("ImportSettingsStep: column mapping", () => {
     await user.type(screen.getByLabelText("Template name"), "Pekao");
 
     expect(screen.getByText("2 of 2 rows read with this mapping")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await user.click(screen.getByRole("button", { name: /^Preview \d+ rows?$/ }));
 
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(
@@ -213,7 +213,7 @@ describe("ImportSettingsStep: column mapping", () => {
 
     expect(screen.getByText("Recognized from the file. Change it if it's wrong.")).toBeInTheDocument();
     expect(screen.queryByText("Column mapping")).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Preview" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Preview \d+ rows?$/ }));
 
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(

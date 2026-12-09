@@ -1,7 +1,7 @@
 import { useCurrencyOptions } from "@flaner/shared/hooks";
 import { Button, FormSelect, Select } from "@flaner/ui-components";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { FileText } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { FormProvider, useController, useForm, useWatch, type Control } from "react-hook-form";
 import type { BudgetAccount, ImportTemplate } from "../../../../api/budget";
@@ -190,10 +190,12 @@ export const ImportSettingsStep = ({
 
         <div className={styles.footer}>
           <Button type="button" variant="outline" onClick={onBack} disabled={isBusy}>
+            <ChevronLeft aria-hidden="true" />
             {t("budget.import.back")}
           </Button>
           <Button type="submit" variant="brand" isBusy={isBusy}>
-            {t("budget.import.settings.next")}
+            {t("budget.import.settings.nextCount", { count: readCount })}
+            <ChevronRight aria-hidden="true" />
           </Button>
         </div>
       </form>

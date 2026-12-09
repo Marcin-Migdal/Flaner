@@ -1,6 +1,6 @@
 import { Badge, Button, ShadcnCheckbox, Tabs, TabsList, TabsTrigger } from "@flaner/ui-components";
 import { parseISO } from "date-fns";
-import { Pencil, Tags } from "lucide-react";
+import { ChevronLeft, Pencil, Tags } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { BudgetAccount, BudgetCategoryTree, BudgetTransaction, RepeatPattern } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
@@ -207,8 +207,12 @@ export const ImportPreviewStep = ({
 
       <div className={styles.footer}>
         <Button type="button" variant="outline" onClick={onBack} disabled={isImporting}>
+          <ChevronLeft aria-hidden="true" />
           {t("budget.import.back")}
         </Button>
+        <span className={styles.footerSummary}>
+          {t("budget.import.preview.willImport", { count: selectedCount, total: rows.length })}
+        </span>
         <Button
           type="button"
           variant="brand"

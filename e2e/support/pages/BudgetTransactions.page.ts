@@ -47,7 +47,7 @@ export class BudgetTransactionsPage {
       await this.page.keyboard.press("ArrowDown");
       await this.page.getByRole("option", { name: option, exact: true }).click();
     }
-    await this.importSheet.getByRole("button", { name: /^(preview|podgląd)$/i }).click();
+    await this.importSheet.getByRole("button", { name: /^(preview \d+ rows?|podgląd \(\d+\))$/i }).click();
   }
 
   /** Picks an option of a react-select in the import sheet (its input is not clickable: focus it, open the menu with the keyboard). */
@@ -81,7 +81,7 @@ export class BudgetTransactionsPage {
   }
 
   async continueToPreview() {
-    await this.importSheet.getByRole("button", { name: /^(preview|podgląd)$/i }).click();
+    await this.importSheet.getByRole("button", { name: /^(preview \d+ rows?|podgląd \(\d+\))$/i }).click();
   }
 
   /** Imports the checked preview rows and opens the imported month from the Result step (the wizard closes). */

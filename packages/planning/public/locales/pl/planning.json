@@ -1102,7 +1102,18 @@
         "templatesGroup": "Twoje szablony importu",
         "otherGroup": "Inne",
         "customMapping": "Inny bank: przypisz kolumny",
-        "templateSaveError": "Nie udało się zapisać szablonu importu (brak połączenia?). Spróbuj ponownie."
+        "templateSaveError": "Nie udało się zapisać szablonu importu (brak połączenia?). Spróbuj ponownie.",
+        "nextCount_one": "Podgląd ({{count}})",
+        "nextCount_few": "Podgląd ({{count}})",
+        "nextCount_many": "Podgląd ({{count}})",
+        "nextCount_other": "Podgląd ({{count}})",
+        "changeFile": "Zmień plik",
+        "fileAccountsCount_one": "{{count}} rachunek",
+        "fileAccountsCount_few": "{{count}} rachunki",
+        "fileAccountsCount_many": "{{count}} rachunków",
+        "fileAccountsCount_other": "{{count}} rachunku",
+        "selectPlaceholder": "Wybierz…",
+        "categoriesInfo": "Kategorie pochodzą z Twoich reguł i pozostają niepotwierdzone, dopóki ich nie sprawdzisz. Zmienisz je w następnym kroku."
       },
       "validation": {
         "bankRequired": "Wybierz bank.",
@@ -1151,7 +1162,9 @@
           "onWithRule": "Cykliczna · {{rule}}",
           "add": "Dodaj jako cykliczną: {{rule}}",
           "willAdd": "Zostanie dodana jako cykliczna: {{rule}}"
-        }
+        },
+        "willImport": "Do importu: {{count}} z {{total}} wierszy",
+        "hint": "Zaznaczone wiersze zostaną zaimportowane"
       },
       "rowErrors": {
         "columns": "nieprawidłowa liczba kolumn",
