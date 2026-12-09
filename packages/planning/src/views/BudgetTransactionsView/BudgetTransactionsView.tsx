@@ -422,7 +422,7 @@ export const BudgetTransactionsView = () => {
                 className={styles.deleteMarker}
               />
               {[
-                t("budget.deleteTransaction.description", { payee: toDelete.payee }),
+                t("budget.deleteTransaction.description"),
                 // Re-import would bring an imported transaction back: excluding it is the lasting way out
                 toDelete.importHash && t("budget.deleteTransaction.imported"),
                 toDelete.splitOffs?.length &&

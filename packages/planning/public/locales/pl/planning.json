@@ -981,13 +981,13 @@
     },
     "deleteTransaction": {
       "title": "Usunąć tę transakcję?",
-      "description": "„{{payee}}” zostanie usunięta z budżetu. Tej operacji nie można cofnąć.",
+      "description": "Tego nie da się cofnąć.",
       "confirm": "Usuń",
-      "imported": "Ta transakcja pochodzi z importu, więc ponowny import tego pliku ją przywróci: aby trwale ją pominąć, wyklucz ją zamiast usuwać.",
-      "splitOffs_one": "Jej wydzielona część zostanie usunięta razem z nią.",
-      "splitOffs_few": "Jej {{count}} wydzielone części zostaną usunięte razem z nią.",
-      "splitOffs_many": "Jej {{count}} wydzielonych części zostanie usuniętych razem z nią.",
-      "splitOffs_other": "Jej {{count}} wydzielonych części zostanie usuniętych razem z nią.",
+      "imported": "Ponowny import pliku ją przywróci. Żeby jej nie liczyć, wyklucz ją.",
+      "splitOffs_one": "Wydzielona część też zniknie.",
+      "splitOffs_few": "Wydzielone części też znikną.",
+      "splitOffs_many": "Wydzielone części też znikną.",
+      "splitOffs_other": "Wydzielone części też znikną.",
       "linked": "Powiązany zwrot zostanie odłączony."
     },
     "transactionDetails": {

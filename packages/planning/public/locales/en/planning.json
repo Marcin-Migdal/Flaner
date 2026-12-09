@@ -973,12 +973,12 @@
     },
     "deleteTransaction": {
       "title": "Delete this transaction?",
-      "description": "\"{{payee}}\" will be removed from your budget. This cannot be undone.",
+      "description": "This can't be undone.",
       "confirm": "Delete",
-      "imported": "It was imported, so importing the same file again brings it back: to leave it out for good, exclude it instead.",
-      "splitOffs_one": "Its split-off is deleted with it.",
-      "splitOffs_other": "Its {{count}} split-offs are deleted with it.",
-      "linked": "Its linked refund is unlinked."
+      "imported": "Re-importing the file brings it back. To stop counting it, exclude it.",
+      "splitOffs_one": "Its split-off goes too.",
+      "splitOffs_other": "Its split-offs go too.",
+      "linked": "The linked refund gets unlinked."
     },
     "transactionDetails": {
       "date": "Date",
