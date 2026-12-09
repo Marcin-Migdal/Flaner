@@ -12,13 +12,13 @@ export const transactionRowStyles = {
 
   // Desktop: one line of columns; every cell keeps its width whatever it holds, so the columns line up from row to row
   summary: "flex min-h-11 cursor-pointer items-center gap-3 px-3 py-1.5 select-none md:select-auto",
-  // Payee and description: fixed 160 px columns; the category takes the room left, the amount hugs its badges
+  // Payee and description: fixed 200 px columns; the category takes the room left, the amount hugs its badges
   title: "flex shrink-0 items-center gap-0.5",
-  payee: "w-40 shrink-0 truncate px-1.5 text-sm font-medium",
-  payeeField: "flex w-40 shrink-0",
+  payee: "w-50 shrink-0 truncate px-1.5 text-sm font-medium",
+  payeeField: "flex w-50 shrink-0",
   payeeInput: "text-sm font-medium",
-  description: "w-40 shrink-0 truncate px-1.5 text-sm text-muted-foreground",
-  descriptionField: "flex w-40 shrink-0",
+  description: "w-50 shrink-0 truncate px-1.5 text-sm text-muted-foreground",
+  descriptionField: "flex w-50 shrink-0",
   descriptionInput: "text-sm text-muted-foreground",
   categoryCell: "flex min-w-0 flex-1 items-center gap-2",
   // At the cell's right edge, so the badges line up whatever the category's name
