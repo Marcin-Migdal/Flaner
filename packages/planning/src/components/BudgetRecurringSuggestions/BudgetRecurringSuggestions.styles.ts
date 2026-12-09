@@ -27,10 +27,11 @@ export const budgetRecurringSuggestionsStyles = {
   // Phone: a line of its own that wraps (long PL labels); above the summary's stretched hit area
   actions:
     "relative z-10 flex basis-full flex-wrap gap-2 pr-3 pb-2.5 pl-15 sm:pl-16 md:basis-auto md:shrink-0 md:flex-nowrap md:p-0 md:pr-3",
-  details: "space-y-3 border-t border-border-subtle bg-muted/30 px-3 py-3 sm:px-4",
+  // Indented to the payee, past the row's icon
+  details: "space-y-2 border-t border-border-subtle bg-muted/30 py-3 pr-3 pl-14 sm:pr-4 sm:pl-15",
   reason: "text-xs text-muted-foreground",
-  transactions: "space-y-1.5 text-sm",
-  transaction: "flex flex-wrap items-center gap-x-3 gap-y-1",
+  transactions: "divide-y divide-border-subtle text-sm",
+  transaction: "flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5",
   transactionDate: "w-28 shrink-0 first-letter:uppercase",
   transactionTitle: "min-w-0 flex-1 truncate text-muted-foreground",
   transactionShift: "text-xs text-warning-text",

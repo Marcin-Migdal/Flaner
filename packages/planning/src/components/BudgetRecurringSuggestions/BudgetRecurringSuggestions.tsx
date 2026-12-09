@@ -38,7 +38,8 @@ export const BudgetRecurringSuggestions = ({
   const { t, i18n } = usePlanningTranslations();
   const { format: formatMoney } = useMoneyFormatter();
   const describeRule = useRepeatRuleText();
-  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  // Several suggestions can be open at once, to compare them
+  const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(new Set());
 
   if (suggestions?.length === 0) return null;
 
@@ -61,7 +62,7 @@ export const BudgetRecurringSuggestions = ({
       </Button>
       <Button
         type="button"
-        variant="ghost"
+        variant="outline"
         size="sm"
         disabled={actionsDisabled || !onDismiss}
         onClick={() => onDismiss?.(suggestion)}
@@ -88,7 +89,7 @@ export const BudgetRecurringSuggestions = ({
       .filter(Boolean)
       .join(" · ");
     const money = formatMoney(signedAmount(suggestion.type, suggestion.amount), suggestion.currency);
-    const expanded = expandedKey === suggestion.key;
+    const expanded = expandedKeys.has(suggestion.key);
     const detailsId = `suggestion-${suggestion.key}`;
     const chevron = (className: string) => (
       <ChevronDown aria-hidden="true" className={cn(styles.chevron, className, expanded && styles.chevronOpen)} />
@@ -102,7 +103,14 @@ export const BudgetRecurringSuggestions = ({
             className={styles.summary}
             aria-expanded={expanded}
             aria-controls={detailsId}
-            onClick={() => setExpandedKey(expanded ? null : suggestion.key)}
+            onClick={() =>
+              setExpandedKeys((keys) => {
+                const next = new Set(keys);
+                if (expanded) next.delete(suggestion.key);
+                else next.add(suggestion.key);
+                return next;
+              })
+            }
           >
             <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
               <Icon
