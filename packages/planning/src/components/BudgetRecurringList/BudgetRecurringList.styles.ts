@@ -33,7 +33,8 @@ export const budgetRecurringListStyles = {
   notCounted: "text-xs text-muted-foreground",
   chevron: "size-4 shrink-0 text-muted-foreground transition-transform",
   chevronOpen: "rotate-180",
-  details: "space-y-2 border-t border-border-subtle px-3 pt-2 pb-3 sm:px-4",
+  // Indented as an open suggestion's details are
+  details: "space-y-2 border-t border-border-subtle pt-2 pr-3 pb-3 pl-14 sm:pr-4 sm:pl-15",
   meta: "text-xs text-muted-foreground",
   occurrences: "divide-y divide-border-subtle text-sm",
   occurrence: "flex flex-wrap items-center gap-x-3 gap-y-1 py-2 md:flex-nowrap",
