@@ -9,6 +9,7 @@ import type {
   BudgetProfile,
   BudgetTransaction,
   BudgetTransactionInput,
+  BudgetTransactionPatch,
   RepeatPattern,
 } from "../../api/budget";
 import { useGetBudgetRulesQuery } from "../../hooks/api/query";
@@ -39,7 +40,6 @@ import {
   ImportFileStep,
   ImportPreviewStep,
   ImportResultStep,
-  ImportRowDialog,
   ImportSettingsStep,
 } from "./components";
 import { blankMapping, mappingOf, readImportRows, resolveImportSource, type ImportSource } from "./importSource";
@@ -113,7 +113,6 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
   const [errors, setErrors] = useState<ImportPreview["errors"]>([]);
   const [skipped, setSkipped] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [editing, setEditing] = useState<BudgetTransaction | null>(null);
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [recurringOn, setRecurringOn] = useState<Set<string>>(new Set());
@@ -203,17 +202,9 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
       }),
     );
 
-  const editRow = (id: string, { amount, categoryId }: { amount: number; categoryId: string | null }) =>
-    updateRows((transaction) =>
-      transaction.id !== id
-        ? null
-        : {
-            ...withCategory(transaction, categoryId),
-            amount,
-            amountMain:
-              transaction.currency === profile.mainCurrency ? amount : Math.round(amount * transaction.rate),
-          },
-    );
+  // An in-place edit of a preview row (category, payee, title, amount), as in the Transactions list
+  const updateRow = (id: string, patch: BudgetTransactionPatch) =>
+    updateRows((transaction) => (transaction.id === id ? { ...transaction, ...patch } : null));
 
   const isChecked = (row: ImportPreviewRow) => row.status !== "pending" && selected.has(row.transaction.id);
   const checkedTypes = [...new Set(rows.filter(isChecked).map((row) => row.transaction.type))];
@@ -357,7 +348,8 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
               return next;
             })
           }
-          onEdit={setEditing}
+          onUpdate={updateRow}
+          suggestCategory={(transaction) => guessCategory(rules.data ?? [], categories, transaction)}
           onSetCategory={() => setIsCategoryOpen(true)}
           onBack={() => setStep("settings")}
           onImport={() => void runImport()}
@@ -370,13 +362,6 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
         <ImportResultStep result={result} onOpenMonth={onOpenMonth} onClose={onClose} />
       )}
 
-      <ImportRowDialog
-        transaction={editing}
-        categories={categories}
-        suggestedCategoryId={editing && guessCategory(rules.data ?? [], categories, editing)}
-        onClose={() => setEditing(null)}
-        onSave={(changes) => editing && editRow(editing.id, changes)}
-      />
       <ImportCategoryDialog
         open={isCategoryOpen}
         onOpenChange={setIsCategoryOpen}

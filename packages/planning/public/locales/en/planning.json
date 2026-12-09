@@ -1116,8 +1116,6 @@
           "pending": "Pending",
           "unselected": "Not selected"
         },
-        "selectedCount_one": "{{count}} row selected",
-        "selectedCount_other": "{{count}} rows selected",
         "setCategory": "Set category",
         "errorsHeading": "Rows that couldn't be read",
         "errorRow": "Row {{row}}: {{reason}}",
@@ -1128,7 +1126,6 @@
           "pending": "Pending card hold"
         },
         "select": "Import {{payee}}",
-        "edit": "Edit {{payee}}",
         "empty": "No rows to show.",
         "import_one": "Import {{count}} transaction",
         "import_other": "Import {{count}} transactions",
@@ -1147,10 +1144,6 @@
         "date": "unreadable date",
         "amount": "unreadable amount",
         "currency": "unreadable currency"
-      },
-      "rowDialog": {
-        "title": "Edit row",
-        "save": "Save"
       },
       "categoryDialog": {
         "title": "Set category",

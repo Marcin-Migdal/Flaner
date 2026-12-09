@@ -1136,10 +1136,6 @@
           "pending": "Oczekujące",
           "unselected": "Niezaznaczone"
         },
-        "selectedCount_one": "Zaznaczono {{count}} wiersz",
-        "selectedCount_few": "Zaznaczono {{count}} wiersze",
-        "selectedCount_many": "Zaznaczono {{count}} wierszy",
-        "selectedCount_other": "Zaznaczono {{count}} wiersza",
         "setCategory": "Ustaw kategorię",
         "errorsHeading": "Wiersze, których nie udało się odczytać",
         "errorRow": "Wiersz {{row}}: {{reason}}",
@@ -1150,7 +1146,6 @@
           "pending": "Blokada karty"
         },
         "select": "Importuj {{payee}}",
-        "edit": "Edytuj {{payee}}",
         "empty": "Brak wierszy do pokazania.",
         "import_one": "Importuj {{count}} transakcję",
         "import_few": "Importuj {{count}} transakcje",
@@ -1171,10 +1166,6 @@
         "date": "nieczytelna data",
         "amount": "nieczytelna kwota",
         "currency": "nieczytelna waluta"
-      },
-      "rowDialog": {
-        "title": "Edytuj wiersz",
-        "save": "Zapisz"
       },
       "categoryDialog": {
         "title": "Ustaw kategorię",
