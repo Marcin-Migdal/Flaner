@@ -25,8 +25,8 @@ export const transactionRowStyles = {
   amounts: "shrink-0 text-right tabular-nums",
   amount: "block text-sm font-semibold",
   amountEdit: "flex items-center justify-end whitespace-pre text-sm font-semibold",
-  // At rest it reads as the static amount: sized to its text, no padding or border until focused
-  amountInput: "field-sizing-content min-w-4 max-w-28 px-0 text-right tabular-nums enabled:hover:border-transparent focus:px-1",
+  // At rest it reads as the static amount: sized to its text, no padding, no hover border
+  amountInput: "field-sizing-content min-w-4 max-w-28 px-0 text-right tabular-nums enabled:hover:border-transparent",
   income: "text-success-text",
   amountMain: "block text-xs text-muted-foreground",
   amountOf: "block text-xs text-muted-foreground",
