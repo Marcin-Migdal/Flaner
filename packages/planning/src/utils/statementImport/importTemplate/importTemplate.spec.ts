@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ImportTemplate } from "../../../api/budget";
 import {
+  detectDateFormat,
+  detectDecimalSeparator,
   findImportTemplate,
   parseTemplateRows,
   importTemplateKey,
@@ -192,5 +194,31 @@ describe("withImportTemplate", () => {
 
     expect(withImportTemplate([first], second)).toEqual([first, second]);
     expect(withImportTemplate([first, second], edited)).toEqual([edited, second]);
+  });
+});
+
+describe("detectDateFormat", () => {
+  it("finds the one format that reads every value", () => {
+    expect(detectDateFormat(["2026-11-23", "2026-11-21"])).toBe("YYYY-MM-DD");
+    expect(detectDateFormat(["23.11.2026", "", "1.12.2026"])).toBe("DD.MM.YYYY");
+  });
+
+  it("leaves it to the user when several formats or none fit", () => {
+    // 01/02 and 03/04 read both as day/month and as month/day
+    expect(detectDateFormat(["01/02/2026", "03/04/2026"])).toBeNull();
+    expect(detectDateFormat(["yesterday"])).toBeNull();
+    expect(detectDateFormat([])).toBeNull();
+  });
+});
+
+describe("detectDecimalSeparator", () => {
+  it("reads the mark before the last one or two digits", () => {
+    expect(detectDecimalSeparator(["-35.00", "", "1914.47"])).toBe(".");
+    expect(detectDecimalSeparator(["-12,50", "1 234,5 PLN"])).toBe(",");
+  });
+
+  it("leaves it to the user when no value shows it or the values disagree", () => {
+    expect(detectDecimalSeparator(["1,234", "500"])).toBeNull();
+    expect(detectDecimalSeparator(["-35.00", "-12,50"])).toBeNull();
   });
 });

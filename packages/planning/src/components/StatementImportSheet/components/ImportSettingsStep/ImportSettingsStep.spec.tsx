@@ -159,6 +159,20 @@ const renderOther = (props: Partial<ImportSettingsStepProps> = {}) => {
 };
 
 describe("ImportSettingsStep: column mapping", () => {
+  it("fills in the date format and the decimal separator from the mapped columns' first rows", async () => {
+    const dotFile = {
+      ...otherFile,
+      records: [OTHER_HEADER, ["2026-11-03", "-35.00", "Sklep", "Zakupy"], ["2026-11-04", "1914.47", "Pracodawca", "Pensja"]],
+    };
+    renderOther({ file: dotFile });
+
+    await choose(/^Data$/, "Date");
+    await choose(/^Kwota$/, "Amount (minus = expense)");
+
+    expect(screen.getByLabelText(/Date format/).closest("[data-slot=field]")).toHaveTextContent("YYYY-MM-DD");
+    expect(screen.getByLabelText(/Decimal separator/).closest("[data-slot=field]")).toHaveTextContent("Dot");
+  });
+
   it("shows each column with the first rows' values, and requires a date, an amount, a payee and a name", async () => {
     const { onSubmit } = renderOther();
 

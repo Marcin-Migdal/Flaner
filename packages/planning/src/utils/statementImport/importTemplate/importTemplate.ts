@@ -1,8 +1,9 @@
-import type {
-  ImportColumnRole,
-  ImportDateFormat,
-  ImportDecimalSeparator,
-  ImportTemplate,
+import {
+  IMPORT_DATE_FORMATS,
+  type ImportColumnRole,
+  type ImportDateFormat,
+  type ImportDecimalSeparator,
+  type ImportTemplate,
 } from "../../../api/budget";
 import { collapseSpaces, parseCurrency, parseDate } from "../statementParser/fields";
 import type { StatementRow } from "../types";
@@ -85,6 +86,32 @@ const parseTemplateAmount = (value: string, separator: ImportDecimalSeparator): 
   return sign === "-" ? -minor : minor;
 };
 
+/**
+ * The date format that reads every non-empty value (e.g. a column's first rows), or `null` when none or several
+ * formats do (`01.02.2026` fits both DD.MM.YYYY and MM.DD.YYYY: the user picks).
+ */
+export const detectDateFormat = (values: string[]): ImportDateFormat | null => {
+  const filled = values.map((value) => value.trim()).filter(Boolean);
+  if (filled.length === 0) return null;
+  const fits = IMPORT_DATE_FORMATS.filter((format) =>
+    filled.every((value) => parseTemplateDate(value, format) !== null),
+  );
+  return fits.length === 1 ? fits[0] : null;
+};
+
+/**
+ * The decimal separator of amounts like `-35.00` or `1 234,56`: the mark before the last one or two digits; `null`
+ * when no value has one or the values disagree.
+ */
+export const detectDecimalSeparator = (values: string[]): ImportDecimalSeparator | null => {
+  const marks = new Set(
+    values.flatMap((value): ImportDecimalSeparator[] => {
+      const match = /([.,])\d{1,2}\s*\D*$/.exec(value.trim());
+      return match ? [match[1] === "." ? "." : ","] : [];
+    }),
+  );
+  return marks.size === 1 ? [...marks][0] : null;
+};
 /**
  * Reads every record after the header through the template: one signed amount column (negative: expense), or a
  * debit / credit pair where exactly one is filled and non-zero (its sign is ignored). Several payee or description

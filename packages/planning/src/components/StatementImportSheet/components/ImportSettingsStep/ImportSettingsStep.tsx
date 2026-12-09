@@ -22,6 +22,8 @@ import {
   isStatementTransactionRow,
   maskFileAccount,
   STATEMENT_BANKS,
+  detectDateFormat,
+  detectDecimalSeparator,
   validateImportColumns,
 } from "../../../../utils/statementImport";
 import {
@@ -37,6 +39,9 @@ import { ImportColumnMapping } from "../ImportColumnMapping";
 import { importSettingsStepStyles as styles } from "./ImportSettingsStep.styles";
 
 type SelectOption = { value: string; label: string };
+
+/** How many of the file's rows the date format and decimal separator are detected from. */
+const DETECT_ROWS = 20;
 
 export type ImportSettingsStepProps = {
   file: ImportFile;
@@ -97,6 +102,22 @@ export const ImportSettingsStep = ({
     [templateAccount, readCount, rows],
   );
   const isMultiAccount = fileAccounts.size > 1;
+
+  // Mapping a column fills in how it is written: the date format and the decimal separator its first rows show
+  // (left as they are when the rows are ambiguous); a change by hand afterwards stays until the columns change again
+  // Keyed by the roles, not the array: a new array (e.g. after the separator is changed by hand) is no change
+  const columnsKey = mapping?.columns.join("|");
+  useEffect(() => {
+    const mappedColumns = getValues("mapping.columns");
+    if (bank !== CUSTOM_MAPPING || !mappedColumns) return;
+    const samples = file.records.slice(1, 1 + DETECT_ROWS);
+    const valuesOf = (roles: string[]) =>
+      mappedColumns.flatMap((role, index) => (roles.includes(role) ? samples.map((row) => row[index] ?? "") : []));
+    const dateFormat = detectDateFormat(valuesOf(["date"]));
+    if (dateFormat) setValue("mapping.dateFormat", dateFormat);
+    const decimalSeparator = detectDecimalSeparator(valuesOf(["amount", "debit", "credit"]));
+    if (decimalSeparator) setValue("mapping.decimalSeparator", decimalSeparator);
+  }, [bank, columnsKey, file.records, getValues, setValue]);
 
   // A (re)chosen bank reads the file again: its bank accounts get their preselected targets
   useEffect(() => {
