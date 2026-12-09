@@ -10,6 +10,7 @@ import { resolveTransactionCategory, signedAmount } from "../../../../utils/mont
 import { splitRest } from "../../../../utils/splitOffs";
 import { amountPatch, categoryPatch } from "../../../../utils/transactionEdits";
 import { CategoryPicker } from "../../../CategoryPicker";
+import { OverflowTooltip } from "../../../OverflowTooltip";
 import { SharedAccountMarker } from "../../../SharedAccountMarker";
 import type { TransactionSplitActions } from "../../types";
 import { InlineEdit } from "../InlineEdit";
@@ -156,9 +157,11 @@ export const TransactionRow = ({
     </Badge>
   );
   const splitBadge = isSplit && (
-    <Badge variant="neutral" size="sm">
+    // The icon and the count; the words for screen readers and on hover
+    <Badge variant="neutral" size="sm" className={styles.splitBadge} title={t("budget.splitOff.count", { count: splitOffs.length })}>
       <Split aria-hidden="true" />
-      {t("budget.splitOff.count", { count: splitOffs.length })}
+      <span aria-hidden="true">{splitOffs.length}</span>
+      <span className="sr-only">{t("budget.splitOff.count", { count: splitOffs.length })}</span>
     </Badge>
   );
   // A split transaction shows what it counts itself, "of" its bank amount
@@ -331,31 +334,45 @@ export const TransactionRow = ({
         <span className={styles.title}>
           {update ? (
             <>
-              <InlineEdit
-                value={payee}
-                className={styles.payeeInput}
-                aria-label={t("budget.transactionList.payee", { payee })}
-                onCommit={(next) => {
-                  if (!next) return false;
-                  update({ payee: next });
-                  return true;
-                }}
-              />
-              <InlineEdit
-                value={transaction.description}
-                className={styles.descriptionInput}
-                placeholder={t("budget.transactionList.addDescription")}
-                aria-label={t("budget.transactionList.description", { payee })}
-                onCommit={(next) => {
-                  update({ description: next });
-                  return true;
-                }}
-              />
+              <OverflowTooltip content={payee}>
+                <span className={styles.payeeField}>
+                  <InlineEdit
+                    value={payee}
+                    className={styles.payeeInput}
+                    aria-label={t("budget.transactionList.payee", { payee })}
+                    onCommit={(next) => {
+                      if (!next) return false;
+                      update({ payee: next });
+                      return true;
+                    }}
+                  />
+                </span>
+              </OverflowTooltip>
+              <OverflowTooltip content={transaction.description}>
+                <span className={styles.descriptionField}>
+                  <InlineEdit
+                    value={transaction.description}
+                    className={styles.descriptionInput}
+                    placeholder={t("budget.transactionList.addDescription")}
+                    aria-label={t("budget.transactionList.description", { payee })}
+                    onCommit={(next) => {
+                      update({ description: next });
+                      return true;
+                    }}
+                  />
+                </span>
+              </OverflowTooltip>
             </>
           ) : (
             <>
-              <span className={styles.payee}>{payee}</span>
-              {transaction.description && <span className={styles.description}>{transaction.description}</span>}
+              <OverflowTooltip content={payee}>
+                <span className={styles.payee}>{payee}</span>
+              </OverflowTooltip>
+              {transaction.description && (
+                <OverflowTooltip content={transaction.description}>
+                  <span className={styles.description}>{transaction.description}</span>
+                </OverflowTooltip>
+              )}
             </>
           )}
           {recurringMark}
@@ -365,14 +382,18 @@ export const TransactionRow = ({
           {categoryPicker ?? (
             <>
               {staticIcon}
-              <span className={styles.categoryName}>{categoryName}</span>
+              <OverflowTooltip content={categoryName}>
+                <span className={styles.categoryName}>{categoryName}</span>
+              </OverflowTooltip>
             </>
           )}
           {splitBadge}
         </span>
         {showAccount && (
           <span className={styles.accountCell}>
-            <span className={styles.accountName}>{accountName}</span>
+            <OverflowTooltip content={accountName}>
+              <span className={styles.accountName}>{accountName}</span>
+            </OverflowTooltip>
             {sharedMarker}
           </span>
         )}

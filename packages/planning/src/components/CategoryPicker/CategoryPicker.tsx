@@ -1,5 +1,6 @@
 import { cn } from "@flaner/shared/utils";
 import { Badge, Select, type SelectOption } from "@flaner/ui-components";
+import { OverflowTooltip } from "../OverflowTooltip";
 import { ChevronDown, CircleHelp } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { BudgetCategoryIcon, BudgetCategoryTree, BudgetCategoryType, ChartColorIndex } from "../../api/budget";
@@ -92,6 +93,7 @@ export const CategoryPicker = ({
     [tree, type],
   );
   const selected = options.find((option) => option.value === value) ?? null;
+  const fullName = (option: CategoryOption) => (option.parentName ? `${option.parentName} / ${option.label}` : option.label);
   const isInline = variant === "inline";
   // Main categories start collapsed, except those holding the chosen or the suggested subcategory; a search shows
   // every match
@@ -149,9 +151,13 @@ export const CategoryPicker = ({
             {!(isInline && context === "value") && (
               <Icon aria-hidden="true" className={cn(styles.icon, BUDGET_CATEGORY_COLOR_CLASSES[option.color])} />
             )}
-            <span className={styles.label}>
-              {context === "value" && option.parentName ? `${option.parentName} / ${option.label}` : option.label}
-            </span>
+            {context === "value" ? (
+              <OverflowTooltip content={fullName(option)}>
+                <span className={styles.label}>{fullName(option)}</span>
+              </OverflowTooltip>
+            ) : (
+              <span className={styles.label}>{option.label}</span>
+            )}
             {context === "menu" && (option.value === suggestedId || option.hasChildren) && (
               <span className={styles.trailing}>
                 {option.value === suggestedId && (

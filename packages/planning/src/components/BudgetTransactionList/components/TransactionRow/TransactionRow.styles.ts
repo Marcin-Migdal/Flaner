@@ -14,10 +14,14 @@ export const transactionRowStyles = {
   summary: "flex min-h-11 cursor-pointer items-center gap-3 px-3 py-1.5 select-none md:select-auto",
   title: "flex min-w-0 flex-[1.5] items-center gap-0.5",
   payee: "w-1/2 shrink-0 truncate px-1.5 text-sm font-medium",
-  payeeInput: "w-1/2 shrink-0 text-sm font-medium",
+  payeeField: "flex w-1/2 shrink-0",
+  payeeInput: "text-sm font-medium",
   description: "min-w-0 flex-1 truncate px-1.5 text-sm text-muted-foreground",
-  descriptionInput: "min-w-0 flex-1 text-sm text-muted-foreground",
+  descriptionField: "flex min-w-0 flex-1",
+  descriptionInput: "text-sm text-muted-foreground",
   categoryCell: "flex min-w-0 flex-[1.4] items-center gap-2",
+  // At the cell's right edge, so the badges line up whatever the category's name
+  splitBadge: "ml-auto shrink-0",
   categoryName: "truncate text-sm text-muted-foreground",
   accountCell: "flex w-32 shrink-0 items-center gap-1 text-sm text-muted-foreground",
   accountName: "truncate",
@@ -25,7 +29,8 @@ export const transactionRowStyles = {
   amountOf: "text-xs whitespace-nowrap text-muted-foreground tabular-nums",
   amounts: "text-right tabular-nums",
   amount: "block text-sm font-semibold",
-  amountEdit: "flex justify-end text-sm font-semibold",
+  // The field's inner padding sits past the column's edge, so its number ends where a static amount does
+  amountEdit: "-mr-1.5 flex justify-end text-sm font-semibold",
   // Sized to its text, so the field hugs the number between its sign and currency
   amountInput: "field-sizing-content min-w-4 max-w-28 text-right tabular-nums",
   income: "text-success-text",
