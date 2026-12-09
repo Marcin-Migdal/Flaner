@@ -179,9 +179,10 @@ describe("BudgetAccountsSection", () => {
     setUp({ withTransactions: ["cash"] });
     const events = await renderSection();
 
-    await waitFor(() =>
-      expect(screen.getByText("All totals are shown in this currency. It is locked because transactions exist.")).toBeInTheDocument(),
-    );
+    // Locked: shown as a row, not a select
+    await waitFor(() => expect(screen.getByText("Locked: your budget already has transactions.")).toBeInTheDocument());
+    expect(screen.getByText("PLN · Polish Zloty")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Main currency" })).not.toBeInTheDocument();
     await events.click(within(await openMenu(events, "cash")).getByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit account" });
     expect(within(dialog).getByText("The currency can't be changed once the account has transactions.")).toBeInTheDocument();
@@ -190,9 +191,8 @@ describe("BudgetAccountsSection", () => {
   it("lets the main currency change before the first transaction", async () => {
     await renderSection();
 
-    expect(
-      await screen.findByText("All totals are shown in this currency. You can change it until the first transaction."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("You can change it until your first transaction.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Main currency" })).toBeEnabled();
   });
 
   describe("shared accounts", () => {
@@ -259,9 +259,7 @@ describe("BudgetAccountsSection", () => {
       await renderSection();
 
       expect(
-        await screen.findByText(
-          "All totals are shown in this currency. It is locked because every member of a shared account uses the same main currency.",
-        ),
+        await screen.findByText("Locked: every member of a shared account uses the same main currency."),
       ).toBeInTheDocument();
     });
   });

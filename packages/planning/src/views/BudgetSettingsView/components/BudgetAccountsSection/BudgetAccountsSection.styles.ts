@@ -1,8 +1,10 @@
-export const budgetAccountsSectionStyles = {
-  root: "space-y-3",
-  header: "flex items-center justify-between gap-3",
+﻿export const budgetAccountsSectionStyles = {
+  root: "space-y-6",
   title: "text-base font-semibold text-foreground",
-  list: "divide-y divide-border",
+  list: "divide-y divide-border-subtle",
+  row: "py-2.5",
+  // The row's icon on a tinted tile
+  tile: "flex size-8 items-center justify-center rounded-lg bg-brand-subtle text-brand-text [&_svg]:size-4",
   nameLine: "flex min-w-0 items-center gap-2",
   name: "truncate",
   actions: "flex items-center gap-1",
@@ -11,6 +13,6 @@ export const budgetAccountsSectionStyles = {
   menuLabel: "flex flex-col",
   menuReason: "text-xs text-muted-foreground",
   destructiveItem: "text-destructive focus:bg-destructive/10 focus:text-destructive [&_svg]:text-destructive",
-  footnote: "text-sm text-muted-foreground",
-  currencyCard: "sm:max-w-sm",
+  lockIcon: "size-4 text-muted-foreground",
+  currencySelect: "sm:max-w-sm",
 };

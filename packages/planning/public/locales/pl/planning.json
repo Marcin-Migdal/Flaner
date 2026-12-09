@@ -580,7 +580,8 @@
         "accounts": "Konta i bezpieczeństwo",
         "categories": "Kategorie",
         "rules": "Reguły"
-      }
+      },
+      "description": "Konta, kategorie, reguły i bezpieczeństwo Twojego budżetu."
     },
     "defaultCategories": {
       "expense": {
@@ -882,7 +883,7 @@
       },
       "reset": {
         "title": "Zresetuj budżet",
-        "description": "Usuń wszystkie dane budżetu i zacznij od nowa. Tylko jeśli nie masz ani hasła, ani klucza odzyskiwania.",
+        "description": "Usuwa wszystkie konta, transakcje, kategorie, reguły i transakcje cykliczne, a także hasło i klucz odzyskiwania. Tego nie można cofnąć.",
         "action": "Zresetuj budżet",
         "dialogTitle": "Zresetować budżet?",
         "dialogDescription": "Wszystkie dane budżetu zostaną trwale usunięte: konta, transakcje, kategorie, reguły i plany. Tego nie można cofnąć.",
@@ -894,7 +895,9 @@
         "confirmationWord": "RESETUJ",
         "confirmationLabel": "Wpisz {{word}}, aby potwierdzić",
         "submit": "Usuń wszystkie dane budżetu"
-      }
+      },
+      "description": "Budżet jest szyfrowany na tym urządzeniu, zanim zostanie zapisany. Nikt inny nie może go odczytać, nawet Flaner.",
+      "dangerZone": "Strefa zagrożenia"
     },
     "transactionList": {
       "uncategorized": "Bez kategorii",
@@ -1245,7 +1248,6 @@
       "makeMain": "Ustaw jako główne",
       "hide": "Ukryj",
       "show": "Pokaż",
-      "hiddenHint": "Transakcje ukrytego konta nie są wliczane do listy transakcji, sum, Planera ani wykresów. Pokaż konto, aby znów je zobaczyć. Nadal możesz do niego importować i dodawać transakcje.",
       "form": {
         "addTitle": "Dodaj konto",
         "addDescription": "Śledź kolejne konto bankowe, kartę lub gotówkę.",
@@ -1273,9 +1275,10 @@
       },
       "mainCurrency": {
         "label": "Waluta główna",
-        "editable": "Wszystkie sumy są pokazywane w tej walucie. Możesz ją zmienić do pierwszej transakcji.",
-        "locked": "Wszystkie sumy są pokazywane w tej walucie. Jest zablokowana, bo istnieją transakcje.",
-        "lockedShared": "Wszystkie sumy są pokazywane w tej walucie. Jest zablokowana, bo każdy członek wspólnego konta używa tej samej waluty głównej."
+        "editable": "Możesz ją zmienić do pierwszej transakcji.",
+        "locked": "Zablokowana: budżet ma już transakcje.",
+        "lockedShared": "Zablokowana: każdy członek wspólnego konta używa tej samej waluty głównej.",
+        "description": "Sumy, Planer i wykresy używają tej waluty."
       },
       "shared": "Wspólne",
       "ownerYou": "{{currency}} · jesteś właścicielem konta",
@@ -1283,7 +1286,7 @@
       "hideForYou": "Ukryj konto u siebie",
       "showForYou": "Pokaż konto u siebie",
       "ownerOnly": "Może to zrobić tylko właściciel konta",
-      "sharedHint": "Ukrycie wspólnego konta ukrywa je tylko u Ciebie. Każde konto można udostępnić, zapraszając znajomego z listy jego członków."
+      "description": "Nowe i importowane transakcje trafiają na konto główne, chyba że wybierzesz inne. Ukryte konta i ich transakcje nie są wliczane do list ani sum; ukrycie wspólnego konta ukrywa je tylko u Ciebie. Każde konto można udostępnić, zapraszając znajomego z listy jego członków."
     },
     "planner": {
       "monthHeader": {

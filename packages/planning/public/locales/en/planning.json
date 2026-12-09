@@ -574,7 +574,8 @@
         "accounts": "Accounts & security",
         "categories": "Categories",
         "rules": "Rules"
-      }
+      },
+      "description": "Accounts, categories, rules and security of your budget."
     },
     "defaultCategories": {
       "expense": {
@@ -876,7 +877,7 @@
       },
       "reset": {
         "title": "Reset budget",
-        "description": "Delete all budget data and start over. Use it only if you lost both the passphrase and the recovery key.",
+        "description": "Deletes every account, transaction, category, rule and recurring transaction, plus the passphrase and recovery key. This cannot be undone.",
         "action": "Reset budget",
         "dialogTitle": "Reset the budget?",
         "dialogDescription": "This permanently deletes all your budget data: accounts, transactions, categories, rules and plans. It cannot be undone.",
@@ -886,7 +887,9 @@
         "confirmationWord": "RESET",
         "confirmationLabel": "Type {{word}} to confirm",
         "submit": "Delete all budget data"
-      }
+      },
+      "description": "Your budget is encrypted on this device before it is saved. Nobody else can read it, not even Flaner.",
+      "dangerZone": "Danger zone"
     },
     "transactionList": {
       "uncategorized": "Uncategorized",
@@ -1219,7 +1222,6 @@
       "makeMain": "Make main",
       "hide": "Hide",
       "show": "Show",
-      "hiddenHint": "A hidden account's transactions are left out of the Transactions list, totals, Planner and charts. Show the account to see them again. You can still import into it and add transactions to it.",
       "form": {
         "addTitle": "Add account",
         "addDescription": "Track another bank account, card or cash.",
@@ -1245,9 +1247,10 @@
       },
       "mainCurrency": {
         "label": "Main currency",
-        "editable": "All totals are shown in this currency. You can change it until the first transaction.",
-        "locked": "All totals are shown in this currency. It is locked because transactions exist.",
-        "lockedShared": "All totals are shown in this currency. It is locked because every member of a shared account uses the same main currency."
+        "editable": "You can change it until your first transaction.",
+        "locked": "Locked: your budget already has transactions.",
+        "lockedShared": "Locked: every member of a shared account uses the same main currency.",
+        "description": "Totals, the Planner and the charts use this currency."
       },
       "shared": "Shared",
       "ownerYou": "{{currency}} · you are the Account owner",
@@ -1255,7 +1258,7 @@
       "hideForYou": "Hide account for you",
       "showForYou": "Show account for you",
       "ownerOnly": "Only the Account owner can do this",
-      "sharedHint": "Hiding a shared account hides it only for you. Any account can be shared by inviting a friend from its member list."
+      "description": "New and imported transactions go to the main account unless you pick another. Hidden accounts and their transactions stay out of lists and totals; hiding a shared account hides it only for you. Any account can be shared: invite a friend from its member list."
     },
     "planner": {
       "monthHeader": {

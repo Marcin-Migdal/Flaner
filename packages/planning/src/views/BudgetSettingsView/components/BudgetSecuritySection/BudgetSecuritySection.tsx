@@ -1,6 +1,7 @@
 import { useAuth } from "@flaner/shared/context";
-import { Button, Card } from "@flaner/ui-components";
-import { KeyRound, Lock, RotateCcw, ShieldCheck } from "lucide-react";
+import { Button, Card, CardDescription, CardHeader } from "@flaner/ui-components";
+import { cn } from "@flaner/shared/utils";
+import { KeyRound, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { ResetBudgetDialog } from "../../../../components/ResetBudgetDialog";
@@ -14,11 +15,11 @@ import { budgetSecuritySectionStyles as styles } from "./BudgetSecuritySection.s
 
 type Dialog = "changePassphrase" | "recoveryKey" | "reset";
 
-type RowProps = { icon: ReactNode; title: string; description: string; action: ReactNode };
+type RowProps = { icon: ReactNode; title: string; description: string; action: ReactNode; danger?: boolean };
 
-const Row = ({ icon, title, description, action }: RowProps) => (
+const Row = ({ icon, title, description, action, danger = false }: RowProps) => (
   <li className={styles.row}>
-    <span className={styles.icon}>{icon}</span>
+    <span className={cn(styles.icon, danger && styles.dangerIcon)}>{icon}</span>
     <div className={styles.text}>
       <h3 className={styles.rowTitle}>{title}</h3>
       <p className={styles.rowDescription}>{description}</p>
@@ -27,7 +28,7 @@ const Row = ({ icon, title, description, action }: RowProps) => (
   </li>
 );
 
-/** Settings → Accounts & security: change passphrase, new recovery key, Lock budget, Reset budget. */
+/** Settings, Accounts & security tab: Security (change passphrase, new recovery key, Lock budget) and Danger zone (Reset budget). */
 export const BudgetSecuritySection = () => {
   const { t } = usePlanningTranslations();
   const { user } = useAuth();
@@ -48,11 +49,14 @@ export const BudgetSecuritySection = () => {
   };
 
   return (
-    <section className={styles.root} aria-labelledby="budget-security-title">
-      <h2 id="budget-security-title" className={styles.title}>
-        {t("budget.security.title")}
-      </h2>
-      <Card padding="none">
+    <div className={styles.root}>
+      <Card role="region" aria-labelledby="budget-security-title">
+        <CardHeader>
+          <h2 id="budget-security-title" className={styles.title}>
+            {t("budget.security.title")}
+          </h2>
+          <CardDescription>{t("budget.security.description")}</CardDescription>
+        </CardHeader>
         <ul className={styles.list}>
           <Row
             icon={<KeyRound aria-hidden="true" />}
@@ -80,12 +84,21 @@ export const BudgetSecuritySection = () => {
             description={t("budget.security.lock.description")}
             action={
               <Button variant="outline" onClick={lock}>
+                <Lock aria-hidden="true" />
                 {t("budget.security.lock.action")}
               </Button>
             }
           />
+        </ul>
+      </Card>
+      <Card role="region" aria-labelledby="budget-danger-title">
+        <h2 id="budget-danger-title" className={styles.title}>
+          {t("budget.security.dangerZone")}
+        </h2>
+        <ul className={styles.list}>
           <Row
-            icon={<RotateCcw aria-hidden="true" />}
+            danger
+            icon={<TriangleAlert aria-hidden="true" />}
             title={t("budget.security.reset.title")}
             description={t("budget.security.reset.description")}
             action={
@@ -99,6 +112,6 @@ export const BudgetSecuritySection = () => {
       <ChangePassphraseDialog {...dialogProps("changePassphrase")} />
       <NewRecoveryKeyDialog {...dialogProps("recoveryKey")} />
       <ResetBudgetDialog {...dialogProps("reset")} />
-    </section>
+    </div>
   );
 };
