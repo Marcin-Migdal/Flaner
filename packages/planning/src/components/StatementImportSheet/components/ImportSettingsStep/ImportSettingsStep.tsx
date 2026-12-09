@@ -187,7 +187,7 @@ export const ImportSettingsStep = ({
               />
               {/* Column mapping: a quiet hint beside the select, its text in a tooltip */}
               {isMapping && (
-                <TooltipProvider>
+                <TooltipProvider delayDuration={200}>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <button
