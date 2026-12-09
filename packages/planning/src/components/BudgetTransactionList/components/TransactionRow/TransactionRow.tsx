@@ -137,6 +137,7 @@ export const TransactionRow = ({
   const categoryPicker = onUpdate && (
     <CategoryPicker
       variant="inline"
+      selectClassName={styles.categoryChip}
       tree={categories}
       type={type}
       value={transaction.categoryId}

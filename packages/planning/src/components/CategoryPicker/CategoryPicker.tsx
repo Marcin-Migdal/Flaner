@@ -20,6 +20,8 @@ type CategoryOption = SelectOption & {
 };
 
 export type CategoryPickerProps = {
+  /** `inline`: classes for the chip's select (e.g. its max width in that list). */
+  selectClassName?: string;
   tree: BudgetCategoryTree;
   /** Only this type's tree is offered. */
   type: BudgetCategoryType;
@@ -65,6 +67,7 @@ export const CategoryPicker = ({
   confirmed = true,
   onConfirm,
   "aria-label": ariaLabel,
+  selectClassName,
 }: CategoryPickerProps) => {
   const { t } = usePlanningTranslations();
 
@@ -117,7 +120,7 @@ export const CategoryPicker = ({
     <Select<CategoryOption>
       id={id}
       aria-label={ariaLabel}
-      containerClassName={isInline ? styles.inlineSelect : undefined}
+      containerClassName={isInline ? cn(styles.inlineSelect, selectClassName) : undefined}
       // Inline it reads as a quiet chip (name + chevron), a field only in forms
       classNames={
         isInline

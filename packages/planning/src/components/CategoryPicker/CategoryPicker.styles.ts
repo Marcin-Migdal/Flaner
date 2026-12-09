@@ -14,7 +14,7 @@ export const categoryPickerStyles = {
     "relative flex size-5.5 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 enabled:cursor-pointer enabled:hover:bg-current/20 disabled:opacity-60 [&_svg]:size-3.5",
   unconfirmedMark: "absolute -top-1.5 -right-1 text-3xs leading-none font-extrabold text-warning-text",
   uncategorizedIcon: "border-dashed text-muted-foreground",
-  inlineSelect: "min-w-0 max-w-62.5",
+  inlineSelect: "min-w-0",
   chipControl:
     "flex min-h-7 cursor-pointer items-center rounded-lg border border-transparent text-sm text-muted-foreground hover:bg-muted",
   chipValue: "flex min-w-0 items-center px-1.5",

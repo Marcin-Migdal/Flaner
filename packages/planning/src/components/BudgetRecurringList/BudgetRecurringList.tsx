@@ -161,6 +161,7 @@ export const BudgetRecurringList = ({
               // As on a transaction row: the category's icon and a chip opening the list
               <CategoryPicker
                 variant="inline"
+                selectClassName={styles.categoryChip}
                 tree={categories}
                 type={item.type}
                 value={item.categoryId}

@@ -17,9 +17,10 @@ export const budgetRecurringListStyles = {
     "relative flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left transition-colors hover:bg-accent/40 sm:px-4 md:flex-nowrap",
   // The toggle for the keyboard (the row's click toggles for the mouse)
   titleCell:
-    "flex min-w-0 flex-[1.4] cursor-pointer items-center gap-1 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    "flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-50 md:flex-none",
   payee: "truncate text-sm font-medium",
   categoryCell: "flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted-foreground",
+  categoryChip: "max-w-60",
   icon: "relative flex size-5.5 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&>svg]:size-3.5",
   uncategorizedIcon: "border-dashed text-muted-foreground",
   cellText: "truncate first-letter:uppercase",

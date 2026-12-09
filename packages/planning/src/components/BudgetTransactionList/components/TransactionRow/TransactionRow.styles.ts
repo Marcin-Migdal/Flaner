@@ -24,6 +24,7 @@ export const transactionRowStyles = {
   // At the cell's right edge, so the badges line up whatever the category's name
   splitBadge: "ml-auto shrink-0",
   categoryName: "truncate text-sm text-muted-foreground",
+  categoryChip: "max-w-62.5",
   accountCell: "flex w-32 shrink-0 items-center gap-1 text-sm text-muted-foreground",
   accountName: "truncate",
   amountCell: "flex shrink-0 items-baseline justify-end gap-2",
