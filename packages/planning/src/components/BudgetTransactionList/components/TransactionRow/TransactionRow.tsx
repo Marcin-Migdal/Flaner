@@ -368,11 +368,10 @@ export const TransactionRow = ({
               <OverflowTooltip content={payee}>
                 <span className={styles.payee}>{payee}</span>
               </OverflowTooltip>
-              {transaction.description && (
-                <OverflowTooltip content={transaction.description}>
-                  <span className={styles.description}>{transaction.description}</span>
-                </OverflowTooltip>
-              )}
+              {/* Always there, empty or not, so the category column starts at the same place */}
+              <OverflowTooltip content={transaction.description}>
+                <span className={styles.description}>{transaction.description}</span>
+              </OverflowTooltip>
             </>
           )}
           {recurringMark}

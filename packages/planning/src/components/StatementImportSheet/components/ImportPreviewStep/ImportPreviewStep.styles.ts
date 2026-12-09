@@ -8,8 +8,8 @@ export const importPreviewStepStyles = {
   monthHeading: "text-sm font-semibold first-letter:uppercase",
   monthMeta: "text-xs font-normal text-muted-foreground",
   checkbox: "shrink-0",
-  // A fixed column before the amount, the status badge at its right edge, so rows line up with or without Recurring?
-  rowEnd: "hidden w-44 shrink-0 items-center justify-end gap-1 sm:flex",
+  // Right before the amount (the category column before it takes the room left)
+  rowEnd: "hidden shrink-0 items-center gap-1 sm:flex",
   rowFooter: "flex w-full items-center justify-end gap-1 sm:hidden",
   errors: "space-y-2",
   errorsHeading: "px-1 text-sm font-semibold",

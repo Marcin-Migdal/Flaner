@@ -12,20 +12,21 @@ export const transactionRowStyles = {
 
   // Desktop: one line of columns; every cell keeps its width whatever it holds, so the columns line up from row to row
   summary: "flex min-h-11 cursor-pointer items-center gap-3 px-3 py-1.5 select-none md:select-auto",
-  title: "flex min-w-0 flex-[1.5] items-center gap-0.5",
-  payee: "w-1/2 shrink-0 truncate px-1.5 text-sm font-medium",
-  payeeField: "flex w-1/2 shrink-0",
+  // Payee and description: fixed 160 px columns; the category takes the room left, the amount hugs its badges
+  title: "flex shrink-0 items-center gap-0.5",
+  payee: "w-40 shrink-0 truncate px-1.5 text-sm font-medium",
+  payeeField: "flex w-40 shrink-0",
   payeeInput: "text-sm font-medium",
-  description: "min-w-0 flex-1 truncate px-1.5 text-sm text-muted-foreground",
-  descriptionField: "flex min-w-0 flex-1",
+  description: "w-40 shrink-0 truncate px-1.5 text-sm text-muted-foreground",
+  descriptionField: "flex w-40 shrink-0",
   descriptionInput: "text-sm text-muted-foreground",
-  categoryCell: "flex min-w-0 flex-[1.4] items-center gap-2",
+  categoryCell: "flex min-w-0 flex-1 items-center gap-2",
   // At the cell's right edge, so the badges line up whatever the category's name
   splitBadge: "ml-auto shrink-0",
   categoryName: "truncate text-sm text-muted-foreground",
   accountCell: "flex w-32 shrink-0 items-center gap-1 text-sm text-muted-foreground",
   accountName: "truncate",
-  amountCell: "flex w-44 shrink-0 items-baseline justify-end gap-2",
+  amountCell: "flex shrink-0 items-baseline justify-end gap-2",
   amountOf: "text-xs whitespace-nowrap text-muted-foreground tabular-nums",
   amounts: "text-right tabular-nums",
   amount: "block text-sm font-semibold",
