@@ -1347,13 +1347,17 @@
       "recurringReceivedOf": "Recurring: {{paid}} received of {{expected}} expected",
       "outsideRecurring": "Recurring {{amount}}",
       "start": {
-        "title": "Start planning {{month}}",
-        "description": "This month has no plan yet. Nothing is planned until you choose.",
+        "title": "No plan for {{month}}",
+        "description": "Copy the limits from {{month}} or start with an empty plan. Either way, recurring transactions fill in the limits they need.",
         "copy": "Copy from {{month}}",
         "empty": "Start empty",
-        "adds": "Recurring transactions add:",
         "addsNone": "Recurring transactions add no limits.",
-        "addsItem": "{{name}} · {{amount}}"
+        "firstTitle": "Plan your first month",
+        "firstDescription": "Set a limit on the categories you want to keep an eye on. Your recurring transactions already fill in their limits.",
+        "first": "Start planning",
+        "prefillTitle": "Filled in on start from recurring transactions",
+        "copyGroup": "Copy from {{month}}: only subcategories without a limit",
+        "emptyGroup": "Start empty: every subcategory with recurring"
       },
       "banner": {
         "title": "{{payee}} has no limit in {{month}}",

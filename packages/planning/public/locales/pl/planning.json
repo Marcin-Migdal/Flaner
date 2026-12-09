@@ -1375,13 +1375,17 @@
       "recurringReceivedOf": "Cykliczne: otrzymano {{paid}} z oczekiwanych {{expected}}",
       "outsideRecurring": "Cykliczne {{amount}}",
       "start": {
-        "title": "Zacznij planować {{month}}",
-        "description": "Ten miesiąc nie ma jeszcze planu. Nic nie zostanie zaplanowane, dopóki nie wybierzesz.",
+        "title": "Brak planu na {{month}}",
+        "description": "Skopiuj limity z poprzedniego planu ({{month}}) albo zacznij od pustego. W obu przypadkach transakcje cykliczne uzupełnią potrzebne limity.",
         "copy": "Skopiuj plan: {{month}}",
         "empty": "Zacznij od zera",
-        "adds": "Transakcje cykliczne dodadzą:",
         "addsNone": "Transakcje cykliczne nie dodadzą limitów.",
-        "addsItem": "{{name}} · {{amount}}"
+        "firstTitle": "Zaplanuj pierwszy miesiąc",
+        "firstDescription": "Ustaw limit na kategoriach, które chcesz mieć na oku. Transakcje cykliczne same uzupełnią swoje limity.",
+        "first": "Zacznij planować",
+        "prefillTitle": "Uzupełnione przy starcie z transakcji cyklicznych",
+        "copyGroup": "Kopia planu ({{month}}): tylko podkategorie bez limitu",
+        "emptyGroup": "Od zera: każda podkategoria z transakcjami cyklicznymi"
       },
       "banner": {
         "title": "{{payee}} nie ma limitu w {{month}}",

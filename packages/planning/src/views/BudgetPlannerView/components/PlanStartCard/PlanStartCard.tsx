@@ -1,8 +1,13 @@
 import { useMoneyFormatter } from "@flaner/shared/hooks";
-import { Button } from "@flaner/ui-components";
-import { Copy, Repeat, SquarePlus } from "lucide-react";
-import type { ReactNode } from "react";
+import { cn } from "@flaner/shared/utils";
+import { Button, Card, EmptyState } from "@flaner/ui-components";
+import { CalendarPlus, Copy, PiggyBank, Plus, Repeat } from "lucide-react";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
+import {
+  BUDGET_CATEGORY_COLOR_CLASSES,
+  BUDGET_CATEGORY_ICON_COMPONENTS,
+  categoryIconOf,
+} from "../../../../utils/budgetCategoryIcons";
 import type { PrefillLimit } from "../../../../utils/plannerRecurring";
 import { planStartCardStyles as styles } from "./PlanStartCard.styles";
 
@@ -21,8 +26,8 @@ export type PlanStartCardProps = {
 };
 
 /**
- * An empty month: Copy from <last planned month> or Start empty, each listing the limits recurring transactions will
- * add. Nothing is planned until the user picks one.
+ * An empty month: Copy from <last planned month> or Start empty (the first month ever: Start planning), and below the
+ * limits recurring transactions fill in on each start. Nothing is planned until the user picks one.
  */
 export const PlanStartCard = ({
   monthLabel,
@@ -36,57 +41,84 @@ export const PlanStartCard = ({
 }: PlanStartCardProps) => {
   const { t } = usePlanningTranslations();
   const { format } = useMoneyFormatter();
+  const title = copy ? t("budget.planner.start.title", { month: monthLabel }) : t("budget.planner.start.firstTitle");
+  const actionDisabled = disabled || isBusy;
 
-  const prefillList = (prefill: PrefillLimit[]) =>
-    prefill.length === 0 ? (
-      <p className={styles.adds}>{t("budget.planner.start.addsNone")}</p>
-    ) : (
-      <>
-        <p className={styles.adds}>{t("budget.planner.start.adds")}</p>
-        <ul className={styles.list}>
-          {prefill.map(({ categoryId, category, subcategory, amount }) => (
-            <li key={categoryId} className={styles.item}>
-              <Repeat aria-hidden="true" />
-              {t("budget.planner.start.addsItem", {
-                name: subcategory
-                  ? t("budget.planner.categoryPath", { category: category.name, subcategory: subcategory.name })
-                  : category.name,
-                amount: format(amount, mainCurrency),
-              })}
-            </li>
-          ))}
-        </ul>
-      </>
-    );
-
-  const choice = (icon: ReactNode, label: string, prefill: PrefillLimit[], onClick: () => void) => (
-    <div className={styles.choice}>
-      {prefillList(prefill)}
-      <Button variant="outline" className={styles.action} disabled={disabled || isBusy} onClick={onClick}>
-        {icon}
-        {label}
-      </Button>
-    </div>
-  );
+  // With a month to copy, each start lists what recurring fills in; the first month has one way to start
+  const groups = copy
+    ? [
+        { label: t("budget.planner.start.copyGroup", { month: copy.monthLabel }), prefill: copy.prefill },
+        { label: t("budget.planner.start.emptyGroup"), prefill: emptyPrefill },
+      ]
+    : [{ label: null, prefill: emptyPrefill }];
 
   return (
-    <section className={styles.root} aria-labelledby="planner-start">
-      <div className={styles.header}>
-        <h2 id="planner-start" className={styles.title}>
-          {t("budget.planner.start.title", { month: monthLabel })}
-        </h2>
-        <p className={styles.description}>{t("budget.planner.start.description")}</p>
-      </div>
-      <div className={styles.choices}>
-        {copy &&
-          choice(
-            <Copy aria-hidden="true" />,
-            t("budget.planner.start.copy", { month: copy.monthLabel }),
-            copy.prefill,
-            onCopy,
-          )}
-        {choice(<SquarePlus aria-hidden="true" />, t("budget.planner.start.empty"), emptyPrefill, onStartEmpty)}
-      </div>
+    <section className={styles.root} aria-label={title}>
+      <EmptyState
+        variant="card"
+        icon={copy ? <CalendarPlus aria-hidden="true" /> : <PiggyBank aria-hidden="true" />}
+        title={title}
+        description={t(copy ? "budget.planner.start.description" : "budget.planner.start.firstDescription", {
+          month: copy?.monthLabel,
+        })}
+        action={
+          <div className={styles.actions}>
+            {copy ? (
+              <>
+                <Button variant="brand" size="lg" disabled={actionDisabled} onClick={onCopy}>
+                  <Copy aria-hidden="true" />
+                  {t("budget.planner.start.copy", { month: copy.monthLabel })}
+                </Button>
+                <Button variant="outline" size="lg" disabled={actionDisabled} onClick={onStartEmpty}>
+                  {t("budget.planner.start.empty")}
+                </Button>
+              </>
+            ) : (
+              <Button variant="brand" size="lg" disabled={actionDisabled} onClick={onStartEmpty}>
+                <Plus aria-hidden="true" />
+                {t("budget.planner.start.first")}
+              </Button>
+            )}
+          </div>
+        }
+      />
+      {groups.some(({ prefill }) => prefill.length > 0) && (
+        <Card variant="subtle" padding="sm">
+          <h3 className={styles.prefillTitle}>
+            <Repeat aria-hidden="true" />
+            {t("budget.planner.start.prefillTitle")}
+          </h3>
+          <div className={cn(styles.groups, copy && styles.groupsTwo)}>
+            {groups.map(({ label, prefill }) => (
+              <div key={label ?? "first"} className={styles.group}>
+                {label && <span className={styles.groupLabel}>{label}</span>}
+                {prefill.length === 0 ? (
+                  <p className={styles.none}>{t("budget.planner.start.addsNone")}</p>
+                ) : (
+                  <ul className={styles.list}>
+                    {prefill.map(({ categoryId, category, subcategory, amount }) => {
+                      const Icon = BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(category, subcategory)];
+                      return (
+                        <li key={categoryId} className={styles.item}>
+                          <span className={cn(styles.tile, BUDGET_CATEGORY_COLOR_CLASSES[category.color])}>
+                            <Icon aria-hidden="true" />
+                          </span>
+                          <span className={styles.name}>
+                            {subcategory
+                              ? t("budget.planner.categoryPath", { category: category.name, subcategory: subcategory.name })
+                              : category.name}
+                          </span>
+                          <span className={styles.amount}>{format(amount, mainCurrency)}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </section>
   );
 };
