@@ -1,7 +1,8 @@
 export const splitOffRowStyles = {
   row: "transition-shadow",
   // The open part gets the same brand ring as an open transaction
-  open: "relative z-10 rounded-xl ring-1 ring-brand ring-inset",
+  // Two open parts in a row meet square-edged, so their rings read as one stack
+  open: "relative z-10 rounded-xl ring-1 ring-brand ring-inset has-[+li[data-open]]:rounded-b-none [[data-open]+&]:rounded-t-none",
   excluded: "[&>div:first-child]:opacity-60",
   summary:
     "flex min-h-11 cursor-pointer items-center gap-3 px-3 py-1.5 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
