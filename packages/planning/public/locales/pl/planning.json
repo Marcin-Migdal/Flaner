@@ -1003,7 +1003,9 @@
       "makeRecurring": "Ustaw jako cykliczną",
       "rest": "Liczone na transakcji",
       "refund": "Zwrot",
-      "refundLinked": "Powiązany z zakupem, nie liczy się jako wpływ"
+      "refundLinked": "Powiązany z zakupem, nie liczy się jako wpływ",
+      "importedFrom": "zaimportowano z {{file}}",
+      "manualLower": "dodana ręcznie"
     },
     "transactionFilters": {
       "label": "Filtry",
@@ -1059,7 +1061,9 @@
       "deleteTitle_many": "Usunąć {{count}} transakcji?",
       "deleteTitle_other": "Usunąć {{count}} transakcji?",
       "deleteDescription": "Zostaną usunięte z budżetu. Tej operacji nie można cofnąć.",
-      "deleteConfirm": "Usuń"
+      "deleteConfirm": "Usuń",
+      "hint": "Ctrl+klik dodaje · Shift+klik zaznacza zakres",
+      "clearShort": "Wyczyść"
     },
     "import": {
       "title": "Import wyciągu",
@@ -1552,7 +1556,16 @@
       "details": "Szczegóły wydzielonej części: {{name}}",
       "label": "Wydzielona część",
       "of": "z {{amount}}",
-      "list": "Wydzielone części: {{payee}}"
+      "list": "Wydzielone części: {{payee}}",
+      "breakdown": "kwota z banku {{amount}} − wydzielone {{splitOff}} = {{rest}} zostaje tutaj",
+      "count_one": "{{count}} wydzielona",
+      "count_few": "{{count}} wydzielone",
+      "count_many": "{{count}} wydzielonych",
+      "count_other": "{{count}} wydzielonych",
+      "meta": "Wydzielone z {{payee}} · liczone w {{category}} · usunięcie zwróci {{amount}} do {{payee}}",
+      "metaExcluded": "Wydzielone z {{payee}} · wykluczone, nie liczone · usunięcie zwróci {{amount}} do {{payee}}",
+      "removePart": "Usuń część",
+      "actionFor": "Wydziel część z {{payee}}"
     },
     "refundLink": {
       "title": "Powiąż zwrot",

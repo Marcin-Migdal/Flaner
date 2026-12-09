@@ -109,8 +109,11 @@ describe("BudgetTransactionList", () => {
   it("read-only, shows category, account and description, and Uncategorized for a row without a category", () => {
     renderList();
 
-    expect(screen.getAllByText("Groceries · mBank")).toHaveLength(2);
-    expect(screen.getByText("Uncategorized · Cash")).toBeInTheDocument();
+    // One line, each in its own column: category, then account
+    expect(within(rowOf("Biedronka")).getByText("Groceries")).toBeInTheDocument();
+    expect(within(rowOf("Biedronka")).getByText("mBank")).toBeInTheDocument();
+    expect(within(rowOf("Lidl")).getByText("Uncategorized")).toBeInTheDocument();
+    expect(within(rowOf("Lidl")).getByText("Cash")).toBeInTheDocument();
     expect(screen.getByText("milk")).toBeInTheDocument();
   });
 
@@ -131,7 +134,7 @@ describe("BudgetTransactionList", () => {
     );
 
     const marker = within(rowOf("Lidl")).getByRole("button", { name: /^Shared account\. Tomek sees and edits/ });
-    expect(marker.previousElementSibling).toHaveTextContent("Uncategorized · Cash");
+    expect(marker.previousElementSibling).toHaveTextContent("Cash");
     expect(within(rowOf("Biedronka")).queryByRole("button", { name: /Shared account/ })).not.toBeInTheDocument();
   });
 
@@ -151,10 +154,10 @@ describe("BudgetTransactionList", () => {
 
     await user.click(screen.getByRole("button", { name: "Details of Zalando" }));
     const row = rowOf("Zalando");
-    expect(within(row).getByText("Thursday, November 12, 2026")).toBeInTheDocument();
-    // The file name as is (only the date is capitalised)
-    expect(within(row).getByText("millennium-2026-11.csv")).not.toHaveClass("first-letter:uppercase");
-    expect(within(row).getByText("€20.00 = PLN 86.00 at the rate 4.3 from Nov 10, 2026")).toBeInTheDocument();
+    // One details line: date · account · source · how the amount splits
+    const meta = within(row).getByText(/^Thursday, November 12, 2026 · /);
+    expect(meta).toHaveTextContent("imported from millennium-2026-11.csv");
+    expect(meta).toHaveTextContent("€20.00 = PLN 86.00 at the rate 4.3 from Nov 10, 2026");
 
     await user.click(within(row).getByRole("button", { name: "Edit" }));
     await user.click(within(row).getByRole("button", { name: "Delete" }));
@@ -176,12 +179,18 @@ describe("BudgetTransactionList", () => {
     const gift = { id: "gift", amount: 200, categoryId: null, note: "Gift", excluded: true };
     const split = tx({ payee: "Ikea", amount: 1250, splitOffs: [lamp, gift] });
 
-    it("shows a split transaction's rest of its bank amount, with each split-off under it (excluded greyed)", () => {
+    it("shows a split transaction's rest of its bank amount, with its split-offs inside the open row (excluded greyed)", async () => {
+      const user = userEvent.setup();
       renderList({ days: buildMonthLedger({ month: "2026-11", transactions: [split], accounts }).days });
 
       const row = rowOf("Ikea");
       expect(within(row).getByText("-PLN 7.50")).toBeInTheDocument();
       expect(within(row).getByText("of PLN 12.50")).toBeInTheDocument();
+      expect(within(row).getByText("2 split off")).toBeInTheDocument();
+      expect(within(row).queryByRole("list", { name: "Split-offs of Ikea" })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Details of Ikea" }));
+      expect(within(row).getByText(/bank amount PLN 12.50 − PLN 5.00 split off = PLN 7.50 stays here/)).toBeInTheDocument();
       const splitOffs = within(row).getByRole("list", { name: "Split-offs of Ikea" });
       expect(within(splitOffs).getByText("Lamp")).toBeInTheDocument();
       expect(within(splitOffs).getByText("-PLN 3.00")).toBeInTheDocument();
@@ -195,7 +204,8 @@ describe("BudgetTransactionList", () => {
 
       await user.click(screen.getByRole("button", { name: "Details of Ikea" }));
       const row = rowOf("Ikea");
-      await user.click(within(row).getByRole("button", { name: "Split off" }));
+      // Split off is the row's own icon
+      await user.click(within(row).getByRole("button", { name: "Split off part of Ikea" }));
       await user.click(within(row).getByRole("button", { name: "Link a refund" }));
       await user.click(within(row).getByRole("button", { name: "Exclude" }));
       expect(actions.onSplitOff).toHaveBeenCalledWith(expect.objectContaining({ payee: "Ikea" }));
@@ -204,7 +214,7 @@ describe("BudgetTransactionList", () => {
 
       await user.click(screen.getByRole("button", { name: "Details of split-off Gift" }));
       await user.click(screen.getByRole("button", { name: "Restore" }));
-      await user.click(screen.getByRole("button", { name: "Remove" }));
+      await user.click(screen.getByRole("button", { name: "Remove part" }));
       expect(actions.onToggleSplitOffExcluded).toHaveBeenCalledWith(expect.anything(), gift);
       expect(actions.onRemoveSplitOff).toHaveBeenCalledWith(expect.anything(), gift);
     });
@@ -223,10 +233,10 @@ describe("BudgetTransactionList", () => {
 
       await user.click(screen.getByRole("button", { name: "Details of Zwrot Ikea" }));
       const row = rowOf("Zwrot Ikea");
-      // The badge and the details line
-      expect(within(row).getAllByText("Refund")).toHaveLength(2);
+      expect(within(row).getByText("Refund")).toBeInTheDocument();
+      expect(within(row).getByText(/Linked to a purchase, not counted as income/)).toBeInTheDocument();
       expect(within(row).queryByRole("button", { name: "Restore" })).not.toBeInTheDocument();
-      expect(within(row).queryByRole("button", { name: "Split off" })).not.toBeInTheDocument();
+      expect(within(row).queryByRole("button", { name: "Split off part of Zwrot Ikea" })).not.toBeInTheDocument();
       await user.click(within(row).getByRole("button", { name: "Unlink refund" }));
       expect(actions.onUnlinkRefund).toHaveBeenCalledWith({ transactionId: "Zwrot Ikea", accountId: "main", month: "2026-11" });
     });
@@ -303,7 +313,7 @@ describe("BudgetTransactionList", () => {
     expect(isSelected("Lidl")).not.toBeChecked();
     expect(isSelected("Biedronka")).toBeChecked();
     // A selection click never expands the row
-    expect(screen.queryByText("Source file")).not.toBeInTheDocument();
+    expect(screen.queryByText(/added by hand|imported from/)).not.toBeInTheDocument();
   });
 
   describe("on the phone", () => {
@@ -316,7 +326,7 @@ describe("BudgetTransactionList", () => {
       expect(screen.getByText("Uncategorized · Cash · milk")).toBeInTheDocument();
 
       await user.click(screen.getByText("Lidl"));
-      expect(within(rowOf("Lidl")).getByText("Source file")).toBeInTheDocument();
+      expect(within(rowOf("Lidl")).getByText(/added by hand|imported from/)).toBeInTheDocument();
       // The expanded row holds the category picker
       expect(within(rowOf("Lidl")).getByLabelText("Category of Lidl")).toBeInTheDocument();
     });
@@ -336,7 +346,7 @@ describe("BudgetTransactionList", () => {
 
       fireEvent.click(within(rowOf("Biedronka")).getByText("Biedronka"));
       expect(screen.getByRole("checkbox", { name: "Select Biedronka" })).toBeChecked();
-      expect(screen.queryByText("Source file")).not.toBeInTheDocument();
+      expect(screen.queryByText(/added by hand|imported from/)).not.toBeInTheDocument();
     });
   });
 

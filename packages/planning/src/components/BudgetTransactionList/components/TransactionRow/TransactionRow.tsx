@@ -1,7 +1,7 @@
 import { useIsMobile, useMoneyFormatter } from "@flaner/shared/hooks";
 import { cn, fromMinorUnits, toMinorUnits } from "@flaner/shared/utils";
 import { Badge, Button, ShadcnCheckbox } from "@flaner/ui-components";
-import { ChevronDown, CircleHelp, Repeat } from "lucide-react";
+import { ChevronDown, CircleHelp, Repeat, Split } from "lucide-react";
 import { useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { BudgetAccount, BudgetCategoryTree, BudgetTransaction, BudgetTransactionPatch } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
@@ -36,14 +36,14 @@ export type TransactionRowProps = {
   /** Rows can be selected (Ctrl / Shift click, long-press on the phone). */
   selectable: boolean;
   selected: boolean;
-  /** Some row is selected: rows show a checkbox, and a tap on the phone selects instead of expanding. */
+  /** Some row is selected: on the phone rows show a checkbox and a tap selects instead of expanding. */
   selectionMode: boolean;
   onSelect: (mode: SelectMode) => void;
   /** Saves an inline edit (payee, title, amount, category, confirm). */
   onUpdate?: (patch: BudgetTransactionPatch) => void;
   onEdit?: () => void;
   onDelete?: () => void;
-  /** Split-off, exclusion and refund actions (expanded row and split-off rows). */
+  /** Split-off, exclusion and refund actions (row split icon, expanded row and its parts). */
   splitActions?: TransactionSplitActions;
   actionsDisabled?: boolean;
   /** Greyed out (e.g. a pending card hold in the import preview). */
@@ -51,7 +51,7 @@ export type TransactionRowProps = {
   /** Belongs to a recurring transaction: shows the recurring marker. */
   recurring?: boolean;
   onMakeRecurring?: () => void;
-  /** Extra content before the row's icon, after its amounts, and on a full-width line below it. */
+  /** Extra content before the row's title, after its amount, and on a full-width line below it. */
   start?: ReactNode;
   end?: ReactNode;
   footer?: ReactNode;
@@ -59,6 +59,11 @@ export type TransactionRowProps = {
 
 const parseAmount = (text: string) => Number(text.replace(/\s/g, "").replace(",", "."));
 
+/**
+ * One transaction. Desktop: a single line (payee and title · category · account · amount · split · chevron), all
+ * editable in place; open, it shows its details line, its split-off parts and its actions inside a brand ring.
+ * Phone: icon, payee, category · account · title, amount; a tap expands, a long-press selects.
+ */
 export const TransactionRow = ({
   transaction,
   categories,
@@ -119,9 +124,7 @@ export const TransactionRow = ({
   const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[resolved.category.icon] : CircleHelp;
   const staticIcon = (
     <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
-      <Icon
-        aria-hidden="true"
-      />
+      <Icon aria-hidden="true" />
       {resolved && !transaction.confirmed && (
         <span className={styles.unconfirmedMark}>
           <span aria-hidden="true">?</span>
@@ -152,21 +155,23 @@ export const TransactionRow = ({
       {t(transaction.refundOf ? "budget.refundLink.refundBadge" : "budget.transactionList.excluded")}
     </Badge>
   );
-  // A split transaction shows what it counts itself, "of" its bank amount
-  const staticAmount = (
-    <>
-      <span className={cn(styles.amount, isIncome && styles.income)}>
-        {format(signedAmount(type, isSplit ? splitRest(transaction) : transaction.amount), currency)}
-      </span>
-      {isSplit && (
-        <span className={styles.amountOf}>
-          {t("budget.splitOff.of", { amount: format(transaction.amount, currency) })}
-        </span>
-      )}
-    </>
+  const splitBadge = isSplit && (
+    <Badge variant="neutral" size="sm">
+      <Split aria-hidden="true" />
+      {t("budget.splitOff.count", { count: splitOffs.length })}
+    </Badge>
   );
-  const splitOffRows = isSplit && (
-    <ul className={styles.splitOffs} aria-label={t("budget.splitOff.list", { payee })}>
+  // A split transaction shows what it counts itself, "of" its bank amount
+  const amountValue = (
+    <span className={cn(styles.amount, isIncome && styles.income)}>
+      {format(signedAmount(type, isSplit ? splitRest(transaction) : transaction.amount), currency)}
+    </span>
+  );
+  const amountOf = isSplit && (
+    <span className={styles.amountOf}>{t("budget.splitOff.of", { amount: format(transaction.amount, currency) })}</span>
+  );
+  const parts = isSplit && (
+    <ul className={styles.parts} aria-label={t("budget.splitOff.list", { payee })}>
       {splitOffs.map((splitOff) => (
         <SplitOffRow
           key={splitOff.id}
@@ -194,6 +199,7 @@ export const TransactionRow = ({
       transaction={transaction}
       accountName={accountName}
       mainCurrency={mainCurrency}
+      parts={parts}
       onEdit={onEdit}
       onDelete={onDelete}
       splitActions={splitActions}
@@ -203,10 +209,11 @@ export const TransactionRow = ({
       {isMobile && categoryPicker}
     </TransactionDetails>
   );
-  // Desktop: always there for keyboard users (shown on hover / focus); phone: once something is selected
+  // Phone: once something is selected. Desktop: selection is Ctrl / Shift + click; the checkbox stays for keyboard
+  // users only, visible while focused
   const checkbox = selectable && (selectionMode || !isMobile) && (
     <ShadcnCheckbox
-      className={cn(styles.checkbox, !selectionMode && styles.checkboxIdle)}
+      className={cn(styles.checkbox, !isMobile && styles.checkboxKeyboardOnly)}
       checked={selected}
       onCheckedChange={() => onSelect("toggle")}
       onClick={(event) => event.stopPropagation()}
@@ -216,6 +223,7 @@ export const TransactionRow = ({
   const rowClass = cn(
     styles.row,
     selected && styles.selected,
+    expanded && styles.open,
     (transaction.excluded || muted) && styles.excluded,
   );
   const footerLine = footer && <div className={styles.footer}>{footer}</div>;
@@ -240,8 +248,9 @@ export const TransactionRow = ({
             {sharedMarker}
           </span>
         </span>
-        <span className={styles.amounts}>
-          {staticAmount}
+        <span className={styles.mobileAmounts}>
+          {amountValue}
+          {amountOf}
           {amountMain}
           {excludedBadge}
           {recurringMark}
@@ -260,7 +269,7 @@ export const TransactionRow = ({
               role="button"
               tabIndex={0}
               aria-expanded={onToggleExpanded ? expanded : undefined}
-              className={cn(styles.summary, styles.mobileSummary)}
+              className={cn(styles.mobileSummary, styles.mobileSummaryInteractive)}
               onPointerDown={() => {
                 if (!selectable) return;
                 longPressed.current = false;
@@ -290,13 +299,12 @@ export const TransactionRow = ({
               {summaryContent}
             </div>
           ) : (
-            <div className={cn(styles.staticSummary, styles.mobileSummary)}>{summaryContent}</div>
+            <div className={styles.mobileSummary}>{summaryContent}</div>
           )}
           {end}
         </div>
         {footerLine}
         {details}
-        {splitOffRows}
       </li>
     );
   }
@@ -320,14 +328,7 @@ export const TransactionRow = ({
       <div className={cn(styles.summary, !onToggleExpanded && !selectable && styles.staticCursor)} onClick={onSummaryClick}>
         {start}
         {checkbox}
-        {categoryPicker ? (
-          <span className={styles.category} data-row-control>
-            {categoryPicker}
-          </span>
-        ) : (
-          staticIcon
-        )}
-        <span className={styles.body}>
+        <span className={styles.title}>
           {update ? (
             <>
               <InlineEdit
@@ -342,7 +343,7 @@ export const TransactionRow = ({
               />
               <InlineEdit
                 value={transaction.description}
-                className={styles.metaInput}
+                className={styles.descriptionInput}
                 placeholder={t("budget.transactionList.addDescription")}
                 aria-label={t("budget.transactionList.description", { payee })}
                 onCommit={(next) => {
@@ -354,51 +355,78 @@ export const TransactionRow = ({
           ) : (
             <>
               <span className={styles.payee}>{payee}</span>
-              {transaction.description && <span className={styles.meta}>{transaction.description}</span>}
+              {transaction.description && <span className={styles.description}>{transaction.description}</span>}
             </>
           )}
-          {(showAccount || !categoryPicker || account?.shared) && (
-            <span className={styles.metaLine}>
-              <span className={styles.meta}>
-                {[categoryPicker ? null : categoryName, showAccount ? accountName : null].filter(Boolean).join(" · ")}
-              </span>
-              {sharedMarker}
-            </span>
-          )}
+          {recurringMark}
+          {excludedBadge}
         </span>
-        {recurringMark}
-        {excludedBadge}
-        <span className={styles.amounts}>
-          {/* A split transaction's total is edited in the dialog: in place it shows its rest */}
-          {update && !isSplit ? (
-            <span className={cn(styles.amountEdit, isIncome && styles.income)}>
-              <InlineEdit
-                value={amountText}
-                prefix={amountPrefix}
-                suffix={amountSuffix}
-                inputMode="decimal"
-                className={styles.amountInput}
-                aria-label={t("budget.transactionList.amount", { payee })}
-                onCommit={(next) => {
-                  const amount = toMinorUnits(parseAmount(next));
-                  if (!Number.isFinite(amount) || amount <= 0) return false;
-                  update(amountPatch(transaction, amount));
-                  return true;
-                }}
-              />
-            </span>
-          ) : (
-            staticAmount
+        <span className={styles.categoryCell} data-row-control>
+          {categoryPicker ?? (
+            <>
+              {staticIcon}
+              <span className={styles.categoryName}>{categoryName}</span>
+            </>
           )}
-          {amountMain}
+          {splitBadge}
+        </span>
+        {showAccount && (
+          <span className={styles.accountCell}>
+            <span className={styles.accountName}>{accountName}</span>
+            {sharedMarker}
+          </span>
+        )}
+        <span className={styles.amountCell}>
+          {amountOf}
+          <span className={styles.amounts}>
+            {/* A split transaction's total is edited in the dialog: in place it shows its rest */}
+            {update && !isSplit ? (
+              <span className={cn(styles.amountEdit, isIncome && styles.income)}>
+                <InlineEdit
+                  value={amountText}
+                  prefix={amountPrefix}
+                  suffix={amountSuffix}
+                  inputMode="decimal"
+                  className={styles.amountInput}
+                  aria-label={t("budget.transactionList.amount", { payee })}
+                  onCommit={(next) => {
+                    const amount = toMinorUnits(parseAmount(next));
+                    if (!Number.isFinite(amount) || amount <= 0) return false;
+                    update(amountPatch(transaction, amount));
+                    return true;
+                  }}
+                />
+              </span>
+            ) : (
+              amountValue
+            )}
+            {amountMain}
+          </span>
         </span>
         {end}
+        {splitActions && (
+          <span className={styles.iconCell}>
+            {!transaction.refundOf && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className={styles.iconButton}
+                disabled={actionsDisabled}
+                aria-label={t("budget.splitOff.actionFor", { payee })}
+                onClick={() => splitActions.onSplitOff(transaction)}
+              >
+                <Split aria-hidden="true" />
+              </Button>
+            )}
+          </span>
+        )}
         {onToggleExpanded && (
           <Button
             type="button"
             variant="ghost"
-            size="icon"
-            className={styles.expandButton}
+            size="icon-sm"
+            className={styles.iconButton}
             aria-expanded={expanded}
             aria-label={t("budget.transactionList.details", { payee })}
             onClick={onToggleExpanded}
@@ -409,7 +437,6 @@ export const TransactionRow = ({
       </div>
       {footerLine}
       {details}
-      {splitOffRows}
     </li>
   );
 };

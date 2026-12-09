@@ -1,9 +1,7 @@
 export const transactionDetailsStyles = {
-  root: "space-y-3 border-t border-border-subtle bg-muted/30 px-3 py-3 sm:px-4",
-  list: "grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2",
-  item: "min-w-0",
-  term: "text-xs text-muted-foreground",
-  value: "truncate",
-  dateValue: "first-letter:uppercase",
-  actions: "flex flex-wrap gap-2",
+  root: "flex flex-col gap-2 px-3 pt-1 pb-3 sm:px-4",
+  meta: "text-xs text-muted-foreground first-letter:uppercase",
+  actions: "flex flex-wrap gap-2 pt-1",
+  // Delete stands apart at the end of the row
+  delete: "ml-auto",
 };

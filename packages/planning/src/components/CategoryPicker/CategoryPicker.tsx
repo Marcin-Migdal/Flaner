@@ -78,12 +78,23 @@ export const CategoryPicker = ({
     [tree, type],
   );
   const selected = options.find((option) => option.value === value) ?? null;
+  const isInline = variant === "inline";
 
   const select = (
     <Select<CategoryOption>
       id={id}
       aria-label={ariaLabel}
-      containerClassName={variant === "inline" ? styles.inlineSelect : undefined}
+      containerClassName={isInline ? styles.inlineSelect : undefined}
+      // Inline it reads as a quiet chip (name + chevron), a field only in forms
+      classNames={
+        isInline
+          ? {
+              control: () => styles.chipControl,
+              valueContainer: () => styles.chipValue,
+              indicatorsContainer: () => styles.chipIndicators,
+            }
+          : undefined
+      }
       label={label}
       error={error}
       disabled={disabled}
@@ -92,7 +103,7 @@ export const CategoryPicker = ({
       onChange={(option) => onChange(option ? option.value : null)}
       placeholder={placeholder ?? t("budget.categoryPicker.placeholder")}
       noOptionsMessage={() => t("budget.categoryPicker.noResults")}
-      isClearable={clearable}
+      isClearable={clearable && !isInline}
       isSearchable
       filterOption={({ data }, input) => {
         const query = input.trim().toLowerCase();
@@ -103,7 +114,7 @@ export const CategoryPicker = ({
         return (
           <span className={cn(styles.option, context === "menu" && option.parentName && styles.subOption)}>
             {/* Inline, the icon is shown (and clickable) beside the select */}
-            {!(variant === "inline" && context === "value") && (
+            {!(isInline && context === "value") && (
               <Icon aria-hidden="true" className={cn(styles.icon, BUDGET_CATEGORY_COLOR_CLASSES[option.color])} />
             )}
             <span className={styles.label}>
@@ -120,7 +131,7 @@ export const CategoryPicker = ({
     />
   );
 
-  if (variant === "field") return select;
+  if (!isInline) return select;
 
   const Icon = selected ? BUDGET_CATEGORY_ICON_COMPONENTS[selected.icon] : CircleHelp;
   const tileClass = cn(styles.inlineIcon, selected ? BUDGET_CATEGORY_COLOR_CLASSES[selected.color] : styles.uncategorizedIcon);

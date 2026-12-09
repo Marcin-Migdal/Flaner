@@ -1,7 +1,7 @@
 import { useMoneyFormatter } from "@flaner/shared/hooks";
 import { cn } from "@flaner/shared/utils";
 import { Badge, Button } from "@flaner/ui-components";
-import { ChevronDown, CircleHelp, CornerDownRight, Eye, EyeOff, Pencil, Trash2, Undo2, Unlink } from "lucide-react";
+import { ChevronDown, CircleHelp, Eye, EyeOff, Pencil, Trash2, Undo2, Unlink } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import type { BudgetCategoryTree, BudgetSplitOff, BudgetTransaction } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
@@ -22,8 +22,9 @@ export type SplitOffRowProps = {
 };
 
 /**
- * A split-off under its transaction: looks like a transaction row (own category, amount, excluded greyed out) and
- * expands into Edit, Link a refund, Exclude / Restore (Unlink for a refund split-off) and Remove.
+ * A split-off part inside its open transaction: a row like a transaction's (note, category, amount; excluded greyed
+ * out) that expands into a details line and Link a refund, Exclude / Restore (Unlink for a refund part), Edit and
+ * Remove part.
  */
 export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, actions, actionsDisabled }: SplitOffRowProps) => {
   const { t } = usePlanningTranslations();
@@ -40,32 +41,35 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
   const { refund } = splitOff;
   const canLinkRefund = transaction.type === "expense" && !transaction.excluded && !splitOff.excluded && !refund;
   const toggle = () => setExpanded((open) => !open);
+  const meta = t(splitOff.excluded ? "budget.splitOff.metaExcluded" : "budget.splitOff.meta", {
+    payee: transaction.payee,
+    category: categoryName,
+    amount: format(splitOff.amount, transaction.currency),
+  });
 
   const content = (
     <>
-      <CornerDownRight aria-hidden="true" className={styles.branch} />
-      <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
-        <Icon
-          aria-hidden="true"
-        />
-      </span>
-      <span className={styles.body}>
+      <span className={styles.title}>
         <span className={styles.name}>{name}</span>
-        <span className={styles.meta}>
-          {[t("budget.splitOff.label"), splitOff.note ? categoryName : null].filter(Boolean).join(" · ")}
-        </span>
-      </span>
-      {refund ? (
-        <Badge variant="neutral" size="sm">
-          {t("budget.refundLink.refundBadge")}
-        </Badge>
-      ) : (
-        splitOff.excluded && (
+        {refund ? (
           <Badge variant="neutral" size="sm">
-            {t("budget.transactionList.excluded")}
+            {t("budget.refundLink.refundBadge")}
           </Badge>
-        )
-      )}
+        ) : (
+          splitOff.excluded && (
+            <Badge variant="neutral" size="sm">
+              <EyeOff aria-hidden="true" />
+              {t("budget.transactionList.excluded")}
+            </Badge>
+          )
+        )}
+      </span>
+      <span className={styles.category}>
+        <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
+          <Icon aria-hidden="true" />
+        </span>
+        <span className={styles.categoryName}>{categoryName}</span>
+      </span>
       <span className={styles.amounts}>
         <span className={cn(styles.amount, isIncome && styles.income)}>
           {format(signedAmount(transaction.type, splitOff.amount), transaction.currency)}
@@ -80,7 +84,7 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
   );
 
   return (
-    <li className={cn(styles.row, splitOff.excluded && styles.excluded)}>
+    <li className={cn(styles.row, expanded && styles.open, splitOff.excluded && styles.excluded)}>
       {actions ? (
         <div
           role="button"
@@ -104,61 +108,65 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
 
       {actions && expanded && (
         <div className={styles.details}>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={actionsDisabled}
-            onClick={() => actions.onEditSplitOff(transaction, splitOff)}
-          >
-            <Pencil aria-hidden="true" />
-            {t("budget.splitOff.edit")}
-          </Button>
-          {canLinkRefund && (
+          <p className={styles.meta}>{meta}</p>
+          <div className={styles.actions}>
+            {canLinkRefund && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={actionsDisabled}
+                onClick={() => actions.onLinkRefund(transaction, splitOff)}
+              >
+                <Undo2 aria-hidden="true" />
+                {t("budget.refundLink.action")}
+              </Button>
+            )}
+            {refund ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={actionsDisabled}
+                onClick={() => actions.onUnlinkRefund(refund)}
+              >
+                <Unlink aria-hidden="true" />
+                {t("budget.refundLink.unlink")}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={actionsDisabled}
+                onClick={() => actions.onToggleSplitOffExcluded(transaction, splitOff)}
+              >
+                {splitOff.excluded ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+                {t(splitOff.excluded ? "budget.exclusion.restore" : "budget.exclusion.exclude")}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
               size="sm"
               disabled={actionsDisabled}
-              onClick={() => actions.onLinkRefund(transaction, splitOff)}
+              onClick={() => actions.onEditSplitOff(transaction, splitOff)}
             >
-              <Undo2 aria-hidden="true" />
-              {t("budget.refundLink.action")}
+              <Pencil aria-hidden="true" />
+              {t("budget.splitOff.edit")}
             </Button>
-          )}
-          {refund ? (
             <Button
               type="button"
-              variant="outline"
+              variant="brand"
               size="sm"
+              className={styles.remove}
               disabled={actionsDisabled}
-              onClick={() => actions.onUnlinkRefund(refund)}
+              onClick={() => actions.onRemoveSplitOff(transaction, splitOff)}
             >
-              <Unlink aria-hidden="true" />
-              {t("budget.refundLink.unlink")}
+              <Trash2 aria-hidden="true" />
+              {t("budget.splitOff.removePart")}
             </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={actionsDisabled}
-              onClick={() => actions.onToggleSplitOffExcluded(transaction, splitOff)}
-            >
-              {splitOff.excluded ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
-              {t(splitOff.excluded ? "budget.exclusion.restore" : "budget.exclusion.exclude")}
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={actionsDisabled}
-            onClick={() => actions.onRemoveSplitOff(transaction, splitOff)}
-          >
-            <Trash2 aria-hidden="true" />
-            {t("budget.splitOff.remove")}
-          </Button>
+          </div>
         </div>
       )}
     </li>
