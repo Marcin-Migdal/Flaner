@@ -2,7 +2,6 @@ export const summaryPlanCardStyles = {
   amounts: "flex items-baseline justify-between gap-3",
   value: "text-base font-semibold tabular-nums text-foreground",
   percent: "text-sm tabular-nums text-muted-foreground",
-  days: "text-sm text-muted-foreground",
   limits: "flex flex-col gap-3",
   limit: "flex flex-col gap-1",
   limitHeader: "flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5",

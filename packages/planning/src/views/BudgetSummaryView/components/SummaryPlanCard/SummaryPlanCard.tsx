@@ -1,5 +1,14 @@
 import { useMoneyFormatter } from "@flaner/shared/hooks";
-import { buttonVariants, Card, CardFooter, CardHeader, CardTitle, PlanProgressBar } from "@flaner/ui-components";
+import { cn } from "@flaner/shared/utils";
+import {
+  buttonVariants,
+  Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  PlanProgressBar,
+} from "@flaner/ui-components";
 import { TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
@@ -32,6 +41,16 @@ export const SummaryPlanCard = ({ progress, mainCurrency, plannerHref }: Summary
     <Card>
       <CardHeader>
         <CardTitle>{t("budget.summary.plan.title")}</CardTitle>
+        <CardDescription>
+          {progress.daysLeft > 0
+            ? t("budget.summary.plan.daysLeft", { count: progress.daysLeft })
+            : t("budget.summary.plan.monthEnded")}
+        </CardDescription>
+        <CardAction>
+          <Link to={plannerHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            {t("budget.summary.plan.openPlanner")}
+          </Link>
+        </CardAction>
       </CardHeader>
       {progress.limit > 0 ? (
         <>
@@ -50,11 +69,6 @@ export const SummaryPlanCard = ({ progress, mainCurrency, plannerHref }: Summary
       ) : (
         <p className={styles.empty}>{t("budget.summary.plan.noLimits")}</p>
       )}
-      <p className={styles.days}>
-        {progress.daysLeft > 0
-          ? t("budget.summary.plan.daysLeft", { count: progress.daysLeft })
-          : t("budget.summary.plan.monthEnded")}
-      </p>
       {progress.limits.length > 0 && (
         <ul className={styles.limits} aria-label={t("budget.summary.plan.limitsLabel")}>
           {progress.limits.map((limit) => {
@@ -85,11 +99,6 @@ export const SummaryPlanCard = ({ progress, mainCurrency, plannerHref }: Summary
           })}
         </ul>
       )}
-      <CardFooter>
-        <Link to={plannerHref} className={buttonVariants({ variant: "outline", size: "sm" })}>
-          {t("budget.summary.plan.openPlanner")}
-        </Link>
-      </CardFooter>
     </Card>
   );
 };

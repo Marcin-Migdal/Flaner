@@ -1,3 +1,4 @@
+import { cn } from "@flaner/shared/utils";
 import { buttonVariants, EmptyState, Skeleton } from "@flaner/ui-components";
 import { ArrowRight, ChartColumn, WifiOff } from "lucide-react";
 import { useMemo } from "react";
@@ -90,7 +91,7 @@ export const SummaryAnalysisTab = ({ months, currentMonth, rangeLabel }: Summary
         title={t("budget.summary.analysis.empty.title")}
         description={t("budget.summary.analysis.empty.description")}
         action={
-          <Link to={transactionsHref(currentMonth)} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Link to={transactionsHref(currentMonth)} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
             {t("budget.summary.analysis.empty.open")}
             <ArrowRight aria-hidden="true" />
           </Link>
