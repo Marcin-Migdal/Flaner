@@ -1754,7 +1754,7 @@
         "editTitle": "Edytuj kategorię",
         "editSubTitle": "Edytuj podkategorię",
         "description": "Wybierz nazwę, ikonę i kolor. Podkategorie mają tę samą ikonę i kolor.",
-        "subDescription": "Podkategoria ma ikonę i kolor swojej kategorii.",
+        "subDescription": "Podkategoria ma własną ikonę i kolor swojej kategorii.",
         "name": "Nazwa",
         "namePlaceholder": "np. Spożywcze",
         "icon": "Ikona",

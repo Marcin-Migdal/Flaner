@@ -11,7 +11,7 @@ import { ChevronDown, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react"
 import { useState } from "react";
 import type { BudgetCategory, BudgetCategoryType, BudgetSubcategory } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
-import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
+import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../../../utils/budgetCategoryIcons";
 import { SortableList } from "../SortableList";
 import { categoryTreeCardStyles as styles } from "./CategoryTreeCard.styles";
 
@@ -152,11 +152,13 @@ export const CategoryTreeCard = ({
                         disabled={disabled}
                         className={styles.list}
                         itemClassName={styles.item}
-                        renderItem={(subcategory, subHandle) => (
+                        renderItem={(subcategory, subHandle) => {
+                          const SubIcon = BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(category, subcategory)];
+                          return (
                           <div className={styles.subRow}>
                             {subHandle}
                             <span className={cn(styles.subTile, colorClass)}>
-                              <Icon aria-hidden="true" />
+                              <SubIcon aria-hidden="true" />
                             </span>
                             <span className={styles.subName}>{subcategory.name}</span>
                             <RowActions
@@ -166,7 +168,8 @@ export const CategoryTreeCard = ({
                               disabled={disabled}
                             />
                           </div>
-                        )}
+                          );
+                        }}
                       />
                       <Button
                         variant="ghost"

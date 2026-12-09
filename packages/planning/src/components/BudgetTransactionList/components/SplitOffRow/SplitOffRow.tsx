@@ -5,7 +5,7 @@ import { ChevronDown, CircleHelp, Eye, EyeOff, Pencil, Trash2, Undo2, Unlink } f
 import { useState, type KeyboardEvent } from "react";
 import type { BudgetCategoryTree, BudgetSplitOff, BudgetTransaction } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
-import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
+import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../../../utils/budgetCategoryIcons";
 import { resolveTransactionCategory, signedAmount } from "../../../../utils/monthLedger";
 import { splitOffAmountMain } from "../../../../utils/splitOffs";
 import type { TransactionSplitActions } from "../../types";
@@ -36,7 +36,7 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
     ? (resolved.subcategory?.name ?? resolved.category.name)
     : t("budget.transactionList.uncategorized");
   const name = splitOff.note || categoryName;
-  const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[resolved.category.icon] : CircleHelp;
+  const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(resolved.category, resolved.subcategory)] : CircleHelp;
   const isIncome = transaction.type === "income";
   const { refund } = splitOff;
   const canLinkRefund = transaction.type === "expense" && !transaction.excluded && !splitOff.excluded && !refund;

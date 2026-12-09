@@ -1686,7 +1686,7 @@
         "editTitle": "Edit category",
         "editSubTitle": "Edit subcategory",
         "description": "Pick a name, an icon and a colour. Its subcategories use the same icon and colour.",
-        "subDescription": "A subcategory uses its category's icon and colour.",
+        "subDescription": "A subcategory has its own icon and its category's colour.",
         "name": "Name",
         "namePlaceholder": "e.g. Groceries",
         "icon": "Icon",

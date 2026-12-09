@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import type { BudgetCategoryTree } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import type { OneOffExpense } from "../../../../utils/budgetAnalysis";
-import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
+import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../../../utils/budgetCategoryIcons";
 import { monthOfDate, resolveTransactionCategory } from "../../../../utils/monthLedger";
 import { transactionsHref } from "../../summaryHrefs";
 import { summaryLargestCardStyles as styles } from "./SummaryLargestCard.styles";
@@ -37,7 +37,7 @@ export const SummaryLargestCard = ({ expenses, categories, rangeLabel, mainCurre
         <ol className={styles.list}>
           {expenses.map(({ transaction, amount }, index) => {
             const resolved = resolveTransactionCategory(categories, transaction);
-            const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[resolved.category.icon] : CircleHelp;
+            const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(resolved.category, resolved.subcategory)] : CircleHelp;
             const categoryName =
               (resolved?.subcategory ?? resolved?.category)?.name ?? t("budget.summary.spending.uncategorized");
             return (

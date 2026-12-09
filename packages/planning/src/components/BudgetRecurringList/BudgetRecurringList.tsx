@@ -13,7 +13,7 @@ import {
 import { SharedAccountMarker } from "../SharedAccountMarker";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { useRepeatRuleText } from "../../hooks/useRepeatRuleText";
-import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../utils/budgetCategoryIcons";
+import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../utils/budgetCategoryIcons";
 import { monthOfDate, resolveTransactionCategory, signedAmount } from "../../utils/monthLedger";
 import {
   expectedAmount,
@@ -83,7 +83,7 @@ export const BudgetRecurringList = ({
     const statusBadge = (status: OccurrenceStatus | null) =>
       status && <RecurringStatusBadge status={status} pending={pending} />;
     const resolved = resolveTransactionCategory(categories, item);
-    const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[resolved.category.icon] : CircleHelp;
+    const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(resolved.category, resolved.subcategory)] : CircleHelp;
     const categoryName = resolved
       ? (resolved.subcategory?.name ?? resolved.category.name)
       : t("budget.transactionList.uncategorized");

@@ -7,7 +7,7 @@ import { useState } from "react";
 import type { BudgetAccount, BudgetCategoryTree } from "../../api/budget";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { useRepeatRuleText } from "../../hooks/useRepeatRuleText";
-import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../utils/budgetCategoryIcons";
+import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../utils/budgetCategoryIcons";
 import { resolveTransactionCategory, signedAmount } from "../../utils/monthLedger";
 import { SUGGESTION_AMOUNT_TOLERANCE, type RecurringSuggestion } from "../../utils/recurringSuggestions";
 import { budgetRecurringSuggestionsStyles as styles } from "./BudgetRecurringSuggestions.styles";
@@ -77,7 +77,7 @@ export const BudgetRecurringSuggestions = ({
     const newest = suggestion.transactions[suggestion.transactions.length - 1].transaction;
     const oldest = suggestion.transactions[0].transaction;
     const resolved = resolveTransactionCategory(categories, newest);
-    const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[resolved.category.icon] : CircleHelp;
+    const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(resolved.category, resolved.subcategory)] : CircleHelp;
     const rule = describeRule({ pattern: suggestion.pattern, start: oldest.date, end: { type: "never" } });
     const evidence = [
       t("budget.recurring.suggestions.evidence", {

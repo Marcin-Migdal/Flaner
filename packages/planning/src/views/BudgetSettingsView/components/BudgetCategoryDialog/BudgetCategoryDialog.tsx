@@ -127,7 +127,7 @@ const Preview = () => {
 
 /**
  * Add / edit a category: name, icon from the curated list, one of the 8 chart colours and a preview row. A
- * subcategory takes only a name (it uses its parent's icon and colour).
+ * subcategory takes a name and its own icon; its colour is its parent's.
  */
 export const BudgetCategoryDialog = ({ target, onClose, saveDisabled }: BudgetCategoryDialogProps) => {
   const { t } = usePlanningTranslations();
@@ -141,11 +141,17 @@ export const BudgetCategoryDialog = ({ target, onClose, saveDisabled }: BudgetCa
   const { reset, handleSubmit } = methods;
 
   // Whose icon and colour the form starts with: a subcategory's parent, the edited main category, or none (defaults)
-  const iconSource = target?.parent ?? (target?.editing && "icon" in target.editing ? target.editing : null);
+  // (only a main category has a colour; a subcategory may have an icon too)
+  const iconSource = target?.parent ?? (target?.editing && "color" in target.editing ? target.editing : null);
   useEffect(() => {
-    if (target) {
-      reset({ name: target.editing?.name ?? "", icon: iconSource?.icon ?? "tag", color: iconSource?.color ?? 1 });
-    }
+    if (!target) return;
+    // An edited subcategory starts on its own icon (else its parent's); a new one on its parent's
+    const ownIcon = target.parent && target.editing ? target.editing.icon : undefined;
+    reset({
+      name: target.editing?.name ?? "",
+      icon: ownIcon ?? iconSource?.icon ?? "tag",
+      color: iconSource?.color ?? 1,
+    });
   }, [target, iconSource, reset]);
 
   const isSub = target?.parent != null;
@@ -156,8 +162,8 @@ export const BudgetCategoryDialog = ({ target, onClose, saveDisabled }: BudgetCa
     const { type, parent, editing } = target;
     try {
       await updateCategories((tree) => {
-        if (editing) return updateCategory(tree, { type, categoryId: editing.id }, parent ? { name } : { name, icon, color });
-        if (parent) return addSubcategory(tree, { type, categoryId: parent.id }, { id: crypto.randomUUID(), name });
+        if (editing) return updateCategory(tree, { type, categoryId: editing.id }, parent ? { name, icon } : { name, icon, color });
+        if (parent) return addSubcategory(tree, { type, categoryId: parent.id }, { id: crypto.randomUUID(), name, icon });
         return addCategory(tree, type, { id: crypto.randomUUID(), name, icon, color });
       });
       onClose();
@@ -192,12 +198,9 @@ export const BudgetCategoryDialog = ({ target, onClose, saveDisabled }: BudgetCa
               placeholder={t("budget.categories.form.namePlaceholder")}
               autoComplete="off"
             />
-            {!isSub && (
-              <>
-                <IconGrid />
-                <ColorSwatches />
-              </>
-            )}
+            <IconGrid />
+            {/* A subcategory takes its parent's colour */}
+            {!isSub && <ColorSwatches />}
             <Preview />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>

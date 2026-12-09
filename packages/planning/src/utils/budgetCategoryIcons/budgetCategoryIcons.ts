@@ -33,7 +33,7 @@ import {
   UtensilsCrossed,
   Wallet,
 } from "lucide-react";
-import type { BudgetCategoryIcon, ChartColorIndex } from "../../api/budget";
+import type { BudgetCategory, BudgetCategoryIcon, BudgetSubcategory, ChartColorIndex } from "../../api/budget";
 
 /** The Lucide component of every curated budget category icon. */
 export const BUDGET_CATEGORY_ICON_COMPONENTS: Record<BudgetCategoryIcon, LucideIcon> = {
@@ -82,3 +82,7 @@ export const BUDGET_CATEGORY_COLOR_CLASSES: Record<ChartColorIndex, string> = {
   7: "text-chart-7",
   8: "text-chart-8",
 };
+
+/** The icon a category or subcategory shows: a subcategory's own, else its parent's. */
+export const categoryIconOf = (category: Pick<BudgetCategory, "icon">, subcategory?: Pick<BudgetSubcategory, "icon"> | null) =>
+  subcategory?.icon ?? category.icon;

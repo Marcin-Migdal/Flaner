@@ -86,7 +86,7 @@ export const addSubcategory = (
     ),
   );
 
-/** Renames a category or subcategory; a main category also takes a new icon and colour. */
+/** Renames a category or subcategory and sets its icon; a main category also takes a new colour (a subcategory keeps its parent's). */
 export const updateCategory = (
   tree: BudgetCategoryTree,
   { type, categoryId }: BudgetCategoryRef,
@@ -95,11 +95,15 @@ export const updateCategory = (
   mapTree(tree, type, (categories) =>
     categories.map((category) => {
       if (category.id === categoryId) return { ...category, ...changes };
-      if (!category.subcategories.some((sub) => sub.id === categoryId) || changes.name === undefined) return category;
-      const name = changes.name;
+      if (!category.subcategories.some((sub) => sub.id === categoryId)) return category;
+      const { name, icon } = changes;
       return {
         ...category,
-        subcategories: category.subcategories.map((sub) => (sub.id === categoryId ? { ...sub, name } : sub)),
+        subcategories: category.subcategories.map((sub) =>
+          sub.id === categoryId
+            ? { ...sub, ...(name === undefined ? {} : { name }), ...(icon === undefined ? {} : { icon }) }
+            : sub,
+        ),
       };
     }),
   );
