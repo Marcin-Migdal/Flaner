@@ -79,6 +79,7 @@ export const IMPORT_COLUMN_ROLES = [
   "credit",
   "payee",
   "description",
+  "counterpartyAccount",
   "currency",
 ] as const;
 

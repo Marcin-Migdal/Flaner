@@ -1107,7 +1107,8 @@
           "date": "Choose exactly one date column.",
           "amount": "Choose one amount column, or one debit and one credit column.",
           "text": "Choose a payee or description column.",
-          "currency": "Choose at most one currency column."
+          "currency": "Choose at most one currency column.",
+          "counterpartyAccount": "Choose at most one counterparty account number column."
         }
       },
       "preview": {
@@ -1197,6 +1198,7 @@
           "credit": "Credit (income)",
           "payee": "Payee",
           "description": "Description",
+          "counterpartyAccount": "Counterparty account number",
           "currency": "Currency"
         },
         "amountGaps_one": "The amount column is empty in {{count}} row: map debit and credit instead.",

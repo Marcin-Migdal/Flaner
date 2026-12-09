@@ -8,8 +8,8 @@ import {
 import { collapseSpaces, parseCurrency, parseDate } from "../statementParser/fields";
 import type { StatementRow } from "../types";
 
-/** Why a column mapping can't read a file: no single date column, no amount (one column or a debit and credit pair), no payee or description, or more than one currency column. */
-export type ImportColumnsError = "date" | "amount" | "text" | "currency";
+/** Why a column mapping can't read a file: no single date column, no amount (one column or a debit and credit pair), no payee or description, or more than one currency or counterparty account column. */
+export type ImportColumnsError = "date" | "amount" | "text" | "currency" | "counterpartyAccount";
 
 /**
  * A template's identity (names are unique case-insensitively): its option in the import Settings and its rows'
@@ -43,6 +43,7 @@ export const validateImportColumns = (columns: ImportColumnRole[]): ImportColumn
   if (!isSigned && !isPair) return "amount";
   if (count("payee") === 0 && count("description") === 0) return "text";
   if (count("currency") > 1) return "currency";
+  if (count("counterpartyAccount") > 1) return "counterpartyAccount";
   return null;
 };
 
@@ -152,9 +153,9 @@ export const parseTemplateRows = (template: ImportTemplate, records: string[][])
   const fileAccount = importTemplateKey(template.name);
   const indexesOf = (role: ImportColumnRole) =>
     columns.flatMap((column, index) => (column === role ? [index] : []));
-  const [date, amount, debit, credit, currency] = (["date", "amount", "debit", "credit", "currency"] as const).map(
-    (role) => indexesOf(role)[0],
-  );
+  const [date, amount, debit, credit, currency, counterparty] = (
+    ["date", "amount", "debit", "credit", "currency", "counterpartyAccount"] as const
+  ).map((role) => indexesOf(role)[0]);
   const payees = indexesOf("payee");
   const descriptions = indexesOf("description");
 
@@ -194,7 +195,8 @@ export const parseTemplateRows = (template: ImportTemplate, records: string[][])
       currency: parsedCurrency,
       payee: payee || description,
       description: payee ? description : "",
-      counterpartyAccount: null,
+      // As the bank parsers store it: spaces dropped (rules and recurring suggestions match on it)
+      counterpartyAccount: cell(counterparty).replace(/\s/g, "") || null,
       balanceAfter: null,
       pending: false,
       sourceText: [...payees, ...descriptions].map(cell).filter(Boolean).join(" "),

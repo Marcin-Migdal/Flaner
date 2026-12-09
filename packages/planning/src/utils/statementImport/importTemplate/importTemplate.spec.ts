@@ -255,3 +255,28 @@ describe("countEmptyAmounts", () => {
     expect(countEmptyAmounts(["date", "ignore", "ignore"], records)).toBe(0);
   });
 });
+
+describe("parseTemplateRows: counterparty account number", () => {
+  it("stores the counterparty account without spaces, as the bank parsers do, and checks there is one such column", () => {
+    const records = [
+      ["Data", "Kwota", "Kontrahent", "Na konto"],
+      ["2026-11-02", "-452.62", "Usługi Łąka", "36 67 1583 1618"],
+      ["2026-11-03", "-10.00", "Kiosk", ""],
+    ];
+    const [first, second] = parseTemplateRows(
+      {
+        name: "Konto",
+        header: records[0],
+        columns: ["date", "amount", "payee", "counterpartyAccount"],
+        dateFormat: "YYYY-MM-DD",
+        decimalSeparator: ".",
+      },
+      records,
+    );
+    expect(first).toMatchObject({ status: "ok", counterpartyAccount: "366715831618" });
+    expect(second).toMatchObject({ status: "ok", counterpartyAccount: null });
+    expect(validateImportColumns(["date", "amount", "payee", "counterpartyAccount", "counterpartyAccount"])).toBe(
+      "counterpartyAccount",
+    );
+  });
+});

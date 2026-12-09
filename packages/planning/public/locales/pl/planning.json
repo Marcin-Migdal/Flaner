@@ -1127,7 +1127,8 @@
           "date": "Wybierz dokładnie jedną kolumnę z datą.",
           "amount": "Wybierz jedną kolumnę z kwotą albo jedną kolumnę obciążeń i jedną uznań.",
           "text": "Wybierz kolumnę z odbiorcą lub opisem.",
-          "currency": "Wybierz najwyżej jedną kolumnę z walutą."
+          "currency": "Wybierz najwyżej jedną kolumnę z walutą.",
+          "counterpartyAccount": "Wybierz najwyżej jedną kolumnę z numerem konta odbiorcy."
         }
       },
       "preview": {
@@ -1221,6 +1222,7 @@
           "credit": "Uznanie (przychód)",
           "payee": "Odbiorca",
           "description": "Opis",
+          "counterpartyAccount": "Numer konta odbiorcy",
           "currency": "Waluta"
         },
         "amountGaps_one": "Kolumna kwoty jest pusta w {{count}} wierszu: przypisz obciążenia i uznania.",
