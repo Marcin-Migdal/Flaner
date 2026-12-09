@@ -11,7 +11,7 @@ export const budgetRecurringSuggestionsStyles = {
   // Phone: the actions wrap under the summary; desktop: one line, the summary's hit area stretched over the row
   row: "relative flex flex-wrap items-center transition-colors hover:bg-accent/40 md:flex-nowrap",
   summary:
-    "flex min-w-0 flex-1 basis-full items-center md:basis-0 gap-3 after:absolute after:inset-0 px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-4",
+    "flex min-w-0 flex-1 basis-full cursor-pointer items-center md:basis-0 gap-3 after:absolute after:inset-0 px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-4",
   icon: "relative flex size-8 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&>svg]:size-4",
   uncategorizedIcon: "border-dashed text-muted-foreground",
   // Desktop: payee · evidence · rule in columns
