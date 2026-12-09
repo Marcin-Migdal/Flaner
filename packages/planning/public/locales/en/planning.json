@@ -1005,6 +1005,7 @@
       "allCategories": "All categories",
       "uncategorized": "Uncategorized",
       "type": "Type",
+      "typeValue": "Type: {{value}}",
       "direction": "Direction",
       "status": "Status",
       "relevance": "Relevance",

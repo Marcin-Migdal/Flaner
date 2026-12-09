@@ -1015,6 +1015,7 @@
       "allCategories": "Wszystkie kategorie",
       "uncategorized": "Bez kategorii",
       "type": "Typ",
+      "typeValue": "Typ: {{value}}",
       "direction": "Kierunek",
       "status": "Status",
       "relevance": "Uwzględnianie",

@@ -431,7 +431,7 @@ describe("BudgetTransactionsView", () => {
       // The only other account is hidden, so there is nothing to pick in an Accounts filter
       expect(screen.queryByRole("button", { name: "Accounts" })).not.toBeInTheDocument();
 
-      await userEvents.click(screen.getByRole("button", { name: "Type" }));
+      await userEvents.click(screen.getByRole("button", { name: /^Type: / }));
       await userEvents.click(screen.getByRole("menuitemradio", { name: "Excluded" }));
       await userEvents.keyboard("{Escape}");
       expect(screen.getByDisplayValue("Old fridge")).toBeInTheDocument();
@@ -439,6 +439,8 @@ describe("BudgetTransactionsView", () => {
       expect(screen.getByText("Excluded")).toBeInTheDocument();
 
       await userEvents.click(screen.getByRole("button", { name: "Clear filters" }));
+      // Search opens from its button
+      await userEvents.click(screen.getByRole("button", { name: "Search payee or description" }));
       await userEvents.type(screen.getByRole("searchbox", { name: "Search payee or description" }), "nothing");
       expect(screen.getByRole("heading", { name: "No transactions match these filters" })).toBeInTheDocument();
     });
@@ -450,13 +452,15 @@ describe("BudgetTransactionsView", () => {
 
       expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
 
-      await userEvents.click(screen.getByRole("button", { name: "Type" }));
+      await userEvents.click(screen.getByRole("button", { name: /^Type: / }));
       await userEvents.click(screen.getByRole("menuitemradio", { name: "Excluded" }));
       await userEvents.keyboard("{Escape}");
       expect(screen.getByDisplayValue("Old fridge")).toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "No transactions yet" })).not.toBeInTheDocument();
 
       // A filter matching nothing says so, not that the month is empty
+      // Search opens from its button
+      await userEvents.click(screen.getByRole("button", { name: "Search payee or description" }));
       await userEvents.type(screen.getByRole("searchbox", { name: "Search payee or description" }), "nothing");
       expect(screen.getByRole("heading", { name: "No transactions match these filters" })).toBeInTheDocument();
     });
@@ -691,5 +695,36 @@ describe("BudgetTransactionsView", () => {
     await userEvents.click(within(confirm).getByRole("button", { name: "Stop" }));
 
     await waitFor(() => expect(budgetApi.stopBudgetRecurring).toHaveBeenCalledWith(budget, rent));
+  });
+
+  it("filters the Recurring tab by search", async () => {
+    const item = (id: string, payee: string): BudgetRecurring => ({
+      id,
+      accountId: "main",
+      type: "expense",
+      payee,
+      categoryId: "groceries",
+      amount: 1000,
+      currency: "PLN",
+      amountMain: 1000,
+      rule: { pattern: { frequency: "monthly", interval: 1, day: 10 }, start: "2026-01-10", end: { type: "never" } },
+      occurrences: {},
+      createdAt: 1,
+    });
+    setUp({ recurring: [item("r1", "Landlord"), item("r2", "Netflix")] });
+    const userEvents = userEvent.setup();
+    renderView("/planning/budget/transactions#recurring");
+
+    const region = await screen.findByRole("region", { name: "Expenses" });
+    // Search and accounts only: no Categories or Type here
+    expect(screen.queryByRole("button", { name: /^Type: / })).not.toBeInTheDocument();
+    await userEvents.click(screen.getByRole("button", { name: "Search payee or description" }));
+    await userEvents.type(screen.getByRole("searchbox", { name: "Search payee or description" }), "net");
+
+    expect(within(region).getByRole("button", { name: /Netflix/ })).toBeInTheDocument();
+    expect(within(region).queryByRole("button", { name: /Landlord/ })).not.toBeInTheDocument();
+
+    await userEvents.type(screen.getByRole("searchbox", { name: "Search payee or description" }), "zzz");
+    expect(screen.getByRole("heading", { name: "No transactions match these filters" })).toBeInTheDocument();
   });
 });
