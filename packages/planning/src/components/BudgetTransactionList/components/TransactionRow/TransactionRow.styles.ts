@@ -1,8 +1,9 @@
 export const transactionRowStyles = {
   row: "group transition-colors",
   selected: "bg-brand-subtle",
-  // An open row: a brand ring around the row and its details
-  open: "relative z-10 rounded-xl ring-1 ring-brand ring-inset",
+  // An open row: a brand ring around the row and its details, fainter while one of its parts is open (the part's
+  // own ring leads)
+  open: "relative z-10 rounded-xl ring-1 ring-brand ring-inset has-[li[data-open]]:ring-brand/40",
   excluded: "[&>div:first-child]:opacity-60",
   footer: "px-3 pb-2 sm:px-4",
   staticCursor: "cursor-default",

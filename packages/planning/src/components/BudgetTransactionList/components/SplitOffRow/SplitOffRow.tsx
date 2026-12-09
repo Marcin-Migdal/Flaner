@@ -84,7 +84,10 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
   );
 
   return (
-    <li className={cn(styles.row, expanded && styles.open, splitOff.excluded && styles.excluded)}>
+    <li
+      className={cn(styles.row, expanded && styles.open, splitOff.excluded && styles.excluded)}
+      data-open={expanded || undefined}
+    >
       {actions ? (
         <div
           role="button"
