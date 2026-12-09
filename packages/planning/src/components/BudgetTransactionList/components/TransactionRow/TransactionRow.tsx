@@ -106,11 +106,15 @@ export const TransactionRow = ({
     maximumFractionDigits: 2,
     useGrouping: false,
   }).format(fromMinorUnits(transaction.amount));
-  // The currency as the static amount (formatMoney) shows it, so the editable amount reads the same
-  const currencySymbol =
-    new Intl.NumberFormat(i18n.language, { style: "currency", currency })
-      .formatToParts(0)
-      .find((part) => part.type === "currency")?.value ?? currency;
+  // Sign and currency around the editable number, laid out as formatMoney lays out the static amount
+  // ("-19,97 zł" in PL, "-PLN 19.97" in EN)
+  const amountParts = new Intl.NumberFormat(i18n.language, { style: "currency", currency }).formatToParts(
+    fromMinorUnits(signedAmount(type, transaction.amount)),
+  );
+  const numberStart = amountParts.findIndex((part) => part.type === "integer");
+  const numberEnd = amountParts.map((part) => part.type).lastIndexOf("fraction");
+  const amountPrefix = amountParts.slice(0, numberStart).map((part) => part.value).join("");
+  const amountSuffix = amountParts.slice(numberEnd + 1).map((part) => part.value).join("");
 
   const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[resolved.category.icon] : CircleHelp;
   const staticIcon = (
@@ -368,7 +372,7 @@ export const TransactionRow = ({
           {/* A split transaction's total is edited in the dialog: in place it shows its rest */}
           {update && !isSplit ? (
             <span className={cn(styles.amountEdit, isIncome && styles.income)}>
-              <span aria-hidden="true">{isIncome ? "+" : "−"}</span>
+              <span aria-hidden="true">{amountPrefix}</span>
               <InlineEdit
                 value={amountText}
                 inputMode="decimal"
@@ -381,7 +385,7 @@ export const TransactionRow = ({
                   return true;
                 }}
               />
-              <span className={styles.currency}>{currencySymbol}</span>
+              <span aria-hidden="true">{amountSuffix}</span>
             </span>
           ) : (
             staticAmount
