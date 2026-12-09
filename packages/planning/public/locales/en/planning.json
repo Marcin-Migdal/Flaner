@@ -923,7 +923,9 @@
       "placeholder": "Choose a category",
       "noResults": "No matching categories",
       "confirm": "Confirm category {{category}}",
-      "suggested": "Rule suggestion"
+      "suggested": "Rule suggestion",
+      "expand": "Show the subcategories of {{category}}",
+      "collapse": "Hide the subcategories of {{category}}"
     },
     "monthSwitcher": {
       "previous": "Previous month",

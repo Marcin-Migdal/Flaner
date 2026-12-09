@@ -931,7 +931,9 @@
       "placeholder": "Wybierz kategorię",
       "noResults": "Brak pasujących kategorii",
       "confirm": "Potwierdź kategorię {{category}}",
-      "suggested": "Sugestia reguły"
+      "suggested": "Sugestia reguły",
+      "expand": "Pokaż podkategorie: {{category}}",
+      "collapse": "Ukryj podkategorie: {{category}}"
     },
     "monthSwitcher": {
       "previous": "Poprzedni miesiąc",

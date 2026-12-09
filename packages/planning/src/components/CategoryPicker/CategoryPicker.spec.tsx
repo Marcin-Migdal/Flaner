@@ -14,6 +14,8 @@ const i18n = createTestI18n({
           noResults: "No categories",
           confirm: "Confirm category {{category}}",
           suggested: "Rule suggestion",
+          expand: "Show the subcategories of {{category}}",
+          collapse: "Hide the subcategories of {{category}}",
         },
       },
     },
@@ -53,20 +55,29 @@ describe("CategoryPicker", () => {
 
     await user.click(screen.getByLabelText("Category"));
 
+    // The suggestion's category opens by itself; the others stay collapsed
     expect(screen.getByRole("option", { name: /Fuel/ })).toHaveTextContent("Rule suggestion");
-    expect(screen.getByRole("option", { name: "Groceries" })).not.toHaveTextContent("Rule suggestion");
+    expect(screen.queryByRole("option", { name: "Groceries" })).not.toBeInTheDocument();
   });
 
-  it("offers only the given type's categories and subcategories", async () => {
+  it("offers the given type's categories collapsed, each opening its subcategories", async () => {
     const user = userEvent.setup();
     renderPicker();
 
     await user.click(screen.getByLabelText("Category"));
 
-    for (const name of ["Shopping", "Groceries", "Clothing", "Car", "Fuel"]) {
-      expect(screen.getByRole("option", { name })).toBeInTheDocument();
-    }
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Shopping", "Car"]);
     expect(screen.queryByRole("option", { name: "Salary" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show the subcategories of Shopping" }));
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Shopping",
+      "Groceries",
+      "Clothing",
+      "Car",
+    ]);
+    await user.click(screen.getByRole("button", { name: "Hide the subcategories of Shopping" }));
+    expect(screen.queryByRole("option", { name: "Groceries" })).not.toBeInTheDocument();
   });
 
   it("searches names, a category's name also finding its subcategories", async () => {

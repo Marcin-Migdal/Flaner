@@ -3,7 +3,11 @@ export const categoryPickerStyles = {
   subOption: "pl-6",
   icon: "size-4 shrink-0",
   label: "truncate",
-  suggestion: "ml-auto shrink-0",
+  trailing: "ml-auto flex shrink-0 items-center gap-1",
+  expand:
+    "-my-1 flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground",
+  expandIcon: "size-4 transition-transform",
+  expandIconOpen: "rotate-180",
   inline: "flex min-w-0 items-center gap-1",
   // A 22 px tile; unconfirmed it is the confirm button, marked by a "?" at its corner
   inlineIcon:

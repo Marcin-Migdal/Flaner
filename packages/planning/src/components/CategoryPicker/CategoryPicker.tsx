@@ -1,10 +1,10 @@
 import { cn } from "@flaner/shared/utils";
 import { Badge, Select, type SelectOption } from "@flaner/ui-components";
-import { CircleHelp } from "lucide-react";
-import { useMemo } from "react";
+import { ChevronDown, CircleHelp } from "lucide-react";
+import { useMemo, useState } from "react";
 import type { BudgetCategoryIcon, BudgetCategoryTree, BudgetCategoryType, ChartColorIndex } from "../../api/budget";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
-import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../utils/budgetCategoryIcons";
+import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../utils/budgetCategoryIcons";
 import { categoryPickerStyles as styles } from "./CategoryPicker.styles";
 
 type CategoryOption = SelectOption & {
@@ -12,6 +12,10 @@ type CategoryOption = SelectOption & {
   color: ChartColorIndex;
   /** The main category's name for a subcategory, so searching a category also finds its subcategories. */
   parentName: string | null;
+  /** The main category's id for a subcategory (shown while that category is expanded). */
+  parentId: string | null;
+  /** A main category with subcategories: it gets an expand toggle. */
+  hasChildren: boolean;
 };
 
 export type CategoryPickerProps = {
@@ -66,19 +70,46 @@ export const CategoryPicker = ({
   const options = useMemo(
     () =>
       tree[type].flatMap((category): CategoryOption[] => [
-        { value: category.id, label: category.name, icon: category.icon, color: category.color, parentName: null },
+        {
+          value: category.id,
+          label: category.name,
+          icon: category.icon,
+          color: category.color,
+          parentName: null,
+          parentId: null,
+          hasChildren: category.subcategories.length > 0,
+        },
         ...category.subcategories.map((sub) => ({
           value: sub.id,
           label: sub.name,
-          icon: category.icon,
+          icon: categoryIconOf(category, sub),
           color: category.color,
           parentName: category.name,
+          parentId: category.id,
+          hasChildren: false,
         })),
       ]),
     [tree, type],
   );
   const selected = options.find((option) => option.value === value) ?? null;
   const isInline = variant === "inline";
+  // Main categories start collapsed, except those holding the chosen or the suggested subcategory; a search shows
+  // every match
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        [selected, options.find((option) => option.value === suggestedId)].flatMap((option) =>
+          option?.parentId ? [option.parentId] : [],
+        ),
+      ),
+  );
+  const toggle = (categoryId: string) =>
+    setExpanded((ids) => {
+      const next = new Set(ids);
+      if (next.has(categoryId)) next.delete(categoryId);
+      else next.add(categoryId);
+      return next;
+    });
 
   const select = (
     <Select<CategoryOption>
@@ -107,7 +138,8 @@ export const CategoryPicker = ({
       isSearchable
       filterOption={({ data }, input) => {
         const query = input.trim().toLowerCase();
-        return !query || [data.label, data.parentName ?? ""].some((name) => name.toLowerCase().includes(query));
+        if (!query) return data.parentId === null || expanded.has(data.parentId);
+        return [data.label, data.parentName ?? ""].some((name) => name.toLowerCase().includes(query));
       }}
       formatOptionLabel={(option, { context }) => {
         const Icon = BUDGET_CATEGORY_ICON_COMPONENTS[option.icon];
@@ -120,10 +152,39 @@ export const CategoryPicker = ({
             <span className={styles.label}>
               {context === "value" && option.parentName ? `${option.parentName} / ${option.label}` : option.label}
             </span>
-            {context === "menu" && option.value === suggestedId && (
-              <Badge variant="neutral" size="sm" className={styles.suggestion}>
-                {t("budget.categoryPicker.suggested")}
-              </Badge>
+            {context === "menu" && (option.value === suggestedId || option.hasChildren) && (
+              <span className={styles.trailing}>
+                {option.value === suggestedId && (
+                  <Badge variant="neutral" size="sm">
+                    {t("budget.categoryPicker.suggested")}
+                  </Badge>
+                )}
+                {option.hasChildren && (
+                  // Its own click: the option itself still picks the main category
+                  <button
+                    type="button"
+                    className={styles.expand}
+                    aria-expanded={expanded.has(option.value)}
+                    aria-label={t(
+                      expanded.has(option.value) ? "budget.categoryPicker.collapse" : "budget.categoryPicker.expand",
+                      { category: option.label },
+                    )}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                    }}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      toggle(option.value);
+                    }}
+                  >
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn(styles.expandIcon, expanded.has(option.value) && styles.expandIconOpen)}
+                    />
+                  </button>
+                )}
+              </span>
             )}
           </span>
         );
