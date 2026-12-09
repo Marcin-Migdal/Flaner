@@ -1,4 +1,4 @@
-import { Badge, Button, Card, CardAction, CardHeader, EmptyState, LoadingFallback, TextField } from "@flaner/ui-components";
+import { Badge, Button, Card, EmptyState, LoadingFallback, TextField } from "@flaner/ui-components";
 import { Trash2, Wand2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { BudgetCategoryTree, BudgetRule } from "../../../../api/budget";
@@ -45,24 +45,23 @@ const RulesPanel = ({ type, rules, tree, disabled, onEdit, onDelete }: RulesPane
 
   return (
     <Card role="region" aria-labelledby={titleId} className={styles.panel}>
-      <CardHeader>
+      {/* The rows' columns: the search starts where the category pickers do */}
+      <div className={styles.panelHeader}>
         <h3 id={titleId} className={styles.panelTitle}>
           {t(`budget.rules.${type}Title`)}
           <Badge variant="neutral" size="sm">
             {rules.length}
           </Badge>
         </h3>
-        <CardAction>
-          <TextField
-            type="search"
-            className={styles.search}
-            aria-label={t(`budget.rules.search.${type}`)}
-            placeholder={t("budget.rules.search.placeholder")}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </CardAction>
-      </CardHeader>
+        <TextField
+          type="search"
+          className={styles.search}
+          aria-label={t(`budget.rules.search.${type}`)}
+          placeholder={t("budget.rules.search.placeholder")}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </div>
       {visible.length === 0 ? (
         <p className={styles.empty}>{t(rules.length === 0 ? "budget.rules.none" : "budget.rules.noMatches")}</p>
       ) : (

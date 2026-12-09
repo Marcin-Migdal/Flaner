@@ -1,4 +1,4 @@
-﻿export const budgetRulesSectionStyles = {
+export const budgetRulesSectionStyles = {
   root: "space-y-3",
   header: "space-y-1",
   title: "text-base font-semibold text-foreground",
@@ -7,7 +7,10 @@
   grid: "grid gap-6 lg:grid-cols-2 lg:items-start",
   panel: "min-w-0",
   panelTitle: "flex items-center gap-2 text-base font-semibold text-foreground",
-  search: "w-48 sm:w-56",
+  // Same columns as `row`: title over the counterparty, search over the category and delete
+  panelHeader:
+    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_14rem_auto]",
+  search: "col-span-2 min-w-0 sm:col-span-2 sm:col-start-2",
   list: "divide-y divide-border-subtle",
   // Phone and narrow cards: counterparty + delete on one line, the category below; wide: one line
   row: "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_14rem_auto]",
