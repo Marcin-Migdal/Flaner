@@ -51,7 +51,7 @@ export type TransactionRowProps = {
   /** Belongs to a recurring transaction: shows the recurring marker. */
   recurring?: boolean;
   onMakeRecurring?: () => void;
-  /** Extra content before the row's title, after its amount, and on a full-width line below it. */
+  /** Extra content before the row's title, before its amount (desktop; after it on phones), and on a full-width line below it. */
   start?: ReactNode;
   end?: ReactNode;
   footer?: ReactNode;
@@ -376,6 +376,7 @@ export const TransactionRow = ({
             {sharedMarker}
           </span>
         )}
+        {end}
         <span className={styles.amountCell}>
           {amountOf}
           <span className={styles.amounts}>
@@ -403,7 +404,6 @@ export const TransactionRow = ({
             {amountMain}
           </span>
         </span>
-        {end}
         {splitActions && (
           <span className={styles.iconCell}>
             {!transaction.refundOf && (

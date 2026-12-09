@@ -10,11 +10,11 @@ export const transactionRowStyles = {
   checkbox: "shrink-0",
   checkboxKeyboardOnly: "sr-only focus-visible:not-sr-only",
 
-  // Desktop: one line; the cells keep their widths so the columns line up from row to row
+  // Desktop: one line of columns; every cell keeps its width whatever it holds, so the columns line up from row to row
   summary: "flex min-h-11 cursor-pointer items-center gap-3 px-3 py-1.5 select-none md:select-auto",
   title: "flex min-w-0 flex-[1.5] items-center gap-0.5",
-  payee: "max-w-1/2 shrink-0 truncate px-1.5 text-sm font-medium",
-  payeeInput: "w-auto max-w-1/2 shrink-0 field-sizing-content text-sm font-medium",
+  payee: "w-1/2 shrink-0 truncate px-1.5 text-sm font-medium",
+  payeeInput: "w-1/2 shrink-0 text-sm font-medium",
   description: "min-w-0 flex-1 truncate px-1.5 text-sm text-muted-foreground",
   descriptionInput: "min-w-0 flex-1 text-sm text-muted-foreground",
   categoryCell: "flex min-w-0 flex-[1.4] items-center gap-2",
