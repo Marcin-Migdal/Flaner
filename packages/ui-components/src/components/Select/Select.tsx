@@ -238,6 +238,8 @@ export const Select = <Option extends SelectOption = SelectOption>({
     dropdownIndicator: () => "text-muted-foreground hover:text-foreground cursor-pointer",
     clearIndicator: () => "text-muted-foreground hover:text-foreground cursor-pointer",
     noOptionsMessage: () => "text-muted-foreground py-3 text-center text-sm",
+    // Group names read as small captions above their options, not as options
+    groupHeading: () => "px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground",
     ...externalClassNames,
   };
 
