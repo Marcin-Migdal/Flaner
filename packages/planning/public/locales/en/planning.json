@@ -832,9 +832,8 @@
       "categoryNameMax": "Use at most 40 characters."
     },
     "transactionsEmpty": {
-      "title": "No transactions yet",
+      "title": "No transactions in {{month}}",
       "description": "Import a bank statement file or add a transaction to get started.",
-      "monthTitle": "No transactions this month",
       "monthDescription": "Add a transaction or import a bank statement file covering this month.",
       "import": "Import file"
     },

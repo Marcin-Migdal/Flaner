@@ -838,9 +838,8 @@
       "categoryNameMax": "Użyj najwyżej 40 znaków."
     },
     "transactionsEmpty": {
-      "title": "Brak transakcji",
+      "title": "Brak transakcji: {{month}}",
       "description": "Zaimportuj plik z wyciągiem bankowym albo dodaj transakcję, żeby zacząć.",
-      "monthTitle": "Brak transakcji w tym miesiącu",
       "monthDescription": "Dodaj transakcję albo zaimportuj plik z wyciągiem bankowym obejmujący ten miesiąc.",
       "import": "Importuj plik"
     },

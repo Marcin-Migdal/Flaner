@@ -19,8 +19,14 @@ export class BudgetTransactionsPage {
     this.page = page;
     const main = page.getByRole("main");
     this.heading = main.getByRole("heading", { level: 1, name: /^(transactions|transakcje)$/i });
-    this.emptyStateTitle = main.getByRole("heading", { name: /^(no transactions yet|brak transakcji)$/i });
-    this.emptyMonthTitle = main.getByRole("heading", { name: /^(no transactions this month|brak transakcji w tym miesiącu)$/i });
+    // Both empty states share the title ("No transactions in <month>"): their descriptions tell a new budget from an
+    // empty month of a budget with history
+    this.emptyStateTitle = main.getByText(
+      /^(import a bank statement file or add a transaction to get started\.|zaimportuj plik z wyciągiem bankowym albo dodaj transakcję, żeby zacząć\.)$/i,
+    );
+    this.emptyMonthTitle = main.getByText(
+      /^(add a transaction or import a bank statement file covering this month\.|dodaj transakcję albo zaimportuj plik z wyciągiem bankowym obejmujący ten miesiąc\.)$/i,
+    );
     // The page header and the empty state both say "Import file": the header's comes first
     const importFile = main.getByRole("button", { name: /^(import file|importuj plik)$/i });
     this.importButton = importFile.last();

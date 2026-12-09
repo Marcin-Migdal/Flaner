@@ -9,8 +9,8 @@ import {
   TabsList,
   TabsTrigger,
 } from "@flaner/ui-components";
-import { format } from "date-fns";
-import { FileUp, Plus, Receipt, ReceiptText, SearchX, Upload, WifiOff } from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { FileUp, Plus, Receipt, SearchX, Upload, WifiOff } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import type {
@@ -224,6 +224,11 @@ export const BudgetTransactionsView = () => {
   const isLoading = profile.isPending || accounts.isPending || categories.isPending || transactions.isPending;
   const isError = profile.isError || accounts.isError || categories.isError || transactions.isError;
 
+  // As the month switcher shows it ("listopad 2026"), for the empty month's title
+  const monthLabel = new Intl.DateTimeFormat(i18n.language, { month: "long", year: "numeric" }).format(
+    parseISO(`${month}-01`),
+  );
+
   const renderTransactions = () => {
     // A month never opened before cannot load offline: its query waits paused for the connection
     if (transactions.isPending && transactions.fetchStatus === "paused") {
@@ -246,8 +251,9 @@ export const BudgetTransactionsView = () => {
         />
         {ledger.days.length === 0 && visibleDays.length === 0 && !hasActiveTransactionFilters(filters) ? (
           <EmptyState
-            icon={<ReceiptText aria-hidden="true" />}
-            title={t(isNewBudget ? "budget.transactionsEmpty.title" : "budget.transactionsEmpty.monthTitle")}
+            variant="card"
+            icon={<Receipt aria-hidden="true" />}
+            title={t("budget.transactionsEmpty.title", { month: monthLabel })}
             description={t(
               isNewBudget ? "budget.transactionsEmpty.description" : "budget.transactionsEmpty.monthDescription",
             )}

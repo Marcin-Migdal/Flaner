@@ -196,7 +196,7 @@ describe("BudgetTransactionsView", () => {
   it("invites to add a transaction in an empty month", async () => {
     renderView();
 
-    expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No transactions in November 2026" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add transaction" })).toBeEnabled();
     // No "-PLN 0.00" for an empty month
     expect(screen.getByRole("group", { name: "Month totals" })).not.toHaveTextContent("-");
@@ -345,8 +345,9 @@ describe("BudgetTransactionsView", () => {
     setUp({ accountsWithTransactions: ["main"] });
     renderView();
 
-    expect(await screen.findByRole("heading", { name: "No transactions this month" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "No transactions yet" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No transactions in November 2026" })).toBeInTheDocument();
+    // The description tells it from a new budget's empty state
+    expect(screen.getByText("Add a transaction or import a bank statement file covering this month.")).toBeInTheDocument();
     // The header and the empty state both offer it
     for (const button of screen.getAllByRole("button", { name: "Import file" })) expect(button).toBeEnabled();
   });
@@ -371,7 +372,7 @@ describe("BudgetTransactionsView", () => {
   it("says a month never opened is not available offline instead of showing it empty", async () => {
     const userEvents = userEvent.setup();
     renderView();
-    expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No transactions in November 2026" })).toBeInTheDocument();
 
     onlineManager.setOnline(false);
     await userEvents.click(screen.getByRole("button", { name: "Previous month" }));
@@ -450,13 +451,13 @@ describe("BudgetTransactionsView", () => {
       const userEvents = userEvent.setup();
       renderView();
 
-      expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "No transactions in November 2026" })).toBeInTheDocument();
 
       await userEvents.click(screen.getByRole("button", { name: /^Type: / }));
       await userEvents.click(screen.getByRole("menuitemradio", { name: "Excluded" }));
       await userEvents.keyboard("{Escape}");
       expect(screen.getByDisplayValue("Old fridge")).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "No transactions yet" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "No transactions in November 2026" })).not.toBeInTheDocument();
 
       // A filter matching nothing says so, not that the month is empty
       // Search opens from its button
