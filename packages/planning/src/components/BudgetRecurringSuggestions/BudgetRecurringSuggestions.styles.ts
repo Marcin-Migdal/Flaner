@@ -5,7 +5,9 @@ export const budgetRecurringSuggestionsStyles = {
   hint: "basis-full text-xs text-muted-foreground md:ml-auto md:basis-auto",
   rows: "divide-y divide-border-subtle overflow-hidden rounded-xl border border-border bg-card",
   // Two open suggestions in a row meet square-edged, as open split-off parts do
-  itemOpen: "rounded-xl ring-1 ring-brand ring-inset has-[+li[data-open]]:rounded-b-none [[data-open]+&]:rounded-t-none",
+  // The ring is drawn on top (::after), so the row's hover wash and the details' background never dim it
+  itemOpen:
+    "relative overflow-hidden rounded-xl after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-brand after:ring-inset has-[+li[data-open]]:rounded-b-none [[data-open]+&]:rounded-t-none",
   // Phone: the actions wrap under the summary; desktop: one line, the summary's hit area stretched over the row
   row: "relative flex flex-wrap items-center transition-colors hover:bg-accent/40 md:flex-nowrap",
   summary:
