@@ -9,11 +9,13 @@ export const budgetRulesSectionStyles = {
   panelTitle: "flex items-center gap-2 text-base font-semibold text-foreground",
   // Same columns as `row`: title over the counterparty, search over the category and delete
   panelHeader:
-    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_14rem_auto]",
+    "grid grid-cols-[minmax(0,1fr)_2rem] items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_14rem_2rem]",
   search: "col-span-2 min-w-0 sm:col-span-2 sm:col-start-2",
   list: "divide-y divide-border-subtle",
   // Phone and narrow cards: counterparty + delete on one line, the category below; wide: one line
-  row: "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_14rem_auto]",
+  // The delete column has a fixed width (the 32 px icon button), so the header's search, which has no button
+  // under it, starts where the pickers do
+  row: "grid grid-cols-[minmax(0,1fr)_2rem] items-center gap-x-3 gap-y-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_14rem_2rem]",
   counterparty: "min-w-0 space-y-0.5",
   label: "block truncate text-sm font-medium text-foreground",
   keyword: "w-full text-sm font-medium",
