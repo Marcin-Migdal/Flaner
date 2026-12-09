@@ -156,7 +156,7 @@ export const CategoryPicker = ({
             )}
             {context === "value" ? (
               <OverflowTooltip content={fullName(option)}>
-                <span className={styles.label}>{fullName(option)}</span>
+                <span className={styles.valueLabel}>{fullName(option)}</span>
               </OverflowTooltip>
             ) : (
               <span className={styles.label}>{option.label}</span>

@@ -3,6 +3,9 @@ export const categoryPickerStyles = {
   subOption: "pl-6",
   icon: "size-4 shrink-0",
   label: "truncate",
+  // react-select lays its (invisible) search input over the value: lifted above it, the name gets the hover its
+  // tooltip opens on; a click still reaches the control
+  valueLabel: "relative z-10 truncate",
   trailing: "ml-auto flex shrink-0 items-center gap-1",
   expand:
     "-my-1 flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground",
