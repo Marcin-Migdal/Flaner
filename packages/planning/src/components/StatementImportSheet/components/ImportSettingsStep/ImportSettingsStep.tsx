@@ -1,7 +1,7 @@
 import { useCurrencyOptions } from "@flaner/shared/hooks";
 import { Button, FormSelect, Select } from "@flaner/ui-components";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, FileText, Info } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { FormProvider, useController, useForm, useWatch, type Control } from "react-hook-form";
 import type { BudgetAccount, ImportTemplate } from "../../../../api/budget";
@@ -131,56 +131,96 @@ export const ImportSettingsStep = ({
   return (
     <FormProvider {...methods}>
       <form className={styles.form} onSubmit={methods.handleSubmit(onSubmit)} noValidate>
-        <p className={styles.file}>
-          <FileText aria-hidden="true" />
-          <span className={styles.fileName}>{file.name}</span>
-        </p>
+        <div className={styles.fileCard}>
+          <FileText aria-hidden="true" className={styles.fileIcon} />
+          <span className={styles.fileText}>
+            <span className={styles.fileName}>{file.name}</span>
+            <span className={styles.fileMeta}>
+              {[
+                t("budget.import.settings.fileAccountRows", { count: readCount }),
+                isMultiAccount ? t("budget.import.settings.fileAccountsCount", { count: fileAccounts.size }) : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </span>
+          <Button type="button" variant="ghost" size="sm" onClick={onBack} disabled={isBusy}>
+            {t("budget.import.settings.changeFile")}
+          </Button>
+        </div>
 
-        <FormSelect
-          name="bank"
-          label={t("budget.import.settings.bank")}
-          description={isRecognized ? t("budget.import.settings.bankDetected") : t("budget.import.settings.bankNotDetected")}
-          options={bankOptions}
-        />
+        {/* Half width from `sm`, so these stand apart from the accounts card */}
+        <div className={styles.twoCols}>
+          <div className={styles.field}>
+            <FormSelect name="bank" label={t("budget.import.settings.bank")} options={bankOptions} />
+            {isRecognized ? (
+              <p className={styles.detected}>
+                <Check aria-hidden="true" />
+                {t("budget.import.settings.bankDetected")}
+              </p>
+            ) : (
+              <p className={styles.hint}>{t("budget.import.settings.bankNotDetected")}</p>
+            )}
+          </div>
+          {!isMultiAccount && fileAccounts.size === 1 && (
+            <TargetSelect
+              control={control}
+              index={0}
+              label={t("budget.import.settings.account")}
+              placeholder={t("budget.import.settings.selectPlaceholder")}
+              options={accountOptions}
+              disabled={accounts.length < 2}
+            />
+          )}
+        </div>
 
         {bank === CUSTOM_MAPPING && (
           <ImportColumnMapping records={file.records} readCount={readCount} />
         )}
 
-        {isMultiAccount ? (
+        {isMultiAccount && (
           <fieldset className={styles.fileAccounts}>
-            <legend className={styles.fileAccountsLegend}>{t("budget.import.settings.fileAccounts")}</legend>
-            <p className={styles.fileAccountsHint}>{t("budget.import.settings.fileAccountsHint")}</p>
-            {[...fileAccounts].map(([fileAccount, rowCount], index) => (
-              <TargetSelect
-                key={fileAccount}
-                control={control}
-                index={index}
-                label={maskFileAccount(fileAccount)}
-                description={t("budget.import.settings.fileAccountRows", { count: rowCount })}
-                options={accountOrSkipOptions}
-              />
-            ))}
+            <legend className={styles.fileAccountsHeader}>
+              <span className={styles.fileAccountsTitle}>{t("budget.import.settings.fileAccounts")}</span>
+              <span className={styles.hint}>{t("budget.import.settings.fileAccountsHint")}</span>
+            </legend>
+            {/* One bordered card: each bank account, an arrow, and where it goes */}
+            <ul className={styles.fileAccountRows}>
+              {[...fileAccounts].map(([fileAccount, rowCount], index) => (
+                <li key={fileAccount} className={styles.fileAccountRow}>
+                  <span className={styles.fileAccountName}>
+                    <span className={styles.fileAccountMask}>{maskFileAccount(fileAccount)}</span>
+                    <span className={styles.hint}>{t("budget.import.settings.fileAccountRows", { count: rowCount })}</span>
+                  </span>
+                  <ArrowRight aria-hidden="true" className={styles.fileAccountArrow} />
+                  <TargetSelect
+                    control={control}
+                    index={index}
+                    ariaLabel={maskFileAccount(fileAccount)}
+                    placeholder={t("budget.import.settings.selectPlaceholder")}
+                    options={accountOrSkipOptions}
+                    className={styles.fileAccountSelect}
+                  />
+                </li>
+              ))}
+            </ul>
           </fieldset>
-        ) : (
-          fileAccounts.size === 1 && (
-          <TargetSelect
-            control={control}
-            index={0}
-            label={t("budget.import.settings.account")}
-            options={accountOptions}
-            disabled={accounts.length < 2}
-          />
-          )
         )}
 
-        <FormSelect
-          name="fallbackCurrency"
-          label={t("budget.import.settings.fallbackCurrency")}
-          description={t("budget.import.settings.fallbackCurrencyHint")}
-          options={currencyOptions}
-          isSearchable
-        />
+        <div className={styles.twoCols}>
+          <FormSelect
+            name="fallbackCurrency"
+            label={t("budget.import.settings.fallbackCurrency")}
+            description={t("budget.import.settings.fallbackCurrencyHint")}
+            options={currencyOptions}
+            isSearchable
+          />
+        </div>
+
+        <p className={styles.info}>
+          <Info aria-hidden="true" />
+          {t("budget.import.settings.categoriesInfo")}
+        </p>
 
         {error && (
           <p role="alert" className={styles.error}>
@@ -206,20 +246,25 @@ export const ImportSettingsStep = ({
 type TargetSelectProps = {
   control: Control<ImportSettingsFormData>;
   index: number;
-  label: string;
-  description?: string;
+  /** A visible label, or `ariaLabel` where the row already names the account. */
+  label?: string;
+  ariaLabel?: string;
+  placeholder: string;
   options: SelectOption[];
   disabled?: boolean;
+  className?: string;
 };
 
 /** Where one bank account of the file goes. Not `FormSelect disabled`: react-hook-form would drop a disabled field's value on submit. */
-const TargetSelect = ({ control, index, label, description, options, disabled }: TargetSelectProps) => {
+const TargetSelect = ({ control, index, label, ariaLabel, placeholder, options, disabled, className }: TargetSelectProps) => {
   const { field, fieldState } = useController({ control, name: `fileAccounts.${index}.target` });
 
   return (
     <Select
       label={label}
-      description={description}
+      aria-label={ariaLabel}
+      placeholder={placeholder}
+      containerClassName={className}
       name={field.name}
       options={options}
       value={options.find((option) => option.value === field.value) ?? null}
