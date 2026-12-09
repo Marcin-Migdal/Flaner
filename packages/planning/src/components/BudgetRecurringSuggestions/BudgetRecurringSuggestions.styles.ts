@@ -32,7 +32,7 @@ export const budgetRecurringSuggestionsStyles = {
   details: "space-y-2 border-t border-border-subtle bg-muted/30 py-3 pr-3 pl-14 sm:pr-4 sm:pl-15",
   reason: "text-xs text-muted-foreground",
   transactions: "divide-y divide-border-subtle text-sm",
-  transaction: "flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5",
+  transaction: "flex flex-wrap items-center gap-x-3 gap-y-1 py-2",
   transactionDate: "w-28 shrink-0 first-letter:uppercase",
   transactionTitle: "min-w-0 flex-1 truncate text-muted-foreground",
   transactionShift: "text-xs text-warning-text",
