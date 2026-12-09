@@ -212,7 +212,14 @@ export const BudgetRecurringList = ({
                 </Button>
               )}
               {onDelete && (
-                <Button type="button" variant="brand" size="sm" disabled={actionsDisabled} onClick={() => onDelete(item)}>
+                <Button
+                  type="button"
+                  variant="brand"
+                  size="sm"
+                  className={styles.delete}
+                  disabled={actionsDisabled}
+                  onClick={() => onDelete(item)}
+                >
                   <Trash2 aria-hidden="true" />
                   {t("budget.recurring.delete")}
                 </Button>
