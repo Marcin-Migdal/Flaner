@@ -123,7 +123,7 @@ export const CategoryPicker = ({
   if (variant === "field") return select;
 
   const Icon = selected ? BUDGET_CATEGORY_ICON_COMPONENTS[selected.icon] : CircleHelp;
-  const iconClass = cn(styles.icon, selected ? BUDGET_CATEGORY_COLOR_CLASSES[selected.color] : styles.uncategorizedIcon);
+  const tileClass = cn(styles.inlineIcon, selected ? BUDGET_CATEGORY_COLOR_CLASSES[selected.color] : styles.uncategorizedIcon);
   // Only a set category can be confirmed; Uncategorized is fixed by picking one
   const canConfirm = !!selected && !confirmed;
 
@@ -132,20 +132,20 @@ export const CategoryPicker = ({
       {canConfirm ? (
         <button
           type="button"
-          className={styles.inlineIcon}
+          className={tileClass}
           disabled={disabled}
           onClick={onConfirm}
           aria-label={t("budget.categoryPicker.confirm", { category: selected.label })}
           title={t("budget.categoryPicker.confirm", { category: selected.label })}
         >
-          <Icon aria-hidden="true" className={iconClass} />
+          <Icon aria-hidden="true" className={styles.icon} />
           <span aria-hidden="true" className={styles.unconfirmedMark}>
             ?
           </span>
         </button>
       ) : (
-        <span className={styles.inlineIcon}>
-          <Icon aria-hidden="true" className={iconClass} />
+        <span className={tileClass}>
+          <Icon aria-hidden="true" className={styles.icon} />
         </span>
       )}
       {select}
