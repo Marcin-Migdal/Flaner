@@ -1,7 +1,7 @@
 import { cn } from "@flaner/shared/utils";
 import {
   Button,
-  Card,
+  Card, CardAction, CardHeader,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -86,18 +86,20 @@ export const CategoryTreeCard = ({
     });
 
   return (
-    <section className={styles.root} aria-labelledby={titleId}>
-      <div className={styles.header}>
+    // The header sits in the card; its padding keeps the rows inside the rounded corners
+    <Card role="region" aria-labelledby={titleId} className={styles.root}>
+      <CardHeader>
         <h2 id={titleId} className={styles.title}>
           {t(`budget.categories.${type}Title`)}
         </h2>
-        <Button variant="outline" onClick={() => onAdd(null)} disabled={disabled}>
-          <Plus aria-hidden="true" />
-          {t("budget.categories.add")}
-        </Button>
-      </div>
-
-      <Card padding="none">
+        <CardAction>
+          <Button variant="outline" onClick={() => onAdd(null)} disabled={disabled}>
+            <Plus aria-hidden="true" />
+            {t("budget.categories.add")}
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <div>
         {categories.length === 0 ? (
           <p className={styles.empty}>{t("budget.categories.empty")}</p>
         ) : (
@@ -188,7 +190,7 @@ export const CategoryTreeCard = ({
             }}
           />
         )}
-      </Card>
-    </section>
+      </div>
+    </Card>
   );
 };

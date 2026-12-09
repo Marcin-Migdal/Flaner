@@ -1,9 +1,8 @@
 export const categoryTreeCardStyles = {
-  root: "min-w-0 space-y-3",
-  header: "flex items-center justify-between gap-3",
+  root: "min-w-0",
   title: "text-base font-semibold text-foreground",
   empty: "px-4 py-6 text-center text-sm text-muted-foreground",
-  list: "divide-y divide-border",
+  list: "divide-y divide-border-subtle",
   item: "bg-card",
   row: "flex items-center gap-2 px-2 py-2 sm:px-3",
   tile: "flex size-8 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&_svg]:size-4",
