@@ -1250,7 +1250,8 @@
         "sharedNote": "It is deleted for every member of this shared account, and each of them is notified.",
         "hideHint": "To keep its history but leave it out of totals, hide the account instead.",
         "hideInstead": "Hide instead",
-        "confirm": "Delete account"
+        "confirm": "Delete account",
+        "descriptionEmpty": "{{name}} will be deleted. This can't be undone."
       },
       "mainCurrency": {
         "label": "Main currency",

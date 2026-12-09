@@ -1278,7 +1278,8 @@
         "sharedNote": "To wspólne konto zostanie usunięte dla wszystkich członków, a każdy z nich dostanie powiadomienie.",
         "hideHint": "Aby zachować historię, ale nie wliczać jej do sum, ukryj konto.",
         "hideInstead": "Ukryj zamiast tego",
-        "confirm": "Usuń konto"
+        "confirm": "Usuń konto",
+        "descriptionEmpty": "Konto {{name}} zostanie usunięte. Tego nie można cofnąć."
       },
       "mainCurrency": {
         "label": "Waluta główna",

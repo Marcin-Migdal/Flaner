@@ -162,6 +162,16 @@ describe("BudgetAccountsSection", () => {
     await waitFor(() => expect(budgetApi.deleteBudgetAccount).toHaveBeenCalledWith(budget, "cash"));
   });
 
+  it("deletes an account without transactions without suggesting to hide it", async () => {
+    vi.mocked(budgetApi.countBudgetAccountTransactions).mockResolvedValue(0);
+    const events = await renderSection();
+
+    await events.click(within(await openMenu(events, "cash")).getByRole("menuitem", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete cash?" });
+    expect(await within(dialog).findByText("cash will be deleted. This can't be undone.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Hide instead" })).not.toBeInTheDocument();
+  });
+
   it("adds an account in the main currency by default", async () => {
     const events = await renderSection();
 
