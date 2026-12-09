@@ -284,7 +284,7 @@ describe("BudgetAccountsSection", () => {
 
     const openMembers = async (events: ReturnType<typeof userEvent.setup>) => {
       await events.click(screen.getByRole("button", { name: "Members of cash" }));
-      return screen.findByRole("dialog", { name: "Members · cash" });
+      return screen.findByRole("dialog", { name: "cash" });
     };
 
     it("lists the owner and the pending invitations; the owner cancels one", async () => {
@@ -401,8 +401,10 @@ describe("BudgetAccountsSection", () => {
       const events = await renderSection();
       const panel = await openMembers(events);
 
-      expect(within(panel).getAllByRole("button", { name: /^Remove .* from the account$/ })).toHaveLength(1);
-      await events.click(await within(panel).findByRole("button", { name: "Remove Ana from the account" }));
+      // Only Co-owners have the owner's actions, in their More menu
+      expect(within(panel).getAllByRole("button", { name: /^More actions for / })).toHaveLength(1);
+      await events.click(await within(panel).findByRole("button", { name: "More actions for Ana" }));
+      await events.click(await screen.findByRole("menuitem", { name: "Remove Ana from the account" }));
       const dialog = await screen.findByRole("dialog", { name: "Remove Ana from cash?" });
       expect(budgetApi.removeBudgetAccountMember).not.toHaveBeenCalled();
       await events.click(within(dialog).getByRole("button", { name: "Remove" }));
@@ -421,8 +423,9 @@ describe("BudgetAccountsSection", () => {
 
       expect(await within(panel).findByText("To leave the account, make a Co-owner the owner first.")).toBeInTheDocument();
       expect(within(panel).queryByRole("button", { name: "Leave account" })).not.toBeInTheDocument();
-      expect(within(panel).getAllByRole("button", { name: /the Account owner$/ })).toHaveLength(1);
-      await events.click(within(panel).getByRole("button", { name: "Make Ana the Account owner" }));
+      expect(within(panel).getAllByRole("button", { name: /^More actions for / })).toHaveLength(1);
+      await events.click(within(panel).getByRole("button", { name: "More actions for Ana" }));
+      await events.click(await screen.findByRole("menuitem", { name: "Make Ana the Account owner" }));
       const dialog = await screen.findByRole("dialog", { name: "Make Ana the owner of cash?" });
       expect(budgetApi.transferBudgetAccountOwnership).not.toHaveBeenCalled();
       await events.click(within(dialog).getByRole("button", { name: "Make owner" }));
@@ -449,7 +452,7 @@ describe("BudgetAccountsSection", () => {
       await events.click(within(dialog).getByRole("button", { name: "Leave account" }));
 
       await waitFor(() => expect(budgetApi.leaveBudgetAccount).toHaveBeenCalledWith(budget, "cash"));
-      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Members · cash" })).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "cash" })).not.toBeInTheDocument());
     });
   });
 });

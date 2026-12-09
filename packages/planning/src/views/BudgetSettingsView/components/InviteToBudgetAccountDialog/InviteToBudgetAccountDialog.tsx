@@ -64,7 +64,7 @@ export const InviteToBudgetAccountDialog = ({ account, onClose, actionsDisabled 
   };
 
   const renderBody = (target: BudgetAccount) => {
-    if (candidates.isPending) return <LoadingFallback />;
+    if (candidates.isPending) return <LoadingFallback className={styles.loading} />;
     if (candidates.isError) return <EmptyState title={t("errors.fetchError", { ns: "common" })} />;
     if (candidates.data.length === 0) return <p className={styles.hint}>{t("budget.members.invite.noFriends")}</p>;
 

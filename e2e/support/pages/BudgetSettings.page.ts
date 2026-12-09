@@ -64,7 +64,7 @@ export class BudgetSettingsPage {
   /** Opens the Members sheet of an account from its row. */
   async openMembers(account: string): Promise<Locator> {
     await this.page.getByRole("button", { name: new RegExp(`^(members of|członkowie konta) ${account}$`, "i") }).click();
-    return this.page.getByRole("dialog", { name: new RegExp(`^(members|członkowie) · ${account}$`, "i") });
+    return this.page.getByRole("dialog", { name: account, exact: true });
   }
 
   /**
@@ -133,9 +133,15 @@ export class BudgetSettingsPage {
       .click();
   }
 
+  /** The owner opens a Co-owner's More menu (Make Account owner, Remove) in the open Members sheet. */
+  async openMemberMenu(members: Locator, member: string) {
+    await members.getByRole("button", { name: new RegExp(`^(more actions for|więcej akcji:) ${member}$`, "i") }).click();
+  }
+
   /** The owner removes a Co-owner from the open Members sheet, after confirmation. */
   async removeMember(members: Locator, member: string) {
-    await members.getByRole("button", { name: new RegExp(`^(remove|usuń) ${member} (from the account|z konta)$`, "i") }).click();
+    await this.openMemberMenu(members, member);
+    await this.page.getByRole("menuitem", { name: new RegExp(`^(remove|usuń) ${member} (from the account|z konta)$`, "i") }).click();
     const dialog = this.page.getByRole("dialog", { name: new RegExp(`^(remove|usunąć) ${member} (from|z) `, "i") });
     await dialog.getByRole("button", { name: /^(remove|usuń)$/i }).click();
     await dialog.waitFor({ state: "hidden" });
@@ -143,8 +149,9 @@ export class BudgetSettingsPage {
 
   /** The owner hands the account over to a Co-owner from the open Members sheet, after confirmation. */
   async makeOwner(members: Locator, member: string) {
-    await members
-      .getByRole("button", {
+    await this.openMemberMenu(members, member);
+    await this.page
+      .getByRole("menuitem", {
         name: new RegExp(`^(make ${member} the account owner|przekaż własność konta użytkownikowi ${member})$`, "i"),
       })
       .click();

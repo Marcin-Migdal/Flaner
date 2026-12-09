@@ -1831,7 +1831,6 @@
     "members": {
       "button": "Członkowie",
       "open": "Członkowie konta {{name}}",
-      "title": "Członkowie · {{name}}",
       "sharedNote": "Każdy członek widzi i edytuje wszystkie transakcje i transakcje cykliczne wspólnego konta. Kategorie, potwierdzenia i wykluczenia każdy członek ma swoje.",
       "listLabel": "Członkowie i zaproszenia",
       "you": "{{name}} (Ty)",
@@ -1881,7 +1880,9 @@
         "removeTitle": "Usunąć {{member}} z {{name}}?",
         "removeDescription": "{{member}} straci konto i wszystkie jego transakcje. Kategorie, potwierdzenia i wykluczenia tej osoby na tym koncie zostaną usunięte: nic nie zostaje. Pozostali członkowie dostaną powiadomienie.",
         "removeConfirm": "Usuń"
-      }
+      },
+      "actionsFor": "Więcej akcji: {{name}}",
+      "sharedSubtitle": "Wspólne konto · {{currency}}"
     },
     "invitation": {
       "banner": "{{inviter}} zaprasza Cię do wspólnego konta {{name}}",

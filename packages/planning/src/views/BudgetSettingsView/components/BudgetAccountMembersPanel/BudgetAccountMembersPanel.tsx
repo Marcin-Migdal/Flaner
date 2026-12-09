@@ -1,7 +1,20 @@
 import { useAuth } from "@flaner/shared/context";
 import { useIsMobile } from "@flaner/shared/hooks";
-import { Avatar, Badge, Button, EmptyState, ListItem, LoadingFallback, Sheet, SidePanel } from "@flaner/ui-components";
-import { LogOut, UserPlus } from "lucide-react";
+import {
+  Avatar,
+  Badge,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  EmptyState,
+  ListItem,
+  LoadingFallback,
+  Sheet,
+  SidePanel,
+} from "@flaner/ui-components";
+import { Crown, LogOut, MoreHorizontal, ShieldCheck, UserMinus, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { MAX_BUDGET_ACCOUNT_MEMBERS, type BudgetAccount, type BudgetPerson } from "../../../../api/budget";
 import { useCancelBudgetInvitationMutation } from "../../../../hooks/api/mutation";
@@ -63,7 +76,7 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
   );
 
   const renderBody = (target: BudgetAccount) => {
-    if (members.isPending) return <LoadingFallback />;
+    if (members.isPending) return <LoadingFallback className={styles.loading} />;
     if (members.isError) return <EmptyState title={t("errors.fetchError", { ns: "common" })} />;
 
     const { ownerId, members: current, invitations } = members.data;
@@ -78,6 +91,7 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
             <ListItem
               key={member.uid}
               asChild
+              variant="plain"
               leading={avatarOf(member)}
               title={
                 <span className={styles.nameLine}>
@@ -93,34 +107,44 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
                 member.uid !== user?.uid && (
                   <span className={styles.actions}>
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       aria-label={t("budget.members.compareCodesWith", { name: member.username })}
                       onClick={() => setComparing(member)}
                     >
+                      <ShieldCheck aria-hidden="true" />
                       {t(isMobile ? "budget.members.compareCodesShort" : "budget.members.compareCodes")}
                     </Button>
                     {isOwner && (
-                      <>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={actionsDisabled}
-                          aria-label={t("budget.members.makeOwnerFor", { name: member.username })}
-                          onClick={() => setHandover({ account: target, member })}
-                        >
-                          {t("budget.members.makeOwner")}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={actionsDisabled}
-                          aria-label={t("budget.members.removeFor", { name: member.username })}
-                          onClick={() => setExit({ account: target, member })}
-                        >
-                          {t("budget.members.remove")}
-                        </Button>
-                      </>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={actionsDisabled}
+                            aria-label={t("budget.members.actionsFor", { name: member.username })}
+                          >
+                            <MoreHorizontal aria-hidden="true" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            aria-label={t("budget.members.makeOwnerFor", { name: member.username })}
+                            onClick={() => setHandover({ account: target, member })}
+                          >
+                            <Crown aria-hidden="true" />
+                            {t("budget.members.makeOwner")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className={styles.destructiveItem}
+                            aria-label={t("budget.members.removeFor", { name: member.username })}
+                            onClick={() => setExit({ account: target, member })}
+                          >
+                            <UserMinus aria-hidden="true" />
+                            {t("budget.members.remove")}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     )}
                   </span>
                 )
@@ -133,6 +157,7 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
             <ListItem
               key={invitation.uid}
               asChild
+              variant="plain"
               leading={avatarOf(invitation)}
               title={
                 <span className={styles.nameLine}>
@@ -146,7 +171,7 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
               trailing={
                 isOwner && (
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     isBusy={cancellingId === invitation.uid}
                     disabled={actionsDisabled || cancellingId !== null}
@@ -166,6 +191,7 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
           {isOwner && (
             <Button
               variant="outline"
+              size="sm"
               onClick={() => setInviting(true)}
               disabled={actionsDisabled || taken >= MAX_BUDGET_ACCOUNT_MEMBERS}
             >
@@ -204,8 +230,12 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
         {account && (
           <SidePanel
             side={isMobile ? "bottom" : "right"}
-            title={t("budget.members.title", { name: account.name })}
-            description={account.defaultCurrency}
+            title={account.name}
+            description={
+              account.shared
+                ? t("budget.members.sharedSubtitle", { currency: account.defaultCurrency })
+                : account.defaultCurrency
+            }
           >
             {renderBody(account)}
           </SidePanel>
