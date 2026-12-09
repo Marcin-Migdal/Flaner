@@ -15,13 +15,11 @@ export const budgetRecurringListStyles = {
   // Phone: payee, category and amount wrap onto lines; desktop: one line in the columns above
   summary:
     "relative flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left transition-colors hover:bg-accent/40 sm:px-4 md:flex-nowrap",
-  // The toggle: its ::after covers the row, so a click anywhere but the category picker opens it
+  // The toggle for the keyboard (the row's click toggles for the mouse)
   titleCell:
-    "flex min-w-0 flex-[1.4] cursor-pointer items-center gap-1 text-left outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
+    "flex min-w-0 flex-[1.4] cursor-pointer items-center gap-1 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
   payee: "truncate text-sm font-medium",
   categoryCell: "flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted-foreground",
-  // Above the toggle's stretched hit area
-  categoryCellEditable: "relative z-10",
   icon: "relative flex size-5.5 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&>svg]:size-3.5",
   uncategorizedIcon: "border-dashed text-muted-foreground",
   cellText: "truncate first-letter:uppercase",

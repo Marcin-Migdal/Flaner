@@ -103,6 +103,13 @@ export const BudgetRecurringList = ({
         : t("budget.recurring.next", { date: formatDay(nextDue) });
     const expected = expectedAmount(item);
     const expanded = expandedIds.has(item.id);
+    const toggle = () =>
+      setExpandedIds((ids) => {
+        const next = new Set(ids);
+        if (expanded) next.delete(item.id);
+        else next.add(item.id);
+        return next;
+      });
     const detailsId = `recurring-${item.id}`;
 
     const account = accountsById.get(item.accountId);
@@ -122,21 +129,21 @@ export const BudgetRecurringList = ({
         className={cn(styles.item, expanded && styles.itemOpen, item.excluded && styles.excluded)}
         data-open={expanded || undefined}
       >
-        <div className={styles.summary}>
-          {/* The payee is the toggle; its hit area stretches over the row, under the category picker */}
+        {/* Mouse: a click anywhere on the row but the category picker toggles it; keyboard: the payee button */}
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+        <div
+          className={styles.summary}
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest("button, [data-row-control]")) return;
+            toggle();
+          }}
+        >
           <button
             type="button"
             className={styles.titleCell}
             aria-expanded={expanded}
             aria-controls={detailsId}
-            onClick={() =>
-              setExpandedIds((ids) => {
-                const next = new Set(ids);
-                if (expanded) next.delete(item.id);
-                else next.add(item.id);
-                return next;
-              })
-            }
+            onClick={toggle}
           >
             <OverflowTooltip content={item.payee}>
               <span className={styles.payee}>{item.payee}</span>
@@ -149,7 +156,7 @@ export const BudgetRecurringList = ({
             {/* Static: inside the toggle */}
             <SharedAccountMarker account={account} interactive={false} />
           </button>
-          <span className={cn(styles.categoryCell, onCategoryChange && styles.categoryCellEditable)}>
+          <span className={styles.categoryCell} data-row-control={onCategoryChange ? true : undefined}>
             {onCategoryChange ? (
               // As on a transaction row: the category's icon and a chip opening the list
               <CategoryPicker

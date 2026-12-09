@@ -15,7 +15,9 @@ export const budgetRecurringSuggestionsStyles = {
   icon: "relative flex size-8 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&>svg]:size-4",
   uncategorizedIcon: "border-dashed text-muted-foreground",
   // Desktop: payee, description (160 px each, as on Transactions), evidence and rule in columns
-  body: "min-w-0 flex-1 md:grid md:grid-cols-[10rem_10rem_minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-3",
+  // Above the summary's stretched hit area (::after), so its texts get the hover for their tooltips; a click on them
+  // still reaches the summary button they sit in
+  body: "relative z-10 min-w-0 flex-1 md:grid md:grid-cols-[10rem_10rem_minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-3",
   payee: "block truncate text-sm font-medium",
   memo: "block truncate text-sm text-muted-foreground",
   meta: "block truncate text-xs text-muted-foreground first-letter:uppercase",
