@@ -8,8 +8,12 @@ export const importSettingsStepStyles = {
   twoCols: "grid gap-4 sm:grid-cols-2",
   field: "flex flex-col gap-1.5",
   hint: "text-xs text-muted-foreground",
-  unrecognized:
-    "flex items-start gap-2 rounded-xl bg-info-subtle px-3 py-2.5 text-xs text-info-text [&>svg]:mt-px [&>svg]:size-3.5 [&>svg]:shrink-0",
+  bankRow: "flex items-end gap-2",
+  bankSelect: "min-w-0 flex-1",
+  // Same height as the select beside it
+  mappingHint:
+    "flex size-10 shrink-0 cursor-help items-center justify-center rounded-lg bg-info-subtle text-info-text focus-visible:outline-2 focus-visible:outline-ring [&>svg]:size-4",
+  mappingHintTooltip: "max-w-64",
   detected: "flex items-center gap-1.5 text-xs text-success-text [&>svg]:size-3.5 [&>svg]:shrink-0",
   fileAccounts: "flex min-w-0 flex-col gap-2",
   fileAccountsHeader: "mb-2 flex flex-col gap-0.5",

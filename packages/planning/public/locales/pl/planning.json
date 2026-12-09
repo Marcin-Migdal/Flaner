@@ -1114,7 +1114,6 @@
         "fileAccountsCount_other": "{{count}} rachunku",
         "selectPlaceholder": "Wybierz…",
         "categoriesInfo": "Kategorie pochodzą z Twoich reguł i pozostają niepotwierdzone, dopóki ich nie sprawdzisz. Zmienisz je w następnym kroku.",
-        "unrecognizedTitle": "Nie rozpoznajemy tego pliku.",
         "unrecognizedText": "Wskaż raz jego kolumny. Zapiszemy je jako szablon importu, więc następnym razem ten plik zostanie rozpoznany.",
         "saveAndPreview": "Zapisz szablon i pokaż podgląd",
         "noCurrencyColumn": "Brak kolumny waluty: każdy wiersz użyje tej.",

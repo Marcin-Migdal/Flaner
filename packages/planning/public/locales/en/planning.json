@@ -1094,7 +1094,6 @@
         "fileAccountsCount_other": "{{count}} accounts",
         "selectPlaceholder": "Choose…",
         "categoriesInfo": "Categories come from your rules and stay unconfirmed until you check them. You can change them in the next step.",
-        "unrecognizedTitle": "We don't recognize this file.",
         "unrecognizedText": "Point at its columns once. They are saved as an import template, so the same file is recognized next time.",
         "saveAndPreview": "Save template and preview",
         "noCurrencyColumn": "No currency column mapped: every row uses this one.",

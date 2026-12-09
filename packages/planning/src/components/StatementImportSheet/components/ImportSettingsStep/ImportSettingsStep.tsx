@@ -1,5 +1,14 @@
 import { useCurrencyOptions } from "@flaner/shared/hooks";
-import { Button, FormSelect, FormTextField, Select } from "@flaner/ui-components";
+import {
+  Button,
+  FormSelect,
+  FormTextField,
+  Select,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@flaner/ui-components";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, FileText, Info } from "lucide-react";
 import { useEffect, useMemo } from "react";
@@ -166,20 +175,36 @@ export const ImportSettingsStep = ({
           </Button>
         </div>
 
-        {isMapping && (
-          <p className={styles.unrecognized}>
-            <Info aria-hidden="true" />
-            <span>
-              <strong>{t("budget.import.settings.unrecognizedTitle")}</strong>{" "}
-              {t("budget.import.settings.unrecognizedText")}
-            </span>
-          </p>
-        )}
-
         {/* Half width from `sm`, so these stand apart from the accounts card and the columns table */}
         <div className={styles.twoCols}>
           <div className={styles.field}>
-            <FormSelect name="bank" label={t("budget.import.settings.bank")} options={bankOptions} />
+            <div className={styles.bankRow}>
+              <FormSelect
+                name="bank"
+                label={t("budget.import.settings.bank")}
+                options={bankOptions}
+                containerClassName={styles.bankSelect}
+              />
+              {/* Column mapping: a quiet hint beside the select, its text in a tooltip */}
+              {isMapping && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className={styles.mappingHint}
+                        aria-label={t("budget.import.settings.unrecognizedText")}
+                      >
+                        <Info aria-hidden="true" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent className={styles.mappingHintTooltip}>
+                      {t("budget.import.settings.unrecognizedText")}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+            </div>
             {!isMapping &&
               (isRecognized ? (
                 <p className={styles.detected}>

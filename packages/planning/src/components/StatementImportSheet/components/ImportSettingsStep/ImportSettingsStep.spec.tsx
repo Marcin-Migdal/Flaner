@@ -166,7 +166,8 @@ describe("ImportSettingsStep: column mapping", () => {
     // The first rows of the file are the table's rows, under the column selects
     expect(screen.getByRole("cell", { name: "Sklep" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Pracodawca" })).toBeInTheDocument();
-    expect(screen.getByText("We don't recognize this file.")).toBeInTheDocument();
+    // Beside the Bank select: a hint whose tooltip says the mapping is saved as a template
+    expect(screen.getByRole("button", { name: /^Point at its columns once/ })).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Save template and preview" }));
 
     expect(await screen.findByText("Choose exactly one date column.")).toBeInTheDocument();
