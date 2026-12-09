@@ -6,7 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@flaner/ui-components";
-import { CheckCheck, Eye, EyeOff, Tags, Trash2, X } from "lucide-react";
+import { CheckCheck, Eye, EyeOff, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { BudgetCategoryTree, BudgetTransaction } from "../../../../api/budget";
 import { CategoryPicker } from "../../../../components/CategoryPicker";
@@ -28,7 +28,7 @@ export type BudgetBulkActionsProps = {
   disabled?: boolean;
 };
 
-/** Bulk actions for the selected transactions: set category, confirm, exclude / restore, delete. */
+/** Bulk actions for the selected transactions, above the list: set category, confirm, exclude / restore, delete. */
 export const BudgetBulkActions = ({
   selected,
   categories,
@@ -99,14 +99,15 @@ export const BudgetBulkActions = ({
             {t("budget.exclusion.restore")}
           </Button>
         )}
-        <Button type="button" variant="destructive" size="sm" disabled={disabled} onClick={onDelete}>
+        <Button type="button" variant="ghost" size="sm" className={styles.delete} disabled={disabled} onClick={onDelete}>
           <Trash2 aria-hidden="true" />
           {t("budget.bulkActions.delete")}
         </Button>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={t("budget.bulkActions.clear")} onClick={onClear}>
-          <X aria-hidden="true" />
-        </Button>
       </div>
+      <span className={styles.hint}>{t("budget.bulkActions.hint")}</span>
+      <Button type="button" variant="ghost" size="sm" aria-label={t("budget.bulkActions.clear")} onClick={onClear}>
+        {t("budget.bulkActions.clearShort")}
+      </Button>
 
       {type && (
         <Dialog open={isCategoryOpen} onOpenChange={setIsCategoryOpen}>

@@ -268,7 +268,19 @@ export const BudgetTransactionsView = () => {
           />
         ) : (
           <>
-            {visibleDays.length === 0 ? (
+            {selected.length > 0 && (
+              <BudgetBulkActions
+                selected={selected}
+                categories={categories.data}
+                onSetCategory={bulkSetCategory}
+                onConfirm={bulkConfirm}
+                onExclude={() => bulkSetExcluded(true)}
+                onRestore={() => bulkSetExcluded(false)}
+                onDelete={() => setIsBulkDeleteOpen(true)}
+                onClear={clearSelection}
+                disabled={!isOnline || isUpdating || isBulkDeleting}
+              />
+            )}            {visibleDays.length === 0 ? (
               <EmptyState
                 icon={<SearchX aria-hidden="true" />}
                 title={t("budget.transactionFilters.noMatches")}
@@ -304,19 +316,7 @@ export const BudgetTransactionsView = () => {
                 expandable
               />
             )}
-            {selected.length > 0 && (
-              <BudgetBulkActions
-                selected={selected}
-                categories={categories.data}
-                onSetCategory={bulkSetCategory}
-                onConfirm={bulkConfirm}
-                onExclude={() => bulkSetExcluded(true)}
-                onRestore={() => bulkSetExcluded(false)}
-                onDelete={() => setIsBulkDeleteOpen(true)}
-                onClear={clearSelection}
-                disabled={!isOnline || isUpdating || isBulkDeleting}
-              />
-            )}
+
           </>
         )}
       </>

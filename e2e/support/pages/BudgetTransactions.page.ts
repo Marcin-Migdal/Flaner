@@ -119,8 +119,9 @@ export class BudgetTransactionsPage {
     await this.row(payee).getByRole("button", { name: new RegExp(`^(details of|szczegóły:) ${payee}$`, "i") }).click();
   }
 
+  /** Ctrl / ⌘ + click adds the row to the selection (desktop; the checkbox shows only on keyboard focus). */
   async selectRow(payee: string) {
-    await this.page.getByRole("checkbox", { name: new RegExp(`^(select|zaznacz:) ${payee}$`, "i") }).check();
+    await this.payeeField(payee).click({ modifiers: ["ControlOrMeta"] });
   }
 
   get bulkActions(): Locator {
@@ -233,7 +234,7 @@ export class BudgetTransactionsPage {
 
   /** Type → Relevance: Excluded, from the filter toolbar (shown in an empty month too). */
   async showExcluded() {
-    await this.page.getByRole("main").getByRole("button", { name: /^(type|typ)$/i }).click();
+    await this.page.getByRole("main").getByRole("button", { name: /^(type|typ): /i }).click();
     await this.page.getByRole("menuitemradio", { name: /^(excluded|wykluczone)$/i }).click();
     await this.page.keyboard.press("Escape");
   }
