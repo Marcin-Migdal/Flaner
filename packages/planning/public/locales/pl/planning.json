@@ -1198,7 +1198,7 @@
       },
       "mapping": {
         "title": "Przypisanie kolumn",
-        "hint": "Wymagane: data, kwota (albo obciążenia i uznania) i odbiorca. Poniżej 3 pierwsze wiersze pliku.",
+        "hint": "Wymagane: data, kwota (albo obciążenia i uznania) oraz odbiorca lub opis. Poniżej 3 pierwsze wiersze pliku.",
         "name": "Nazwa szablonu",
         "nameHint": "Na przykład nazwa banku. Zapis pod istniejącą nazwą zastępuje ten szablon.",
         "dateFormat": "Format daty",

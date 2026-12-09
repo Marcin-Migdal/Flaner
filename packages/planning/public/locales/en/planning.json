@@ -1174,7 +1174,7 @@
       },
       "mapping": {
         "title": "Column mapping",
-        "hint": "Required: date, amount (or debit and credit) and payee. The first 3 rows of the file are below.",
+        "hint": "Required: date, amount (or debit and credit) and a payee or description. The first 3 rows of the file are below.",
         "name": "Template name",
         "nameHint": "For example the bank's name. Saving under an existing name replaces that template.",
         "dateFormat": "Date format",
