@@ -123,7 +123,7 @@ export const BudgetTransactionsView = () => {
   // Only rows still shown take part in a bulk action (a filter change can hide selected ones)
   const selected = visible.filter((transaction) => selectedIds.has(transaction.id));
 
-  /** `clearFilters`: opens the month unfiltered (e.g. the import's "Show imported transactions"). */
+  /** `clearFilters`: opens the month unfiltered (e.g. closing the import's Result step). */
   const setMonth = (next: BudgetMonth, { clearFilters = false } = {}) => {
     setSelectedIds(new Set());
     setSearchParams(

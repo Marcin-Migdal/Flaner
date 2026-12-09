@@ -1165,7 +1165,6 @@
         "errors": "Rows with errors",
         "unconfirmed": "Unconfirmed categories",
         "close": "Close",
-        "openMonth": "Show imported transactions",
         "skippedAccounts": "Rows of skipped bank accounts",
         "recurringAdded": "Recurring transactions added"
       },

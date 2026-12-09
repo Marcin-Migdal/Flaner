@@ -93,7 +93,7 @@ export class BudgetTransactionsPage {
       .getByText(new RegExp(`^(${count} transactions imported|zaimportowano ${count} ${countLabelPl})$`, "i"))
       .waitFor();
     await this.importSheet
-      .getByRole("button", { name: /^(show imported transactions|pokaż zaimportowane transakcje)$/i })
+      .locator('button[data-variant="brand"]', { hasText: /^(close|zamknij)$/i })
       .click();
   }
 
@@ -224,7 +224,7 @@ export class BudgetTransactionsPage {
 
   async showImported() {
     await this.importSheet
-      .getByRole("button", { name: /^(show imported transactions|pokaż zaimportowane transakcje)$/i })
+      .locator('button[data-variant="brand"]', { hasText: /^(close|zamknij)$/i })
       .click();
   }
 

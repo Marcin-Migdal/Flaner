@@ -76,7 +76,7 @@ test.describe("Budget statement import", () => {
 
     await sheet.getByRole("button", { name: /^(import 30 transactions|importuj 30 transakcji)$/i }).click();
     await expect(sheet.getByText(/^(30 transactions imported|zaimportowano 30 transakcji)$/i)).toBeVisible();
-    await sheet.getByRole("button", { name: /^(show imported transactions|pokaż zaimportowane transakcje)$/i }).click();
+    await sheet.locator('button[data-variant="brand"]', { hasText: /^(close|zamknij)$/i }).click();
 
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(/month=2026-10/);
