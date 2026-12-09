@@ -96,7 +96,7 @@ export const BudgetRecurringSuggestions = ({
     );
 
     return (
-      <li key={suggestion.key} className={cn(expanded && styles.itemOpen)}>
+      <li key={suggestion.key} className={cn(expanded && styles.itemOpen)} data-open={expanded || undefined}>
         <div className={styles.row}>
           <button
             type="button"
