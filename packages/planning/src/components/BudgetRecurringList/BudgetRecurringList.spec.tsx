@@ -72,9 +72,11 @@ describe("BudgetRecurringList", () => {
 
     const expenses = screen.getByRole("region", { name: "Expenses" });
     // Rent overdue on 10 November at the last paid 2,600.00; Gym on 2, 5, 16, 19 and 30 Nov at 99.00 each
-    expect(within(expenses).getByText("This month: -PLN 3,095.00")).toBeInTheDocument();
+    expect(within(expenses).getByText("-PLN 3,095.00 / month")).toBeInTheDocument();
     const rent = within(expenses).getByRole("button", { name: /Landlord/ });
-    expect(rent).toHaveTextContent("Rent · Every month on day 10");
+    // One line in columns: category, then the rule
+    expect(rent).toHaveTextContent("Rent");
+    expect(rent).toHaveTextContent("Every month on day 10");
     // 10 November is unpaid: the row says since when, not the next date ahead
     expect(rent).toHaveTextContent("Overdue since Nov 10, 2026");
     expect(rent).not.toHaveTextContent("Next:");
@@ -85,7 +87,7 @@ describe("BudgetRecurringList", () => {
     );
 
     const income = screen.getByRole("region", { name: "Income" });
-    expect(within(income).getByText("This month: PLN 8,000.00")).toBeInTheDocument();
+    expect(within(income).getByText("PLN 8,000.00 / month")).toBeInTheDocument();
     expect(within(income).getByRole("button", { name: /Employer/ })).toHaveTextContent("Upcoming");
   });
 
@@ -99,10 +101,11 @@ describe("BudgetRecurringList", () => {
     await user.click(screen.getByRole("button", { name: /Landlord/ }));
     const occurrences = screen.getAllByRole("listitem").filter((item) => item.textContent?.includes("2026") && !item.querySelector("button"));
     expect(occurrences.map((item) => item.textContent?.replace(/\s/g, " "))).toEqual([
-      "Dec 10, 2026Upcoming",
-      "Nov 10, 2026Overdue",
-      "Oct 10, 2026-PLN 2,600.00 on Oct 9, 2026Paid",
-      "Sep 10, 2026Overdue",
+      // Date, status, the matched transaction (or "expected") and the amount (the last paid one while expected)
+      "Dec 10, 2026Upcomingexpected-PLN 2,600.00",
+      "Nov 10, 2026Overdueexpected-PLN 2,600.00",
+      "Oct 10, 2026Paidpaid on Oct 9, 2026-PLN 2,600.00",
+      "Sep 10, 2026Overdueexpected-PLN 2,600.00",
     ]);
 
     await user.click(screen.getByRole("button", { name: "Edit rule" }));
@@ -144,7 +147,7 @@ describe("BudgetRecurringList", () => {
     renderList({ recurring: [list[0], recurring({ id: "savings", payee: "Savings", excluded: true })], onSetExcluded });
 
     const expenses = screen.getByRole("region", { name: "Expenses" });
-    expect(within(expenses).getByText("This month: -PLN 2,600.00")).toBeInTheDocument();
+    expect(within(expenses).getByText("-PLN 2,600.00 / month")).toBeInTheDocument();
     const savings = within(expenses).getByRole("button", { name: /Savings/ });
     expect(savings).toHaveTextContent("Excluded");
     expect(savings).toHaveTextContent("Not counted");

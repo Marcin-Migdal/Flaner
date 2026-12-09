@@ -1457,7 +1457,7 @@
         "expense": "Wydatki",
         "income": "Przychody"
       },
-      "monthlySum": "W tym miesiącu: {{amount}}",
+      "monthlySum": "{{amount}} / miesiąc",
       "status": {
         "paid": "Opłacone",
         "upcoming": "Nadchodzące",
@@ -1466,8 +1466,6 @@
       },
       "next": "Następna: {{date}}",
       "ended": "Zakończona",
-      "occurrences": "Wystąpienia",
-      "matched": "{{amount}}, {{date}}",
       "editRule": "Edytuj regułę",
       "stop": "Zatrzymaj",
       "delete": "Usuń",
@@ -1534,7 +1532,20 @@
         "descriptionMatched_many": "{{payee}} przestaje się liczyć w Plannerze i Podsumowaniu. Wszystkie {{count}} dopasowanych transakcji też zostanie wykluczonych, tak jak każda dopasowana później.",
         "descriptionMatched_other": "{{payee}} przestaje się liczyć w Plannerze i Podsumowaniu. Wszystkie {{count}} dopasowanych transakcji też zostanie wykluczonych, tak jak każda dopasowana później.",
         "confirm": "Wyklucz"
-      }
+      },
+      "columns": {
+        "payee": "Odbiorca",
+        "category": "Kategoria",
+        "repeats": "Powtarzanie",
+        "next": "Następna",
+        "expected": "Oczekiwana",
+        "thisMonth": "Ten miesiąc"
+      },
+      "detailsSince": "od {{date}}",
+      "detailsExpected": "oczekiwana kwota to kwota ostatniej zapłaconej",
+      "detailsMatch": "dopasowanie po koncie, odbiorcy i kategorii w ciągu ±{{days}} dni",
+      "expectedOccurrence": "oczekiwana",
+      "matchedOn": "zapłacono {{date}}"
     },
     "splitOff": {
       "title": "Wydziel część",

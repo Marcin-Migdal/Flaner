@@ -2,7 +2,7 @@ import { useMoneyFormatter } from "@flaner/shared/hooks";
 import { cn } from "@flaner/shared/utils";
 import { Badge, Button } from "@flaner/ui-components";
 import { parseISO } from "date-fns";
-import { ChevronDown, CircleHelp, CircleStop, Eye, EyeOff, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, CircleHelp, CircleStop, Eye, EyeOff, Pencil, Repeat, Trash2 } from "lucide-react";
 import { useState } from "react";
 import {
   BUDGET_CATEGORY_TYPES,
@@ -17,6 +17,7 @@ import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "
 import { monthOfDate, resolveTransactionCategory, signedAmount } from "../../utils/monthLedger";
 import {
   expectedAmount,
+  MATCH_WINDOW_DAYS,
   monthAmountMain,
   monthStatus,
   nextDueDate,
@@ -69,13 +70,13 @@ export const BudgetRecurringList = ({
   const { t, i18n } = usePlanningTranslations();
   const { format: formatMoney } = useMoneyFormatter();
   const describeRule = useRepeatRuleText();
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // Several can be open at once, to compare them
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
 
   const month = monthOfDate(today);
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short", year: "numeric" });
   const formatDay = (day: string) => dateFormat.format(parseISO(day));
   const accountsById = new Map(accounts.map((account) => [account.id, account]));
-  const showAccount = accounts.length > 1;
 
   const renderRow = (item: BudgetRecurring) => {
     const pending = syncPendingAccountIds?.has(item.accountId);
@@ -96,46 +97,65 @@ export const BudgetRecurringList = ({
         ? t("budget.recurring.overdueSince", { date: formatDay(overdue) })
         : t("budget.recurring.next", { date: formatDay(nextDue) });
     const expected = expectedAmount(item);
-    const expanded = expandedId === item.id;
+    const expanded = expandedIds.has(item.id);
     const detailsId = `recurring-${item.id}`;
 
+    const account = accountsById.get(item.accountId);
+    const firstDue = item.rule.start;
+    const meta = [
+      account?.name,
+      t("budget.recurring.detailsSince", { date: formatDay(firstDue) }),
+      t("budget.recurring.detailsExpected"),
+      t("budget.recurring.detailsMatch", { days: MATCH_WINDOW_DAYS }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
     return (
-      <li key={item.id} className={cn(item.excluded && styles.excluded)}>
+      <li
+        key={item.id}
+        className={cn(styles.item, expanded && styles.itemOpen, item.excluded && styles.excluded)}
+        data-open={expanded || undefined}
+      >
         <button
           type="button"
           className={styles.summary}
           aria-expanded={expanded}
           aria-controls={detailsId}
-          onClick={() => setExpandedId(expanded ? null : item.id)}
+          onClick={() =>
+            setExpandedIds((ids) => {
+              const next = new Set(ids);
+              if (expanded) next.delete(item.id);
+              else next.add(item.id);
+              return next;
+            })
+          }
         >
-          <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
-            <Icon
-              aria-hidden="true"
-            />
+          <span className={styles.titleCell}>
+            <span className={styles.payee}>{item.payee}</span>
+            {item.excluded && (
+              <Badge variant="neutral" size="sm">
+                {t("budget.recurring.excluded")}
+              </Badge>
+            )}
+            {/* Static: the row is a button */}
+            <SharedAccountMarker account={account} interactive={false} />
           </span>
-          <span className={styles.body}>
-            <span className={styles.payeeLine}>
-              <span className={styles.payee}>{item.payee}</span>
-              {item.excluded && (
-                <Badge variant="neutral" size="sm">
-                  {t("budget.recurring.excluded")}
-                </Badge>
-              )}
-              {/* Static: the row is a button */}
-              <SharedAccountMarker account={accountsById.get(item.accountId)} interactive={false} />
+          <span className={styles.categoryCell}>
+            <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
+              <Icon aria-hidden="true" />
             </span>
-            <span className={styles.meta}>
-              {[categoryName, describeRule(item.rule), showAccount ? accountsById.get(item.accountId)?.name : null]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-            <span className={styles.nextMobile}>{nextText}</span>
+            <span className={styles.cellText}>{categoryName}</span>
           </span>
-          <span className={styles.next}>{nextText}</span>
-          <span className={styles.amounts}>
-            <span className={cn(styles.amount, item.type === "income" && styles.income)}>
-              {formatMoney(signedAmount(item.type, expected.amount), item.currency)}
-            </span>
+          <span className={styles.repeatsCell}>
+            <Repeat aria-hidden="true" className={styles.repeatIcon} />
+            <span className={styles.cellText}>{describeRule(item.rule)}</span>
+          </span>
+          <span className={styles.nextCell}>{nextText}</span>
+          <span className={cn(styles.amountCell, item.type === "income" && styles.income)}>
+            {formatMoney(signedAmount(item.type, expected.amount), item.currency)}
+          </span>
+          <span className={styles.statusCell}>
             {item.excluded ? (
               <span className={styles.notCounted}>{t("budget.recurring.notCounted")}</span>
             ) : (
@@ -147,25 +167,24 @@ export const BudgetRecurringList = ({
 
         {expanded && (
           <div id={detailsId} className={styles.details}>
-            {item.excluded && <p className={styles.excludedDetails}>{t("budget.recurring.excludedDetails")}</p>}
-            <p className={styles.occurrencesTitle}>{t("budget.recurring.occurrences")}</p>
+            <p className={styles.meta}>{meta}</p>
+            {item.excluded && <p className={styles.meta}>{t("budget.recurring.excludedDetails")}</p>}
             <ul className={styles.occurrences}>
-              {recurringOccurrences(item, { from: shiftDay(today, -HISTORY_DAYS), to: nextDue ?? today }, today).map(
-                ({ dueDate, status, match }) => (
+              {recurringOccurrences(item, { from: shiftDay(today, -HISTORY_DAYS), to: nextDue ?? today }, today)
+                .map(({ dueDate, status, match }) => (
                   <li key={dueDate} className={styles.occurrence}>
                     <span className={styles.occurrenceDate}>{formatDay(dueDate)}</span>
-                    {match && (
-                      <span className={styles.occurrenceMatch}>
-                        {t("budget.recurring.matched", {
-                          amount: formatMoney(signedAmount(item.type, match.amount), item.currency),
-                          date: formatDay(match.date),
-                        })}
-                      </span>
-                    )}
-                    {statusBadge(status)}
+                    <span className={styles.occurrenceStatus}>{statusBadge(status)}</span>
+                    <span className={styles.occurrenceMatch}>
+                      {match
+                        ? t("budget.recurring.matchedOn", { date: formatDay(match.date) })
+                        : t("budget.recurring.expectedOccurrence")}
+                    </span>
+                    <span className={cn(styles.occurrenceAmount, item.type === "income" && styles.income)}>
+                      {formatMoney(signedAmount(item.type, match ? match.amount : expected.amount), item.currency)}
+                    </span>
                   </li>
-                ),
-              )}
+                ))}
             </ul>
             <div className={styles.actions}>
               {onEditRule && (
@@ -193,7 +212,7 @@ export const BudgetRecurringList = ({
                 </Button>
               )}
               {onDelete && (
-                <Button type="button" variant="destructive" size="sm" disabled={actionsDisabled} onClick={() => onDelete(item)}>
+                <Button type="button" variant="brand" size="sm" disabled={actionsDisabled} onClick={() => onDelete(item)}>
                   <Trash2 aria-hidden="true" />
                   {t("budget.recurring.delete")}
                 </Button>
@@ -204,7 +223,6 @@ export const BudgetRecurringList = ({
       </li>
     );
   };
-
   return (
     <div className={styles.root}>
       {BUDGET_CATEGORY_TYPES.map((type) => {
@@ -219,7 +237,19 @@ export const BudgetRecurringList = ({
                 {t("budget.recurring.monthlySum", { amount: formatMoney(signedAmount(type, sum), mainCurrency) })}
               </span>
             </header>
-            <ul className={styles.rows}>{group.map(renderRow)}</ul>
+            <div className={styles.rows}>
+              {/* Column names (desktop), aligned with the row cells */}
+              <div className={styles.columns} aria-hidden="true">
+                <span className={styles.titleCell}>{t("budget.recurring.columns.payee")}</span>
+                <span className={styles.categoryCell}>{t("budget.recurring.columns.category")}</span>
+                <span className={styles.repeatsCell}>{t("budget.recurring.columns.repeats")}</span>
+                <span className={styles.nextCell}>{t("budget.recurring.columns.next")}</span>
+                <span className={styles.amountCell}>{t("budget.recurring.columns.expected")}</span>
+                <span className={styles.statusCell}>{t("budget.recurring.columns.thisMonth")}</span>
+                <span className={styles.chevronSpace} />
+              </div>
+              <ul className={styles.list}>{group.map(renderRow)}</ul>
+            </div>
           </section>
         );
       })}

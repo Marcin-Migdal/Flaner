@@ -1415,7 +1415,7 @@
         "expense": "Expenses",
         "income": "Income"
       },
-      "monthlySum": "This month: {{amount}}",
+      "monthlySum": "{{amount}} / month",
       "status": {
         "paid": "Paid",
         "upcoming": "Upcoming",
@@ -1424,8 +1424,6 @@
       },
       "next": "Next: {{date}}",
       "ended": "Ended",
-      "occurrences": "Occurrences",
-      "matched": "{{amount}} on {{date}}",
       "editRule": "Edit rule",
       "stop": "Stop",
       "delete": "Delete",
@@ -1478,7 +1476,20 @@
         "descriptionMatched_one": "{{payee}} stops counting in the Planner and Summary. Its {{count}} matched transaction is excluded too, and so is every one matched later.",
         "descriptionMatched_other": "{{payee}} stops counting in the Planner and Summary. All {{count}} of its matched transactions are excluded too, and so is every one matched later.",
         "confirm": "Exclude"
-      }
+      },
+      "columns": {
+        "payee": "Payee",
+        "category": "Category",
+        "repeats": "Repeats",
+        "next": "Next due",
+        "expected": "Expected",
+        "thisMonth": "This month"
+      },
+      "detailsSince": "since {{date}}",
+      "detailsExpected": "the expected amount follows the last paid occurrence",
+      "detailsMatch": "matched by account, payee and category within ±{{days}} days",
+      "expectedOccurrence": "expected",
+      "matchedOn": "paid on {{date}}"
     },
     "splitOff": {
       "title": "Split off",
