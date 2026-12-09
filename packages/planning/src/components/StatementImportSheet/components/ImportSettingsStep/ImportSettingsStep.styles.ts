@@ -8,6 +8,8 @@ export const importSettingsStepStyles = {
   twoCols: "grid gap-4 sm:grid-cols-2",
   field: "flex flex-col gap-1.5",
   hint: "text-xs text-muted-foreground",
+  unrecognized:
+    "flex items-start gap-2 rounded-xl bg-info-subtle px-3 py-2.5 text-xs text-info-text [&>svg]:mt-px [&>svg]:size-3.5 [&>svg]:shrink-0",
   detected: "flex items-center gap-1.5 text-xs text-success-text [&>svg]:size-3.5 [&>svg]:shrink-0",
   fileAccounts: "flex min-w-0 flex-col gap-2",
   fileAccountsHeader: "mb-2 flex flex-col gap-0.5",

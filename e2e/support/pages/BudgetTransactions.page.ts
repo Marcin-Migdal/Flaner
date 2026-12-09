@@ -73,15 +73,11 @@ export class BudgetTransactionsPage {
     await this.importSheet.getByLabel(/^(template name|nazwa szablonu)$/i).fill(name);
   }
 
-  /** The column mapping's count of rows it reads. */
-  mappingReadRows(count: number, total: number): Locator {
-    return this.importSheet.getByText(
-      new RegExp(`^(${count} of ${total} rows read|odczytano ${count} z ${total} wierszy)`, "i"),
-    );
-  }
-
+  /** Settings → Preview; a new column mapping's button saves the template on the way. */
   async continueToPreview() {
-    await this.importSheet.getByRole("button", { name: /^(preview \d+ rows?|podgląd \(\d+\))$/i }).click();
+    await this.importSheet
+      .getByRole("button", { name: /^(preview \d+ rows?|podgląd \(\d+\)|save template and preview|zapisz szablon i pokaż podgląd)$/i })
+      .click();
   }
 
   /** Imports the checked preview rows and opens the imported month from the Result step (the wizard closes). */

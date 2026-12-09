@@ -1,5 +1,5 @@
 import { useCurrencyOptions } from "@flaner/shared/hooks";
-import { Button, FormSelect, Select } from "@flaner/ui-components";
+import { Button, FormSelect, FormTextField, Select } from "@flaner/ui-components";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, FileText, Info } from "lucide-react";
 import { useEffect, useMemo } from "react";
@@ -18,6 +18,7 @@ import {
   CUSTOM_MAPPING,
   getImportSettingsSchema,
   SKIP_FILE_ACCOUNT,
+  TEMPLATE_NAME_MAX_LENGTH,
   type ImportSettingsFormData,
 } from "../../../../utils/schemas";
 import { blankMapping, readImportRows, resolveImportSource, NEW_TEMPLATE_FILE_ACCOUNT } from "../../importSource";
@@ -128,6 +129,21 @@ export const ImportSettingsStep = ({
     [accountOptions, t],
   );
 
+  const isMapping = bank === CUSTOM_MAPPING;
+  const singleAccountSelect = !isMultiAccount && fileAccounts.size === 1 && (
+    <div className={styles.field}>
+      <TargetSelect
+        control={control}
+        index={0}
+        label={t("budget.import.settings.account")}
+        placeholder={t("budget.import.settings.selectPlaceholder")}
+        options={accountOptions}
+        disabled={accounts.length < 2}
+      />
+      <p className={styles.hint}>{t("budget.import.settings.mainAccountPreselected")}</p>
+    </div>
+  );
+
   return (
     <FormProvider {...methods}>
       <form className={styles.form} onSubmit={methods.handleSubmit(onSubmit)} noValidate>
@@ -137,7 +153,8 @@ export const ImportSettingsStep = ({
             <span className={styles.fileName}>{file.name}</span>
             <span className={styles.fileMeta}>
               {[
-                t("budget.import.settings.fileAccountRows", { count: readCount }),
+                // The file's own size, whatever the current mapping reads of it
+                t("budget.import.settings.fileAccountRows", { count: Math.max(file.records.length - 1, 0) }),
                 isMultiAccount ? t("budget.import.settings.fileAccountsCount", { count: fileAccounts.size }) : null,
               ]
                 .filter(Boolean)
@@ -149,34 +166,43 @@ export const ImportSettingsStep = ({
           </Button>
         </div>
 
-        {/* Half width from `sm`, so these stand apart from the accounts card */}
+        {isMapping && (
+          <p className={styles.unrecognized}>
+            <Info aria-hidden="true" />
+            <span>
+              <strong>{t("budget.import.settings.unrecognizedTitle")}</strong>{" "}
+              {t("budget.import.settings.unrecognizedText")}
+            </span>
+          </p>
+        )}
+
+        {/* Half width from `sm`, so these stand apart from the accounts card and the columns table */}
         <div className={styles.twoCols}>
           <div className={styles.field}>
             <FormSelect name="bank" label={t("budget.import.settings.bank")} options={bankOptions} />
-            {isRecognized ? (
-              <p className={styles.detected}>
-                <Check aria-hidden="true" />
-                {t("budget.import.settings.bankDetected")}
-              </p>
-            ) : (
-              <p className={styles.hint}>{t("budget.import.settings.bankNotDetected")}</p>
-            )}
+            {!isMapping &&
+              (isRecognized ? (
+                <p className={styles.detected}>
+                  <Check aria-hidden="true" />
+                  {t("budget.import.settings.bankDetected")}
+                </p>
+              ) : (
+                <p className={styles.hint}>{t("budget.import.settings.bankNotDetected")}</p>
+              ))}
           </div>
-          {!isMultiAccount && fileAccounts.size === 1 && (
-            <TargetSelect
-              control={control}
-              index={0}
-              label={t("budget.import.settings.account")}
-              placeholder={t("budget.import.settings.selectPlaceholder")}
-              options={accountOptions}
-              disabled={accounts.length < 2}
+          {isMapping ? (
+            <FormTextField<ImportSettingsFormData>
+              name="mapping.name"
+              label={t("budget.import.mapping.name")}
+              description={t("budget.import.mapping.nameHint")}
+              maxLength={TEMPLATE_NAME_MAX_LENGTH}
             />
+          ) : (
+            singleAccountSelect
           )}
         </div>
 
-        {bank === CUSTOM_MAPPING && (
-          <ImportColumnMapping records={file.records} readCount={readCount} />
-        )}
+        {isMapping && <ImportColumnMapping records={file.records} />}
 
         {isMultiAccount && (
           <fieldset className={styles.fileAccounts}>
@@ -208,10 +234,16 @@ export const ImportSettingsStep = ({
         )}
 
         <div className={styles.twoCols}>
+          {/* With a column mapping the account moves down here, beside the currency */}
+          {isMapping && singleAccountSelect}
           <FormSelect
             name="fallbackCurrency"
             label={t("budget.import.settings.fallbackCurrency")}
-            description={t("budget.import.settings.fallbackCurrencyHint")}
+            description={
+              isMapping && !mapping?.columns.includes("currency")
+                ? t("budget.import.settings.noCurrencyColumn")
+                : t("budget.import.settings.fallbackCurrencyHint")
+            }
             options={currencyOptions}
             isSearchable
           />
@@ -234,7 +266,9 @@ export const ImportSettingsStep = ({
             {t("budget.import.back")}
           </Button>
           <Button type="submit" variant="brand" isBusy={isBusy}>
-            {t("budget.import.settings.nextCount", { count: readCount })}
+            {source?.kind === "template" && source.isNew
+              ? t("budget.import.settings.saveAndPreview")
+              : t("budget.import.settings.nextCount", { count: readCount })}
             <ChevronRight aria-hidden="true" />
           </Button>
         </div>

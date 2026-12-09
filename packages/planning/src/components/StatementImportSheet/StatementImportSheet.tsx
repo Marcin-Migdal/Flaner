@@ -78,24 +78,57 @@ const withCategory = (transaction: BudgetTransaction, categoryId: string | null)
 /** Statement import wizard in a side sheet: File → Settings → Preview → Result. */
 export const StatementImportSheet = ({ open, onOpenChange, ...props }: StatementImportSheetProps) => {
   const { t } = usePlanningTranslations();
+  // After the File step the header names the file and its bank ("mbank_2026-11.csv · mBank")
+  const [fileLabel, setFileLabel] = useState<string | null>(null);
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setFileLabel(null);
+        onOpenChange(next);
+      }}
+    >
       <SidePanel
         title={t("budget.import.title")}
-        description={t("budget.import.description")}
+        description={fileLabel ?? t("budget.import.description")}
         className={styles.panel}
       >
         {/* Mounted only while open, so every import starts from the File step */}
-        <StatementImportWizard {...props} onClose={() => onOpenChange(false)} />
+        <StatementImportWizard
+          {...props}
+          onFileRead={(read) =>
+            setFileLabel(
+              t("budget.import.subtitle", {
+                file: read.name,
+                bank: read.bank ? t(`budget.import.banks.${read.bank}`) : t("budget.import.settings.customMapping"),
+              }),
+            )
+          }
+          onClose={() => {
+            setFileLabel(null);
+            onOpenChange(false);
+          }}
+        />
       </SidePanel>
     </Sheet>
   );
 };
 
-type StatementImportWizardProps = Omit<StatementImportSheetProps, "open" | "onOpenChange"> & { onClose: () => void };
+type StatementImportWizardProps = Omit<StatementImportSheetProps, "open" | "onOpenChange"> & {
+  onClose: () => void;
+  /** A file was read in the File step (the sheet's header names it). */
+  onFileRead: (file: ImportFile) => void;
+};
 
-const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onClose }: StatementImportWizardProps) => {
+const StatementImportWizard = ({
+  profile,
+  accounts,
+  categories,
+  onOpenMonth,
+  onClose,
+  onFileRead,
+}: StatementImportWizardProps) => {
   const { t, i18n } = usePlanningTranslations();
   const isOnline = useIsOnline();
   const showWriteError = useBudgetWriteErrorToast();
@@ -293,6 +326,7 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
           templates={templates}
           onRead={(read) => {
             setFile(read);
+            onFileRead(read);
             setSettings(null);
             preview.reset();
             saveTemplate.reset();

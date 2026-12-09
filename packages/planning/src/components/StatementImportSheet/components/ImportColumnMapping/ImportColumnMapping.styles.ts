@@ -1,9 +1,15 @@
 export const importColumnMappingStyles = {
-  root: "flex flex-col gap-4",
-  legend: "mb-1 text-sm font-medium",
-  hint: "text-sm text-muted-foreground",
+  root: "flex min-w-0 flex-col gap-3",
+  legend: "mb-1 flex flex-col gap-0.5",
+  title: "text-sm font-medium",
+  hint: "text-xs text-muted-foreground",
+  tableWrap: "overflow-x-auto rounded-xl border border-border",
+  table: "w-full border-collapse text-sm",
+  headCell: "min-w-40 border-r border-border-subtle p-2 text-left align-top font-normal last:border-r-0",
+  columnName: "mb-1.5 block truncate text-xs text-muted-foreground",
+  row: "border-t border-border-subtle",
+  cell: "max-w-52 truncate border-r border-border-subtle px-3 py-2 last:border-r-0",
+  // Date format and decimal separator side by side, as wide as the Settings' other half-width fields
   formats: "grid gap-4 sm:grid-cols-2",
-  columns: "grid gap-4 rounded-xl border border-border p-4 sm:grid-cols-2 [&_p]:break-all",
-  summary: "text-sm text-muted-foreground",
   error: "text-sm text-destructive",
 };

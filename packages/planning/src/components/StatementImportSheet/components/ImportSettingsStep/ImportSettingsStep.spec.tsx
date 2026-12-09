@@ -163,9 +163,11 @@ describe("ImportSettingsStep: column mapping", () => {
     const { onSubmit } = renderOther();
 
     expect(screen.getByLabelText("Kontrahent")).toBeInTheDocument();
-    expect(screen.getByText("Sklep · Pracodawca")).toBeInTheDocument();
-    expect(screen.getByText("0 of 2 rows read with this mapping")).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: /^Preview \d+ rows?$/ }));
+    // The first rows of the file are the table's rows, under the column selects
+    expect(screen.getByRole("cell", { name: "Sklep" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Pracodawca" })).toBeInTheDocument();
+    expect(screen.getByText("We don't recognize this file.")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Save template and preview" }));
 
     expect(await screen.findByText("Choose exactly one date column.")).toBeInTheDocument();
     expect(screen.getByText("Name the template.")).toBeInTheDocument();
@@ -183,8 +185,7 @@ describe("ImportSettingsStep: column mapping", () => {
     await choose(/Date format/, "DD.MM.YYYY (28.11.2026)");
     await user.type(screen.getByLabelText("Template name"), "Pekao");
 
-    expect(screen.getByText("2 of 2 rows read with this mapping")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^Preview \d+ rows?$/ }));
+    await user.click(screen.getByRole("button", { name: "Save template and preview" }));
 
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(

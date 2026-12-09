@@ -1093,7 +1093,12 @@
         "fileAccountsCount_one": "{{count}} account",
         "fileAccountsCount_other": "{{count}} accounts",
         "selectPlaceholder": "Choose…",
-        "categoriesInfo": "Categories come from your rules and stay unconfirmed until you check them. You can change them in the next step."
+        "categoriesInfo": "Categories come from your rules and stay unconfirmed until you check them. You can change them in the next step.",
+        "unrecognizedTitle": "We don't recognize this file.",
+        "unrecognizedText": "Point at its columns once. They are saved as an import template, so the same file is recognized next time.",
+        "saveAndPreview": "Save template and preview",
+        "noCurrencyColumn": "No currency column mapped: every row uses this one.",
+        "mainAccountPreselected": "Your main account is preselected."
       },
       "validation": {
         "bankRequired": "Choose a bank.",
@@ -1170,7 +1175,7 @@
       },
       "mapping": {
         "title": "Column mapping",
-        "hint": "Say what each column holds; the values come from the first rows of the file. Saved as a template, it recognizes the next file of this kind by itself.",
+        "hint": "Required: date, amount (or debit and credit) and payee. The first 3 rows of the file are below.",
         "name": "Template name",
         "nameHint": "For example the bank's name. Saving under an existing name replaces that template.",
         "dateFormat": "Date format",
@@ -1185,8 +1190,6 @@
           "day": "DD"
         },
         "column": "Column {{number}}",
-        "readRows_one": "{{count}} of {{total}} rows read with this mapping",
-        "readRows_other": "{{count}} of {{total}} rows read with this mapping",
         "roles": {
           "ignore": "Ignore",
           "date": "Date",
@@ -1197,7 +1200,8 @@
           "description": "Description",
           "currency": "Currency"
         }
-      }
+      },
+      "subtitle": "{{file}} · {{bank}}"
     },
     "accounts": {
       "title": "Accounts",

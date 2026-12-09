@@ -1113,7 +1113,12 @@
         "fileAccountsCount_many": "{{count}} rachunków",
         "fileAccountsCount_other": "{{count}} rachunku",
         "selectPlaceholder": "Wybierz…",
-        "categoriesInfo": "Kategorie pochodzą z Twoich reguł i pozostają niepotwierdzone, dopóki ich nie sprawdzisz. Zmienisz je w następnym kroku."
+        "categoriesInfo": "Kategorie pochodzą z Twoich reguł i pozostają niepotwierdzone, dopóki ich nie sprawdzisz. Zmienisz je w następnym kroku.",
+        "unrecognizedTitle": "Nie rozpoznajemy tego pliku.",
+        "unrecognizedText": "Wskaż raz jego kolumny. Zapiszemy je jako szablon importu, więc następnym razem ten plik zostanie rozpoznany.",
+        "saveAndPreview": "Zapisz szablon i pokaż podgląd",
+        "noCurrencyColumn": "Brak kolumny waluty: każdy wiersz użyje tej.",
+        "mainAccountPreselected": "Twoje konto główne jest wybrane domyślnie."
       },
       "validation": {
         "bankRequired": "Wybierz bank.",
@@ -1194,7 +1199,7 @@
       },
       "mapping": {
         "title": "Przypisanie kolumn",
-        "hint": "Wskaż, co zawiera każda kolumna; wartości pochodzą z pierwszych wierszy pliku. Po zapisaniu szablonu kolejny taki plik zostanie rozpoznany automatycznie.",
+        "hint": "Wymagane: data, kwota (albo obciążenia i uznania) i odbiorca. Poniżej 3 pierwsze wiersze pliku.",
         "name": "Nazwa szablonu",
         "nameHint": "Na przykład nazwa banku. Zapis pod istniejącą nazwą zastępuje ten szablon.",
         "dateFormat": "Format daty",
@@ -1209,10 +1214,6 @@
           "day": "DD"
         },
         "column": "Kolumna {{number}}",
-        "readRows_one": "Odczytano {{count}} z {{total}} wierszy z tym przypisaniem",
-        "readRows_few": "Odczytano {{count}} z {{total}} wierszy z tym przypisaniem",
-        "readRows_many": "Odczytano {{count}} z {{total}} wierszy z tym przypisaniem",
-        "readRows_other": "Odczytano {{count}} z {{total}} wierszy z tym przypisaniem",
         "roles": {
           "ignore": "Pomiń",
           "date": "Data",
@@ -1223,7 +1224,8 @@
           "description": "Opis",
           "currency": "Waluta"
         }
-      }
+      },
+      "subtitle": "{{file}} · {{bank}}"
     },
     "accounts": {
       "title": "Konta",
