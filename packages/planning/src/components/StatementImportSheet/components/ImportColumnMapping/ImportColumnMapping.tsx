@@ -9,27 +9,31 @@ import {
 } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import type { ImportSettingsFormData } from "../../../../utils/schemas";
+import { pickSampleRows } from "../../../../utils/statementImport";
 import { importColumnMappingStyles as styles } from "./ImportColumnMapping.styles";
 
-/** How many of the file's first rows the table shows under the columns. */
+/** How many of the file's rows the table shows under the columns (picked to fill the most columns). */
 const SAMPLE_ROWS = 3;
 
 export type ImportColumnMappingProps = {
   /** Every record of the file, header first. */
   records: string[][];
+  /** Rows whose signed amount column is empty: the file needs a debit and credit pair instead. */
+  emptyAmounts: number;
 };
 
 /**
  * Import wizard, Settings step for a file no bank or template recognizes: one table with the file's columns, a role
  * select under each and the first rows below, then how dates and amounts are written.
  */
-export const ImportColumnMapping = ({ records }: ImportColumnMappingProps) => {
+export const ImportColumnMapping = ({ records, emptyAmounts }: ImportColumnMappingProps) => {
   const { t } = usePlanningTranslations();
   const {
     formState: { errors },
   } = useFormContext<ImportSettingsFormData>();
   const [header = [], ...rows] = records;
-  const samples = rows.slice(0, SAMPLE_ROWS);
+  // A file whose first rows are all expenses still shows a credit, so a debit / credit layout is visible
+  const samples = pickSampleRows(rows, SAMPLE_ROWS);
 
   const roleOptions = useMemo(
     () => IMPORT_COLUMN_ROLES.map((role) => ({ value: role, label: t(`budget.import.mapping.roles.${role}`) })),
@@ -98,10 +102,16 @@ export const ImportColumnMapping = ({ records }: ImportColumnMappingProps) => {
         </table>
       </div>
 
-      {columnsError && (
+      {columnsError ? (
         <p role="alert" className={styles.error}>
           {columnsError}
         </p>
+      ) : (
+        emptyAmounts > 0 && (
+          <p role="alert" className={styles.error}>
+            {t("budget.import.mapping.amountGaps", { count: emptyAmounts })}
+          </p>
+        )
       )}
 
       <div className={styles.formats}>

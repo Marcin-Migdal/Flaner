@@ -1198,7 +1198,9 @@
           "payee": "Payee",
           "description": "Description",
           "currency": "Currency"
-        }
+        },
+        "amountGaps_one": "The amount column is empty in {{count}} row: map debit and credit instead.",
+        "amountGaps_other": "The amount column is empty in {{count}} rows: map debit and credit instead."
       },
       "subtitle": "{{file}} · {{bank}}"
     },

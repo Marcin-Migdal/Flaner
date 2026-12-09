@@ -1222,7 +1222,11 @@
           "payee": "Odbiorca",
           "description": "Opis",
           "currency": "Waluta"
-        }
+        },
+        "amountGaps_one": "Kolumna kwoty jest pusta w {{count}} wierszu: przypisz obciążenia i uznania.",
+        "amountGaps_few": "Kolumna kwoty jest pusta w {{count}} wierszach: przypisz obciążenia i uznania.",
+        "amountGaps_many": "Kolumna kwoty jest pusta w {{count}} wierszach: przypisz obciążenia i uznania.",
+        "amountGaps_other": "Kolumna kwoty jest pusta w {{count}} wiersza: przypisz obciążenia i uznania."
       },
       "subtitle": "{{file}} · {{bank}}"
     },

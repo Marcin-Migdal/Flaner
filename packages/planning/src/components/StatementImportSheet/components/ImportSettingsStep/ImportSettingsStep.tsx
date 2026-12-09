@@ -22,6 +22,7 @@ import {
   isStatementTransactionRow,
   maskFileAccount,
   STATEMENT_BANKS,
+  countEmptyAmounts,
   detectDateFormat,
   detectDecimalSeparator,
   validateImportColumns,
@@ -163,6 +164,8 @@ export const ImportSettingsStep = ({
   const isMapping = bank === CUSTOM_MAPPING;
   // A mapping without its required columns (date, amount, payee or description) cannot read a row: nothing to submit
   const missingColumns = isMapping && validateImportColumns(mapping?.columns ?? []) !== null;
+  // One amount column empty in some rows: the file keeps income apart, so it needs debit and credit (else those rows fail)
+  const emptyAmounts = isMapping ? countEmptyAmounts(mapping?.columns ?? [], file.records) : 0;
   const singleAccountSelect = !isMultiAccount && fileAccounts.size === 1 && (
     <div className={styles.field}>
       <TargetSelect
@@ -251,7 +254,7 @@ export const ImportSettingsStep = ({
           )}
         </div>
 
-        {isMapping && <ImportColumnMapping records={file.records} />}
+        {isMapping && <ImportColumnMapping records={file.records} emptyAmounts={emptyAmounts} />}
 
         {isMultiAccount && (
           <fieldset className={styles.fileAccounts}>
@@ -314,7 +317,7 @@ export const ImportSettingsStep = ({
             <ChevronLeft aria-hidden="true" />
             {t("budget.import.back")}
           </Button>
-          <Button type="submit" variant="brand" isBusy={isBusy} disabled={missingColumns}>
+          <Button type="submit" variant="brand" isBusy={isBusy} disabled={missingColumns || emptyAmounts > 0}>
             {source?.kind === "template" && source.isNew
               ? t("budget.import.settings.saveAndPreview")
               : t("budget.import.settings.nextCount", { count: readCount })}

@@ -159,6 +159,33 @@ const renderOther = (props: Partial<ImportSettingsStepProps> = {}) => {
 };
 
 describe("ImportSettingsStep: column mapping", () => {
+  it("blocks an amount column that is empty in some rows, until debit and credit are mapped", async () => {
+    const splitFile = {
+      ...otherFile,
+      records: [
+        ["Data", "Obciazenia", "Uznania", "Kontrahent"],
+        ["2026-11-28", "-584.81", "", "Stacja"],
+        ["2026-11-27", "-31.08", "", "Warsztat"],
+        ["2026-11-26", "-86.15", "", "Kino"],
+        ["2026-11-15", "", "3474.70", "Sklep"],
+      ],
+    };
+    renderOther({ file: splitFile });
+
+    // The credit row is among the samples although it is not in the first three
+    expect(screen.getByRole("cell", { name: "3474.70" })).toBeInTheDocument();
+
+    await choose(/^Data$/, "Date");
+    await choose(/^Obciazenia$/, "Amount (minus = expense)");
+    await choose(/^Kontrahent$/, "Payee");
+    expect(screen.getByText("The amount column is empty in 1 row: map debit and credit instead.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save template and preview" })).toBeDisabled();
+
+    await choose(/^Obciazenia$/, "Debit (expense)");
+    await choose(/^Uznania$/, "Credit (income)");
+    expect(screen.getByRole("button", { name: "Save template and preview" })).toBeEnabled();
+  });
+
   it("fills in the date format and the decimal separator from the mapped columns' first rows", async () => {
     const dotFile = {
       ...otherFile,

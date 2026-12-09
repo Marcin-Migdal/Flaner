@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ImportTemplate } from "../../../api/budget";
 import {
+  countEmptyAmounts,
   detectDateFormat,
   detectDecimalSeparator,
+  pickSampleRows,
   findImportTemplate,
   parseTemplateRows,
   importTemplateKey,
@@ -220,5 +222,36 @@ describe("detectDecimalSeparator", () => {
   it("leaves it to the user when no value shows it or the values disagree", () => {
     expect(detectDecimalSeparator(["1,234", "500"])).toBeNull();
     expect(detectDecimalSeparator(["-35.00", "-12,50"])).toBeNull();
+  });
+});
+
+describe("pickSampleRows", () => {
+  it("prefers rows that fill columns the first ones leave empty, kept in file order", () => {
+    const rows = [
+      ["2026-11-28", "-584.81", ""],
+      ["2026-11-27", "-31.08", ""],
+      ["2026-11-15", "", "3474.70"],
+      ["2026-11-14", "-12.00", ""],
+    ];
+    expect(pickSampleRows(rows, 3)).toEqual([rows[0], rows[1], rows[2]]);
+    expect(pickSampleRows(rows, 2)).toEqual([rows[0], rows[2]]);
+  });
+
+  it("returns every row of a short file", () => {
+    expect(pickSampleRows([["a"]], 3)).toEqual([["a"]]);
+    expect(pickSampleRows([], 3)).toEqual([]);
+  });
+});
+
+describe("countEmptyAmounts", () => {
+  const records = [["Date", "Debit", "Credit"], ["2026-11-28", "-584.81", ""], ["2026-11-15", "", "3474.70"]];
+
+  it("counts the rows with an empty amount when one column is the signed amount", () => {
+    expect(countEmptyAmounts(["date", "amount", "ignore"], records)).toBe(1);
+  });
+
+  it("is 0 for a debit and credit pair or no amount column", () => {
+    expect(countEmptyAmounts(["date", "debit", "credit"], records)).toBe(0);
+    expect(countEmptyAmounts(["date", "ignore", "ignore"], records)).toBe(0);
   });
 });

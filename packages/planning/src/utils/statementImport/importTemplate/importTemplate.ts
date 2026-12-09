@@ -87,6 +87,36 @@ const parseTemplateAmount = (value: string, separator: ImportDecimalSeparator): 
 };
 
 /**
+ * Up to `count` rows that show the most columns filled: the first row, then each next row that fills a column still
+ * empty in those picked (a credit after debits), then the next rows in file order. Returned in file order.
+ */
+export const pickSampleRows = (rows: string[][], count: number): string[][] => {
+  const picked = new Set<number>();
+  const filled = new Set<number>();
+  const take = (index: number) => {
+    picked.add(index);
+    rows[index].forEach((value, column) => value.trim() && filled.add(column));
+  };
+  rows.forEach((row, index) => {
+    if (picked.size === 0 || (picked.size < count && row.some((value, column) => value.trim() && !filled.has(column)))) {
+      take(index);
+    }
+  });
+  for (let index = 0; picked.size < Math.min(count, rows.length); index += 1) picked.add(index);
+  return [...picked].sort((a, b) => a - b).map((index) => rows[index]);
+};
+
+/**
+ * Rows (after the header) whose one signed amount column is empty: such a file keeps expenses and income in separate
+ * columns, so it needs a debit and credit pair. `0` without a single amount column.
+ */
+export const countEmptyAmounts = (columns: ImportColumnRole[], records: string[][]): number => {
+  const amountColumns = columns.flatMap((role, index) => (role === "amount" ? [index] : []));
+  if (amountColumns.length !== 1) return 0;
+  const [column] = amountColumns;
+  return records.slice(1).filter((record) => record.length > column && !record[column].trim()).length;
+};
+/**
  * The date format that reads every non-empty value (e.g. a column's first rows), or `null` when none or several
  * formats do (`01.02.2026` fits both DD.MM.YYYY and MM.DD.YYYY: the user picks).
  */
