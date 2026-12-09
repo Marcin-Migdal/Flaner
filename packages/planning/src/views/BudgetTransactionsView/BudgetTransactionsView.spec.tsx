@@ -178,11 +178,11 @@ describe("BudgetTransactionsView", () => {
     renderView();
 
     expect(await screen.findByDisplayValue("Biedronka")).toBeInTheDocument();
-    const totals = screen.getByText("Balance").closest("dl");
-    if (!totals) throw new Error("totals missing");
-    expect(within(totals).getByText("PLN 5,000.00")).toBeInTheDocument();
-    expect(within(totals).getByText("-PLN 12.50")).toBeInTheDocument();
-    expect(within(totals).getByText("PLN 4,987.50")).toBeInTheDocument();
+    // Under the page title: signed income, expenses, then the labelled balance
+    const totals = screen.getByRole("group", { name: "Month totals" });
+    expect(totals).toHaveTextContent("+PLN 5,000.00");
+    expect(totals).toHaveTextContent("-PLN 12.50");
+    expect(totals).toHaveTextContent("PLN 4,987.50");
     expect(budgetApi.getBudgetTransactions).toHaveBeenCalledWith(budget, { from: "2026-11", to: "2026-11" });
 
     await userEvents.click(screen.getByRole("button", { name: "Previous month" }));
@@ -199,8 +199,7 @@ describe("BudgetTransactionsView", () => {
     expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add transaction" })).toBeEnabled();
     // No "-PLN 0.00" for an empty month
-    const totals = screen.getByText("Expenses").closest("dl");
-    expect(totals).not.toHaveTextContent("-");
+    expect(screen.getByRole("group", { name: "Month totals" })).not.toHaveTextContent("-");
   });
 
   it("adds a confirmed expense on the main account with the picked category", async () => {
@@ -348,7 +347,8 @@ describe("BudgetTransactionsView", () => {
 
     expect(await screen.findByRole("heading", { name: "No transactions this month" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "No transactions yet" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Import file" })).toBeEnabled();
+    // The header and the empty state both offer it
+    for (const button of screen.getAllByRole("button", { name: "Import file" })) expect(button).toBeEnabled();
   });
 
   it("keeps a loaded month browsable offline, with a banner and writes disabled", async () => {
@@ -557,7 +557,7 @@ describe("BudgetTransactionsView", () => {
     renderView("/planning/budget/transactions?month=2026-11&status=confirmed");
     expect(await screen.findByRole("heading", { name: "No transactions match these filters" })).toBeInTheDocument();
 
-    await userEvents.click(screen.getByRole("button", { name: "Import" }));
+    await userEvents.click(screen.getAllByRole("button", { name: "Import file" })[0]);
     await userEvents.click(screen.getByRole("button", { name: "Show imported transactions" }));
 
     await waitFor(() =>

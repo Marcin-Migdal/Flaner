@@ -567,7 +567,7 @@
         "recurring": "Recurring"
       },
       "add": "Add transaction",
-      "import": "Import"
+      "import": "Import file"
     },
     "settings": {
       "tabs": {
@@ -934,6 +934,7 @@
       "nextYear": "Next year"
     },
     "monthTotals": {
+      "label": "Month totals",
       "income": "Income",
       "expenses": "Expenses",
       "balance": "Balance"

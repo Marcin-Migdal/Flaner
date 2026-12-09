@@ -21,10 +21,12 @@ export class BudgetTransactionsPage {
     this.heading = main.getByRole("heading", { level: 1, name: /^(transactions|transakcje)$/i });
     this.emptyStateTitle = main.getByRole("heading", { name: /^(no transactions yet|brak transakcji)$/i });
     this.emptyMonthTitle = main.getByRole("heading", { name: /^(no transactions this month|brak transakcji w tym miesiącu)$/i });
-    this.importButton = main.getByRole("button", { name: /^(import file|importuj plik)$/i });
+    // The page header and the empty state both say "Import file": the header's comes first
+    const importFile = main.getByRole("button", { name: /^(import file|importuj plik)$/i });
+    this.importButton = importFile.last();
     this.addTransactionButton = main.getByRole("button", { name: /^(add transaction|dodaj transakcję)$/i });
     this.addDialog = page.getByRole("dialog", { name: /^(add transaction|dodaj transakcję)$/i });
-    this.headerImportButton = main.getByRole("button", { name: /^(import|importuj)$/i });
+    this.headerImportButton = importFile.first();
     this.importSheet = page.getByRole("dialog", { name: /^(import a statement|import wyciągu)$/i });
   }
 

@@ -10,7 +10,7 @@ import {
   TabsTrigger,
 } from "@flaner/ui-components";
 import { format } from "date-fns";
-import { FileUp, Plus, ReceiptText, SearchX, WifiOff } from "lucide-react";
+import { FileUp, Plus, Receipt, ReceiptText, SearchX, Upload, WifiOff } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import type {
@@ -237,7 +237,6 @@ export const BudgetTransactionsView = () => {
 
     return (
       <>
-        <BudgetMonthTotals totals={ledger.totals} mainCurrency={profile.data.mainCurrency} />
         {/* Above the empty month too: a month with only excluded rows is empty, and Relevance → Excluded lists them */}
         <BudgetTransactionFilters
           filters={filters}
@@ -324,10 +323,16 @@ export const BudgetTransactionsView = () => {
     <div className={styles.root}>
       <PageHeader
         title={t("nav.budgetTransactions")}
+        icon={<Receipt />}
+        description={
+          tab === "transactions" &&
+          !isLoading &&
+          profile.data && <BudgetMonthTotals totals={ledger.totals} mainCurrency={profile.data.mainCurrency} />
+        }
         actions={
           <div className={styles.headerActions}>
             <Button variant="outline" disabled={!isOnline || !canAdd} onClick={() => setIsImportOpen(true)}>
-              <FileUp aria-hidden="true" />
+              <Upload aria-hidden="true" />
               {t("budget.transactions.import")}
             </Button>
             <Button variant="brand" disabled={!isOnline || !canAdd} onClick={() => openDialog(null)}>
@@ -343,17 +348,18 @@ export const BudgetTransactionsView = () => {
       <LostMainAccountDialog />
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
-          {TABS.map((value) => (
-            <TabsTrigger key={value} value={value}>
-              {t(`budget.transactions.tabs.${value}`)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        {/* Tabs and the month share one row; the month only on the Transactions tab */}
+        <div className={styles.tabsRow}>
+          <TabsList>
+            {TABS.map((value) => (
+              <TabsTrigger key={value} value={value}>
+                {t(`budget.transactions.tabs.${value}`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {tab === "transactions" && <BudgetMonthSwitcher month={month} onChange={setMonth} />}
+        </div>
         <TabsContent value="transactions" className={styles.tab}>
-          <div className={styles.monthBar}>
-            <BudgetMonthSwitcher month={month} onChange={setMonth} />
-          </div>
           {renderTransactions()}
         </TabsContent>
         <TabsContent value="recurring" className={styles.tab}>

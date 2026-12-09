@@ -573,7 +573,7 @@
         "recurring": "Cykliczne"
       },
       "add": "Dodaj transakcję",
-      "import": "Importuj"
+      "import": "Importuj plik"
     },
     "settings": {
       "tabs": {
@@ -942,6 +942,7 @@
       "nextYear": "Następny rok"
     },
     "monthTotals": {
+      "label": "Sumy miesiąca",
       "income": "Wpływy",
       "expenses": "Wydatki",
       "balance": "Bilans"
