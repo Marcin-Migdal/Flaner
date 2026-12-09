@@ -106,6 +106,11 @@ export const TransactionRow = ({
     maximumFractionDigits: 2,
     useGrouping: false,
   }).format(fromMinorUnits(transaction.amount));
+  // The currency as the static amount (formatMoney) shows it, so the editable amount reads the same
+  const currencySymbol =
+    new Intl.NumberFormat(i18n.language, { style: "currency", currency })
+      .formatToParts(0)
+      .find((part) => part.type === "currency")?.value ?? currency;
 
   const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[resolved.category.icon] : CircleHelp;
   const staticIcon = (
@@ -376,7 +381,7 @@ export const TransactionRow = ({
                   return true;
                 }}
               />
-              <span className={styles.currency}>{currency}</span>
+              <span className={styles.currency}>{currencySymbol}</span>
             </span>
           ) : (
             staticAmount

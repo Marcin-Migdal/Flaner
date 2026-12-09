@@ -25,8 +25,9 @@ export const transactionRowStyles = {
   amounts: "shrink-0 text-right tabular-nums",
   amount: "block text-sm font-semibold",
   amountEdit: "flex items-center justify-end gap-0.5 text-sm font-semibold",
-  amountInput: "w-24 text-right tabular-nums",
-  currency: "text-xs font-normal text-muted-foreground",
+  // Sized to its text, so the sign and the currency stay next to the number (as in the static amount)
+  amountInput: "field-sizing-content min-w-8 max-w-28 text-right tabular-nums",
+  currency: "ml-0.5",
   income: "text-success-text",
   amountMain: "block text-xs text-muted-foreground",
   amountOf: "block text-xs text-muted-foreground",
