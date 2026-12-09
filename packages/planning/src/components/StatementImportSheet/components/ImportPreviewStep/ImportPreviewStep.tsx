@@ -127,7 +127,7 @@ export const ImportPreviewStep = ({
   return (
     <div className={styles.root}>
       <Tabs value={filter} onValueChange={(value) => isFilter(value) && setFilter(value)} className={styles.filters}>
-        <TabsList className={styles.filtersList} aria-label={t("budget.import.preview.filtersLabel")}>
+        <TabsList aria-label={t("budget.import.preview.filtersLabel")}>
           {FILTERS.map((value) => (
             <TabsTrigger key={value} value={value}>
               {t(`budget.import.preview.filters.${value}`)}

@@ -1,7 +1,6 @@
 export const importPreviewStepStyles = {
   root: "flex flex-col gap-4",
   filters: "w-full overflow-x-auto scrollbar-none",
-  filtersList: "bg-muted/40 border border-border/50 p-1 rounded-xl",
   filterCount: "ml-1",
   toolbar: "flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground",
   month: "space-y-2",

@@ -23,7 +23,7 @@ export const BudgetSettingsView = () => {
       <LostMainAccountDialog />
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className={styles.tabsList}>
+        <TabsList>
           {TABS.map((value) => (
             <TabsTrigger key={value} value={value}>
               {t(`budget.settings.tabs.${value}`)}
