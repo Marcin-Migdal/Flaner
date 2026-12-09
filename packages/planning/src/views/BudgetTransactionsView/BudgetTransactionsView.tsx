@@ -50,7 +50,6 @@ import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { sortBudgetAccounts } from "../../utils/sortBudgetAccounts";
 import { guessCategory } from "../../utils/categorizationRules";
 import { buildMonthLedger, groupTransactionsByDay, resolveTransactionCategory } from "../../utils/monthLedger";
-import { isRefundLinked } from "../../utils/splitOffs";
 import { recurringTransactionIds } from "../../utils/recurringTransactions";
 import { categoryPatch } from "../../utils/transactionEdits";
 import {
@@ -421,16 +420,7 @@ export const BudgetTransactionsView = () => {
                 tip="delete"
                 className={styles.deleteMarker}
               />
-              {[
-                t("budget.deleteTransaction.description"),
-                // Re-import would bring an imported transaction back: excluding it is the lasting way out
-                toDelete.importHash && t("budget.deleteTransaction.imported"),
-                toDelete.splitOffs?.length &&
-                  t("budget.deleteTransaction.splitOffs", { count: toDelete.splitOffs.length }),
-                isRefundLinked(toDelete) && t("budget.deleteTransaction.linked"),
-              ]
-                .filter(Boolean)
-                .join(" ")}
+              {t("budget.deleteTransaction.description")}
             </span>
           )
         }

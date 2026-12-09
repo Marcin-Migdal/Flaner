@@ -973,12 +973,8 @@
     },
     "deleteTransaction": {
       "title": "Delete this transaction?",
-      "description": "This can't be undone.",
-      "confirm": "Delete",
-      "imported": "Re-importing the file brings it back. To stop counting it, exclude it.",
-      "splitOffs_one": "Its split-off goes too.",
-      "splitOffs_other": "Its split-offs go too.",
-      "linked": "The linked refund gets unlinked."
+      "description": "This transaction will be removed from the budget. This cannot be undone.",
+      "confirm": "Delete"
     },
     "transactionDetails": {
       "date": "Date",

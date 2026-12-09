@@ -981,14 +981,8 @@
     },
     "deleteTransaction": {
       "title": "Usunąć tę transakcję?",
-      "description": "Tego nie da się cofnąć.",
-      "confirm": "Usuń",
-      "imported": "Ponowny import pliku ją przywróci. Żeby jej nie liczyć, wyklucz ją.",
-      "splitOffs_one": "Wydzielona część też zniknie.",
-      "splitOffs_few": "Wydzielone części też znikną.",
-      "splitOffs_many": "Wydzielone części też znikną.",
-      "splitOffs_other": "Wydzielone części też znikną.",
-      "linked": "Powiązany zwrot zostanie odłączony."
+      "description": "Ta transakcja zostanie usunięta z budżetu. Tej operacji nie można cofnąć.",
+      "confirm": "Usuń"
     },
     "transactionDetails": {
       "date": "Data",
