@@ -372,9 +372,10 @@ export const TransactionRow = ({
           {/* A split transaction's total is edited in the dialog: in place it shows its rest */}
           {update && !isSplit ? (
             <span className={cn(styles.amountEdit, isIncome && styles.income)}>
-              <span aria-hidden="true">{amountPrefix}</span>
               <InlineEdit
                 value={amountText}
+                prefix={amountPrefix}
+                suffix={amountSuffix}
                 inputMode="decimal"
                 className={styles.amountInput}
                 aria-label={t("budget.transactionList.amount", { payee })}
@@ -385,7 +386,6 @@ export const TransactionRow = ({
                   return true;
                 }}
               />
-              <span aria-hidden="true">{amountSuffix}</span>
             </span>
           ) : (
             staticAmount

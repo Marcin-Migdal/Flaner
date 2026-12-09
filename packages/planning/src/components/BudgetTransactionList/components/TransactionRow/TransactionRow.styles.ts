@@ -24,9 +24,9 @@ export const transactionRowStyles = {
   metaInput: "block text-xs text-muted-foreground",
   amounts: "shrink-0 text-right tabular-nums",
   amount: "block text-sm font-semibold",
-  amountEdit: "flex items-center justify-end whitespace-pre text-sm font-semibold",
-  // At rest it reads as the static amount: sized to its text, no padding, no hover border
-  amountInput: "field-sizing-content min-w-4 max-w-28 px-0 text-right tabular-nums enabled:hover:border-transparent",
+  amountEdit: "flex justify-end text-sm font-semibold",
+  // Sized to its text, so the field hugs the number between its sign and currency
+  amountInput: "field-sizing-content min-w-4 max-w-28 text-right tabular-nums",
   income: "text-success-text",
   amountMain: "block text-xs text-muted-foreground",
   amountOf: "block text-xs text-muted-foreground",
