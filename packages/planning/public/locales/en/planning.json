@@ -1198,6 +1198,7 @@
           "credit": "Credit (income)",
           "payee": "Payee",
           "description": "Description",
+          "kind": "Transaction type (when no payee or description)",
           "counterpartyAccount": "Counterparty account number",
           "currency": "Currency"
         },

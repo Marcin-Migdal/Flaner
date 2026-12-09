@@ -158,6 +158,9 @@ export const parseTemplateRows = (template: ImportTemplate, records: string[][])
   ).map((role) => indexesOf(role)[0]);
   const payees = indexesOf("payee");
   const descriptions = indexesOf("description");
+  // The transaction type names a row only when it has no payee or description (a fee, a card repayment), as in the
+  // Millennium parser
+  const kinds = indexesOf("kind");
 
   return records.slice(1).map((record, index): StatementRow => {
     // Record i is line i + 1 of the file
@@ -193,8 +196,10 @@ export const parseTemplateRows = (template: ImportTemplate, records: string[][])
       type: signed < 0 ? "expense" : "income",
       amount: Math.abs(signed),
       currency: parsedCurrency,
-      payee: payee || description,
-      description: payee ? description : "",
+      // As in the Millennium parser: the payee, else the description, else the transaction type; the description then
+      // moves up and the type takes its place
+      payee: payee || description || joined(kinds),
+      description: payee ? description : description ? joined(kinds) : "",
       // As the bank parsers store it: spaces dropped (rules and recurring suggestions match on it)
       counterpartyAccount: cell(counterparty).replace(/\s/g, "") || null,
       balanceAfter: null,

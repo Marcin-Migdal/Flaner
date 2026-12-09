@@ -280,3 +280,28 @@ describe("parseTemplateRows: counterparty account number", () => {
     );
   });
 });
+
+describe("parseTemplateRows: transaction type", () => {
+  it("falls back as the Millennium parser does: payee, else description, else transaction type", () => {
+    const records = [
+      ["Data", "Kwota", "Kontrahent", "Rodzaj", "Opis"],
+      ["2026-11-25", "-18.98", "", "WCZEŚN.SPŁ.KARTY:", ""],
+      ["2026-11-24", "-86.09", "Żółta Kawiarnia", "PRZELEW", "Kawa"],
+      ["2026-11-23", "-50.13", "", "ZAKUP KARTĄ", "STACJA DELTA 63 POZNAN"],
+    ];
+    const [repayment, transfer, card] = parseTemplateRows(
+      {
+        name: "Konto",
+        header: records[0],
+        columns: ["date", "amount", "payee", "kind", "description"],
+        dateFormat: "YYYY-MM-DD",
+        decimalSeparator: ".",
+      },
+      records,
+    );
+    expect(repayment).toMatchObject({ status: "ok", payee: "WCZEŚN.SPŁ.KARTY:", description: "" });
+    expect(transfer).toMatchObject({ status: "ok", payee: "Żółta Kawiarnia", description: "Kawa" });
+    // No payee: the description names it and the type becomes its description
+    expect(card).toMatchObject({ status: "ok", payee: "STACJA DELTA 63 POZNAN", description: "ZAKUP KARTĄ" });
+  });
+});

@@ -1222,6 +1222,7 @@
           "credit": "Uznanie (przychód)",
           "payee": "Odbiorca",
           "description": "Opis",
+          "kind": "Rodzaj transakcji (gdy brak odbiorcy i opisu)",
           "counterpartyAccount": "Numer konta odbiorcy",
           "currency": "Waluta"
         },
