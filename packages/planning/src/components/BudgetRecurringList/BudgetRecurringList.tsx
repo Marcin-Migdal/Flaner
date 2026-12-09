@@ -25,6 +25,7 @@ import {
   recurringOccurrences,
   type OccurrenceStatus,
 } from "../../utils/recurringTransactions";
+import { CategoryPicker } from "../CategoryPicker";
 import { RecurringStatusBadge } from "../RecurringStatusBadge";
 import { shiftDay, todayDay } from "../../utils/repeatRules";
 import { budgetRecurringListStyles as styles } from "./BudgetRecurringList.styles";
@@ -40,6 +41,8 @@ export type BudgetRecurringListProps = {
   onEditRule?: (recurring: BudgetRecurring) => void;
   onStop?: (recurring: BudgetRecurring) => void;
   onDelete?: (recurring: BudgetRecurring) => void;
+  /** Changes the recurring transaction's category (for the viewer); without it the category is read-only. */
+  onCategoryChange?: (recurring: BudgetRecurring, categoryId: string | null) => void;
   /** Exclude (`true`) or Include (`false`) the recurring transaction (#264). */
   onSetExcluded?: (recurring: BudgetRecurring, excluded: boolean) => void;
   /** Disables the actions (e.g. offline). */
@@ -62,6 +65,7 @@ export const BudgetRecurringList = ({
   onEditRule,
   onStop,
   onDelete,
+  onCategoryChange,
   onSetExcluded,
   actionsDisabled,
   today = todayDay(),
@@ -186,6 +190,19 @@ export const BudgetRecurringList = ({
                   </li>
                 ))}
             </ul>
+            {onCategoryChange && (
+              // In the details: the row itself is one button
+              <div className={styles.categoryField}>
+                <CategoryPicker
+                  tree={categories}
+                  type={item.type}
+                  value={item.categoryId}
+                  label={t("budget.recurring.category")}
+                  disabled={actionsDisabled}
+                  onChange={(categoryId) => categoryId !== item.categoryId && onCategoryChange(item, categoryId)}
+                />
+              </div>
+            )}
             <div className={styles.actions}>
               {onEditRule && (
                 <Button type="button" variant="outline" size="sm" disabled={actionsDisabled} onClick={() => onEditRule(item)}>

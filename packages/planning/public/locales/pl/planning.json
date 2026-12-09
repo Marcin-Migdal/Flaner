@@ -1570,7 +1570,8 @@
       "detailsExpected": "oczekiwana kwota to kwota ostatniej zapłaconej",
       "detailsMatch": "dopasowanie po koncie, odbiorcy i kategorii w ciągu ±{{days}} dni",
       "expectedOccurrence": "oczekiwana",
-      "matchedOn": "zapłacono {{date}}"
+      "matchedOn": "zapłacono {{date}}",
+      "category": "Kategoria"
     },
     "splitOff": {
       "title": "Wydziel część",

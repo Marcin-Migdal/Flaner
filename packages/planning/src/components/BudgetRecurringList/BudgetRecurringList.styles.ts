@@ -42,6 +42,7 @@ export const budgetRecurringListStyles = {
   occurrenceStatus: "flex w-24 shrink-0",
   occurrenceMatch: "min-w-0 flex-1 truncate text-xs text-muted-foreground",
   occurrenceAmount: "w-28 shrink-0 text-right font-semibold tabular-nums",
+  categoryField: "max-w-sm",
   actions: "flex flex-wrap gap-2 pt-1",
   // Delete stands apart at the end, as on an open transaction
   delete: "ml-auto",

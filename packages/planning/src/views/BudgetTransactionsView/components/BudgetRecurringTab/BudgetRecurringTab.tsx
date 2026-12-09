@@ -8,6 +8,7 @@ import { RecurringRuleDialog } from "../../../../components/RecurringRuleDialog"
 import {
   useDeleteBudgetRecurringMutation,
   useDismissBudgetRecurringSuggestionMutation,
+  useSetBudgetRecurringCategoryMutation,
   useSetBudgetRecurringExcludedMutation,
   useStopBudgetRecurringMutation,
 } from "../../../../hooks/api/mutation";
@@ -60,6 +61,7 @@ export const BudgetRecurringTab = () => {
   const { mutateAsync: stopRecurring, isPending: isStopping } = useStopBudgetRecurringMutation();
   const { mutateAsync: deleteRecurring, isPending: isDeleting } = useDeleteBudgetRecurringMutation();
   const { mutateAsync: setExcluded, isPending: isExcluding } = useSetBudgetRecurringExcludedMutation();
+  const { mutateAsync: setCategory } = useSetBudgetRecurringCategoryMutation();
   const { mutateAsync: dismissSuggestion } = useDismissBudgetRecurringSuggestionMutation();
 
   const confirm = async (action: PendingAction) => {
@@ -87,6 +89,16 @@ export const BudgetRecurringTab = () => {
     } catch (error) {
       if (error instanceof Error) {
         showWriteError(error, { retry: () => void include(item), fallbackKey: "toasts.budget.saveError" });
+      }
+    }
+  };
+
+  const changeCategory = async (item: BudgetRecurring, categoryId: string | null) => {
+    try {
+      await setCategory({ recurring: item, categoryId });
+    } catch (error) {
+      if (error instanceof Error) {
+        showWriteError(error, { retry: () => void changeCategory(item, categoryId), fallbackKey: "toasts.budget.saveError" });
       }
     }
   };
@@ -168,6 +180,7 @@ export const BudgetRecurringTab = () => {
           }}
           onStop={(item) => setPending({ kind: "stop", recurring: item })}
           onDelete={(item) => setPending({ kind: "delete", recurring: item })}
+          onCategoryChange={(item, categoryId) => void changeCategory(item, categoryId)}
           onSetExcluded={(item, excluded) =>
             excluded ? setPending({ kind: "exclude", recurring: item }) : void include(item)
           }

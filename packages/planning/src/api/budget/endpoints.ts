@@ -2567,6 +2567,19 @@ export const setBudgetRecurringExcluded = (
   });
 
 /**
+ * Recurring tab → Category (#232), for the viewer only (each member categorizes in their own tree). The Planner counts
+ * its expected amount under the new category; transactions already matched keep their own category.
+ */
+export const setBudgetRecurringCategory = (
+  budget: UnlockedBudget,
+  ref: BudgetRecurringRef,
+  categoryId: string | null,
+): Promise<void> =>
+  changeRecurring(budget, ref, async (recurring, list) =>
+    list.map((candidate) => (candidate.id === ref.id ? { ...recurring, categoryId } : candidate)),
+  );
+
+/**
  * Edit rule: the new rule applies from today (its `start`). Matches due before its next due date stay as history;
  * later matches are dropped and the occurrences up to the end of next month (or the last dropped match) re-matched,
  * so a transaction no longer on the rule can match another recurring transaction.

@@ -1514,7 +1514,8 @@
       "detailsExpected": "the expected amount follows the last paid occurrence",
       "detailsMatch": "matched by account, payee and category within ±{{days}} days",
       "expectedOccurrence": "expected",
-      "matchedOn": "paid on {{date}}"
+      "matchedOn": "paid on {{date}}",
+      "category": "Category"
     },
     "splitOff": {
       "title": "Split off",

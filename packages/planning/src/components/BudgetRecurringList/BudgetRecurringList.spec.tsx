@@ -116,6 +116,19 @@ describe("BudgetRecurringList", () => {
     expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: "rent" }));
   });
 
+  it("changes the category from the expanded row", async () => {
+    const user = userEvent.setup();
+    const onCategoryChange = vi.fn();
+    renderList({ onCategoryChange });
+
+    await user.click(screen.getByRole("button", { name: /Landlord/ }));
+    await user.click(screen.getByRole("combobox", { name: "Category" }));
+    // Only expense categories, the main one picked here
+    expect(screen.queryByRole("option", { name: "Salary" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Home" }));
+    expect(onCategoryChange).toHaveBeenCalledWith(expect.objectContaining({ id: "rent" }), "home");
+  });
+
   it("shows the next due date when nothing is overdue", () => {
     const paidNovember = recurring({
       occurrences: {
