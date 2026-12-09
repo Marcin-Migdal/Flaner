@@ -108,10 +108,9 @@ export const BudgetRecurringList = ({
           aria-controls={detailsId}
           onClick={() => setExpandedId(expanded ? null : item.id)}
         >
-          <span className={styles.icon}>
+          <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
             <Icon
               aria-hidden="true"
-              className={resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon}
             />
           </span>
           <span className={styles.body}>

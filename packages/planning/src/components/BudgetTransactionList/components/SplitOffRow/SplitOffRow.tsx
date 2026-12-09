@@ -44,10 +44,9 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
   const content = (
     <>
       <CornerDownRight aria-hidden="true" className={styles.branch} />
-      <span className={styles.icon}>
+      <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
         <Icon
           aria-hidden="true"
-          className={resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon}
         />
       </span>
       <span className={styles.body}>

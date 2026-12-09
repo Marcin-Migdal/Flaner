@@ -7,8 +7,8 @@ export const budgetRecurringListStyles = {
   rows: "divide-y divide-border-subtle overflow-hidden rounded-xl border border-border bg-card",
   summary:
     "flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-4",
-  icon: "relative flex size-9 shrink-0 items-center justify-center rounded-full bg-muted [&>svg]:size-4",
-  uncategorizedIcon: "text-muted-foreground",
+  icon: "relative flex size-8 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&>svg]:size-4",
+  uncategorizedIcon: "border-dashed text-muted-foreground",
   body: "min-w-0 flex-1",
   payeeLine: "flex min-w-0 items-center gap-1",
   payee: "block truncate text-sm font-medium",

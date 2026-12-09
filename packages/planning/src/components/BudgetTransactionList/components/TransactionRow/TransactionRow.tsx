@@ -109,10 +109,9 @@ export const TransactionRow = ({
 
   const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[resolved.category.icon] : CircleHelp;
   const staticIcon = (
-    <span className={styles.icon}>
+    <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
       <Icon
         aria-hidden="true"
-        className={resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon}
       />
       {resolved && !transaction.confirmed && (
         <span className={styles.unconfirmedMark}>

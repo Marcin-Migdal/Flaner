@@ -11,10 +11,10 @@ export const transactionRowStyles = {
     "flex cursor-pointer items-center gap-3 px-3 py-2.5 select-none sm:px-4 md:select-auto",
   checkbox: "shrink-0",
   checkboxIdle: "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
-  icon: "relative flex size-9 shrink-0 items-center justify-center rounded-full bg-muted [&>svg]:size-4",
+  icon: "relative flex size-8 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&>svg]:size-4",
   unconfirmedMark:
     "absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-warning text-3xs font-bold text-warning-foreground",
-  uncategorizedIcon: "text-muted-foreground",
+  uncategorizedIcon: "border-dashed text-muted-foreground",
   category: "w-56 shrink-0",
   body: "min-w-0 flex-1",
   payee: "block truncate text-sm font-medium",

@@ -104,10 +104,9 @@ export const BudgetRecurringSuggestions = ({
             aria-controls={detailsId}
             onClick={() => setExpandedKey(expanded ? null : suggestion.key)}
           >
-            <span className={styles.icon}>
+            <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
               <Icon
                 aria-hidden="true"
-                className={resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon}
               />
             </span>
             <span className={styles.body}>
