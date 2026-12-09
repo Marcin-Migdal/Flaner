@@ -16,7 +16,8 @@ export const importPreviewStepStyles = {
   errorRow: "flex items-center gap-3 px-3 py-2.5 text-sm sm:px-4",
   errorText: "min-w-0 flex-1",
   empty: "py-8 text-center text-sm text-muted-foreground",
-  // Sticky, and down over the panel body's bottom padding, so no row scrolls by beneath it
-  footer: "sticky bottom-0 -mb-4 flex items-center gap-2 border-t border-border bg-card py-4",
+  // Sticky to the body's outer edge: sticky offsets count from inside its 16 px bottom padding, where rows would
+  // otherwise scroll by beneath the footer
+  footer: "sticky -bottom-4 -mb-4 flex items-center gap-2 border-t border-border bg-card py-4",
   footerSummary: "ml-auto hidden text-sm text-muted-foreground sm:inline",
 };
