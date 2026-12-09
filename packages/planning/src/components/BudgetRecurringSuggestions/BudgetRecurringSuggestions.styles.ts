@@ -22,7 +22,8 @@ export const budgetRecurringSuggestionsStyles = {
   income: "text-success-text",
   chevron: "size-4 shrink-0 text-muted-foreground transition-transform",
   chevronPhone: "md:hidden",
-  chevronDesktop: "mr-4 hidden md:block",
+  // Click-through: rotated (open), its transform lifts it above the summary's stretched hit area and ate the click
+  chevronDesktop: "pointer-events-none mr-4 hidden md:block",
   chevronOpen: "rotate-180",
   // Phone: a line of its own that wraps (long PL labels); above the summary's stretched hit area
   actions:
