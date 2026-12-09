@@ -1,4 +1,4 @@
-import { Badge, Button, Card, EmptyState, LoadingFallback, TextField } from "@flaner/ui-components";
+import { Badge, Button, Card, CardAction, CardHeader, EmptyState, LoadingFallback, TextField } from "@flaner/ui-components";
 import { Trash2, Wand2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { BudgetCategoryTree, BudgetRule } from "../../../../api/budget";
@@ -21,16 +21,122 @@ const categoryNameOf = (tree: BudgetCategoryTree, rule: BudgetRule) => {
   return resolved ? (resolved.subcategory?.name ?? resolved.category.name) : "";
 };
 
+type RulesPanelProps = {
+  type: BudgetRule["type"];
+  rules: BudgetRule[];
+  tree: BudgetCategoryTree;
+  disabled: boolean;
+  onEdit: (ruleId: string, changes: Partial<Pick<BudgetRule, "key" | "categoryId">>) => void;
+  onDelete: (ruleId: string) => void;
+};
+
+/** One type's rules (expense or income) in a card of its own, with its own search. */
+const RulesPanel = ({ type, rules, tree, disabled, onEdit, onDelete }: RulesPanelProps) => {
+  const { t } = usePlanningTranslations();
+  const [search, setSearch] = useState("");
+  const titleId = `budget-rules-${type}-title`;
+
+  const query = search.trim().toLowerCase();
+  const visible = query
+    ? rules.filter((rule) =>
+        [labelOf(rule), rule.key, categoryNameOf(tree, rule)].some((text) => text.toLowerCase().includes(query)),
+      )
+    : rules;
+
+  return (
+    <Card role="region" aria-labelledby={titleId} className={styles.panel}>
+      <CardHeader>
+        <h3 id={titleId} className={styles.panelTitle}>
+          {t(`budget.rules.${type}Title`)}
+          <Badge variant="neutral" size="sm">
+            {rules.length}
+          </Badge>
+        </h3>
+        <CardAction>
+          <TextField
+            type="search"
+            className={styles.search}
+            aria-label={t(`budget.rules.search.${type}`)}
+            placeholder={t("budget.rules.search.placeholder")}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </CardAction>
+      </CardHeader>
+      {visible.length === 0 ? (
+        <p className={styles.empty}>{t(rules.length === 0 ? "budget.rules.none" : "budget.rules.noMatches")}</p>
+      ) : (
+        <ul className={styles.list}>
+          {visible.map((rule) => {
+            const id = ruleId(rule);
+            const label = labelOf(rule);
+            return (
+              <li key={id} className={styles.row}>
+                <div className={styles.counterparty}>
+                  {rule.kind === "keyword" ? (
+                    <InlineEdit
+                      className={styles.keyword}
+                      value={rule.key}
+                      disabled={disabled}
+                      aria-label={t("budget.rules.keyword", { keyword: rule.key })}
+                      onCommit={(input) => {
+                        const key = shortenedKeyword(rule, input);
+                        if (!key) return false;
+                        onEdit(id, { key });
+                        return true;
+                      }}
+                    />
+                  ) : (
+                    <span className={styles.label}>{label}</span>
+                  )}
+                  <span className={styles.meta}>
+                    <Badge variant="neutral" size="sm">
+                      {t(`budget.rules.kinds.${rule.kind}`)}
+                    </Badge>
+                    {rule.kind === "accountNumber" && <span>{maskAccountNumber(rule.key)}</span>}
+                  </span>
+                </div>
+                <div className={styles.category}>
+                  <CategoryPicker
+                    tree={tree}
+                    type={rule.type}
+                    value={rule.categoryId}
+                    clearable={false}
+                    disabled={disabled}
+                    aria-label={t("budget.rules.category", { counterparty: label })}
+                    onChange={(categoryId) => {
+                      if (categoryId && categoryId !== rule.categoryId) onEdit(id, { categoryId });
+                    }}
+                  />
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={styles.delete}
+                  disabled={disabled}
+                  aria-label={t("budget.rules.delete", { counterparty: label })}
+                  onClick={() => onDelete(id)}
+                >
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+};
+
 /**
- * Settings → Rules: the categorization rules learned from the user's category choices (counterparty, how it is
- * recognized, category), with search. A keyword can be shortened in place, a rule's category changed or the rule
+ * Settings, Rules tab: the categorization rules learned from the user's category choices, expense and income in
+ * two cards, each with its own search. A keyword can be shortened in place, a rule's category changed or the rule
  * deleted; account-number rules show their latest payee and a masked number.
  */
 export const BudgetRulesSection = () => {
   const { t, i18n } = usePlanningTranslations();
   const isOnline = useIsOnline();
   const showWriteError = useBudgetWriteErrorToast();
-  const [search, setSearch] = useState("");
 
   const rules = useGetBudgetRulesQuery();
   const categories = useGetBudgetCategoriesQuery();
@@ -58,13 +164,6 @@ export const BudgetRulesSection = () => {
   }
   const tree = categories.data;
 
-  const query = search.trim().toLowerCase();
-  const visible = query
-    ? sorted.filter((rule) =>
-        [labelOf(rule), rule.key, categoryNameOf(tree, rule)].some((text) => text.toLowerCase().includes(query)),
-      )
-    : sorted;
-
   return (
     <section className={styles.root} aria-labelledby="budget-rules-title">
       <div className={styles.header}>
@@ -82,80 +181,19 @@ export const BudgetRulesSection = () => {
         />
       ) : (
         <>
-          <TextField
-            type="search"
-            className={styles.search}
-            aria-label={t("budget.rules.search")}
-            placeholder={t("budget.rules.search")}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <Card padding="none">
-            {visible.length === 0 ? (
-              <p className={styles.empty}>{t("budget.rules.noMatches")}</p>
-            ) : (
-              <ul className={styles.list}>
-                {visible.map((rule) => {
-                  const id = ruleId(rule);
-                  const label = labelOf(rule);
-                  return (
-                    <li key={id} className={styles.row}>
-                      <div className={styles.counterparty}>
-                        {rule.kind === "keyword" ? (
-                          <InlineEdit
-                            className={styles.keyword}
-                            value={rule.key}
-                            disabled={!isOnline}
-                            aria-label={t("budget.rules.keyword", { keyword: rule.key })}
-                            onCommit={(input) => {
-                              const key = shortenedKeyword(rule, input);
-                              if (!key) return false;
-                              void writeWithRetry(() => editRule({ ruleId: id, changes: { key } }));
-                              return true;
-                            }}
-                          />
-                        ) : (
-                          <span className={styles.label}>{label}</span>
-                        )}
-                        <span className={styles.meta}>
-                          <Badge variant="neutral" size="sm">
-                            {t(`budget.rules.kinds.${rule.kind}`)}
-                          </Badge>
-                          {rule.kind === "accountNumber" && <span>{maskAccountNumber(rule.key)}</span>}
-                          <span>{t(`budget.transactionForm.types.${rule.type}`)}</span>
-                        </span>
-                      </div>
-                      <div className={styles.category}>
-                        <CategoryPicker
-                          tree={tree}
-                          type={rule.type}
-                          value={rule.categoryId}
-                          clearable={false}
-                          disabled={!isOnline}
-                          aria-label={t("budget.rules.category", { counterparty: label })}
-                          onChange={(categoryId) => {
-                            if (categoryId && categoryId !== rule.categoryId) {
-                              void writeWithRetry(() => editRule({ ruleId: id, changes: { categoryId } }));
-                            }
-                          }}
-                        />
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className={styles.delete}
-                        disabled={!isOnline}
-                        aria-label={t("budget.rules.delete", { counterparty: label })}
-                        onClick={() => void writeWithRetry(() => deleteRule(id))}
-                      >
-                        <Trash2 aria-hidden="true" />
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
+          <div className={styles.grid}>
+            {(["expense", "income"] as const).map((type) => (
+              <RulesPanel
+                key={type}
+                type={type}
+                rules={sorted.filter((rule) => rule.type === type)}
+                tree={tree}
+                disabled={!isOnline}
+                onEdit={(id, changes) => void writeWithRetry(() => editRule({ ruleId: id, changes }))}
+                onDelete={(id) => void writeWithRetry(() => deleteRule(id))}
+              />
+            ))}
+          </div>
           <p className={styles.hint}>{t("budget.rules.shortenHint")}</p>
         </>
       )}

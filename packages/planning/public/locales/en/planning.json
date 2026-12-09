@@ -907,7 +907,11 @@
     "rules": {
       "title": "Categorization rules",
       "hint": "Learned from the categories you set. They categorize new transactions only, never the ones you already have.",
-      "search": "Search rules",
+      "search": {
+        "placeholder": "Search rules",
+        "expense": "Search expense rules",
+        "income": "Search income rules"
+      },
       "noMatches": "No matching rules",
       "keyword": "Keyword {{keyword}}",
       "category": "Category for {{counterparty}}",
@@ -920,7 +924,10 @@
       "empty": {
         "title": "No rules yet",
         "description": "Set a category on a transaction and Flaner will remember it for that payee."
-      }
+      },
+      "expenseTitle": "Expense rules",
+      "incomeTitle": "Income rules",
+      "none": "No rules of this type yet"
     },
     "categoryPicker": {
       "placeholder": "Choose a category",
