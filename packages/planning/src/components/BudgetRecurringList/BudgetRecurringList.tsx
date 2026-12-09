@@ -26,6 +26,7 @@ import {
   type OccurrenceStatus,
 } from "../../utils/recurringTransactions";
 import { CategoryPicker } from "../CategoryPicker";
+import { OverflowTooltip } from "../OverflowTooltip";
 import { RecurringStatusBadge } from "../RecurringStatusBadge";
 import { shiftDay, todayDay } from "../../utils/repeatRules";
 import { budgetRecurringListStyles as styles } from "./BudgetRecurringList.styles";
@@ -136,7 +137,9 @@ export const BudgetRecurringList = ({
           }
         >
           <span className={styles.titleCell}>
-            <span className={styles.payee}>{item.payee}</span>
+            <OverflowTooltip content={item.payee}>
+              <span className={styles.payee}>{item.payee}</span>
+            </OverflowTooltip>
             {item.excluded && (
               <Badge variant="neutral" size="sm">
                 {t("budget.recurring.excluded")}
@@ -149,11 +152,15 @@ export const BudgetRecurringList = ({
             <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
               <Icon aria-hidden="true" />
             </span>
-            <span className={styles.cellText}>{categoryName}</span>
+            <OverflowTooltip content={categoryName}>
+              <span className={styles.cellText}>{categoryName}</span>
+            </OverflowTooltip>
           </span>
           <span className={styles.repeatsCell}>
             <Repeat aria-hidden="true" className={styles.repeatIcon} />
-            <span className={styles.cellText}>{describeRule(item.rule)}</span>
+            <OverflowTooltip content={describeRule(item.rule)}>
+              <span className={styles.cellText}>{describeRule(item.rule)}</span>
+            </OverflowTooltip>
           </span>
           <span className={styles.nextCell}>{nextText}</span>
           <span className={cn(styles.amountCell, item.type === "income" && styles.income)}>

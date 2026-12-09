@@ -642,7 +642,7 @@ describe("BudgetTransactionsView", () => {
       const userEvents = userEvent.setup();
       const region = await showSuggestion();
 
-      await userEvents.click(within(region).getByRole("button", { name: "Add as recurring" }));
+      await userEvents.click(within(region).getByRole("button", { name: /^Add as recurring: / }));
       const dialog = await screen.findByRole("dialog", { name: "Make recurring" });
       expect(within(dialog).getByText("Every month on day 10")).toBeInTheDocument();
       await userEvents.click(within(dialog).getByRole("button", { name: "Make recurring" }));
@@ -655,12 +655,12 @@ describe("BudgetTransactionsView", () => {
       );
     });
 
-    it("dismisses a suggestion with Not recurring", async () => {
+    it("dismisses a suggestion with Remove", async () => {
       vi.mocked(budgetApi.dismissBudgetRecurringSuggestion).mockResolvedValue(undefined);
       const userEvents = userEvent.setup();
       const region = await showSuggestion();
 
-      await userEvents.click(within(region).getByRole("button", { name: "Not recurring" }));
+      await userEvents.click(within(region).getByRole("button", { name: /^Remove the suggestion: / }));
 
       await waitFor(() =>
         expect(budgetApi.dismissBudgetRecurringSuggestion).toHaveBeenCalledWith(budget, {

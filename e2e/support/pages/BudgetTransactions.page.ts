@@ -313,7 +313,7 @@ export class BudgetTransactionsPage {
   }
 
   async dismissSuggestion(payee: string) {
-    await this.suggestion(payee).getByRole("button", { name: /^(not recurring|nie jest cykliczna)$/i }).click();
+    await this.suggestion(payee).getByRole("button", { name: /^(remove the suggestion|usuń sugestię): /i }).click();
   }
 
   /** Any text of the view (e.g. a payee that must be gone). */

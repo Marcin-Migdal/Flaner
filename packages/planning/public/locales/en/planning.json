@@ -1487,8 +1487,10 @@
         "late_other": "{{count}} days late",
         "early_one": "{{count}} day early",
         "early_other": "{{count}} days early",
-        "add": "Add as recurring",
-        "dismiss": "Not recurring"
+        "add": "Add",
+        "dismiss": "Remove",
+        "addFor": "Add as recurring: {{payee}}",
+        "dismissFor": "Remove the suggestion: {{payee}}"
       },
       "excluded": "Excluded",
       "notCounted": "Not counted",

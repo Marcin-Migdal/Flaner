@@ -14,10 +14,10 @@ export const budgetRecurringSuggestionsStyles = {
     "flex min-w-0 flex-1 basis-full cursor-pointer items-center md:basis-0 gap-3 after:absolute after:inset-0 px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-4",
   icon: "relative flex size-8 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&>svg]:size-4",
   uncategorizedIcon: "border-dashed text-muted-foreground",
-  // Desktop: payee · evidence · rule in columns
-  body: "min-w-0 flex-1 md:grid md:grid-cols-3 md:items-center md:gap-3",
+  // Desktop: payee, description (160 px each, as on Transactions), evidence and rule in columns
+  body: "min-w-0 flex-1 md:grid md:grid-cols-[10rem_10rem_minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-3",
   payee: "block truncate text-sm font-medium",
-  memo: "font-normal text-muted-foreground",
+  memo: "block truncate text-sm text-muted-foreground",
   meta: "block truncate text-xs text-muted-foreground first-letter:uppercase",
   ruleIcon: "mr-1.5 hidden size-3.5 align-text-bottom md:inline-block",
   amounts: "flex shrink-0 flex-col md:w-28 items-end gap-0.5 text-right tabular-nums",

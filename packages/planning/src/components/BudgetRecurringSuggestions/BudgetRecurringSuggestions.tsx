@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { BudgetAccount, BudgetCategoryTree } from "../../api/budget";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { useRepeatRuleText } from "../../hooks/useRepeatRuleText";
+import { OverflowTooltip } from "../OverflowTooltip";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../utils/budgetCategoryIcons";
 import { resolveTransactionCategory, signedAmount } from "../../utils/monthLedger";
 import { SUGGESTION_AMOUNT_TOLERANCE, type RecurringSuggestion } from "../../utils/recurringSuggestions";
@@ -55,6 +56,7 @@ export const BudgetRecurringSuggestions = ({
         variant="outline"
         size="sm"
         disabled={actionsDisabled || !onAdd}
+        aria-label={t("budget.recurring.suggestions.addFor", { payee: suggestion.counterparty })}
         onClick={() => onAdd?.(suggestion)}
       >
         <Plus aria-hidden="true" />
@@ -65,6 +67,7 @@ export const BudgetRecurringSuggestions = ({
         variant="outline"
         size="sm"
         disabled={actionsDisabled || !onDismiss}
+        aria-label={t("budget.recurring.suggestions.dismissFor", { payee: suggestion.counterparty })}
         onClick={() => onDismiss?.(suggestion)}
       >
         <X aria-hidden="true" />
@@ -118,15 +121,22 @@ export const BudgetRecurringSuggestions = ({
               />
             </span>
             <span className={styles.body}>
-              <span className={styles.payee}>
-                {suggestion.counterparty}
-                {newest.description && <span className={styles.memo}> · {newest.description}</span>}
-              </span>
-              <span className={styles.meta}>{evidence}</span>
-              <span className={styles.meta}>
-                <Repeat aria-hidden="true" className={styles.ruleIcon} />
-                {rule}
-              </span>
+              {/* Payee and description: fixed 160 px columns, as on Transactions; the full text on hover when cut off */}
+              <OverflowTooltip content={suggestion.counterparty}>
+                <span className={styles.payee}>{suggestion.counterparty}</span>
+              </OverflowTooltip>
+              <OverflowTooltip content={newest.description}>
+                <span className={styles.memo}>{newest.description}</span>
+              </OverflowTooltip>
+              <OverflowTooltip content={evidence}>
+                <span className={styles.meta}>{evidence}</span>
+              </OverflowTooltip>
+              <OverflowTooltip content={rule}>
+                <span className={styles.meta}>
+                  <Repeat aria-hidden="true" className={styles.ruleIcon} />
+                  {rule}
+                </span>
+              </OverflowTooltip>
             </span>
             <span className={styles.amounts}>
               <span className={cn(styles.amount, suggestion.type === "income" && styles.income)}>

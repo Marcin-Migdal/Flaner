@@ -1541,8 +1541,10 @@
         "early_few": "{{count}} dni wcześniej",
         "early_many": "{{count}} dni wcześniej",
         "early_other": "{{count}} dnia wcześniej",
-        "add": "Dodaj jako cykliczną",
-        "dismiss": "Nie jest cykliczna"
+        "add": "Dodaj",
+        "dismiss": "Usuń",
+        "addFor": "Dodaj jako cykliczną: {{payee}}",
+        "dismissFor": "Usuń sugestię: {{payee}}"
       },
       "excluded": "Wykluczona",
       "notCounted": "Nie liczy się",
