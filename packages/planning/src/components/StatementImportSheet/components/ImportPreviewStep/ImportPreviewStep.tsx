@@ -167,8 +167,8 @@ export const ImportPreviewStep = ({
         const monthLabel = monthFormat.format(parseISO(`${month}-01`));
         return (
           <section key={month} className={styles.month} aria-label={monthLabel}>
-            <h3 className={styles.monthHeading}>
-              {monthLabel}
+            <div className={styles.monthHeader}>
+              <h3 className={styles.monthHeading}>{monthLabel}</h3>
               {/* What the month holds, by status: "New: 5 · Duplicates: 2 · Pending: 3" */}
               <span className={styles.monthMeta}>
                 {(["new", "duplicate", "pending"] as const)
@@ -177,7 +177,7 @@ export const ImportPreviewStep = ({
                   .map(([status, count]) => `${t(`budget.import.preview.filters.${status}`)}: ${count}`)
                   .join(" · ")}
               </span>
-            </h3>
+            </div>
             <BudgetTransactionList
               days={
                 buildMonthLedger({

@@ -72,7 +72,12 @@ test.describe("Budget statement import", () => {
     // One request per (currency, date)
     expect(rateRequests).toHaveLength(DISTINCT_DAYS);
     expect(new Set(rateRequests).size).toBe(DISTINCT_DAYS);
-    await expect(sheet.getByRole("listitem").filter({ hasText: /Gęś i Syn.*Opis 32/ })).toContainText(/new|nowa/i);
+    // Payee and title are editable fields in the preview row: find it by the payee's checkbox and the title's value
+    const gesRow = sheet
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("checkbox", { name: /Gęś i Syn$/ }) })
+      .filter({ has: page.locator('input[value="Opis 32"]') });
+    await expect(gesRow).toContainText(/new|nowa/i);
 
     await sheet.getByRole("button", { name: /^(import 30 transactions|importuj 30 transakcji)$/i }).click();
     await expect(sheet.getByText(/^(30 transactions imported|zaimportowano 30 transakcji)$/i)).toBeVisible();
