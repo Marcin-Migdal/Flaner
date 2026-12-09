@@ -1573,7 +1573,7 @@
       "detailsMatch": "dopasowanie po koncie, odbiorcy i kategorii w ciągu ±{{days}} dni",
       "expectedOccurrence": "oczekiwana",
       "matchedOn": "zapłacono {{date}}",
-      "category": "Kategoria"
+      "categoryFor": "Kategoria dla {{payee}}"
     },
     "splitOff": {
       "title": "Wydziel część",

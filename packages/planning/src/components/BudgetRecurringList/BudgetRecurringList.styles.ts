@@ -14,10 +14,14 @@ export const budgetRecurringListStyles = {
     "overflow-hidden rounded-xl after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-brand after:ring-inset has-[+li[data-open]]:rounded-b-none [[data-open]+&]:rounded-t-none",
   // Phone: payee, category and amount wrap onto lines; desktop: one line in the columns above
   summary:
-    "flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-4 md:flex-nowrap",
-  titleCell: "flex min-w-0 flex-[1.4] items-center gap-1",
+    "relative flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left transition-colors hover:bg-accent/40 sm:px-4 md:flex-nowrap",
+  // The toggle: its ::after covers the row, so a click anywhere but the category picker opens it
+  titleCell:
+    "flex min-w-0 flex-[1.4] cursor-pointer items-center gap-1 text-left outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
   payee: "truncate text-sm font-medium",
   categoryCell: "flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted-foreground",
+  // Above the toggle's stretched hit area
+  categoryCellEditable: "relative z-10",
   icon: "relative flex size-5.5 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&>svg]:size-3.5",
   uncategorizedIcon: "border-dashed text-muted-foreground",
   cellText: "truncate first-letter:uppercase",
@@ -29,7 +33,7 @@ export const budgetRecurringListStyles = {
   statusCell: "flex w-24 shrink-0 justify-end",
   chevronSpace: "w-4 shrink-0",
   // As an excluded transaction row: the summary greyed out, the details readable
-  excluded: "[&>button]:opacity-60",
+  excluded: "[&>div:first-child]:opacity-60",
   notCounted: "text-xs text-muted-foreground",
   chevron: "size-4 shrink-0 text-muted-foreground transition-transform",
   chevronOpen: "rotate-180",
@@ -42,7 +46,6 @@ export const budgetRecurringListStyles = {
   occurrenceStatus: "flex w-24 shrink-0",
   occurrenceMatch: "min-w-0 flex-1 truncate text-xs text-muted-foreground",
   occurrenceAmount: "w-28 shrink-0 text-right font-semibold tabular-nums",
-  categoryField: "max-w-sm",
   actions: "flex flex-wrap gap-2 pt-1",
   // Delete stands apart at the end, as on an open transaction
   delete: "ml-auto",

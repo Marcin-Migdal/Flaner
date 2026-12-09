@@ -1517,7 +1517,7 @@
       "detailsMatch": "matched by account, payee and category within ±{{days}} days",
       "expectedOccurrence": "expected",
       "matchedOn": "paid on {{date}}",
-      "category": "Category"
+      "categoryFor": "Category for {{payee}}"
     },
     "splitOff": {
       "title": "Split off",

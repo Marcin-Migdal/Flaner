@@ -122,21 +122,22 @@ export const BudgetRecurringList = ({
         className={cn(styles.item, expanded && styles.itemOpen, item.excluded && styles.excluded)}
         data-open={expanded || undefined}
       >
-        <button
-          type="button"
-          className={styles.summary}
-          aria-expanded={expanded}
-          aria-controls={detailsId}
-          onClick={() =>
-            setExpandedIds((ids) => {
-              const next = new Set(ids);
-              if (expanded) next.delete(item.id);
-              else next.add(item.id);
-              return next;
-            })
-          }
-        >
-          <span className={styles.titleCell}>
+        <div className={styles.summary}>
+          {/* The payee is the toggle; its hit area stretches over the row, under the category picker */}
+          <button
+            type="button"
+            className={styles.titleCell}
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            onClick={() =>
+              setExpandedIds((ids) => {
+                const next = new Set(ids);
+                if (expanded) next.delete(item.id);
+                else next.add(item.id);
+                return next;
+              })
+            }
+          >
             <OverflowTooltip content={item.payee}>
               <span className={styles.payee}>{item.payee}</span>
             </OverflowTooltip>
@@ -145,16 +146,33 @@ export const BudgetRecurringList = ({
                 {t("budget.recurring.excluded")}
               </Badge>
             )}
-            {/* Static: the row is a button */}
+            {/* Static: inside the toggle */}
             <SharedAccountMarker account={account} interactive={false} />
-          </span>
-          <span className={styles.categoryCell}>
-            <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
-              <Icon aria-hidden="true" />
-            </span>
-            <OverflowTooltip content={categoryName}>
-              <span className={styles.cellText}>{categoryName}</span>
-            </OverflowTooltip>
+          </button>
+          <span className={cn(styles.categoryCell, onCategoryChange && styles.categoryCellEditable)}>
+            {onCategoryChange ? (
+              // As on a transaction row: the category's icon and a chip opening the list
+              <CategoryPicker
+                variant="inline"
+                tree={categories}
+                type={item.type}
+                value={item.categoryId}
+                disabled={actionsDisabled}
+                aria-label={t("budget.recurring.categoryFor", { payee: item.payee })}
+                onChange={(categoryId) => categoryId !== item.categoryId && onCategoryChange(item, categoryId)}
+              />
+            ) : (
+              <>
+                <span
+                  className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}
+                >
+                  <Icon aria-hidden="true" />
+                </span>
+                <OverflowTooltip content={categoryName}>
+                  <span className={styles.cellText}>{categoryName}</span>
+                </OverflowTooltip>
+              </>
+            )}
           </span>
           <span className={styles.repeatsCell}>
             <Repeat aria-hidden="true" className={styles.repeatIcon} />
@@ -174,7 +192,7 @@ export const BudgetRecurringList = ({
             )}
           </span>
           <ChevronDown aria-hidden="true" className={cn(styles.chevron, expanded && styles.chevronOpen)} />
-        </button>
+        </div>
 
         {expanded && (
           <div id={detailsId} className={styles.details}>
@@ -197,19 +215,6 @@ export const BudgetRecurringList = ({
                   </li>
                 ))}
             </ul>
-            {onCategoryChange && (
-              // In the details: the row itself is one button
-              <div className={styles.categoryField}>
-                <CategoryPicker
-                  tree={categories}
-                  type={item.type}
-                  value={item.categoryId}
-                  label={t("budget.recurring.category")}
-                  disabled={actionsDisabled}
-                  onChange={(categoryId) => categoryId !== item.categoryId && onCategoryChange(item, categoryId)}
-                />
-              </div>
-            )}
             <div className={styles.actions}>
               {onEditRule && (
                 <Button type="button" variant="outline" size="sm" disabled={actionsDisabled} onClick={() => onEditRule(item)}>
