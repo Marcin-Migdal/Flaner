@@ -39,6 +39,8 @@ export const transactionRowStyles = {
   amountEdit: "-mr-1.5 flex justify-end text-sm font-semibold",
   // Sized to its text, so the field hugs the number between its sign and currency
   amountInput: "field-sizing-content min-w-4 max-w-28 text-right tabular-nums",
+  // The field as it looks on hover, kept: the one to fill in
+  amountMissing: "[&>span]:border-border",
   income: "text-success-text",
   amountMain: "block text-xs text-muted-foreground",
   iconCell: "flex w-7 shrink-0 justify-center",

@@ -6,6 +6,7 @@ import {
   newMatchesToExclude,
   nextDueDate,
   overdueSince,
+  recurringForMissingAmount,
   recurringOccurrences,
   rematchRecurring,
   sameRecurring,
@@ -190,6 +191,19 @@ describe("rematchRecurring", () => {
 
     expect(ordinary.occurrences).toEqual({});
     expect(excluded.occurrences["2026-02-10"].transactionId).toBe("far");
+  });
+});
+
+describe("recurringForMissingAmount", () => {
+  const fee = transaction("fee", "2026-03-12", { amount: 0, amountMain: 0 });
+
+  it("finds the recurring transaction a row without an amount belongs to, as matching would", () => {
+    expect(recurringForMissingAmount([recurring()], fee)?.id).toBe("rec");
+    // Out of the ±7 days of any occurrence, another payee, category or currency: none
+    expect(recurringForMissingAmount([recurring()], transaction("x", "2026-03-25", { amount: 0 }))).toBeNull();
+    expect(recurringForMissingAmount([recurring({ payee: "Spotify" })], fee)).toBeNull();
+    expect(recurringForMissingAmount([recurring({ categoryId: "other" })], fee)).toBeNull();
+    expect(recurringForMissingAmount([recurring({ currency: "EUR" })], fee)).toBeNull();
   });
 });
 

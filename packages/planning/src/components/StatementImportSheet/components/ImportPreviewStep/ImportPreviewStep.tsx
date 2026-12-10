@@ -1,6 +1,6 @@
 import { Badge, Button, ShadcnCheckbox, Tabs, TabsList, TabsTrigger } from "@flaner/ui-components";
 import { parseISO } from "date-fns";
-import { ChevronLeft, Tags } from "lucide-react";
+import { ChevronLeft, PenLine, Repeat, Tags } from "lucide-react";
 import { useMemo, useState } from "react";
 import type {
   BudgetAccount,
@@ -78,7 +78,9 @@ export const ImportPreviewStep = ({
   const describeRule = useRepeatRuleText();
 
   const rowsById = useMemo(() => new Map(rows.map((row) => [row.transaction.id, row])), [rows]);
-  const isSelectable = (row: ImportPreviewRow) => row.status !== "pending";
+  // A row without an amount can be checked once one is typed in
+  const isSelectable = (row: ImportPreviewRow) => row.status !== "pending" && row.transaction.amount > 0;
+  const needsAmount = (row: ImportPreviewRow | undefined) => !!row?.amountMissing && row.transaction.amount === 0;
   const isUnselected = (row: ImportPreviewRow) => isSelectable(row) && !selected.has(row.transaction.id);
   const countOf = (status: ImportPreviewStatus) => rows.filter((row) => row.status === status).length;
 
@@ -116,7 +118,14 @@ export const ImportPreviewStep = ({
             onPressedChange={(on) => onToggleRecurring(transaction.id, on)}
           />
         )}
-        <Badge variant={STATUS_BADGE[row.status]}>{t(`budget.import.preview.status.${row.status}`)}</Badge>
+        {needsAmount(row) ? (
+          <Badge variant="warning">
+            <PenLine aria-hidden="true" />
+            {t("budget.import.preview.status.noAmount")}
+          </Badge>
+        ) : (
+          <Badge variant={STATUS_BADGE[row.status]}>{t(`budget.import.preview.status.${row.status}`)}</Badge>
+        )}
       </span>
     );
   };
@@ -194,6 +203,15 @@ export const ImportPreviewStep = ({
               onUpdate={(transaction, patch) => onUpdate(transaction.id, patch)}
               suggestCategory={suggestCategory}
               compact
+              isAmountMissing={(transaction) => needsAmount(rowsById.get(transaction.id))}
+              renderAmountNote={(transaction) =>
+                rowsById.get(transaction.id)?.amountFromRecurring && (
+                  <span className={styles.amountNote} title={t("budget.import.preview.fromRecurringHint")}>
+                    <Repeat aria-hidden="true" />
+                    {t("budget.import.preview.fromRecurring")}
+                  </span>
+                )
+              }
               isRowMuted={(transaction) => rowsById.get(transaction.id)?.status === "pending"}
               renderRowStart={(transaction) => {
                 const row = rowsById.get(transaction.id);

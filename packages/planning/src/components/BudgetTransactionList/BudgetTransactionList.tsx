@@ -50,6 +50,10 @@ export type BudgetTransactionListProps = {
   isRowMuted?: (transaction: BudgetTransaction) => boolean;
   /** Narrower row columns (the import preview). */
   compact?: boolean;
+  /** Rows still without an amount (import preview): an empty, outlined amount field. */
+  isAmountMissing?: (transaction: BudgetTransaction) => boolean;
+  /** A line under a row's amount. */
+  renderAmountNote?: (transaction: BudgetTransaction) => ReactNode;
   /** Ids of transactions matched to a recurring transaction: their rows show the recurring marker. */
   recurringIds?: ReadonlySet<string>;
   /** Make recurring action in the expanded row (not offered on a row that already belongs to one). */
@@ -76,6 +80,8 @@ export const BudgetTransactionList = ({
   renderRowFooter,
   isRowMuted,
   compact,
+  isAmountMissing,
+  renderAmountNote,
   suggestCategory,
   recurringIds,
   onMakeRecurring,
@@ -144,6 +150,8 @@ export const BudgetTransactionList = ({
                 actionsDisabled={actionsDisabled}
                 muted={!!isRowMuted?.(transaction)}
               compact={compact}
+              amountMissing={!!isAmountMissing?.(transaction)}
+              amountNote={renderAmountNote?.(transaction)}
                 recurring={!!recurringIds?.has(transaction.id)}
                 onMakeRecurring={
                   onMakeRecurring && !recurringIds?.has(transaction.id) ? () => onMakeRecurring(transaction) : undefined

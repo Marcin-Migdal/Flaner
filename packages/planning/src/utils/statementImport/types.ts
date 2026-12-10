@@ -29,6 +29,11 @@ export type StatementTransactionRow = {
   balanceAfter: number | null;
   /** A card hold not settled yet: shown, never imported. */
   pending: boolean;
+  /**
+   * The file gives no amount (e.g. a Millennium card fee): read as 0 and imported only once one is typed in the
+   * preview, or filled in from the recurring transaction it belongs to.
+   */
+  amountMissing?: true;
   /** The row's payee and description exactly as written in the file: the dedup hash's description. */
   sourceText: string;
 };

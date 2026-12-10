@@ -51,6 +51,10 @@ export type TransactionRowProps = {
   muted?: boolean;
   /** Narrower columns (the import preview, inside its sheet). */
   compact?: boolean;
+  /** No amount yet (an import row the file gives none): an empty, outlined field to type it in. */
+  amountMissing?: boolean;
+  /** A line under the amount (e.g. where an import row's amount came from). */
+  amountNote?: ReactNode;
   /** Belongs to a recurring transaction: shows the recurring marker. */
   recurring?: boolean;
   onMakeRecurring?: () => void;
@@ -87,6 +91,8 @@ export const TransactionRow = ({
   actionsDisabled,
   muted,
   compact = false,
+  amountMissing = false,
+  amountNote,
   recurring,
   onMakeRecurring,
   start,
@@ -406,10 +412,11 @@ export const TransactionRow = ({
           <span className={styles.amounts}>
             {/* A split transaction's total is edited in the dialog: in place it shows its rest */}
             {update && !isSplit ? (
-              <span className={cn(styles.amountEdit, isIncome && styles.income)}>
+              <span className={cn(styles.amountEdit, isIncome && styles.income, amountMissing && styles.amountMissing)}>
                 <InlineEdit
-                  value={amountText}
-                  prefix={amountPrefix}
+                  value={amountMissing ? "" : amountText}
+                  placeholder={amountMissing ? amountText : undefined}
+                  prefix={amountMissing ? "" : amountPrefix}
                   suffix={amountSuffix}
                   inputMode="decimal"
                   className={styles.amountInput}
@@ -426,6 +433,7 @@ export const TransactionRow = ({
               amountValue
             )}
             {amountMain}
+            {amountNote}
           </span>
         </span>
         {splitActions && (

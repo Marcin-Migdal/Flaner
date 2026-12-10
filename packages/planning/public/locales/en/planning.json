@@ -1140,7 +1140,8 @@
           "new": "New",
           "duplicate": "Duplicate",
           "error": "Error",
-          "pending": "Pending card hold"
+          "pending": "Pending card hold",
+          "noAmount": "Enter amount"
         },
         "select": "Import {{payee}}",
         "empty": "No rows to show.",
@@ -1154,7 +1155,9 @@
           "willAdd": "Will be added as recurring: {{rule}}"
         },
         "willImport": "{{count}} of {{total}} rows will be imported",
-        "hint": "Checked rows are imported"
+        "hint": "Checked rows are imported",
+        "fromRecurring": "from recurring",
+        "fromRecurringHint": "The expected amount of the recurring transaction this row belongs to"
       },
       "rowErrors": {
         "columns": "wrong number of columns",

@@ -98,7 +98,7 @@ describe("parseStatementRows: millennium", () => {
     });
   });
 
-  it("reports broken rows with their line number and reason, and keeps reading the rest", async () => {
+  it("reports broken rows with their line number and reason, reads a row without an amount, and keeps reading the rest", async () => {
     const { records } = await readStatement(
       millennium(
         `"${ACCOUNT}","28.11.2026","2026-11-28","OPŁATA","","","Fee","-1.00","","10.00","PLN"`,
@@ -113,7 +113,8 @@ describe("parseStatementRows: millennium", () => {
 
     expect(parseStatementRows("millennium", records)).toEqual([
       { status: "error", rowNumber: 2, reason: "date" },
-      { status: "error", rowNumber: 3, reason: "amount" },
+      // No amount at all (a card fee): read, without one, for the preview to ask for it
+      expect.objectContaining({ status: "ok", rowNumber: 3, type: "expense", amount: 0, amountMissing: true }),
       { status: "error", rowNumber: 4, reason: "amount" },
       { status: "error", rowNumber: 5, reason: "amount" },
       { status: "error", rowNumber: 6, reason: "currency" },

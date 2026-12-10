@@ -12,7 +12,7 @@ import type {
   BudgetTransactionPatch,
   RepeatPattern,
 } from "../../api/budget";
-import { useGetBudgetRulesQuery } from "../../hooks/api/query";
+import { useGetBudgetRecurringQuery, useGetBudgetRulesQuery } from "../../hooks/api/query";
 import {
   useImportBudgetTransactionsMutation,
   useRememberFileAccountMappingsMutation,
@@ -27,6 +27,7 @@ import { guessCategory } from "../../utils/categorizationRules";
 import { hasUnconfirmedCategory } from "../../utils/transactionEdits";
 import { monthOfDate } from "../../utils/monthLedger";
 import type { RecurringSuggestion } from "../../utils/recurringSuggestions";
+import { expectedAmount, recurringForMissingAmount } from "../../utils/recurringTransactions";
 import { CUSTOM_MAPPING, SKIP_FILE_ACCOUNT, type ImportSettingsFormData } from "../../utils/schemas";
 import {
   findImportTemplate,
@@ -135,6 +136,7 @@ const StatementImportWizard = ({
   const preview = useImportPreview();
   const { mutateAsync: importTransactions, isPending: isImporting } = useImportBudgetTransactionsMutation();
   const rules = useGetBudgetRulesQuery();
+  const recurringList = useGetBudgetRecurringQuery();
   const { mutate: rememberMappings } = useRememberFileAccountMappingsMutation();
   const saveTemplate = useSaveImportTemplateMutation();
 
@@ -213,16 +215,26 @@ const StatementImportWizard = ({
       mainCurrency: profile.mainCurrency,
       fileName: file.name,
     });
-    // Rules guess categories for the new rows; a guess stays unconfirmed until the user changes it
-    setRows(
-      built.rows.map((row) => ({
+    // Rules guess categories for the new rows; a guess stays unconfirmed until the user changes it. A row without an
+    // amount that belongs to a recurring transaction takes its expected amount
+    const guessed = built.rows.map((row): ImportPreviewRow => {
+      const transaction = { ...row.transaction, categoryId: guessCategory(rules.data ?? [], categories, row.transaction) };
+      const recurring = row.amountMissing ? recurringForMissingAmount(recurringList.data ?? [], transaction) : null;
+      if (!recurring) return { ...row, transaction };
+      const { amount } = expectedAmount(recurring);
+      return {
         ...row,
-        transaction: { ...row.transaction, categoryId: guessCategory(rules.data ?? [], categories, row.transaction) },
-      })),
-    );
+        amountFromRecurring: true,
+        transaction: { ...transaction, amount, amountMain: Math.round(amount * transaction.rate) },
+      };
+    });
+    setRows(guessed);
     setErrors(built.errors);
     setSkipped(built.skipped);
-    setSelected(new Set(built.rows.filter((row) => row.status === "new").map((row) => row.transaction.id)));
+    // A row still without an amount stays unchecked until one is typed in
+    setSelected(
+      new Set(guessed.filter((row) => row.status === "new" && row.transaction.amount > 0).map((row) => row.transaction.id)),
+    );
     setRecurringOn(new Set());
     setStep("preview");
   };
@@ -236,10 +248,17 @@ const StatementImportWizard = ({
     );
 
   // An in-place edit of a preview row (category, payee, title, amount), as in the Transactions list
-  const updateRow = (id: string, patch: BudgetTransactionPatch) =>
+  const updateRow = (id: string, patch: BudgetTransactionPatch) => {
     updateRows((transaction) => (transaction.id === id ? { ...transaction, ...patch } : null));
+    // A typed-in missing amount checks its row
+    if (patch.amount && rows.some((row) => row.transaction.id === id && row.amountMissing)) {
+      setSelected((current) => new Set(current).add(id));
+    }
+  };
 
-  const isChecked = (row: ImportPreviewRow) => row.status !== "pending" && selected.has(row.transaction.id);
+  // A row without an amount is never imported at 0
+  const isChecked = (row: ImportPreviewRow) =>
+    row.status !== "pending" && row.transaction.amount > 0 && selected.has(row.transaction.id);
   const checkedTypes = [...new Set(rows.filter(isChecked).map((row) => row.transaction.type))];
 
   const setCategory = (categoryIds: Partial<Record<BudgetCategoryType, string>>) =>

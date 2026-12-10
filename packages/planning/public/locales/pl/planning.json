@@ -1160,7 +1160,8 @@
           "new": "Nowa",
           "duplicate": "Duplikat",
           "error": "Błąd",
-          "pending": "Blokada karty"
+          "pending": "Blokada karty",
+          "noAmount": "Wpisz kwotę"
         },
         "select": "Importuj {{payee}}",
         "empty": "Brak wierszy do pokazania.",
@@ -1176,7 +1177,9 @@
           "willAdd": "Zostanie dodana jako cykliczna: {{rule}}"
         },
         "willImport": "Do importu: {{count}} z {{total}} wierszy",
-        "hint": "Zaznaczone wiersze zostaną zaimportowane"
+        "hint": "Zaznaczone wiersze zostaną zaimportowane",
+        "fromRecurring": "z cyklicznej",
+        "fromRecurringHint": "Oczekiwana kwota transakcji cyklicznej, do której pasuje ten wiersz"
       },
       "rowErrors": {
         "columns": "nieprawidłowa liczba kolumn",
