@@ -8,8 +8,7 @@ import { EmptyState,
   type RankedListItem,
 } from "@flaner/ui-components";
 import { ChartPie, CircleEllipsis, CircleHelp } from "lucide-react";
-import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import type { BudgetMonth, ChartColorIndex } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
@@ -40,7 +39,14 @@ export const SummarySpendingCard = ({ breakdown, month, monthLabel, mainCurrency
   const { t, i18n } = usePlanningTranslations();
   const { format } = useMoneyFormatter();
   const navigate = useNavigate();
-  const [drilledId, setDrilledId] = useState<string | null>(null);
+  // The category drilled into lives in the hash (`#<category id>`), so coming back from its transactions reopens it
+  const location = useLocation();
+  const drilledId = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : null;
+  const setDrilledId = (id: string | null) =>
+    void navigate(
+      { pathname: location.pathname, search: location.search, hash: id ? encodeURIComponent(id) : "" },
+      { replace: true, preventScrollReset: true },
+    );
   const formatValue = (value: number) => format(value, mainCurrency);
 
   // Segment id → the category filter its transactions open with
