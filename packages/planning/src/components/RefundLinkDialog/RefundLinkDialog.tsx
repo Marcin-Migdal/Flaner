@@ -68,7 +68,7 @@ export const RefundLinkDialog = ({ open, onOpenChange, purchase, splitOff, accou
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
 
   const methods = useForm<BudgetRefundLinkFormData>({
-    resolver: zodResolver(getBudgetRefundLinkSchema(t, room, splitOff === undefined)),
+    resolver: zodResolver(getBudgetRefundLinkSchema(t, room, !splitOff)),
     defaultValues: { refundId: "", amount: undefined },
   });
   const { control, reset, setValue, handleSubmit } = methods;
