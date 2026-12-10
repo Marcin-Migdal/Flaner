@@ -20,6 +20,6 @@ export const categoryPickerStyles = {
   inlineSelect: "min-w-0",
   chipControl:
     "flex min-h-7 cursor-pointer items-center rounded-lg border border-transparent text-sm text-muted-foreground hover:bg-muted",
-  chipValue: "flex min-w-0 items-center px-1.5",
+  chipValue: "flex min-w-0 items-center px-1.5 whitespace-nowrap",
   chipIndicators: "pr-1 [&_svg]:size-3.5",
 };

@@ -193,6 +193,7 @@ export const ImportPreviewStep = ({
               showDayNet={false}
               onUpdate={(transaction, patch) => onUpdate(transaction.id, patch)}
               suggestCategory={suggestCategory}
+              compact
               isRowMuted={(transaction) => rowsById.get(transaction.id)?.status === "pending"}
               renderRowStart={(transaction) => {
                 const row = rowsById.get(transaction.id);

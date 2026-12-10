@@ -49,6 +49,8 @@ export type TransactionRowProps = {
   actionsDisabled?: boolean;
   /** Greyed out (e.g. a pending card hold in the import preview). */
   muted?: boolean;
+  /** Narrower columns (the import preview, inside its sheet). */
+  compact?: boolean;
   /** Belongs to a recurring transaction: shows the recurring marker. */
   recurring?: boolean;
   onMakeRecurring?: () => void;
@@ -84,6 +86,7 @@ export const TransactionRow = ({
   splitActions,
   actionsDisabled,
   muted,
+  compact = false,
   recurring,
   onMakeRecurring,
   start,
@@ -137,7 +140,7 @@ export const TransactionRow = ({
   const categoryPicker = onUpdate && (
     <CategoryPicker
       variant="inline"
-      selectClassName={styles.categoryChip}
+      selectClassName={compact ? styles.categoryChipCompact : styles.categoryChip}
       tree={categories}
       type={type}
       value={transaction.categoryId}
@@ -336,7 +339,7 @@ export const TransactionRow = ({
           {update ? (
             <>
               <OverflowTooltip content={payee}>
-                <span className={styles.payeeField}>
+                <span className={cn(styles.payeeField, compact && styles.textCompact)}>
                   <InlineEdit
                     value={payee}
                     className={styles.payeeInput}
@@ -350,7 +353,7 @@ export const TransactionRow = ({
                 </span>
               </OverflowTooltip>
               <OverflowTooltip content={transaction.description}>
-                <span className={styles.descriptionField}>
+                <span className={cn(styles.descriptionField, compact && styles.textCompact)}>
                   <InlineEdit
                     value={transaction.description}
                     className={styles.descriptionInput}
@@ -367,11 +370,11 @@ export const TransactionRow = ({
           ) : (
             <>
               <OverflowTooltip content={payee}>
-                <span className={styles.payee}>{payee}</span>
+                <span className={cn(styles.payee, compact && styles.textCompact)}>{payee}</span>
               </OverflowTooltip>
               {/* Always there, empty or not, so the category column starts at the same place */}
               <OverflowTooltip content={transaction.description}>
-                <span className={styles.description}>{transaction.description}</span>
+                <span className={cn(styles.description, compact && styles.textCompact)}>{transaction.description}</span>
               </OverflowTooltip>
             </>
           )}
@@ -390,7 +393,7 @@ export const TransactionRow = ({
           {splitBadge}
         </span>
         {showAccount && (
-          <span className={styles.accountCell}>
+          <span className={cn(styles.accountCell, compact && styles.accountCellCompact)}>
             <OverflowTooltip content={accountName}>
               <span className={styles.accountName}>{accountName}</span>
             </OverflowTooltip>
