@@ -1158,7 +1158,9 @@
         "willImport": "{{count}} of {{total}} rows will be imported",
         "hint": "Checked rows are imported",
         "fromRecurring": "from recurring",
-        "fromRecurringHint": "The expected amount of the recurring transaction this row belongs to"
+        "fromRecurringHint": "The expected amount of the recurring transaction this row belongs to",
+        "confirmCategories_one": "Confirm {{count}} category",
+        "confirmCategories_other": "Confirm {{count}} categories"
       },
       "rowErrors": {
         "columns": "wrong number of columns",

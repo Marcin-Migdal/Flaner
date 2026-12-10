@@ -404,6 +404,13 @@ const StatementImportWizard = ({
           onUpdate={updateRow}
           suggestCategory={(transaction) => guessCategory(rules.data ?? [], categories, transaction)}
           onSetCategory={() => setIsCategoryOpen(true)}
+          onConfirmCategories={() =>
+            updateRows((transaction) =>
+              selected.has(transaction.id) && transaction.categoryId && !transaction.confirmed
+                ? { ...transaction, confirmed: true }
+                : null,
+            )
+          }
           onBack={() => setStep("settings")}
           onImport={() => void runImport()}
           isImporting={isImporting}

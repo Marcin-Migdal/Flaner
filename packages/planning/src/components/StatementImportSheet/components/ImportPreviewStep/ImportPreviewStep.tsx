@@ -1,6 +1,6 @@
 import { Badge, Button, ShadcnCheckbox, Tabs, TabsList, TabsTrigger } from "@flaner/ui-components";
 import { parseISO } from "date-fns";
-import { ChevronLeft, PenLine, Repeat, Tags } from "lucide-react";
+import { CheckCheck, ChevronLeft, PenLine, Repeat, Tags } from "lucide-react";
 import { useMemo, useState } from "react";
 import type {
   BudgetAccount,
@@ -44,6 +44,8 @@ export type ImportPreviewStepProps = {
   /** The categorization rule's suggestion for a row, marked in its category picker. */
   suggestCategory: (transaction: BudgetTransaction) => string | null;
   onSetCategory: () => void;
+  /** Confirms the guessed (unconfirmed) category of every checked row. */
+  onConfirmCategories: () => void;
   onBack: () => void;
   onImport: () => void;
   isImporting: boolean;
@@ -68,6 +70,7 @@ export const ImportPreviewStep = ({
   onUpdate,
   suggestCategory,
   onSetCategory,
+  onConfirmCategories,
   onBack,
   onImport,
   isImporting,
@@ -134,6 +137,10 @@ export const ImportPreviewStep = ({
   };
 
   const selectedCount = rows.filter((row) => isSelectable(row) && selected.has(row.transaction.id)).length;
+  // Checked rows whose category is a rule's guess, not confirmed yet
+  const unconfirmedCount = rows.filter(
+    (row) => isSelectable(row) && selected.has(row.transaction.id) && !!row.transaction.categoryId && !row.transaction.confirmed,
+  ).length;
 
   return (
     <div className={styles.root}>
@@ -151,10 +158,16 @@ export const ImportPreviewStep = ({
 
       <div className={styles.toolbar}>
         <span>{t("budget.import.preview.hint")}</span>
-        <Button variant="outline" size="sm" onClick={onSetCategory} disabled={selectedCount === 0}>
-          <Tags aria-hidden="true" />
-          {t("budget.import.preview.setCategory")}
-        </Button>
+        <span className={styles.toolbarActions}>
+          <Button variant="outline" size="sm" onClick={onConfirmCategories} disabled={unconfirmedCount === 0}>
+            <CheckCheck aria-hidden="true" />
+            {t("budget.import.preview.confirmCategories", { count: unconfirmedCount })}
+          </Button>
+          <Button variant="outline" size="sm" onClick={onSetCategory} disabled={selectedCount === 0}>
+            <Tags aria-hidden="true" />
+            {t("budget.import.preview.setCategory")}
+          </Button>
+        </span>
       </div>
 
       {showErrors && (

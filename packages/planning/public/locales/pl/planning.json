@@ -1180,7 +1180,11 @@
         "willImport": "Do importu: {{count}} z {{total}} wierszy",
         "hint": "Zaznaczone wiersze zostaną zaimportowane",
         "fromRecurring": "z cyklicznej",
-        "fromRecurringHint": "Oczekiwana kwota transakcji cyklicznej, do której pasuje ten wiersz"
+        "fromRecurringHint": "Oczekiwana kwota transakcji cyklicznej, do której pasuje ten wiersz",
+        "confirmCategories_one": "Potwierdź {{count}} kategorię",
+        "confirmCategories_few": "Potwierdź {{count}} kategorie",
+        "confirmCategories_many": "Potwierdź {{count}} kategorii",
+        "confirmCategories_other": "Potwierdź {{count}} kategorii"
       },
       "rowErrors": {
         "columns": "nieprawidłowa liczba kolumn",
