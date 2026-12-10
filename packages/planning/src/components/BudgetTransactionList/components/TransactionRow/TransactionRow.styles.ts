@@ -25,9 +25,9 @@ export const transactionRowStyles = {
   splitBadge: "ml-auto shrink-0",
   categoryName: "truncate text-sm text-muted-foreground",
   categoryChip: "max-w-62.5",
-  // `compact` (import preview): 180 px text columns, a 150 px chip, an 80 px account
+  // `compact` (import preview): 180 px text columns, a 200 px chip, an 80 px account
   textCompact: "w-45",
-  categoryChipCompact: "max-w-37.5",
+  categoryChipCompact: "max-w-50",
   accountCellCompact: "w-20",
   accountCell: "flex w-32 shrink-0 items-center gap-1 text-sm text-muted-foreground",
   accountName: "truncate",
