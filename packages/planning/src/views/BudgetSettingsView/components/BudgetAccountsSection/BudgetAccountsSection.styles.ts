@@ -1,4 +1,4 @@
-﻿export const budgetAccountsSectionStyles = {
+export const budgetAccountsSectionStyles = {
   root: "space-y-6",
   title: "text-base font-semibold text-foreground",
   list: "divide-y divide-border-subtle",
@@ -14,5 +14,5 @@
   menuReason: "text-xs text-muted-foreground",
   destructiveItem: "text-destructive focus:bg-destructive/10 focus:text-destructive [&_svg]:text-destructive",
   lockIcon: "size-4 text-muted-foreground",
-  currencySelect: "sm:max-w-sm",
+  currencySelect: "sm:w-sm",
 };
