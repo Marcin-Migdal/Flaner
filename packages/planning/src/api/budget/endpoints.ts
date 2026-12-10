@@ -79,7 +79,7 @@ import {
   type BudgetViewer,
   type ReadItem,
 } from "../../utils/memberEntries";
-import { linkRefOf, refundRoom, splitRest } from "../../utils/splitOffs";
+import { linkRefOf, refundFits, refundRoom, splitRest } from "../../utils/splitOffs";
 import {
   MATCH_WINDOW_DAYS,
   daysApart,
@@ -1998,10 +1998,15 @@ const splitOffOrThrow = (stored: ResolvedTransaction, splitOffId: string) => {
   return splitOff;
 };
 
-/** Every split-off above zero and their sum below the total (`errors.budget.splitOffsTooLarge`). */
+/**
+ * Every split-off above zero and their sum below the total, or equal to it once a refund split-off takes the rest
+ * (a purchase refunded in full) (`errors.budget.splitOffsTooLarge`).
+ */
 const checkSplitOffs = (stored: ResolvedTransaction) => {
   const splitOffs = stored.splitOffs ?? [];
-  if (splitOffs.some((splitOff) => splitOff.amount <= 0) || splitRest(stored) <= 0) throw splitOffsTooLarge();
+  const rest = splitRest(stored);
+  const refunded = splitOffs.some((splitOff) => !!splitOff.refund);
+  if (splitOffs.some((splitOff) => splitOff.amount <= 0) || rest < 0 || (rest === 0 && !refunded)) throw splitOffsTooLarge();
   return stored;
 };
 
@@ -2061,7 +2066,8 @@ export const removeBudgetSplitOff = async (
  * Links an incoming refund to a purchase (or one of its split-offs): the refund's amount (`input.amount`, in the
  * purchase's currency) is split off the purchase as an excluded refund split-off under the same category, and the
  * refund is excluded. Fails with `errors.budget.refundNotAllowed` unless the refund is income, relevant, not linked,
- * dated on or after the purchase, and smaller than what is left of the purchase / split-off. Both months (any months
+ * dated on or after the purchase, and at most what is left of the purchase (a whole refund zeroes it) / smaller than
+ * the split-off. Both months (any months
  * and accounts) are written in one transaction.
  */
 export const linkBudgetRefund = async (
@@ -2087,8 +2093,7 @@ export const linkBudgetRefund = async (
       !returned.stored.excluded &&
       !returned.stored.refundOf &&
       returned.stored.date >= purchaseTx.date &&
-      amount > 0 &&
-      amount < refundRoom(purchaseTx, splitOffId);
+      refundFits(amount, refundRoom(purchaseTx, splitOffId), splitOffId);
     if (!allowed) throw new Error("planning:errors.budget.refundNotAllowed");
 
     const refundSplitOff: BudgetSplitOff = {

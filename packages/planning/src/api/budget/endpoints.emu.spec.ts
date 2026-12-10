@@ -21,6 +21,7 @@ import {
 } from "../../utils/budgetCrypto";
 import { addCategory, addSubcategory, reorderCategories } from "../../utils/categoryTree";
 import { monthOfDate } from "../../utils/monthLedger";
+import { splitRest } from "../../utils/splitOffs";
 import {
   buildImportPreview,
   decodeStatementFile,
@@ -1184,13 +1185,31 @@ describe("budget split-offs, exclusion and refunds", () => {
     const { budget, mainId } = await setUp();
     const purchase = await addBudgetTransaction(budget, purchaseOf(mainId, "2026-11-14"));
     const before = await addBudgetTransaction(budget, refundOf(mainId, "2026-11-13"));
-    const tooBig = await addBudgetTransaction(budget, refundOf(mainId, "2026-11-15", 10000));
+    const tooBig = await addBudgetTransaction(budget, refundOf(mainId, "2026-11-15", 10001));
     const expense = await addBudgetTransaction(budget, monthTransaction(mainId, "2026-11-15"));
     const refusal = "planning:errors.budget.refundNotAllowed";
 
     await expect(linkBudgetRefund(budget, { purchase, refund: before, amount: 2000 })).rejects.toThrow(refusal);
-    await expect(linkBudgetRefund(budget, { purchase, refund: tooBig, amount: 10000 })).rejects.toThrow(refusal);
+    await expect(linkBudgetRefund(budget, { purchase, refund: tooBig, amount: 10001 })).rejects.toThrow(refusal);
     await expect(linkBudgetRefund(budget, { purchase, refund: expense, amount: 1000 })).rejects.toThrow(refusal);
+  });
+
+  it("links a refund of the whole price: the purchase counts nothing; a split-off is only refunded in part", async () => {
+    const { budget, mainId } = await setUp();
+    const purchase = await addBudgetTransaction(budget, purchaseOf(mainId, "2026-11-14"));
+    const refund = await addBudgetTransaction(budget, refundOf(mainId, "2026-12-02", 10000));
+
+    await linkBudgetRefund(budget, { purchase, refund, amount: 10000 });
+    const refunded = await byId(budget, purchase.id);
+    expect(refunded?.splitOffs).toEqual([expect.objectContaining({ amount: 10000, excluded: true })]);
+    expect(refunded && splitRest(refunded)).toBe(0);
+
+    await unlinkBudgetRefund(budget, linkOf(refund));
+    const lamp = await addBudgetSplitOff(budget, purchase, { amount: 5000, categoryId: "cat-food", note: "Lamp" });
+    const lampRefund = await addBudgetTransaction(budget, refundOf(mainId, "2026-12-03", 5000));
+    await expect(linkBudgetRefund(budget, { purchase, splitOffId: lamp.id, refund: lampRefund, amount: 5000 })).rejects.toThrow(
+      "planning:errors.budget.refundNotAllowed",
+    );
   });
 
   it("deleting either side cleans up the other, across months", async () => {
