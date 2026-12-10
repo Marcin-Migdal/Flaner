@@ -1128,6 +1128,7 @@
         "filters": {
           "all": "All",
           "new": "New",
+          "noAmount": "Without amount",
           "duplicate": "Duplicates",
           "error": "Errors",
           "pending": "Pending",

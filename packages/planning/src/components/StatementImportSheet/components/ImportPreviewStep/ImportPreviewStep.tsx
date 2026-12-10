@@ -17,7 +17,7 @@ import { BudgetTransactionList } from "../../../BudgetTransactionList";
 import { ImportRecurringToggle } from "../ImportRecurringToggle";
 import { importPreviewStepStyles as styles } from "./ImportPreviewStep.styles";
 
-const FILTERS = ["all", "new", "duplicate", "error", "pending", "unselected"] as const;
+const FILTERS = ["all", "new", "noAmount", "duplicate", "error", "pending", "unselected"] as const;
 type PreviewFilter = (typeof FILTERS)[number];
 
 const isFilter = (value: string): value is PreviewFilter => FILTERS.some((filter) => filter === value);
@@ -90,12 +90,15 @@ export const ImportPreviewStep = ({
     duplicate: countOf("duplicate"),
     error: errors.length,
     pending: countOf("pending"),
+    // Every row the file gave no amount, typed in or not, so a row stays in view while its amount is entered
+    noAmount: rows.filter((row) => row.amountMissing).length,
     unselected: rows.filter(isUnselected).length,
   };
 
   const visibleRows = rows.filter((row) => {
     if (filter === "all") return true;
     if (filter === "unselected") return isUnselected(row);
+    if (filter === "noAmount") return !!row.amountMissing;
     return row.status === filter;
   });
   const showErrors = (filter === "all" || filter === "error") && errors.length > 0;
@@ -136,7 +139,8 @@ export const ImportPreviewStep = ({
     <div className={styles.root}>
       <Tabs value={filter} onValueChange={(value) => isFilter(value) && setFilter(value)} className={styles.filters}>
         <TabsList aria-label={t("budget.import.preview.filtersLabel")}>
-          {FILTERS.map((value) => (
+          {/* Without an amount: only when the file has such rows */}
+          {FILTERS.filter((value) => value !== "noAmount" || counts.noAmount > 0).map((value) => (
             <TabsTrigger key={value} value={value}>
               {t(`budget.import.preview.filters.${value}`)}
               <span className={styles.filterCount}>{counts[value]}</span>
