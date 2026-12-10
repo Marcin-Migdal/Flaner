@@ -11,11 +11,16 @@ import {
   DropdownMenuTrigger,
   IconTextField,
 } from "@flaner/ui-components";
-import { ChevronDown, Landmark, ListFilter, Search, Shapes, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronDown, CircleHelp, Landmark, ListFilter, Search, Shapes, X, type LucideIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { BUDGET_CATEGORY_TYPES, type BudgetAccount, type BudgetCategoryTree } from "../../../../api/budget";
 import { SharedAccountMarker } from "../../../../components/SharedAccountMarker";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
+import {
+  BUDGET_CATEGORY_COLOR_CLASSES,
+  BUDGET_CATEGORY_ICON_COMPONENTS,
+  categoryIconOf,
+} from "../../../../utils/budgetCategoryIcons";
 import {
   DEFAULT_TRANSACTION_FILTERS,
   TRANSACTION_DIRECTIONS,
@@ -87,6 +92,21 @@ export const BudgetTransactionFilters = ({
       : BUDGET_CATEGORY_TYPES.flatMap((type) => categories[type])
           .flatMap((category) => [category, ...category.subcategories])
           .find((category) => category.id === id)?.name;
+  // As in the category picker: main categories start collapsed, except those holding a picked subcategory
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        BUDGET_CATEGORY_TYPES.flatMap((type) => categories[type])
+          .filter((category) => category.subcategories.some((sub) => filters.categoryIds.includes(sub.id)))
+          .map((category) => category.id),
+      ),
+  );
+  const toggleExpanded = (categoryId: string) =>
+    setExpanded((ids) => {
+      const next = new Set(ids);
+      if (!next.delete(categoryId)) next.add(categoryId);
+      return next;
+    });
 
   return (
     <div className={styles.root} role="group" aria-label={t("budget.transactionFilters.label")}>
@@ -144,20 +164,49 @@ export const BudgetTransactionFilters = ({
             {BUDGET_CATEGORY_TYPES.map((type) => (
               <div key={type}>
                 <DropdownMenuLabel>{t(`budget.transactionFilters.directions.${type}`)}</DropdownMenuLabel>
-                {categories[type].flatMap((category) => [
-                  { id: category.id, name: category.name, isSub: false },
-                  ...category.subcategories.map((sub) => ({ id: sub.id, name: sub.name, isSub: true })),
-                ]).map(({ id, name, isSub }) => (
-                  <DropdownMenuCheckboxItem
-                    key={id}
-                    className={cn(isSub && styles.subItem)}
-                    checked={filters.categoryIds.includes(id)}
-                    onCheckedChange={() => set({ categoryIds: toggle(filters.categoryIds, id) })}
-                    onSelect={keepOpen}
-                  >
-                    {name}
-                  </DropdownMenuCheckboxItem>
-                ))}
+                {categories[type].flatMap((category) => {
+                  const isOpen = expanded.has(category.id);
+                  const item = (id: string, name: string, Icon: LucideIcon, isSub: boolean) => (
+                    <DropdownMenuCheckboxItem
+                      key={id}
+                      className={cn(styles.categoryItem, isSub && styles.subItem)}
+                      checked={filters.categoryIds.includes(id)}
+                      onCheckedChange={() => set({ categoryIds: toggle(filters.categoryIds, id) })}
+                      onSelect={keepOpen}
+                    >
+                      <Icon aria-hidden="true" className={cn(styles.categoryIcon, BUDGET_CATEGORY_COLOR_CLASSES[category.color])} />
+                      <span className={styles.categoryName}>{name}</span>
+                      {!isSub && category.subcategories.length > 0 && (
+                        // Its own click: the item itself still picks the main category
+                        <button
+                          type="button"
+                          className={styles.expand}
+                          aria-expanded={isOpen}
+                          aria-label={t(isOpen ? "budget.categoryPicker.collapse" : "budget.categoryPicker.expand", {
+                            category: name,
+                          })}
+                          onPointerDown={(event) => event.stopPropagation()}
+                          onPointerUp={(event) => event.stopPropagation()}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            toggleExpanded(category.id);
+                          }}
+                        >
+                          <ChevronDown aria-hidden="true" className={cn(styles.expandIcon, isOpen && styles.expandIconOpen)} />
+                        </button>
+                      )}
+                    </DropdownMenuCheckboxItem>
+                  );
+                  return [
+                    item(category.id, category.name, BUDGET_CATEGORY_ICON_COMPONENTS[category.icon], false),
+                    ...(isOpen
+                      ? category.subcategories.map((sub) =>
+                          item(sub.id, sub.name, BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(category, sub)], true),
+                        )
+                      : []),
+                  ];
+                })}
                 <DropdownMenuSeparator />
               </div>
             ))}
@@ -165,7 +214,9 @@ export const BudgetTransactionFilters = ({
               checked={filters.categoryIds.includes(UNCATEGORIZED_FILTER)}
               onCheckedChange={() => set({ categoryIds: toggle(filters.categoryIds, UNCATEGORIZED_FILTER) })}
               onSelect={keepOpen}
+              className={styles.categoryItem}
             >
+              <CircleHelp aria-hidden="true" className={cn(styles.categoryIcon, styles.uncategorizedIcon)} />
               {t("budget.transactionFilters.uncategorized")}
             </DropdownMenuCheckboxItem>
           </FilterMenu>
