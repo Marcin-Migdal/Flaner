@@ -1068,7 +1068,7 @@
       "selectionHelpLabel": "Jak zaznaczyć wiele transakcji",
       "selectionClick": "klik",
       "selectionToggle": "zaznacza transakcję",
-      "selectionRange": "zaznacza zakres"
+      "selectionRange": "zaznacza zakres, gdy coś jest już zaznaczone"
     },
     "bulkActions": {
       "label": "Akcje zbiorcze",

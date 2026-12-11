@@ -1056,7 +1056,7 @@
       "selectionHelpLabel": "How to select several transactions",
       "selectionClick": "click",
       "selectionToggle": "selects a transaction",
-      "selectionRange": "selects a range"
+      "selectionRange": "selects a range, once a transaction is selected"
     },
     "bulkActions": {
       "label": "Bulk actions",
