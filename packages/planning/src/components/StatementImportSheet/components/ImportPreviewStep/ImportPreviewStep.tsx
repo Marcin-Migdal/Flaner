@@ -110,7 +110,7 @@ export const ImportPreviewStep = ({
   const months = [...new Set(visibleRows.map((row) => monthOfDate(row.transaction.date)))];
   const monthFormat = new Intl.DateTimeFormat(i18n.language, { month: "long", year: "numeric" });
   // Phones show the status and edit action on a second line (`rowFooter`), so the payee keeps its width
-  const renderStatus = (transaction: BudgetTransaction, className: string, isDesktop: boolean) => {
+  const renderStatus = (transaction: BudgetTransaction, className: string) => {
     const row = rowsById.get(transaction.id);
     if (!row) return null;
     const pattern = recurringPatterns.get(transaction.id);
@@ -120,7 +120,6 @@ export const ImportPreviewStep = ({
           <ImportRecurringToggle
             rule={describeRule({ pattern, start: transaction.date, end: { type: "never" } })}
             pressed={recurringOn.has(transaction.id)}
-            showRule={isDesktop}
             onPressedChange={(on) => onToggleRecurring(transaction.id, on)}
           />
         )}
@@ -242,8 +241,8 @@ export const ImportPreviewStep = ({
                   />
                 );
               }}
-              renderRowEnd={(transaction) => renderStatus(transaction, styles.rowEnd, true)}
-              renderRowFooter={(transaction) => renderStatus(transaction, styles.rowFooter, false)}
+              renderRowEnd={(transaction) => renderStatus(transaction, styles.rowEnd)}
+              renderRowFooter={(transaction) => renderStatus(transaction, styles.rowFooter)}
             />
           </section>
         );

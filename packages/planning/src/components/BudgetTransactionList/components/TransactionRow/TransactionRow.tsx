@@ -58,7 +58,7 @@ export type TransactionRowProps = {
   /** Belongs to a recurring transaction: shows the recurring marker. */
   recurring?: boolean;
   onMakeRecurring?: () => void;
-  /** Extra content before the row's title, before its amount (desktop; after it on phones), and on a full-width line below it. */
+  /** Extra content before the row's title, before its account and amount (desktop; after the amount on phones), and on a full-width line below it. */
   start?: ReactNode;
   end?: ReactNode;
   footer?: ReactNode;
@@ -398,6 +398,8 @@ export const TransactionRow = ({
           )}
           {splitBadge}
         </span>
+        {/* The row's badges (import preview: Recurring?, status), then the account, then the amount */}
+        {end}
         {showAccount && (
           <span className={cn(styles.accountCell, compact && styles.accountCellCompact)}>
             <OverflowTooltip content={accountName}>
@@ -406,7 +408,6 @@ export const TransactionRow = ({
             {sharedMarker}
           </span>
         )}
-        {end}
         <span className={styles.amountCell}>
           {amountOf}
           <span className={styles.amounts}>
