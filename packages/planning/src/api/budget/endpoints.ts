@@ -2803,6 +2803,20 @@ export const updateBudgetCategories = (
     return next;
   });
 
+/**
+ * Settings → Security → Categories and rules backup, Import: replaces the user's category tree and rules with a
+ * backup's (`utils/budgetBackup`) in one transaction. Transactions keep their category ids: one the new tree lacks
+ * shows as Uncategorized.
+ */
+export const restoreBudgetCategoriesAndRules = (
+  budget: UnlockedBudget,
+  { categories, rules }: { categories: BudgetCategoryTree; rules: BudgetRule[] },
+): Promise<void> =>
+  runTransaction(fb.firestore, async (transaction) => {
+    await writeCategories(transaction, budget, categories);
+    await writeRules(transaction, budget, rules);
+  });
+
 /** Every month document of the user's accounts (all months; for a category's usage). */
 const allMonthsQuery = (uid: string) => query(refs.months(), where("memberIds", "array-contains", uid));
 

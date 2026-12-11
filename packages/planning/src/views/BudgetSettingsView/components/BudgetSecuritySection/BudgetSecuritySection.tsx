@@ -1,7 +1,7 @@
 import { useAuth } from "@flaner/shared/context";
 import { Button, Card, CardDescription, CardHeader } from "@flaner/ui-components";
 import { cn } from "@flaner/shared/utils";
-import { KeyRound, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
+import { FileJson, KeyRound, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { ResetBudgetDialog } from "../../../../components/ResetBudgetDialog";
@@ -9,6 +9,7 @@ import { useBudgetSession } from "../../../../context/BudgetContext";
 import { budgetKeys } from "../../../../hooks/api/queryKeys";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { forgetBudget } from "../../../../utils/budgetDevice";
+import { BudgetBackupActions } from "../BudgetBackupActions";
 import { ChangePassphraseDialog } from "../ChangePassphraseDialog";
 import { NewRecoveryKeyDialog } from "../NewRecoveryKeyDialog";
 import { budgetSecuritySectionStyles as styles } from "./BudgetSecuritySection.styles";
@@ -28,11 +29,14 @@ const Row = ({ icon, title, description, action, danger = false }: RowProps) => 
   </li>
 );
 
-/** Settings, Accounts & security tab: Security (change passphrase, new recovery key, Lock budget) and Danger zone (Reset budget). */
+/**
+ * Settings, Accounts & security tab: Security (change passphrase, new recovery key, Lock budget, categories and rules
+ * backup) and Danger zone (Reset budget).
+ */
 export const BudgetSecuritySection = () => {
   const { t } = usePlanningTranslations();
   const { user } = useAuth();
-  const { setBudget } = useBudgetSession();
+  const { budget, setBudget } = useBudgetSession();
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const dialogProps = (name: Dialog) => ({
@@ -88,6 +92,13 @@ export const BudgetSecuritySection = () => {
                 {t("budget.security.lock.action")}
               </Button>
             }
+          />
+          <Row
+            icon={<FileJson aria-hidden="true" />}
+            title={t("budget.security.backup.title")}
+            description={t("budget.security.backup.description")}
+            // Reads and writes the unlocked budget: gone the moment Lock budget drops its key
+            action={budget && <BudgetBackupActions />}
           />
         </ul>
       </Card>

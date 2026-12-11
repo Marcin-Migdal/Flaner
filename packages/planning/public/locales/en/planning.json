@@ -889,7 +889,19 @@
         "submit": "Delete all budget data"
       },
       "description": "Your budget is encrypted on this device before it is saved. Nobody else can read it, not even Flaner.",
-      "dangerZone": "Danger zone"
+      "dangerZone": "Danger zone",
+      "backup": {
+        "title": "Categories and rules backup",
+        "description": "Save your categories and rules to a file, or load them from one, e.g. after a reset. Loading replaces both. The file is not encrypted: it holds payee names and account numbers.",
+        "export": "Export",
+        "import": "Import",
+        "file": "Categories and rules backup file",
+        "invalid": "This file is not a Flaner categories and rules backup.",
+        "confirmTitle": "Replace your categories and rules?",
+        "confirmDescription": "Your categories and rules will be replaced with the file's: {{categories}} categories and subcategories, {{rules}} rules. Transactions in a category the file does not have show as Uncategorized.",
+        "confirm": "Replace",
+        "restored": "Categories and rules loaded from the file"
+      }
     },
     "transactionList": {
       "uncategorized": "Uncategorized",

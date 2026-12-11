@@ -62,6 +62,7 @@ import {
   getBudgetPlan,
   getBudgetProfile,
   getBudgetRules,
+  restoreBudgetCategoriesAndRules,
   getBudgetRecurring,
   addBudgetRecurringFromSuggestion,
   dismissBudgetRecurringSuggestion,
@@ -109,6 +110,7 @@ import type {
   BudgetMonthPayload,
   BudgetRecurringPayload,
   BudgetCategoryTree,
+  BudgetRule,
   BudgetTransaction,
   BudgetTransactionInput,
   BudgetTransactionPatch,
@@ -1576,6 +1578,19 @@ describe("budget categorization rules", () => {
     ...overrides,
   });
 
+  it("a backup replaces the category tree and the rules in one write", async () => {
+    const { budget } = await setUp();
+    const categories: BudgetCategoryTree = {
+      expense: [{ id: "fees", name: "Fees", icon: "receipt", color: 4, subcategories: [{ id: "card", name: "Card", icon: "tag" }] }],
+      income: [],
+    };
+    const rules: BudgetRule[] = [{ kind: "keyword", key: "opł. za kartę", type: "expense", categoryId: "card" }];
+
+    await restoreBudgetCategoriesAndRules(budget, { categories, rules });
+
+    expect(await getBudgetCategories(budget)).toEqual(categories);
+    expect(await getBudgetRules(budget)).toEqual(rules);
+  });
   it("a manual transaction with a category teaches a keyword rule, stored encrypted", async () => {
     const { budget, account } = await setUp();
     expect(await getBudgetRules(budget)).toEqual([]);

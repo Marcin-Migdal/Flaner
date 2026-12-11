@@ -897,7 +897,19 @@
         "submit": "Usuń wszystkie dane budżetu"
       },
       "description": "Budżet jest szyfrowany na tym urządzeniu, zanim zostanie zapisany. Nikt inny nie może go odczytać, nawet Flaner.",
-      "dangerZone": "Strefa zagrożenia"
+      "dangerZone": "Strefa zagrożenia",
+      "backup": {
+        "title": "Kopia kategorii i reguł",
+        "description": "Zapisz kategorie i reguły w pliku albo wczytaj je z pliku, np. po resecie. Wczytanie zastępuje jedne i drugie. Plik nie jest szyfrowany: zawiera nazwy odbiorców i numery kont.",
+        "export": "Eksportuj",
+        "import": "Importuj",
+        "file": "Plik kopii kategorii i reguł",
+        "invalid": "Ten plik nie jest kopią kategorii i reguł z Flanera.",
+        "confirmTitle": "Zastąpić kategorie i reguły?",
+        "confirmDescription": "Twoje kategorie i reguły zostaną zastąpione tymi z pliku: kategorie i podkategorie: {{categories}}, reguły: {{rules}}. Transakcje w kategorii, której plik nie ma, będą bez kategorii.",
+        "confirm": "Zastąp",
+        "restored": "Wczytano kategorie i reguły z pliku"
+      }
     },
     "transactionList": {
       "uncategorized": "Bez kategorii",
