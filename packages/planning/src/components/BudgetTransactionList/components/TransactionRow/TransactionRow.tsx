@@ -384,7 +384,6 @@ export const TransactionRow = ({
               </OverflowTooltip>
             </>
           )}
-          {recurringMark}
           {excludedBadge}
         </span>
         <span className={styles.categoryCell} data-row-control>
@@ -400,13 +399,17 @@ export const TransactionRow = ({
         </span>
         {/* The row's badges (import preview: Recurring?, status), then the account, then the amount */}
         {end}
-        {showAccount && (
+        {/* The recurring marker sits by the account (its own spot without one), so the category column never moves */}
+        {showAccount ? (
           <span className={cn(styles.accountCell, compact && styles.accountCellCompact)}>
+            {recurringMark}
             <OverflowTooltip content={accountName}>
               <span className={styles.accountName}>{accountName}</span>
             </OverflowTooltip>
             {sharedMarker}
           </span>
+        ) : (
+          recurringMark
         )}
         <span className={styles.amountCell}>
           {amountOf}
