@@ -49,7 +49,7 @@ export const transactionRowStyles = {
   chevron: "transition-transform",
   chevronOpen: "rotate-180",
   parts: "divide-y divide-border-subtle rounded-xl border border-border",
-  recurringMark: "inline-flex shrink-0 text-muted-foreground [&>svg]:size-3.5",
+  recurringMark: "inline-flex shrink-0 text-brand-text [&>svg]:size-3.5",
 
   // Phone: icon, two lines and the amount
   mobileLine: "flex items-center has-[button[role=checkbox]]:pl-3",
