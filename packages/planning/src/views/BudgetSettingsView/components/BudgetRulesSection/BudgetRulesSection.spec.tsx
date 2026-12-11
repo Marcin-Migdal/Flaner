@@ -102,6 +102,20 @@ describe("BudgetRulesSection", () => {
     expect(groupNames()).toEqual(["Salary"]);
   });
 
+  it("filters by category, a main category matching its subcategories too, in both views", async () => {
+    const events = await renderSection();
+
+    await events.click(screen.getByRole("button", { name: "All categories" }));
+    await events.click(await screen.findByRole("menuitemcheckbox", { name: /^Shopping/ }));
+    await events.keyboard("{Escape}");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByDisplayValue("biedronka warszawa")).toBeInTheDocument();
+
+    await events.click(screen.getByRole("tab", { name: "By category" }));
+    expect(screen.getByRole("region", { name: "Shopping / Groceries" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Home" })).not.toBeInTheDocument();
+  });
+
   it("searches by counterparty and category", async () => {
     const events = await renderSection();
 

@@ -17,6 +17,7 @@ import {
   type BudgetCategoryTree,
   type BudgetRule,
 } from "../../../../api/budget";
+import { CategoryFilterMenu } from "../../../../components/CategoryFilterMenu";
 import { CategoryPicker } from "../../../../components/CategoryPicker";
 import { InlineEdit } from "../../../../components/BudgetTransactionList/components/InlineEdit";
 import {
@@ -41,6 +42,7 @@ import {
   categoryIconOf,
 } from "../../../../utils/budgetCategoryIcons";
 import { resolveTransactionCategory } from "../../../../utils/monthLedger";
+import { UNCATEGORIZED_FILTER } from "../../../../utils/transactionFilters";
 import { budgetRulesSectionStyles as styles } from "./BudgetRulesSection.styles";
 
 /** The rule's counterparty as listed: the keyword, or an account-number rule's latest payee. */
@@ -95,6 +97,8 @@ export const BudgetRulesSection = () => {
   const showWriteError = useBudgetWriteErrorToast();
   const [search, setSearch] = useState("");
   const [view, setView] = useState<RulesView>("list");
+  // As the Transactions filter: empty = every category; a main category also matches its subcategories
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
 
   const rules = useGetBudgetRulesQuery();
   const categories = useGetBudgetCategoriesQuery();
@@ -129,13 +133,19 @@ export const BudgetRulesSection = () => {
   const tree = categories.data;
 
   const query = search.trim().toLowerCase();
-  const visible = query
-    ? sorted.filter((rule) =>
-        [labelOf(rule), rule.key, categoryNameOf(tree, rule)].some((text) =>
-          text.toLowerCase().includes(query),
-        ),
-      )
-    : sorted;
+  const picked = new Set(categoryIds);
+  const inPickedCategory = (rule: BudgetRule) => {
+    if (picked.size === 0) return true;
+    const resolved = resolveTransactionCategory(tree, rule);
+    return resolved
+      ? picked.has(resolved.category.id) || (!!resolved.subcategory && picked.has(resolved.subcategory.id))
+      : picked.has(UNCATEGORIZED_FILTER);
+  };
+  const visible = sorted.filter(
+    (rule) =>
+      inPickedCategory(rule) &&
+      (!query || [labelOf(rule), rule.key, categoryNameOf(tree, rule)].some((text) => text.toLowerCase().includes(query))),
+  );
 
   const renderRule = (rule: BudgetRule) => {
     const id = ruleId(rule);
@@ -219,14 +229,17 @@ export const BudgetRulesSection = () => {
       ) : (
         <>
           <div className={styles.toolbar}>
-            <TextField
-              type="search"
-              className={styles.search}
-              aria-label={t("budget.rules.search")}
-              placeholder={t("budget.rules.search")}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+            <span className={styles.filters}>
+              <TextField
+                type="search"
+                className={styles.search}
+                aria-label={t("budget.rules.search")}
+                placeholder={t("budget.rules.search")}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <CategoryFilterMenu categories={tree} value={categoryIds} onChange={setCategoryIds} />
+            </span>
             <Tabs
               value={view}
               onValueChange={(value) => isRulesView(value) && setView(value)}
