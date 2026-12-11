@@ -940,6 +940,11 @@
       "empty": {
         "title": "Brak reguł",
         "description": "Ustaw kategorię transakcji, a Flaner zapamięta ją dla tego odbiorcy."
+      },
+      "view": {
+        "label": "Widok reguł",
+        "list": "Lista",
+        "grouped": "Według kategorii"
       }
     },
     "categoryPicker": {

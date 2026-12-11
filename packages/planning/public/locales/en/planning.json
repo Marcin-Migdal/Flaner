@@ -932,6 +932,11 @@
       "empty": {
         "title": "No rules yet",
         "description": "Set a category on a transaction and Flaner will remember it for that payee."
+      },
+      "view": {
+        "label": "Rules view",
+        "list": "List",
+        "grouped": "By category"
       }
     },
     "categoryPicker": {
