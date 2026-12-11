@@ -1092,7 +1092,6 @@
       "deleteTitle_other": "Usunąć {{count}} transakcji?",
       "deleteDescription": "Zostaną usunięte z budżetu. Tej operacji nie można cofnąć.",
       "deleteConfirm": "Usuń",
-      "hint": "Ctrl+klik dodaje · Shift+klik zaznacza zakres",
       "clearShort": "Wyczyść"
     },
     "import": {

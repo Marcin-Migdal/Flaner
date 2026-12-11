@@ -104,8 +104,15 @@ export const BudgetBulkActions = ({
           {t("budget.bulkActions.delete")}
         </Button>
       </div>
-      <span className={styles.hint}>{t("budget.bulkActions.hint")}</span>
-      <Button type="button" variant="ghost" size="sm" aria-label={t("budget.bulkActions.clear")} onClick={onClear}>
+      {/* How to select is explained by the "?" next to the filters */}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className={styles.clear}
+        aria-label={t("budget.bulkActions.clear")}
+        onClick={onClear}
+      >
         {t("budget.bulkActions.clearShort")}
       </Button>
 

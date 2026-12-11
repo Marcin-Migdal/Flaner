@@ -1074,7 +1074,6 @@
       "deleteTitle_other": "Delete {{count}} transactions?",
       "deleteDescription": "They will be removed from the budget. This cannot be undone.",
       "deleteConfirm": "Delete",
-      "hint": "Ctrl+click adds · Shift+click selects a range",
       "clearShort": "Clear"
     },
     "import": {

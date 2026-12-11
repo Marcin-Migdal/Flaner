@@ -4,6 +4,6 @@ export const budgetBulkActionsStyles = {
   count: "mr-2 font-semibold",
   actions: "flex flex-wrap items-center gap-2",
   delete: "text-danger-text",
-  hint: "ml-auto hidden text-xs text-muted-foreground md:inline",
+  clear: "ml-auto",
   dialog: "sm:max-w-md",
 };
