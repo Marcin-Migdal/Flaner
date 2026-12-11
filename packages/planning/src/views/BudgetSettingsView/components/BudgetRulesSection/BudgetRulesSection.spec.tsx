@@ -72,11 +72,9 @@ describe("BudgetRulesSection", () => {
   it("lists each rule's counterparty, how it is recognized and its category; account numbers are masked", async () => {
     await renderSection();
 
-    // Expense and income rules in cards of their own
-    const expense = screen.getByRole("region", { name: /Expense rules/ });
-    const [keyword, landlord] = within(expense).getAllByRole("listitem");
-    const [acme] = within(screen.getByRole("region", { name: /Income rules/ })).getAllByRole("listitem");
+    const [acme, keyword, landlord] = screen.getAllByRole("listitem");
     expect(within(acme).getByDisplayValue("acme")).toBeInTheDocument();
+    expect(within(acme).getByText("Income")).toBeInTheDocument();
     expect(within(keyword).getByDisplayValue("biedronka warszawa")).toBeInTheDocument();
     expect(within(keyword).getByText("Keyword")).toBeInTheDocument();
     expect(within(keyword).getByText("Shopping / Groceries")).toBeInTheDocument();
@@ -86,17 +84,15 @@ describe("BudgetRulesSection", () => {
     expect(screen.queryByText(/61109010140000071219812874/)).not.toBeInTheDocument();
   });
 
-  it("searches each card's rules by counterparty and category, the other card untouched", async () => {
+  it("searches by counterparty and category", async () => {
     const events = await renderSection();
-    const search = screen.getByRole("searchbox", { name: "Search expense rules" });
 
-    await events.type(search, "home");
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    await events.type(screen.getByRole("searchbox", { name: "Search rules" }), "home");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByText("Landlord")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("acme")).toBeInTheDocument();
 
-    await events.clear(search);
-    await events.type(search, "lidl");
+    await events.clear(screen.getByRole("searchbox", { name: "Search rules" }));
+    await events.type(screen.getByRole("searchbox", { name: "Search rules" }), "lidl");
     expect(screen.getByText("No matching rules")).toBeInTheDocument();
   });
 

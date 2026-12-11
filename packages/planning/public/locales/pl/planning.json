@@ -927,11 +927,7 @@
     "rules": {
       "title": "Reguły kategoryzacji",
       "hint": "Uczą się z kategorii, które ustawiasz. Kategoryzują tylko nowe transakcje, nigdy te, które już masz.",
-      "search": {
-        "placeholder": "Szukaj reguł",
-        "expense": "Szukaj reguł wydatków",
-        "income": "Szukaj reguł wpływów"
-      },
+      "search": "Szukaj reguł",
       "noMatches": "Brak pasujących reguł",
       "keyword": "Słowo kluczowe {{keyword}}",
       "category": "Kategoria dla {{counterparty}}",
@@ -944,10 +940,7 @@
       "empty": {
         "title": "Brak reguł",
         "description": "Ustaw kategorię transakcji, a Flaner zapamięta ją dla tego odbiorcy."
-      },
-      "expenseTitle": "Reguły wydatków",
-      "incomeTitle": "Reguły wpływów",
-      "none": "Brak reguł tego typu"
+      }
     },
     "categoryPicker": {
       "placeholder": "Wybierz kategorię",
