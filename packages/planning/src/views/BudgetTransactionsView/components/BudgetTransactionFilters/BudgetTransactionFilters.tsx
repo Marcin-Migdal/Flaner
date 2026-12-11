@@ -28,6 +28,9 @@ import {
 } from "../../../../utils/transactionFilters";
 import { budgetTransactionFiltersStyles as styles } from "./BudgetTransactionFilters.styles";
 
+// The list's selection key (the row checks Ctrl or ⌘), named as this system names it
+const SELECT_KEY = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl";
+
 export type BudgetTransactionFiltersProps = {
   filters: TransactionFilters;
   onChange: (filters: TransactionFilters) => void;
@@ -168,7 +171,18 @@ export const BudgetTransactionFilters = ({
                 <CircleHelp aria-hidden="true" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent className={styles.help}>{t("budget.transactionFilters.selectionHelp")}</TooltipContent>
+            <TooltipContent>
+              <dl className={styles.help}>
+                <dt>
+                  <kbd className={styles.key}>{SELECT_KEY}</kbd> + {t("budget.transactionFilters.selectionClick")}
+                </dt>
+                <dd>{t("budget.transactionFilters.selectionToggle")}</dd>
+                <dt>
+                  <kbd className={styles.key}>Shift</kbd> + {t("budget.transactionFilters.selectionClick")}
+                </dt>
+                <dd>{t("budget.transactionFilters.selectionRange")}</dd>
+              </dl>
+            </TooltipContent>
           </Tooltip>
         </TooltipProvider>
       )}

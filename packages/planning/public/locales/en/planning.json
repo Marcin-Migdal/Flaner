@@ -1054,7 +1054,9 @@
       "clear": "Clear filters",
       "noMatches": "No transactions match these filters",
       "selectionHelpLabel": "How to select several transactions",
-      "selectionHelp": "Ctrl (⌘ on a Mac) + click selects or unselects a transaction.\nOnce one is selected, Shift + click selects every transaction from the last clicked one to this one.\nOn a phone, press and hold a transaction to start selecting.\nThe bar above the list then sets a category, excludes or deletes the selected ones."
+      "selectionClick": "click",
+      "selectionToggle": "selects a transaction",
+      "selectionRange": "selects a range"
     },
     "bulkActions": {
       "label": "Bulk actions",
