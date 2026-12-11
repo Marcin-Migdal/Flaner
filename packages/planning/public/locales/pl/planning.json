@@ -905,10 +905,22 @@
         "import": "Importuj",
         "file": "Plik kopii kategorii i reguł",
         "invalid": "Ten plik nie jest kopią kategorii i reguł z Flanera.",
-        "confirmTitle": "Zastąpić kategorie i reguły?",
-        "confirmDescription": "Twoje kategorie i reguły zostaną zastąpione tymi z pliku: kategorie i podkategorie: {{categories}}, reguły: {{rules}}. Transakcje w kategorii, której plik nie ma, będą bez kategorii.",
+        "confirmTitle": "Zastąpić zawartością pliku?",
+        "confirmDescription": "Plik zawiera: {{contents}}. Zastąpią one Twoje; czego plik nie zawiera, zostaje bez zmian. Transakcje w kategorii, której plik nie ma, będą bez kategorii.",
         "confirm": "Zastąp",
-        "restored": "Wczytano kategorie i reguły z pliku"
+        "restored": "Wczytano kategorie i reguły z pliku",
+        "exportTitle": "Eksport kategorii i reguł",
+        "exportDescription": "Wybierz, co ma się znaleźć w pliku.",
+        "categories": "Kategorie (z podkategoriami, ikonami i kolorami)",
+        "rules": "Reguły kategoryzacji",
+        "holdsCategories_one": "{{count}} kategorię lub podkategorię",
+        "holdsCategories_few": "{{count}} kategorie i podkategorie",
+        "holdsCategories_many": "{{count}} kategorii i podkategorii",
+        "holdsCategories_other": "{{count}} kategorii i podkategorii",
+        "holdsRules_one": "{{count}} regułę",
+        "holdsRules_few": "{{count}} reguły",
+        "holdsRules_many": "{{count}} reguł",
+        "holdsRules_other": "{{count}} reguły"
       }
     },
     "transactionList": {

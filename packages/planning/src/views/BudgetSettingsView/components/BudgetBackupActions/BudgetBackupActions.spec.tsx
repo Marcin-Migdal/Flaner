@@ -71,33 +71,49 @@ describe("BudgetBackupActions", () => {
   });
   afterEach(() => vi.clearAllMocks());
 
-  it("exports the categories and rules as a JSON file", async () => {
+  it("exports what is picked in the dialog: both by default, never neither", async () => {
     const created = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:backup");
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
     const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     const user = await renderActions();
 
     await user.click(screen.getByRole("button", { name: "Export" }));
+    const dialog = await screen.findByRole("dialog", { name: "Export categories and rules" });
+    const exportButton = within(dialog).getByRole("button", { name: "Export" });
+    const categoriesBox = within(dialog).getByRole("checkbox", { name: /^Categories/ });
+    const rulesBox = within(dialog).getByRole("checkbox", { name: "Categorization rules" });
+    expect(categoriesBox).toBeChecked();
+    expect(rulesBox).toBeChecked();
+
+    await user.click(categoriesBox);
+    await user.click(rulesBox);
+    expect(exportButton).toBeDisabled();
+    await user.click(rulesBox);
+    await user.click(exportButton);
 
     expect(clicked).toHaveBeenCalled();
     const blob = created.mock.calls[0][0];
     if (!(blob instanceof Blob)) throw new Error("no blob");
-    expect(JSON.parse(await textOf(blob))).toMatchObject({ format: "flaner-budget-categories-rules", categories, rules });
+    const saved = JSON.parse(await textOf(blob));
+    expect(saved).toMatchObject({ format: "flaner-budget-categories-rules", rules });
+    expect(saved.categories).toBeUndefined();
   });
 
   it("imports a backup after a confirmation that names what it holds", async () => {
     const user = await renderActions();
 
-    await user.upload(screen.getByLabelText("Categories and rules backup file"), fileOf(JSON.stringify(toBudgetBackup(categories, rules))));
-    const dialog = await screen.findByRole("dialog", { name: "Replace your categories and rules?" });
-    expect(dialog).toHaveTextContent("3 categories and subcategories, 1 rules");
+    await user.upload(
+      screen.getByLabelText("Categories and rules backup file"),
+      fileOf(JSON.stringify(toBudgetBackup({ categories, rules }))),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Replace with the file's contents?" });
+    expect(dialog).toHaveTextContent("3 categories and subcategories, 1 rule");
     await user.click(within(dialog).getByRole("button", { name: "Replace" }));
 
     await waitFor(() =>
       expect(budgetApi.restoreBudgetCategoriesAndRules).toHaveBeenCalledWith(budget, { categories, rules }),
     );
   });
-
   it("refuses a file that is not a backup", async () => {
     const user = await renderActions();
 

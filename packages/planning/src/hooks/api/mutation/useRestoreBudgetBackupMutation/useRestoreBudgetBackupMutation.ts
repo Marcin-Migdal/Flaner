@@ -1,12 +1,12 @@
-﻿import type { UseMutationOptions } from "@tanstack/react-query";
+import type { UseMutationOptions } from "@tanstack/react-query";
 import { useUserMutation } from "@flaner/shared/hooks";
 import { restoreBudgetCategoriesAndRules, type BudgetCategoryTree, type BudgetRule } from "../../../../api/budget";
 import { useUnlockedBudget } from "../../../../context/BudgetContext";
 import { budgetInvalidation, budgetKeys } from "../../queryKeys";
 
-type RestoreInput = { categories: BudgetCategoryTree; rules: BudgetRule[] };
+type RestoreInput = { categories?: BudgetCategoryTree; rules?: BudgetRule[] };
 
-/** Settings → Security → Categories and rules backup, Import: replaces both. Errors are left to the caller. */
+/** Settings → Security → Categories and rules backup, Import: replaces what the file holds. Errors are left to the caller. */
 export const useRestoreBudgetBackupMutation = (options?: UseMutationOptions<void, Error, RestoreInput>) => {
   const budget = useUnlockedBudget();
 

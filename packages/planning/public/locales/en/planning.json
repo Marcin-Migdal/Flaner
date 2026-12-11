@@ -897,10 +897,18 @@
         "import": "Import",
         "file": "Categories and rules backup file",
         "invalid": "This file is not a Flaner categories and rules backup.",
-        "confirmTitle": "Replace your categories and rules?",
-        "confirmDescription": "Your categories and rules will be replaced with the file's: {{categories}} categories and subcategories, {{rules}} rules. Transactions in a category the file does not have show as Uncategorized.",
+        "confirmTitle": "Replace with the file's contents?",
+        "confirmDescription": "The file holds {{contents}}. They replace yours; what the file does not hold stays as it is. Transactions in a category the file does not have show as Uncategorized.",
         "confirm": "Replace",
-        "restored": "Categories and rules loaded from the file"
+        "restored": "Categories and rules loaded from the file",
+        "exportTitle": "Export categories and rules",
+        "exportDescription": "Choose what goes into the file.",
+        "categories": "Categories (with subcategories, icons and colours)",
+        "rules": "Categorization rules",
+        "holdsCategories_one": "{{count}} category or subcategory",
+        "holdsCategories_other": "{{count}} categories and subcategories",
+        "holdsRules_one": "{{count}} rule",
+        "holdsRules_other": "{{count}} rules"
       }
     },
     "transactionList": {

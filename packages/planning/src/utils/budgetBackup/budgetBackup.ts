@@ -4,33 +4,34 @@ import {
   BUDGET_CATEGORY_TYPES,
   CHART_COLOR_INDEXES,
   type BudgetCategoryTree,
+  type BudgetCategoryType,
   type BudgetRule,
 } from "../../api/budget";
 
 /**
- * Settings → Security → Categories and rules backup: the user's category tree and categorization rules as a JSON file,
- * to set them up again after a reset. Plain text on purpose (the user's own copy): it holds payee names and account
- * numbers, which the Settings row says.
+ * Settings → Security → Categories and rules backup: the user's category tree and / or categorization rules as a JSON
+ * file, to set them up again after a reset. Plain text on purpose (the user's own copy): it holds payee names and
+ * account numbers, which the Settings row says.
  */
 
 export const BUDGET_BACKUP_FORMAT = "flaner-budget-categories-rules";
 const BUDGET_BACKUP_VERSION = 1;
 
-export type BudgetBackup = {
+/** What a backup holds: the category tree, the rules, or both (the user picks when exporting). */
+export type BudgetBackupContent = { categories?: BudgetCategoryTree; rules?: BudgetRule[] };
+
+export type BudgetBackup = BudgetBackupContent & {
   format: typeof BUDGET_BACKUP_FORMAT;
   version: typeof BUDGET_BACKUP_VERSION;
   /** ISO time of the export. */
   exportedAt: string;
-  categories: BudgetCategoryTree;
-  rules: BudgetRule[];
 };
 
-export const toBudgetBackup = (categories: BudgetCategoryTree, rules: BudgetRule[], now = new Date()): BudgetBackup => ({
+export const toBudgetBackup = (content: BudgetBackupContent, now = new Date()): BudgetBackup => ({
   format: BUDGET_BACKUP_FORMAT,
   version: BUDGET_BACKUP_VERSION,
   exportedAt: now.toISOString(),
-  categories,
-  rules,
+  ...content,
 });
 
 /** `flaner-budget-categories-rules-YYYY-MM-DD.json`, the export's local date. */
@@ -50,23 +51,20 @@ const category = z.object({
 const backupSchema = z.object({
   format: z.literal(BUDGET_BACKUP_FORMAT),
   version: z.literal(BUDGET_BACKUP_VERSION),
-  categories: z.object({ expense: z.array(category), income: z.array(category) }),
-  rules: z.array(
-    z.object({
-      kind: z.enum(["accountNumber", "keyword"]),
-      key: z.string().min(1),
-      type: z.enum(BUDGET_CATEGORY_TYPES),
-      categoryId: id,
-      payee: z.string().optional(),
-    }),
-  ),
+  categories: z.object({ expense: z.array(category), income: z.array(category) }).optional(),
+  rules: z
+    .array(
+      z.object({
+        kind: z.enum(["accountNumber", "keyword"]),
+        key: z.string().min(1),
+        type: z.enum(BUDGET_CATEGORY_TYPES),
+        categoryId: id,
+        payee: z.string().optional(),
+      }),
+    )
+    .optional(),
 });
 
-/**
- * Reads a backup file's text: its categories and rules, or `null` when it is not one (another file, a broken or
- * edited one, a later format). Rules pointing at a category the file's tree does not have are dropped, so nothing
- * restored refers to a missing category; category ids must be unique.
- */
 const backupFileSchema = z
   .string()
   .transform((text, context) => {
@@ -79,16 +77,28 @@ const backupFileSchema = z
   })
   .pipe(backupSchema);
 
-export const parseBudgetBackup = (text: string): { categories: BudgetCategoryTree; rules: BudgetRule[] } | null => {
+const idsOf = (tree: BudgetCategoryTree, type: BudgetCategoryType) =>
+  tree[type].flatMap((main) => [main.id, ...main.subcategories.map((sub) => sub.id)]);
+
+/**
+ * Reads a backup file's text: what it holds (categories, rules or both), or `null` when it is not a backup (another
+ * file, a broken or edited one, a later format, or one holding neither). Category ids must be unique. Rules pointing
+ * at a category missing from the tree they will live with — the file's, else `currentTree` (a rules-only file) — are
+ * dropped, so nothing restored refers to a missing category.
+ */
+export const parseBudgetBackup = (text: string, currentTree: BudgetCategoryTree | null = null): BudgetBackupContent | null => {
   const parsed = backupFileSchema.safeParse(text);
   if (!parsed.success) return null;
   const { categories, rules } = parsed.data;
+  if (!categories && !rules) return null;
 
-  const idsOf = (type: (typeof BUDGET_CATEGORY_TYPES)[number]) =>
-    categories[type].flatMap((main) => [main.id, ...main.subcategories.map((sub) => sub.id)]);
-  const allIds = BUDGET_CATEGORY_TYPES.flatMap(idsOf);
-  if (new Set(allIds).size !== allIds.length) return null;
+  if (categories) {
+    const allIds = BUDGET_CATEGORY_TYPES.flatMap((type) => idsOf(categories, type));
+    if (new Set(allIds).size !== allIds.length) return null;
+  }
+  if (!rules) return { categories };
 
-  const known = new Map(BUDGET_CATEGORY_TYPES.map((type) => [type, new Set(idsOf(type))]));
-  return { categories, rules: rules.filter((rule) => known.get(rule.type)?.has(rule.categoryId)) };
+  const tree = categories ?? currentTree;
+  const known = new Map(BUDGET_CATEGORY_TYPES.map((type) => [type, new Set(tree ? idsOf(tree, type) : [])]));
+  return { ...(categories && { categories }), rules: rules.filter((rule) => known.get(rule.type)?.has(rule.categoryId)) };
 };

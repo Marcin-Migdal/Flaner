@@ -21,10 +21,16 @@ const rules: BudgetRule[] = [
 
 describe("budgetBackup", () => {
   it("round-trips the categories and rules through the file's text", () => {
-    const text = JSON.stringify(toBudgetBackup(categories, rules, new Date("2026-12-11T10:00:00Z")));
+    const text = JSON.stringify(toBudgetBackup({ categories, rules }, new Date("2026-12-11T10:00:00Z")));
 
     expect(JSON.parse(text)).toMatchObject({ format: "flaner-budget-categories-rules", version: 1, exportedAt: "2026-12-11T10:00:00.000Z" });
     expect(parseBudgetBackup(text)).toEqual({ categories, rules });
+  });
+
+  it("holds only what was picked: categories alone, or rules alone checked against the current tree", () => {
+    expect(parseBudgetBackup(JSON.stringify(toBudgetBackup({ categories })))).toEqual({ categories });
+    const stray: BudgetRule = { kind: "keyword", key: "lidl", type: "expense", categoryId: "gone" };
+    expect(parseBudgetBackup(JSON.stringify(toBudgetBackup({ rules: [...rules, stray] })), categories)).toEqual({ rules });
   });
 
   it("names the file after the day of the export", () => {
@@ -32,10 +38,12 @@ describe("budgetBackup", () => {
   });
 
   it("refuses anything that is not a backup", () => {
-    const backup = toBudgetBackup(categories, rules);
+    const backup = toBudgetBackup({ categories, rules });
     expect(parseBudgetBackup("not json")).toBeNull();
     expect(parseBudgetBackup(JSON.stringify({ hello: "world" }))).toBeNull();
     expect(parseBudgetBackup(JSON.stringify({ ...backup, version: 2 }))).toBeNull();
+    // Holding neither
+    expect(parseBudgetBackup(JSON.stringify(toBudgetBackup({})))).toBeNull();
     // An unknown icon or colour, or a category id used twice
     const badIcon = { ...categories, income: [{ ...categories.income[0], icon: "rocket" }] };
     expect(parseBudgetBackup(JSON.stringify({ ...backup, categories: badIcon }))).toBeNull();
@@ -51,6 +59,6 @@ describe("budgetBackup", () => {
       { kind: "keyword", key: "lidl", type: "expense", categoryId: "gone" },
       { kind: "keyword", key: "acme", type: "expense", categoryId: "salary" },
     ];
-    expect(parseBudgetBackup(JSON.stringify(toBudgetBackup(categories, stray)))?.rules).toEqual(rules);
+    expect(parseBudgetBackup(JSON.stringify(toBudgetBackup({ categories, rules: stray })))?.rules).toEqual(rules);
   });
 });
