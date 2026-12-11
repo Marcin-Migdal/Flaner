@@ -1064,7 +1064,9 @@
         "all": "Wszystkie"
       },
       "clear": "Wyczyść filtry",
-      "noMatches": "Żadna transakcja nie pasuje do filtrów"
+      "noMatches": "Żadna transakcja nie pasuje do filtrów",
+      "selectionHelpLabel": "Jak zaznaczyć wiele transakcji",
+      "selectionHelp": "Ctrl (⌘ na Macu) + klik zaznacza lub odznacza transakcję.\nGdy coś jest zaznaczone, Shift + klik zaznacza wszystkie transakcje od ostatnio klikniętej do tej.\nNa telefonie przytrzymaj transakcję, aby zacząć zaznaczanie.\nPasek nad listą ustawia wtedy kategorię, wyklucza albo usuwa zaznaczone."
     },
     "bulkActions": {
       "label": "Akcje zbiorcze",

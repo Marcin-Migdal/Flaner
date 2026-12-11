@@ -3,6 +3,7 @@ export const budgetTransactionFiltersStyles = {
   activeTrigger: "border-brand/50",
   count: "rounded-full bg-brand px-1.5 text-xs font-semibold text-brand-foreground tabular-nums",
   menu: "max-h-96 overflow-y-auto",
+  help: "max-w-xs whitespace-pre-line text-pretty",
   // As the category picker's options: the category's icon in its colour, subcategories indented
   categoryItem: "gap-2",
   categoryIcon: "size-4 shrink-0",

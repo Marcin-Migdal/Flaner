@@ -325,9 +325,12 @@ export const TransactionRow = ({
   const onSummaryClick = (event: MouseEvent<HTMLDivElement>) => {
     // Clicks in the category list (portaled outside the row) bubble here through React
     if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
-    if (selectable && (event.ctrlKey || event.metaKey || event.shiftKey)) {
+    // Ctrl / ⌘ + click starts or changes a selection; Shift + click extends one, so it does nothing to selection (a plain
+    // click) until something is selected
+    const extendsSelection = event.shiftKey && selectionMode;
+    if (selectable && (event.ctrlKey || event.metaKey || extendsSelection)) {
       event.preventDefault();
-      onSelect(event.shiftKey ? "range" : "toggle");
+      onSelect(extendsSelection ? "range" : "toggle");
       return;
     }
     if (event.target instanceof Element && event.target.closest("input, button, [data-row-control]")) return;

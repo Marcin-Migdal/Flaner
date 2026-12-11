@@ -299,6 +299,14 @@ describe("BudgetTransactionList", () => {
     renderList();
     const isSelected = (payee: string) => screen.getByRole("checkbox", { name: `Select ${payee}` });
 
+    // Shift + click only extends a selection: with nothing selected yet it is a plain click (it expands the row)
+    await user.keyboard("{Shift>}");
+    await user.click(within(rowOf("Biedronka")).getByText("Biedronka"));
+    await user.keyboard("{/Shift}");
+    expect(screen.queryAllByRole("checkbox", { checked: true })).toHaveLength(0);
+    expect(screen.getByText(/added by hand|imported from/)).toBeInTheDocument();
+    await user.click(within(rowOf("Biedronka")).getByText("Biedronka"));
+
     await user.keyboard("{Control>}");
     await user.click(within(rowOf("Zalando")).getByText("Zalando"));
     await user.keyboard("{/Control}");

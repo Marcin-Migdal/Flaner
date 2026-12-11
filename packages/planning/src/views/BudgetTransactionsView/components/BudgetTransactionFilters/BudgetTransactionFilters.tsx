@@ -10,6 +10,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   IconTextField,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
 } from "@flaner/ui-components";
 import { ChevronDown, CircleHelp, Landmark, ListFilter, Search, Shapes, X, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -272,6 +276,20 @@ export const BudgetTransactionFilters = ({
           <X aria-hidden="true" />
           {t("budget.transactionFilters.clear")}
         </Button>
+      )}
+
+      {withCategoryAndType && (
+        // How to select several transactions (Ctrl / ⌘, Shift, long-press): nothing on screen says it otherwise
+        <TooltipProvider delayDuration={300}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="ghost" size="icon-lg" aria-label={t("budget.transactionFilters.selectionHelpLabel")}>
+                <CircleHelp aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent className={styles.help}>{t("budget.transactionFilters.selectionHelp")}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
       )}
     </div>
   );
