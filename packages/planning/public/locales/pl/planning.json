@@ -1627,7 +1627,6 @@
       "remove": "Usuń",
       "details": "Szczegóły wydzielonej części: {{name}}",
       "label": "Wydzielona część",
-      "of": "z {{amount}}",
       "list": "Wydzielone części: {{payee}}",
       "breakdown": "kwota z banku {{amount}} − wydzielone {{splitOff}} = {{rest}} zostaje tutaj",
       "count_one": "{{count}} wydzielona",

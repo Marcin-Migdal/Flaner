@@ -34,7 +34,6 @@ export const transactionRowStyles = {
   accountCell: "flex w-36 shrink-0 items-center gap-1 text-sm text-muted-foreground",
   accountName: "truncate",
   amountCell: "flex shrink-0 items-baseline justify-end gap-2",
-  amountOf: "text-xs whitespace-nowrap text-muted-foreground tabular-nums",
   // A fixed column (fits -99 999,99 zł), so the account before it never shifts with the amount's length
   amounts: "w-26 shrink-0 text-right tabular-nums",
   amount: "block text-sm font-semibold",
@@ -47,7 +46,10 @@ export const transactionRowStyles = {
   income: "text-success-text",
   amountMain: "block text-xs text-muted-foreground",
   iconCell: "flex w-7 shrink-0 justify-center",
-  iconButton: "shrink-0 text-muted-foreground",
+  iconButton: "relative shrink-0 text-muted-foreground",
+  // The split button's count of split-offs, on its top right corner
+  splitCount:
+    "absolute -right-0.5 -top-0.5 flex size-3.5 items-center justify-center rounded-full bg-primary text-3xs font-bold text-primary-foreground tabular-nums",
   chevron: "transition-transform",
   chevronOpen: "rotate-180",
   parts: "divide-y divide-border-subtle rounded-xl border border-border",
