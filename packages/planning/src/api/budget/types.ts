@@ -8,12 +8,19 @@ export const BUDGET_CATEGORY_TYPES = ["expense", "income"] as const;
 
 export type BudgetCategoryType = (typeof BUDGET_CATEGORY_TYPES)[number];
 
-/** Curated Lucide icon names (kebab-case) a main category can carry. */
+/** Curated Lucide icon names (kebab-case) a category or subcategory can carry. */
 export const BUDGET_CATEGORY_ICONS = [
   "shopping-bag", "smile", "house", "user", "landmark", "gift", "receipt", "music", "car", "briefcase",
   "heart-pulse", "piggy-bank", "wallet", "award", "handshake", "tag", "trending-up", "percent", "undo-2", "banknote",
   "circle-ellipsis", "utensils", "plane", "bus", "graduation-cap", "dumbbell", "paw-print", "shirt", "baby", "coffee",
   "book-open", "gamepad-2",
+  // #340: more choice, mostly for subcategories. Append only: stored trees reference these names.
+  "shopping-cart", "newspaper", "spray-can", "palette", "laptop", "wine", "toy-brick", "backpack", "key-round", "sofa",
+  "sprout", "paint-roller", "wrench", "hammer", "sparkles", "car-taxi-front", "scissors", "bath", "hand-coins", "umbrella",
+  "file-text", "shield-check", "shield-plus", "hand-heart", "party-popper", "clapperboard", "zap", "flame", "wifi", "smartphone",
+  "phone", "tv", "droplet", "waves", "credit-card", "mic-vocal", "dices", "popcorn", "ticket", "fuel",
+  "square-parking", "droplets", "receipt-text", "train-front", "bike", "megaphone", "scale", "server", "printer", "package",
+  "test-tube", "pill", "glasses", "stethoscope", "gavel", "repeat", "coins",
 ] as const;
 
 export type BudgetCategoryIcon = (typeof BUDGET_CATEGORY_ICONS)[number];
