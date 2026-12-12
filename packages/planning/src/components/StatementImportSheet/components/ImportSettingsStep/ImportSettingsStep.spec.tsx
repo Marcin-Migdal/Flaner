@@ -273,3 +273,68 @@ describe("ImportSettingsStep: column mapping", () => {
     );
   });
 });
+
+const CARD_HEADER = ["Rachunek", "Data", "Kwota", "Kontrahent"];
+const cardsFile = {
+  name: "cards.csv",
+  bank: null,
+  records: [
+    CARD_HEADER,
+    [CHECKING, "03.11.2026", "-12,50", "Sklep"],
+    [CHECKING, "04.11.2026", "-1,00", "Kiosk"],
+    [SAVINGS, "05.11.2026", "100,00", "Odsetki"],
+  ],
+};
+const cards: ImportTemplate = {
+  name: "Cards",
+  header: CARD_HEADER,
+  columns: ["account", "date", "amount", "payee"],
+  dateFormat: "DD.MM.YYYY",
+  decimalSeparator: ",",
+};
+
+describe("ImportSettingsStep: account number column (#334)", () => {
+  it("splits a template-read file by its account column: one target per account, remembered per account number", async () => {
+    const remembered: Record<string, string> = { [CHECKING]: "savings", [SAVINGS]: SKIP_FILE_ACCOUNT };
+    const { onSubmit } = renderOther({
+      file: cardsFile,
+      templates: [cards],
+      defaultValues: { bank: importTemplateKey("Cards"), fileAccounts: [], fallbackCurrency: "PLN" },
+      defaultTarget: (fileAccount) => remembered[fileAccount] ?? "",
+    });
+
+    expect(screen.getByText("Bank accounts in this file")).toBeInTheDocument();
+    expect(screen.getByLabelText("PL34 … 9694")).toBeInTheDocument();
+    expect(screen.getByText("2 rows")).toBeInTheDocument();
+    expect(screen.getByLabelText("PL12 … 0369")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Preview \d+ rows?$/ }));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fileAccounts: [
+            { fileAccount: CHECKING, target: "savings" },
+            { fileAccount: SAVINGS, target: SKIP_FILE_ACCOUNT },
+          ],
+        }),
+        expect.anything(),
+      ),
+    );
+  });
+
+  it("lists rows without an account number under the new mapping, named as such, while the name is typed", async () => {
+    const user = userEvent.setup();
+    renderOther({
+      file: { ...cardsFile, records: [...cardsFile.records, ["", "06.11.2026", "-3,00", "Bez konta"]] },
+    });
+
+    await choose(/^Rachunek$/, "Account / card number");
+    await choose(/^Data$/, "Date");
+    await choose(/^Kwota$/, "Amount (minus = expense)");
+    await choose(/^Kontrahent$/, "Payee");
+    await user.type(screen.getByLabelText("Template name"), "Cards");
+
+    expect(screen.getByLabelText("PL34 … 9694")).toBeInTheDocument();
+    expect(screen.getByLabelText("No account number")).toBeInTheDocument();
+  });
+});
