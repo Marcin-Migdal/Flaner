@@ -9,7 +9,8 @@ export const budgetSummaryViewStyles = {
   rangeLabel: "text-sm font-semibold tabular-nums",
   rangeSelect: "w-48 shrink-0",
   // Desktop: the main block 1.6fr next to a side column; phone: stacked
-  grid: "grid gap-4 lg:grid-cols-[1.6fr_1fr]",
+  // minmax(0, …): a long payee (Recurring) truncates instead of widening its column
+  grid: "grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]",
   side: "flex flex-col gap-4",
   // Phone: Recurring above the bars
   bars: "order-2 lg:order-1",
