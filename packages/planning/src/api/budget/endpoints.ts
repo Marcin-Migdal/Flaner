@@ -79,7 +79,7 @@ import {
   type BudgetViewer,
   type ReadItem,
 } from "../../utils/memberEntries";
-import { linkRefOf, refundRoom, splitRest } from "../../utils/splitOffs";
+import { linkRefOf, refundFits, refundRoom, splitRest } from "../../utils/splitOffs";
 import {
   MATCH_WINDOW_DAYS,
   daysApart,
@@ -1998,10 +1998,15 @@ const splitOffOrThrow = (stored: ResolvedTransaction, splitOffId: string) => {
   return splitOff;
 };
 
-/** Every split-off above zero and their sum below the total (`errors.budget.splitOffsTooLarge`). */
+/**
+ * Every split-off above zero and their sum below the total, or equal to it once a refund split-off takes the rest
+ * (a purchase refunded in full) (`errors.budget.splitOffsTooLarge`).
+ */
 const checkSplitOffs = (stored: ResolvedTransaction) => {
   const splitOffs = stored.splitOffs ?? [];
-  if (splitOffs.some((splitOff) => splitOff.amount <= 0) || splitRest(stored) <= 0) throw splitOffsTooLarge();
+  const rest = splitRest(stored);
+  const refunded = splitOffs.some((splitOff) => !!splitOff.refund);
+  if (splitOffs.some((splitOff) => splitOff.amount <= 0) || rest < 0 || (rest === 0 && !refunded)) throw splitOffsTooLarge();
   return stored;
 };
 
@@ -2061,7 +2066,8 @@ export const removeBudgetSplitOff = async (
  * Links an incoming refund to a purchase (or one of its split-offs): the refund's amount (`input.amount`, in the
  * purchase's currency) is split off the purchase as an excluded refund split-off under the same category, and the
  * refund is excluded. Fails with `errors.budget.refundNotAllowed` unless the refund is income, relevant, not linked,
- * dated on or after the purchase, and smaller than what is left of the purchase / split-off. Both months (any months
+ * dated on or after the purchase, and at most what is left of the purchase (a whole refund zeroes it) / smaller than
+ * the split-off. Both months (any months
  * and accounts) are written in one transaction.
  */
 export const linkBudgetRefund = async (
@@ -2087,8 +2093,7 @@ export const linkBudgetRefund = async (
       !returned.stored.excluded &&
       !returned.stored.refundOf &&
       returned.stored.date >= purchaseTx.date &&
-      amount > 0 &&
-      amount < refundRoom(purchaseTx, splitOffId);
+      refundFits(amount, refundRoom(purchaseTx, splitOffId), splitOffId);
     if (!allowed) throw new Error("planning:errors.budget.refundNotAllowed");
 
     const refundSplitOff: BudgetSplitOff = {
@@ -2567,6 +2572,19 @@ export const setBudgetRecurringExcluded = (
   });
 
 /**
+ * Recurring tab → Category (#232), for the viewer only (each member categorizes in their own tree). The Planner counts
+ * its expected amount under the new category; transactions already matched keep their own category.
+ */
+export const setBudgetRecurringCategory = (
+  budget: UnlockedBudget,
+  ref: BudgetRecurringRef,
+  categoryId: string | null,
+): Promise<void> =>
+  changeRecurring(budget, ref, async (recurring, list) =>
+    list.map((candidate) => (candidate.id === ref.id ? { ...recurring, categoryId } : candidate)),
+  );
+
+/**
  * Edit rule: the new rule applies from today (its `start`). Matches due before its next due date stay as history;
  * later matches are dropped and the occurrences up to the end of next month (or the last dropped match) re-matched,
  * so a transaction no longer on the rule can match another recurring transaction.
@@ -2783,6 +2801,20 @@ export const updateBudgetCategories = (
     const next = change(tree);
     if (next !== tree) await writeCategories(transaction, budget, next);
     return next;
+  });
+
+/**
+ * Settings → Security → Categories and rules backup, Import: replaces the user's category tree and / or rules with
+ * a backup's (`utils/budgetBackup`), whichever it holds, in one transaction. Transactions keep their category ids:
+ * one the new tree lacks shows as Uncategorized.
+ */
+export const restoreBudgetCategoriesAndRules = (
+  budget: UnlockedBudget,
+  { categories, rules }: { categories?: BudgetCategoryTree; rules?: BudgetRule[] },
+): Promise<void> =>
+  runTransaction(fb.firestore, async (transaction) => {
+    if (categories) await writeCategories(transaction, budget, categories);
+    if (rules) await writeRules(transaction, budget, rules);
   });
 
 /** Every month document of the user's accounts (all months; for a category's usage). */

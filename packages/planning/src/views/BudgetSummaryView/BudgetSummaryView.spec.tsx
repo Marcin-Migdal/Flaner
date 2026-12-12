@@ -162,6 +162,15 @@ describe("BudgetSummaryView", () => {
     );
   });
 
+  it("keeps the category drilled into in the hash, so coming back reopens it", async () => {
+    setUp({ transactions: [tx({ categoryId: "groceries", amountMain: 30000 }), tx({ categoryId: "coffee", amountMain: 5000 })] });
+    renderView("/planning/budget/summary?month=2026-11#food");
+
+    expect(await screen.findByRole("list", { name: "Food" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "All categories" }));
+    expect(await screen.findByRole("list", { name: "Categories by spending" })).toBeInTheDocument();
+  });
+
   it("shows month totals with the change against the previous month", async () => {
     setUp({
       transactions: [

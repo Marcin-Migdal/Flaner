@@ -1,6 +1,6 @@
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@flaner/ui-components";
 import { addMonths, format, parseISO } from "date-fns";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import type { BudgetMonth } from "../../api/budget";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
@@ -43,7 +43,8 @@ export const BudgetMonthSwitcher = ({ month, onChange }: BudgetMonthSwitcherProp
       >
         <PopoverTrigger asChild>
           <Button variant="ghost" className={styles.trigger} aria-label={t("budget.monthSwitcher.pick")}>
-            {monthLabel.format(toDate(month))}
+            <span className={styles.label}>{monthLabel.format(toDate(month))}</span>
+            <ChevronDown aria-hidden="true" />
           </Button>
         </PopoverTrigger>
         <PopoverContent className={styles.popover}>

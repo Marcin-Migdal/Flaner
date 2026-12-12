@@ -1,11 +1,13 @@
-export const budgetSecuritySectionStyles = {
-  root: "space-y-3",
+﻿export const budgetSecuritySectionStyles = {
+  root: "space-y-6",
   title: "text-base font-semibold text-foreground",
-  list: "divide-y divide-border",
-  row: "flex flex-col gap-3 p-4 sm:flex-row sm:items-center",
-  icon: "hidden text-muted-foreground sm:flex [&_svg]:size-5",
+  list: "divide-y divide-border-subtle",
+  row: "flex flex-col gap-3 py-2.5 sm:flex-row sm:items-center",
+  // The row's icon on a tinted tile
+  icon: "hidden size-8 shrink-0 items-center justify-center rounded-lg bg-brand-subtle text-brand-text sm:flex [&_svg]:size-4",
+  dangerIcon: "bg-danger-subtle text-danger-text",
   text: "flex-1 space-y-0.5",
-  rowTitle: "text-sm font-medium text-foreground",
-  rowDescription: "text-sm text-muted-foreground",
+  rowTitle: "text-sm font-semibold text-foreground",
+  rowDescription: "text-xs text-muted-foreground",
   action: "shrink-0 [&_button]:w-full sm:[&_button]:w-auto",
 };

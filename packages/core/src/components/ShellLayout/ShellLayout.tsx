@@ -144,12 +144,15 @@ function ShellLayoutContent() {
 
         return (
           <SidebarMenuSubItem key={subItem.path}>
-            <SidebarMenuSubButton asChild isActive={isLinkActive(subItem.path)} className={cn(hasChildren && "pr-10 md:pr-8")}>
-              <NavLink to={subItem.path} onClick={handleNavClick}>
-                <span>{t(subItem.labelKey)}</span>
-              </NavLink>
-            </SidebarMenuSubButton>
-            {hasChildren && renderExpandToggle(subItem, isExpanded)}
+            {/* The toggle centres on this row, not on the whole item with its open sub-list */}
+            <div className="relative">
+              <SidebarMenuSubButton asChild isActive={isLinkActive(subItem.path)} className={cn(hasChildren && "pr-10 md:pr-8")}>
+                <NavLink to={subItem.path} onClick={handleNavClick}>
+                  <span>{t(subItem.labelKey)}</span>
+                </NavLink>
+              </SidebarMenuSubButton>
+              {hasChildren && renderExpandToggle(subItem, isExpanded)}
+            </div>
             {hasChildren && isExpanded && renderSubItems(subItem.children ?? [])}
           </SidebarMenuSubItem>
         );

@@ -46,7 +46,8 @@ export const selectOptionVariants = cva("group px-3 text-sm cursor-pointer trans
   },
   compoundVariants: [
     { variant: "default", state: "focused", class: "bg-accent text-accent-foreground" },
-    { variant: "default", state: "selected", class: "bg-brand text-brand-foreground font-semibold" },
+    // A subtle wash for the chosen option; the full brand fill read as a button
+    { variant: "default", state: "selected", class: "bg-brand-subtle text-foreground font-medium" },
     { variant: "glass", state: "focused", class: "bg-surface-hover text-foreground" },
     { variant: "glass", state: "selected", class: "bg-brand-subtle text-brand-text font-bold" },
   ],

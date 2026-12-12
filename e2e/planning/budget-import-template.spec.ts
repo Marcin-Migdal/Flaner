@@ -49,7 +49,6 @@ test.describe("Budget import template", () => {
     await transactions.chooseImportOption(/^Tytuł$/, /^(description|opis)$/i);
     await transactions.chooseImportOption(/^(date format|format daty)$/i, /^DD\.MM\.(YYYY|RRRR) \(28\.11\.2026\)$/);
     await transactions.nameImportTemplate("Other bank");
-    await expect(transactions.mappingReadRows(3, 3)).toBeVisible();
     await transactions.continueToPreview();
 
     await expect(transactions.importFilter(/new|nowe/, 3)).toBeVisible();

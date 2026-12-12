@@ -80,7 +80,7 @@ test.describe("Budget manual transactions", () => {
     await page.setViewportSize({ width: 1280, height: 720 });
 
     // Both were added without a category, so both are unconfirmed; Confirmed hides them
-    await page.getByRole("button", { name: /^(type|typ)$/i }).click();
+    await page.getByRole("button", { name: /^(type|typ): /i }).click();
     await page.getByRole("menuitemradio", { name: /^(confirmed|potwierdzone)$/i }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: /^(no transactions match these filters|żadna transakcja nie pasuje do filtrów)$/i })).toBeVisible();

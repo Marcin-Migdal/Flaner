@@ -1,10 +1,13 @@
-export const budgetAccountMembersPanelStyles = {
+﻿export const budgetAccountMembersPanelStyles = {
   body: "space-y-4",
+  // A short wait, not a page: no full-height loader
+  loading: "min-h-0 py-10",
   note: "text-sm text-muted-foreground",
-  list: "divide-y divide-border",
+  list: "divide-y divide-border-subtle",
   avatar: "size-8",
   nameLine: "flex min-w-0 items-center gap-2",
   name: "truncate",
-  actions: "flex items-center gap-2",
+  actions: "flex items-center gap-1",
+  destructiveItem: "text-destructive focus:bg-destructive/10 focus:text-destructive [&_svg]:text-destructive",
   footer: "space-y-2",
 };

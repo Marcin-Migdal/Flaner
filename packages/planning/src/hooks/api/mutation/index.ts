@@ -40,6 +40,8 @@ export * from "./useMakeBudgetRecurringMutation";
 export * from "./useAddBudgetRecurringFromSuggestionMutation";
 export * from "./useDismissBudgetRecurringSuggestionMutation";
 export * from "./useUpdateBudgetRecurringRuleMutation";
+export * from "./useRestoreBudgetBackupMutation";
+export * from "./useSetBudgetRecurringCategoryMutation";
 export * from "./useSetBudgetRecurringExcludedMutation";
 export * from "./useStopBudgetRecurringMutation";
 export * from "./useDeleteBudgetRecurringMutation";

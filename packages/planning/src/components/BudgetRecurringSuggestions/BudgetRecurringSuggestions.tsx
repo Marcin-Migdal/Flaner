@@ -7,7 +7,8 @@ import { useState } from "react";
 import type { BudgetAccount, BudgetCategoryTree } from "../../api/budget";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { useRepeatRuleText } from "../../hooks/useRepeatRuleText";
-import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../utils/budgetCategoryIcons";
+import { OverflowTooltip } from "../OverflowTooltip";
+import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../utils/budgetCategoryIcons";
 import { resolveTransactionCategory, signedAmount } from "../../utils/monthLedger";
 import { SUGGESTION_AMOUNT_TOLERANCE, type RecurringSuggestion } from "../../utils/recurringSuggestions";
 import { budgetRecurringSuggestionsStyles as styles } from "./BudgetRecurringSuggestions.styles";
@@ -38,7 +39,8 @@ export const BudgetRecurringSuggestions = ({
   const { t, i18n } = usePlanningTranslations();
   const { format: formatMoney } = useMoneyFormatter();
   const describeRule = useRepeatRuleText();
-  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  // Several suggestions can be open at once, to compare them
+  const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(new Set());
 
   if (suggestions?.length === 0) return null;
 
@@ -54,6 +56,7 @@ export const BudgetRecurringSuggestions = ({
         variant="outline"
         size="sm"
         disabled={actionsDisabled || !onAdd}
+        aria-label={t("budget.recurring.suggestions.addFor", { payee: suggestion.counterparty })}
         onClick={() => onAdd?.(suggestion)}
       >
         <Plus aria-hidden="true" />
@@ -61,9 +64,10 @@ export const BudgetRecurringSuggestions = ({
       </Button>
       <Button
         type="button"
-        variant="ghost"
+        variant="outline"
         size="sm"
         disabled={actionsDisabled || !onDismiss}
+        aria-label={t("budget.recurring.suggestions.dismissFor", { payee: suggestion.counterparty })}
         onClick={() => onDismiss?.(suggestion)}
       >
         <X aria-hidden="true" />
@@ -76,7 +80,7 @@ export const BudgetRecurringSuggestions = ({
     const newest = suggestion.transactions[suggestion.transactions.length - 1].transaction;
     const oldest = suggestion.transactions[0].transaction;
     const resolved = resolveTransactionCategory(categories, newest);
-    const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[resolved.category.icon] : CircleHelp;
+    const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(resolved.category, resolved.subcategory)] : CircleHelp;
     const rule = describeRule({ pattern: suggestion.pattern, start: oldest.date, end: { type: "never" } });
     const evidence = [
       t("budget.recurring.suggestions.evidence", {
@@ -88,38 +92,51 @@ export const BudgetRecurringSuggestions = ({
       .filter(Boolean)
       .join(" · ");
     const money = formatMoney(signedAmount(suggestion.type, suggestion.amount), suggestion.currency);
-    const expanded = expandedKey === suggestion.key;
+    const expanded = expandedKeys.has(suggestion.key);
     const detailsId = `suggestion-${suggestion.key}`;
     const chevron = (className: string) => (
       <ChevronDown aria-hidden="true" className={cn(styles.chevron, className, expanded && styles.chevronOpen)} />
     );
 
     return (
-      <li key={suggestion.key} className={cn(expanded && styles.itemOpen)}>
+      <li key={suggestion.key} className={cn(expanded && styles.itemOpen)} data-open={expanded || undefined}>
         <div className={styles.row}>
           <button
             type="button"
             className={styles.summary}
             aria-expanded={expanded}
             aria-controls={detailsId}
-            onClick={() => setExpandedKey(expanded ? null : suggestion.key)}
+            onClick={() =>
+              setExpandedKeys((keys) => {
+                const next = new Set(keys);
+                if (expanded) next.delete(suggestion.key);
+                else next.add(suggestion.key);
+                return next;
+              })
+            }
           >
-            <span className={styles.icon}>
+            <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
               <Icon
                 aria-hidden="true"
-                className={resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon}
               />
             </span>
             <span className={styles.body}>
-              <span className={styles.payee}>
-                {suggestion.counterparty}
-                {newest.description && <span className={styles.memo}> · {newest.description}</span>}
-              </span>
-              <span className={styles.meta}>{evidence}</span>
-              <span className={styles.meta}>
-                <Repeat aria-hidden="true" className={styles.ruleIcon} />
-                {rule}
-              </span>
+              {/* Payee and description: fixed 160 px columns, as on Transactions; the full text on hover when cut off */}
+              <OverflowTooltip content={suggestion.counterparty}>
+                <span className={styles.payee}>{suggestion.counterparty}</span>
+              </OverflowTooltip>
+              <OverflowTooltip content={newest.description}>
+                <span className={styles.memo}>{newest.description}</span>
+              </OverflowTooltip>
+              <OverflowTooltip content={evidence}>
+                <span className={styles.meta}>{evidence}</span>
+              </OverflowTooltip>
+              <OverflowTooltip content={rule}>
+                <span className={styles.meta}>
+                  <Repeat aria-hidden="true" className={styles.ruleIcon} />
+                  {rule}
+                </span>
+              </OverflowTooltip>
             </span>
             <span className={styles.amounts}>
               <span className={cn(styles.amount, suggestion.type === "income" && styles.income)}>

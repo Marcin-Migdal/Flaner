@@ -19,12 +19,20 @@ export class BudgetTransactionsPage {
     this.page = page;
     const main = page.getByRole("main");
     this.heading = main.getByRole("heading", { level: 1, name: /^(transactions|transakcje)$/i });
-    this.emptyStateTitle = main.getByRole("heading", { name: /^(no transactions yet|brak transakcji)$/i });
-    this.emptyMonthTitle = main.getByRole("heading", { name: /^(no transactions this month|brak transakcji w tym miesiącu)$/i });
-    this.importButton = main.getByRole("button", { name: /^(import file|importuj plik)$/i });
+    // Both empty states share the title ("No transactions in <month>"): their descriptions tell a new budget from an
+    // empty month of a budget with history
+    this.emptyStateTitle = main.getByText(
+      /^(import a bank statement file or add a transaction to get started\.|zaimportuj plik z wyciągiem bankowym albo dodaj transakcję, żeby zacząć\.)$/i,
+    );
+    this.emptyMonthTitle = main.getByText(
+      /^(add a transaction or import a bank statement file covering this month\.|dodaj transakcję albo zaimportuj plik z wyciągiem bankowym obejmujący ten miesiąc\.)$/i,
+    );
+    // The page header and the empty state both say "Import file": the header's comes first
+    const importFile = main.getByRole("button", { name: /^(import file|importuj plik)$/i });
+    this.importButton = importFile.last();
     this.addTransactionButton = main.getByRole("button", { name: /^(add transaction|dodaj transakcję)$/i });
     this.addDialog = page.getByRole("dialog", { name: /^(add transaction|dodaj transakcję)$/i });
-    this.headerImportButton = main.getByRole("button", { name: /^(import|importuj)$/i });
+    this.headerImportButton = importFile.first();
     this.importSheet = page.getByRole("dialog", { name: /^(import a statement|import wyciągu)$/i });
   }
 
@@ -39,7 +47,7 @@ export class BudgetTransactionsPage {
       await this.page.keyboard.press("ArrowDown");
       await this.page.getByRole("option", { name: option, exact: true }).click();
     }
-    await this.importSheet.getByRole("button", { name: /^(preview|podgląd)$/i }).click();
+    await this.importSheet.getByRole("button", { name: /^(preview \d+ rows?|podgląd \(\d+\))$/i }).click();
   }
 
   /** Picks an option of a react-select in the import sheet (its input is not clickable: focus it, open the menu with the keyboard). */
@@ -65,15 +73,11 @@ export class BudgetTransactionsPage {
     await this.importSheet.getByLabel(/^(template name|nazwa szablonu)$/i).fill(name);
   }
 
-  /** The column mapping's count of rows it reads. */
-  mappingReadRows(count: number, total: number): Locator {
-    return this.importSheet.getByText(
-      new RegExp(`^(${count} of ${total} rows read|odczytano ${count} z ${total} wierszy)`, "i"),
-    );
-  }
-
+  /** Settings → Preview; a new column mapping's button saves the template on the way. */
   async continueToPreview() {
-    await this.importSheet.getByRole("button", { name: /^(preview|podgląd)$/i }).click();
+    await this.importSheet
+      .getByRole("button", { name: /^(preview \d+ rows?|podgląd \(\d+\)|save template and preview|zapisz szablon i pokaż podgląd)$/i })
+      .click();
   }
 
   /** Imports the checked preview rows and opens the imported month from the Result step (the wizard closes). */
@@ -85,7 +89,7 @@ export class BudgetTransactionsPage {
       .getByText(new RegExp(`^(${count} transactions imported|zaimportowano ${count} ${countLabelPl})$`, "i"))
       .waitFor();
     await this.importSheet
-      .getByRole("button", { name: /^(show imported transactions|pokaż zaimportowane transakcje)$/i })
+      .locator('button[data-variant="brand"]', { hasText: /^(close|zamknij)$/i })
       .click();
   }
 
@@ -111,8 +115,9 @@ export class BudgetTransactionsPage {
     await this.row(payee).getByRole("button", { name: new RegExp(`^(details of|szczegóły:) ${payee}$`, "i") }).click();
   }
 
+  /** Ctrl / ⌘ + click adds the row to the selection (desktop; the checkbox shows only on keyboard focus). */
   async selectRow(payee: string) {
-    await this.page.getByRole("checkbox", { name: new RegExp(`^(select|zaznacz:) ${payee}$`, "i") }).check();
+    await this.payeeField(payee).click({ modifiers: ["ControlOrMeta"] });
   }
 
   get bulkActions(): Locator {
@@ -126,6 +131,10 @@ export class BudgetTransactionsPage {
     await this.addDialog.getByLabel(/^(payee|odbiorca \/ nadawca)$/i).fill(payee);
     if (category) {
       await this.addDialog.getByLabel(/^(category|kategoria)$/i).click();
+      // Categories open collapsed: show every one's subcategories first
+      const showSubcategories = this.page.getByRole("button", { name: /^(show the subcategories of|pokaż podkategorie:) /i });
+      // dispatchEvent: the menu can open below the viewport, where a pointer click never lands
+      while ((await showSubcategories.count()) > 0) await showSubcategories.first().dispatchEvent("click");
       await this.page.getByRole("option", { name: category }).click();
     }
     await this.addDialog.getByRole("button", { name: /^(add transaction|dodaj transakcję)$/i }).click();
@@ -215,7 +224,7 @@ export class BudgetTransactionsPage {
 
   async showImported() {
     await this.importSheet
-      .getByRole("button", { name: /^(show imported transactions|pokaż zaimportowane transakcje)$/i })
+      .locator('button[data-variant="brand"]', { hasText: /^(close|zamknij)$/i })
       .click();
   }
 
@@ -225,7 +234,7 @@ export class BudgetTransactionsPage {
 
   /** Type → Relevance: Excluded, from the filter toolbar (shown in an empty month too). */
   async showExcluded() {
-    await this.page.getByRole("main").getByRole("button", { name: /^(type|typ)$/i }).click();
+    await this.page.getByRole("main").getByRole("button", { name: /^(type|typ): /i }).click();
     await this.page.getByRole("menuitemradio", { name: /^(excluded|wykluczone)$/i }).click();
     await this.page.keyboard.press("Escape");
   }
@@ -305,7 +314,7 @@ export class BudgetTransactionsPage {
   }
 
   async dismissSuggestion(payee: string) {
-    await this.suggestion(payee).getByRole("button", { name: /^(not recurring|nie jest cykliczna)$/i }).click();
+    await this.suggestion(payee).getByRole("button", { name: /^(remove the suggestion|usuń sugestię): /i }).click();
   }
 
   /** Any text of the view (e.g. a payee that must be gone). */

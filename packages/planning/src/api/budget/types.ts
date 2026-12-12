@@ -27,6 +27,8 @@ export type ChartColorIndex = (typeof CHART_COLOR_INDEXES)[number];
 export type BudgetSubcategory = {
   id: string;
   name: string;
+  /** Its own icon; absent (older trees, a new one left as is): the parent's. The colour is always the parent's. */
+  icon?: BudgetCategoryIcon;
 };
 
 export type BudgetCategory = {
@@ -79,6 +81,8 @@ export const IMPORT_COLUMN_ROLES = [
   "credit",
   "payee",
   "description",
+  "kind",
+  "counterpartyAccount",
   "currency",
 ] as const;
 

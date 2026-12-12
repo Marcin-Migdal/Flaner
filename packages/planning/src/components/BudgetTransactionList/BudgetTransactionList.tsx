@@ -34,6 +34,8 @@ export type BudgetTransactionListProps = {
    */
   selectedIds?: ReadonlySet<string>;
   onSelectionChange?: (ids: Set<string>) => void;
+  /** Each day's net beside its date (default); off in the import preview. */
+  showDayNet?: boolean;
   /** Rows expand (chevron on desktop, tap on the phone) into their details and actions. */
   expandable?: boolean;
   /** Content before a row's icon (e.g. the import preview's checkbox). */
@@ -46,6 +48,12 @@ export type BudgetTransactionListProps = {
   suggestCategory?: (transaction: BudgetTransaction) => string | null;
   /** Greys a row out (e.g. a pending card hold in the import preview). */
   isRowMuted?: (transaction: BudgetTransaction) => boolean;
+  /** Narrower row columns (the import preview). */
+  compact?: boolean;
+  /** Rows still without an amount (import preview): an empty, outlined amount field. */
+  isAmountMissing?: (transaction: BudgetTransaction) => boolean;
+  /** A line under a row's amount. */
+  renderAmountNote?: (transaction: BudgetTransaction) => ReactNode;
   /** Ids of transactions matched to a recurring transaction: their rows show the recurring marker. */
   recurringIds?: ReadonlySet<string>;
   /** Make recurring action in the expanded row (not offered on a row that already belongs to one). */
@@ -65,11 +73,15 @@ export const BudgetTransactionList = ({
   onEdit,
   selectedIds,
   onSelectionChange,
+  showDayNet = true,
   expandable = false,
   renderRowStart,
   renderRowEnd,
   renderRowFooter,
   isRowMuted,
+  compact,
+  isAmountMissing,
+  renderAmountNote,
   suggestCategory,
   recurringIds,
   onMakeRecurring,
@@ -108,7 +120,7 @@ export const BudgetTransactionList = ({
         <section key={day.date} className={styles.day} aria-label={dayFormat.format(parseISO(day.date))}>
           <header className={styles.dayHeader}>
             <h3 className={styles.dayDate}>{dayFormat.format(parseISO(day.date))}</h3>
-            <span className={styles.dayNet}>{format(day.net, mainCurrency)}</span>
+            {showDayNet && <span className={styles.dayNet}>{format(day.net, mainCurrency)}</span>}
           </header>
 
           <ul className={styles.rows}>
@@ -137,6 +149,9 @@ export const BudgetTransactionList = ({
                 splitActions={splitActions}
                 actionsDisabled={actionsDisabled}
                 muted={!!isRowMuted?.(transaction)}
+              compact={compact}
+              amountMissing={!!isAmountMissing?.(transaction)}
+              amountNote={renderAmountNote?.(transaction)}
                 recurring={!!recurringIds?.has(transaction.id)}
                 onMakeRecurring={
                   onMakeRecurring && !recurringIds?.has(transaction.id) ? () => onMakeRecurring(transaction) : undefined

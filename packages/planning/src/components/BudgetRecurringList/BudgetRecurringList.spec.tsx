@@ -53,6 +53,13 @@ const list = [
   }),
 ];
 
+/** A recurring row (its list item), found by the toggle's name (the payee). */
+const rowOf = (scope: Pick<typeof screen, "getByRole">, name: RegExp) => {
+  const row = scope.getByRole("button", { name }).closest("li");
+  if (!row) throw new Error(`No row for ${name}`);
+  return row;
+};
+
 const renderList = (props: Partial<BudgetRecurringListProps> = {}) =>
   renderWithProviders(
     <BudgetRecurringList
@@ -72,21 +79,23 @@ describe("BudgetRecurringList", () => {
 
     const expenses = screen.getByRole("region", { name: "Expenses" });
     // Rent overdue on 10 November at the last paid 2,600.00; Gym on 2, 5, 16, 19 and 30 Nov at 99.00 each
-    expect(within(expenses).getByText("This month: -PLN 3,095.00")).toBeInTheDocument();
-    const rent = within(expenses).getByRole("button", { name: /Landlord/ });
-    expect(rent).toHaveTextContent("Rent · Every month on day 10");
+    expect(within(expenses).getByText("-PLN 3,095.00 / month")).toBeInTheDocument();
+    const rent = rowOf(within(expenses), /Landlord/);
+    // One line in columns: category, then the rule
+    expect(rent).toHaveTextContent("Rent");
+    expect(rent).toHaveTextContent("Every month on day 10");
     // 10 November is unpaid: the row says since when, not the next date ahead
     expect(rent).toHaveTextContent("Overdue since Nov 10, 2026");
     expect(rent).not.toHaveTextContent("Next:");
     expect(rent).toHaveTextContent("-PLN 2,600.00");
     expect(rent).toHaveTextContent("Overdue");
-    expect(within(expenses).getByRole("button", { name: /Gym/ })).toHaveTextContent(
+    expect(rowOf(within(expenses), /Gym/)).toHaveTextContent(
       "Every 2 weeks on Mon, Thu, until Dec 31, 2026",
     );
 
     const income = screen.getByRole("region", { name: "Income" });
-    expect(within(income).getByText("This month: PLN 8,000.00")).toBeInTheDocument();
-    expect(within(income).getByRole("button", { name: /Employer/ })).toHaveTextContent("Upcoming");
+    expect(within(income).getByText("PLN 8,000.00 / month")).toBeInTheDocument();
+    expect(rowOf(within(income), /Employer/)).toHaveTextContent("Upcoming");
   });
 
   it("expands a row into its occurrences with the matched transaction, and its actions", async () => {
@@ -99,10 +108,11 @@ describe("BudgetRecurringList", () => {
     await user.click(screen.getByRole("button", { name: /Landlord/ }));
     const occurrences = screen.getAllByRole("listitem").filter((item) => item.textContent?.includes("2026") && !item.querySelector("button"));
     expect(occurrences.map((item) => item.textContent?.replace(/\s/g, " "))).toEqual([
-      "Dec 10, 2026Upcoming",
-      "Nov 10, 2026Overdue",
-      "Oct 10, 2026-PLN 2,600.00 on Oct 9, 2026Paid",
-      "Sep 10, 2026Overdue",
+      // Date, status, the matched transaction (or "expected") and the amount (the last paid one while expected)
+      "Dec 10, 2026Upcomingexpected-PLN 2,600.00",
+      "Nov 10, 2026Overdueexpected-PLN 2,600.00",
+      "Oct 10, 2026Paidpaid on Oct 9, 2026-PLN 2,600.00",
+      "Sep 10, 2026Overdueexpected-PLN 2,600.00",
     ]);
 
     await user.click(screen.getByRole("button", { name: "Edit rule" }));
@@ -111,6 +121,19 @@ describe("BudgetRecurringList", () => {
     expect(onEditRule).toHaveBeenCalledWith(expect.objectContaining({ id: "rent" }));
     expect(onStop).toHaveBeenCalledWith(expect.objectContaining({ id: "rent" }));
     expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: "rent" }));
+  });
+
+  it("changes the category right in the row", async () => {
+    const user = userEvent.setup();
+    const onCategoryChange = vi.fn();
+    renderList({ onCategoryChange });
+
+    // Right in the row, as on a transaction
+    await user.click(screen.getByRole("combobox", { name: "Category for Landlord" }));
+    // Only expense categories, the main one picked here
+    expect(screen.queryByRole("option", { name: "Salary" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Home" }));
+    expect(onCategoryChange).toHaveBeenCalledWith(expect.objectContaining({ id: "rent" }), "home");
   });
 
   it("shows the next due date when nothing is overdue", () => {
@@ -122,7 +145,7 @@ describe("BudgetRecurringList", () => {
     });
     renderList({ recurring: [paidNovember] });
 
-    const rent = screen.getByRole("button", { name: /Landlord/ });
+    const rent = rowOf(screen, /Landlord/);
     expect(rent).toHaveTextContent("Next: Dec 10, 2026");
     expect(rent).toHaveTextContent("Paid");
     expect(rent).not.toHaveTextContent("Overdue");
@@ -132,9 +155,9 @@ describe("BudgetRecurringList", () => {
     const user = userEvent.setup();
     renderList({ recurring: [list[1]], today: "2027-01-05", onStop: vi.fn() });
 
-    const gym = screen.getByRole("button", { name: /Gym/ });
+    const gym = rowOf(screen, /Gym/);
     expect(gym).toHaveTextContent("Ended");
-    await user.click(gym);
+    await user.click(screen.getByRole("button", { name: /Gym/ }));
     expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
   });
 
@@ -144,13 +167,13 @@ describe("BudgetRecurringList", () => {
     renderList({ recurring: [list[0], recurring({ id: "savings", payee: "Savings", excluded: true })], onSetExcluded });
 
     const expenses = screen.getByRole("region", { name: "Expenses" });
-    expect(within(expenses).getByText("This month: -PLN 2,600.00")).toBeInTheDocument();
-    const savings = within(expenses).getByRole("button", { name: /Savings/ });
+    expect(within(expenses).getByText("-PLN 2,600.00 / month")).toBeInTheDocument();
+    const savings = rowOf(within(expenses), /Savings/);
     expect(savings).toHaveTextContent("Excluded");
     expect(savings).toHaveTextContent("Not counted");
     expect(savings).not.toHaveTextContent("Overdue");
 
-    await user.click(savings);
+    await user.click(within(expenses).getByRole("button", { name: /Savings/ }));
     await user.click(screen.getByRole("button", { name: "Include" }));
     expect(onSetExcluded).toHaveBeenCalledWith(expect.objectContaining({ id: "savings" }), false);
 

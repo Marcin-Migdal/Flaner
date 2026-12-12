@@ -67,13 +67,17 @@ export const isRefundLinked = (transaction: BudgetTransaction) =>
   !!transaction.refundOf || splitOffsOf(transaction).some((splitOff) => !!splitOff.refund);
 
 /**
- * How much a refund can take (transaction currency): less than the purchase's rest, or less than the split-off it
- * is carved out of (a split-off sum must stay below the total, and a split-off above zero).
+ * How much a refund can take (transaction currency): up to the purchase's rest (a whole refund zeroes it), or less
+ * than the split-off it is carved out of (a split-off stays above zero).
  */
 export const refundRoom = (purchase: BudgetTransaction, splitOffId?: string) => {
   if (splitOffId === undefined) return splitRest(purchase);
   return splitOffsOf(purchase).find((splitOff) => splitOff.id === splitOffId)?.amount ?? 0;
 };
+
+/** Whether a refund of `amount` fits: the whole purchase's rest may be refunded, a split-off only in part. */
+export const refundFits = (amount: number, room: number, splitOffId?: string) =>
+  amount > 0 && (splitOffId === undefined ? amount <= room : amount < room);
 
 /** A refund's amount in the purchase's currency: as is in the same currency, else through main-currency amounts. */
 export const refundAmountFor = (purchase: BudgetTransaction, refund: BudgetTransaction) =>
@@ -102,6 +106,27 @@ export const refundCandidates = (
       !candidate.excluded &&
       !candidate.refundOf &&
       candidate.date >= purchase.date &&
-      refundAmountFor(purchase, candidate) < room,
+      refundFits(refundAmountFor(purchase, candidate), room, splitOffId),
   );
 };
+
+// Words of a payee long enough to tell it apart ("steam", "allegro"), lowercased
+const payeeWords = (payee: string) => payee.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 4);
+
+/** Whether two payees name the same merchant: a word of one contains a word of the other ("steampowered" / "steam"). */
+const similarPayees = (a: string, b: string) => {
+  const wordsOfB = payeeWords(b);
+  return payeeWords(a).some((word) => wordsOfB.some((other) => word.includes(other) || other.includes(word)));
+};
+
+/**
+ * Refund candidates, likeliest first: from the same merchant, then the amount closest to the room left, then the
+ * earliest. A refund rarely comes from someone else, and usually for the whole price.
+ */
+export const rankRefundCandidates = (purchase: BudgetTransaction, room: number, candidates: BudgetTransaction[]) =>
+  [...candidates].sort(
+    (a, b) =>
+      Number(similarPayees(purchase.payee, b.payee)) - Number(similarPayees(purchase.payee, a.payee)) ||
+      Math.abs(room - refundAmountFor(purchase, a)) - Math.abs(room - refundAmountFor(purchase, b)) ||
+      a.date.localeCompare(b.date),
+  );

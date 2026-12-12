@@ -66,7 +66,7 @@ describe("ImportSettingsStep", () => {
     const { onSubmit } = renderStep([CHECKING, CHECKING]);
 
     expect(screen.queryByText("Bank accounts in this file")).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Preview" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Preview \d+ rows?$/ }));
 
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(
@@ -89,7 +89,7 @@ describe("ImportSettingsStep", () => {
   it("requires a choice for every bank account with no remembered mapping", async () => {
     const { onSubmit } = renderStep([CHECKING, SAVINGS]);
 
-    await userEvent.setup().click(screen.getByRole("button", { name: "Preview" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Preview \d+ rows?$/ }));
 
     expect(await screen.findAllByText("Choose an account.")).toHaveLength(2);
     expect(onSubmit).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ describe("ImportSettingsStep", () => {
 
     await choose(/9694/, "Savings");
     await choose(/0369/, "Don't import");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Preview" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Preview \d+ rows?$/ }));
 
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(
@@ -159,16 +159,64 @@ const renderOther = (props: Partial<ImportSettingsStepProps> = {}) => {
 };
 
 describe("ImportSettingsStep: column mapping", () => {
+  it("blocks an amount column that is empty in some rows, until debit and credit are mapped", async () => {
+    const splitFile = {
+      ...otherFile,
+      records: [
+        ["Data", "Obciazenia", "Uznania", "Kontrahent"],
+        ["2026-11-28", "-584.81", "", "Stacja"],
+        ["2026-11-27", "-31.08", "", "Warsztat"],
+        ["2026-11-26", "-86.15", "", "Kino"],
+        ["2026-11-15", "", "3474.70", "Sklep"],
+      ],
+    };
+    renderOther({ file: splitFile });
+
+    // The credit row is among the samples although it is not in the first three
+    expect(screen.getByRole("cell", { name: "3474.70" })).toBeInTheDocument();
+
+    await choose(/^Data$/, "Date");
+    await choose(/^Obciazenia$/, "Amount (minus = expense)");
+    await choose(/^Kontrahent$/, "Payee");
+    expect(screen.getByText("The amount column is empty in 1 row: map debit and credit instead.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save template and preview" })).toBeDisabled();
+
+    await choose(/^Obciazenia$/, "Debit (expense)");
+    await choose(/^Uznania$/, "Credit (income)");
+    expect(screen.getByRole("button", { name: "Save template and preview" })).toBeEnabled();
+  });
+
+  it("fills in the date format and the decimal separator from the mapped columns' first rows", async () => {
+    const dotFile = {
+      ...otherFile,
+      records: [OTHER_HEADER, ["2026-11-03", "-35.00", "Sklep", "Zakupy"], ["2026-11-04", "1914.47", "Pracodawca", "Pensja"]],
+    };
+    renderOther({ file: dotFile });
+
+    await choose(/^Data$/, "Date");
+    await choose(/^Kwota$/, "Amount (minus = expense)");
+
+    expect(screen.getByLabelText(/Date format/).closest("[data-slot=field]")).toHaveTextContent("YYYY-MM-DD");
+    expect(screen.getByLabelText(/Decimal separator/).closest("[data-slot=field]")).toHaveTextContent("Dot");
+  });
+
   it("shows each column with the first rows' values, and requires a date, an amount, a payee and a name", async () => {
     const { onSubmit } = renderOther();
 
     expect(screen.getByLabelText("Kontrahent")).toBeInTheDocument();
-    expect(screen.getByText("Sklep · Pracodawca")).toBeInTheDocument();
-    expect(screen.getByText("0 of 2 rows read with this mapping")).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Preview" }));
+    // The first rows of the file are the table's rows, under the column selects
+    expect(screen.getByRole("cell", { name: "Sklep" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Pracodawca" })).toBeInTheDocument();
+    // Beside the Bank select: a hint whose tooltip says the mapping is saved as a template
+    expect(screen.getByRole("button", { name: /^Point at its columns once/ })).toBeInTheDocument();
+    // Nothing mapped yet: the required columns are missing, so it cannot be submitted
+    expect(screen.getByRole("button", { name: "Save template and preview" })).toBeDisabled();
 
-    expect(await screen.findByText("Choose exactly one date column.")).toBeInTheDocument();
-    expect(screen.getByText("Name the template.")).toBeInTheDocument();
+    await choose(/^Data$/, "Date");
+    await choose(/^Kwota$/, "Amount (minus = expense)");
+    await choose(/^Kontrahent$/, "Payee");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Save template and preview" }));
+    expect(await screen.findByText("Name the template.")).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
@@ -183,8 +231,7 @@ describe("ImportSettingsStep: column mapping", () => {
     await choose(/Date format/, "DD.MM.YYYY (28.11.2026)");
     await user.type(screen.getByLabelText("Template name"), "Pekao");
 
-    expect(screen.getByText("2 of 2 rows read with this mapping")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await user.click(screen.getByRole("button", { name: "Save template and preview" }));
 
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(
@@ -213,7 +260,7 @@ describe("ImportSettingsStep: column mapping", () => {
 
     expect(screen.getByText("Recognized from the file. Change it if it's wrong.")).toBeInTheDocument();
     expect(screen.queryByText("Column mapping")).not.toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Preview" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Preview \d+ rows?$/ }));
 
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(

@@ -9,7 +9,8 @@ import type { BudgetCategoryTree, BudgetRule, UnlockedBudget } from "../../../..
 import { BudgetProvider, useBudgetSession } from "../../../../context/BudgetContext";
 import { BudgetRulesSection } from "./BudgetRulesSection";
 
-vi.mock("../../../../api/budget", () => ({
+vi.mock("../../../../api/budget", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../../api/budget")>()),
   getBudgetCategories: vi.fn(),
   getBudgetRules: vi.fn(),
   editBudgetRule: vi.fn(),
@@ -82,6 +83,37 @@ describe("BudgetRulesSection", () => {
     expect(within(landlord).getByText("Account number")).toBeInTheDocument();
     expect(within(landlord).getByText("•••• 2874")).toBeInTheDocument();
     expect(screen.queryByText(/61109010140000071219812874/)).not.toBeInTheDocument();
+  });
+
+  it("groups the rules by category in the tree's order, searched the same way", async () => {
+    const events = await renderSection();
+    // The groups (the section itself is a region too, named by its heading)
+    const groupNames = () => screen.getAllByRole("region").flatMap((group) => group.getAttribute("aria-label") ?? []);
+
+    await events.click(screen.getByRole("tab", { name: "By category" }));
+    expect(groupNames()).toEqual([
+      "Shopping / Groceries",
+      "Home",
+      "Salary",
+    ]);
+    expect(within(screen.getByRole("region", { name: "Home" })).getByText("Landlord")).toBeInTheDocument();
+
+    await events.type(screen.getByRole("searchbox", { name: "Search rules" }), "acme");
+    expect(groupNames()).toEqual(["Salary"]);
+  });
+
+  it("filters by category, a main category matching its subcategories too, in both views", async () => {
+    const events = await renderSection();
+
+    await events.click(screen.getByRole("button", { name: "All categories" }));
+    await events.click(await screen.findByRole("menuitemcheckbox", { name: /^Shopping/ }));
+    await events.keyboard("{Escape}");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByDisplayValue("biedronka warszawa")).toBeInTheDocument();
+
+    await events.click(screen.getByRole("tab", { name: "By category" }));
+    expect(screen.getByRole("region", { name: "Shopping / Groceries" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Home" })).not.toBeInTheDocument();
   });
 
   it("searches by counterparty and category", async () => {

@@ -1,7 +1,7 @@
 import { useMoneyFormatter } from "@flaner/shared/hooks";
 import { Button, EmptyState, LoadingFallback, PageHeader } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
-import { Plus, WifiOff } from "lucide-react";
+import { PiggyBank, Plus, WifiOff } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { BudgetCategoryType, BudgetMonth, BudgetPlan, BudgetRecurring, BudgetTransaction } from "../../api/budget";
@@ -206,29 +206,32 @@ export const BudgetPlannerView = () => {
       return <EmptyState title={t("errors.fetchError", { ns: "common" })} />;
     }
     const { mainCurrency } = profile.data;
+    // A month without a plan shows only its start (Copy / Start empty), once the last planned month is known
+    if (isUnplanned) {
+      if (!start) return <LoadingFallback />;
+      return (
+        <PlanStartCard
+          monthLabel={monthLabel}
+          mainCurrency={mainCurrency}
+          copy={
+            start.copy && {
+              monthLabel: monthFormat.format(parseISO(`${start.copy.plan.month}-01`)),
+              prefill: start.copy.prefill,
+            }
+          }
+          emptyPrefill={start.emptyPrefill}
+          onCopy={() => start.copy && void startMonth(startingPlan(month, start.copy.plan, start.copy.prefill))}
+          onStartEmpty={() => void startMonth(startingPlan(month, null, start.emptyPrefill))}
+          isBusy={isStarting}
+          disabled={writesDisabled}
+        />
+      );
+    }
     const selectedRow = selection && findPlannerRow(planner, categories.data, selection.type, selection.categoryId);
 
     return (
       <>
         <PlannerMonthHeader planner={planner} mainCurrency={mainCurrency} />
-
-        {start && (
-          <PlanStartCard
-            monthLabel={monthLabel}
-            mainCurrency={mainCurrency}
-            copy={
-              start.copy && {
-                monthLabel: monthFormat.format(parseISO(`${start.copy.plan.month}-01`)),
-                prefill: start.copy.prefill,
-              }
-            }
-            emptyPrefill={start.emptyPrefill}
-            onCopy={() => start.copy && void startMonth(startingPlan(month, start.copy.plan, start.copy.prefill))}
-            onStartEmpty={() => void startMonth(startingPlan(month, null, start.emptyPrefill))}
-            isBusy={isStarting}
-            disabled={writesDisabled}
-          />
-        )}
 
         <PlanMissingLimitBanners
           missing={missingLimits(planner, plan.data ?? null)}
@@ -395,13 +398,14 @@ export const BudgetPlannerView = () => {
 
   return (
     <div className={styles.root}>
-      <PageHeader title={t("nav.budgetPlanner")} />
+      <PageHeader
+        title={t("nav.budgetPlanner")}
+        icon={<PiggyBank />}
+        actions={<BudgetMonthSwitcher month={month} onChange={setMonth} />}
+      />
       {!isOnline && <BudgetOfflineBanner />}
       <BudgetInvitationsBanner />
       <LostMainAccountDialog />
-      <div className={styles.monthBar}>
-        <BudgetMonthSwitcher month={month} onChange={setMonth} />
-      </div>
       {renderContent()}
     </div>
   );

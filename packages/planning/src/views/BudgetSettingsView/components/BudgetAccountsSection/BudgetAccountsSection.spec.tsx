@@ -162,6 +162,16 @@ describe("BudgetAccountsSection", () => {
     await waitFor(() => expect(budgetApi.deleteBudgetAccount).toHaveBeenCalledWith(budget, "cash"));
   });
 
+  it("deletes an account without transactions without suggesting to hide it", async () => {
+    vi.mocked(budgetApi.countBudgetAccountTransactions).mockResolvedValue(0);
+    const events = await renderSection();
+
+    await events.click(within(await openMenu(events, "cash")).getByRole("menuitem", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete cash?" });
+    expect(await within(dialog).findByText("cash will be deleted. This can't be undone.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Hide instead" })).not.toBeInTheDocument();
+  });
+
   it("adds an account in the main currency by default", async () => {
     const events = await renderSection();
 
@@ -179,9 +189,10 @@ describe("BudgetAccountsSection", () => {
     setUp({ withTransactions: ["cash"] });
     const events = await renderSection();
 
-    await waitFor(() =>
-      expect(screen.getByText("All totals are shown in this currency. It is locked because transactions exist.")).toBeInTheDocument(),
-    );
+    // Locked: shown as a row, not a select
+    await waitFor(() => expect(screen.getByText("Locked: your budget already has transactions.")).toBeInTheDocument());
+    expect(screen.getByText("PLN · Polish Zloty")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Main currency" })).not.toBeInTheDocument();
     await events.click(within(await openMenu(events, "cash")).getByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit account" });
     expect(within(dialog).getByText("The currency can't be changed once the account has transactions.")).toBeInTheDocument();
@@ -190,9 +201,8 @@ describe("BudgetAccountsSection", () => {
   it("lets the main currency change before the first transaction", async () => {
     await renderSection();
 
-    expect(
-      await screen.findByText("All totals are shown in this currency. You can change it until the first transaction."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("You can change it until your first transaction.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Main currency" })).toBeEnabled();
   });
 
   describe("shared accounts", () => {
@@ -259,9 +269,7 @@ describe("BudgetAccountsSection", () => {
       await renderSection();
 
       expect(
-        await screen.findByText(
-          "All totals are shown in this currency. It is locked because every member of a shared account uses the same main currency.",
-        ),
+        await screen.findByText("Locked: every member of a shared account uses the same main currency."),
       ).toBeInTheDocument();
     });
   });
@@ -286,7 +294,7 @@ describe("BudgetAccountsSection", () => {
 
     const openMembers = async (events: ReturnType<typeof userEvent.setup>) => {
       await events.click(screen.getByRole("button", { name: "Members of cash" }));
-      return screen.findByRole("dialog", { name: "Members · cash" });
+      return screen.findByRole("dialog", { name: "cash" });
     };
 
     it("lists the owner and the pending invitations; the owner cancels one", async () => {
@@ -403,8 +411,10 @@ describe("BudgetAccountsSection", () => {
       const events = await renderSection();
       const panel = await openMembers(events);
 
-      expect(within(panel).getAllByRole("button", { name: /^Remove .* from the account$/ })).toHaveLength(1);
-      await events.click(await within(panel).findByRole("button", { name: "Remove Ana from the account" }));
+      // Only Co-owners have the owner's actions, in their More menu
+      expect(within(panel).getAllByRole("button", { name: /^More actions for / })).toHaveLength(1);
+      await events.click(await within(panel).findByRole("button", { name: "More actions for Ana" }));
+      await events.click(await screen.findByRole("menuitem", { name: "Remove Ana from the account" }));
       const dialog = await screen.findByRole("dialog", { name: "Remove Ana from cash?" });
       expect(budgetApi.removeBudgetAccountMember).not.toHaveBeenCalled();
       await events.click(within(dialog).getByRole("button", { name: "Remove" }));
@@ -423,8 +433,9 @@ describe("BudgetAccountsSection", () => {
 
       expect(await within(panel).findByText("To leave the account, make a Co-owner the owner first.")).toBeInTheDocument();
       expect(within(panel).queryByRole("button", { name: "Leave account" })).not.toBeInTheDocument();
-      expect(within(panel).getAllByRole("button", { name: /the Account owner$/ })).toHaveLength(1);
-      await events.click(within(panel).getByRole("button", { name: "Make Ana the Account owner" }));
+      expect(within(panel).getAllByRole("button", { name: /^More actions for / })).toHaveLength(1);
+      await events.click(within(panel).getByRole("button", { name: "More actions for Ana" }));
+      await events.click(await screen.findByRole("menuitem", { name: "Make Ana the Account owner" }));
       const dialog = await screen.findByRole("dialog", { name: "Make Ana the owner of cash?" });
       expect(budgetApi.transferBudgetAccountOwnership).not.toHaveBeenCalled();
       await events.click(within(dialog).getByRole("button", { name: "Make owner" }));
@@ -451,7 +462,7 @@ describe("BudgetAccountsSection", () => {
       await events.click(within(dialog).getByRole("button", { name: "Leave account" }));
 
       await waitFor(() => expect(budgetApi.leaveBudgetAccount).toHaveBeenCalledWith(budget, "cash"));
-      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Members · cash" })).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "cash" })).not.toBeInTheDocument());
     });
   });
 });

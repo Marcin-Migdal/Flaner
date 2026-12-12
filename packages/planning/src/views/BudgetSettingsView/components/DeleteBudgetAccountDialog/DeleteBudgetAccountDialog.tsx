@@ -23,7 +23,10 @@ export type DeleteBudgetAccountDialogProps = {
   actionsDisabled?: boolean;
 };
 
-/** Delete account: says how many transactions go with it (a shared one for every member) and suggests hiding it instead. */
+/**
+ * Delete account: says how many transactions go with it (a shared one for every member) and, when it has any, suggests
+ * hiding it instead to keep them.
+ */
 export const DeleteBudgetAccountDialog = ({ account, onClose, onHide, actionsDisabled }: DeleteBudgetAccountDialogProps) => {
   const { t } = usePlanningTranslations();
   const showWriteError = useBudgetWriteErrorToast();
@@ -44,8 +47,11 @@ export const DeleteBudgetAccountDialog = ({ account, onClose, onHide, actionsDis
   const descriptionText = () => {
     if (count.isPending) return t("budget.accounts.delete.counting");
     if (count.isError) return t("budget.accounts.delete.countUnavailable");
+    if (count.data === 0) return t("budget.accounts.delete.descriptionEmpty", { name: account?.name });
     return t("budget.accounts.delete.description", { name: account?.name, count: count.data });
   };
+  // Hiding keeps history: offered only once the account is known to have some
+  const offerHide = !!account && !account.hidden && count.isSuccess && count.data > 0;
 
   return (
     <Dialog open={account !== null} onOpenChange={(open) => !open && !isPending && onClose()}>
@@ -55,12 +61,12 @@ export const DeleteBudgetAccountDialog = ({ account, onClose, onHide, actionsDis
           <DialogDescription aria-live="polite">{descriptionText()}</DialogDescription>
         </DialogHeader>
         {account?.shared && <p className={styles.hint}>{t("budget.accounts.delete.sharedNote")}</p>}
-        {!account?.hidden && <p className={styles.hint}>{t("budget.accounts.delete.hideHint")}</p>}
+        {offerHide && <p className={styles.hint}>{t("budget.accounts.delete.hideHint")}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
             {t("budget.actions.cancel")}
           </Button>
-          {account && !account.hidden && (
+          {offerHide && (
             <Button type="button" variant="outline" onClick={() => onHide(account)} disabled={isPending || actionsDisabled}>
               {t("budget.accounts.delete.hideInstead")}
             </Button>

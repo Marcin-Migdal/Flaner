@@ -5,7 +5,9 @@ import {
   isRefundLinked,
   ledgerEntries,
   refundAmountFor,
+  rankRefundCandidates,
   refundCandidates,
+  refundFits,
   refundRoom,
   splitOffAmountMain,
   splitRest,
@@ -113,10 +115,34 @@ describe("refunds", () => {
       tx({ id: "excluded", type: "income", excluded: true, amount: 100, amountMain: 100 }),
       tx({ id: "linked", type: "income", amount: 100, amountMain: 100, refundOf: { transactionId: "x", accountId: "main", month: "2026-11", splitOffId: "s" } }),
       tx({ id: "before", type: "income", date: "2026-11-09", amount: 100, amountMain: 100 }),
-      tx({ id: "tooBig", type: "income", amount: 5000, amountMain: 5000 }),
+      // The whole price may be refunded; more may not
+      tx({ id: "whole", type: "income", amount: 5000, amountMain: 5000 }),
+      tx({ id: "tooBig", type: "income", amount: 5001, amountMain: 5001 }),
     ]);
 
-    expect(candidates.map(({ id }) => id)).toEqual(["fits", "sameDay"]);
+    expect(candidates.map(({ id }) => id)).toEqual(["fits", "sameDay", "whole"]);
+  });
+
+  it("refunds a whole purchase in full, a split-off only in part", () => {
+    expect(refundFits(5000, 5000)).toBe(true);
+    expect(refundFits(5001, 5000)).toBe(false);
+    expect(refundFits(5000, 5000, "part")).toBe(false);
+    expect(refundFits(4999, 5000, "part")).toBe(true);
+    expect(refundFits(0, 5000)).toBe(false);
+  });
+
+  it("ranks refund candidates: same merchant, then the amount closest to the room left, then the earliest", () => {
+    const purchase = tx({ id: "buy", payee: "www.store.steampowered.com", amount: 38000, amountMain: 38000 });
+    const income = (id: string, payee: string, amount: number, date: string) =>
+      tx({ id, type: "income", payee, amount, amountMain: amount, date });
+    const ranked = rankRefundCandidates(purchase, 38000, [
+      income("salary", "ACME Sp. z o.o.", 800000, "2026-12-01"),
+      income("friend", "Jan Kowalski", 38000, "2026-12-02"),
+      income("steamPart", "Steam Refund", 10000, "2026-12-09"),
+      income("steam", "STEAM PURCHASE REFUND", 38000, "2026-12-10"),
+    ]);
+
+    expect(ranked.map(({ id }) => id)).toEqual(["steam", "steamPart", "friend", "salary"]);
   });
 
   it("offers refunds of a shared account only within that account", () => {

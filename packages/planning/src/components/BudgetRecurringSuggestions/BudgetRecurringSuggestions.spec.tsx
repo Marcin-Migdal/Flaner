@@ -53,7 +53,7 @@ describe("BudgetRecurringSuggestions", () => {
     const section = screen.getByRole("region", { name: "Suggestions" });
     expect(within(section).getByText("1")).toBeInTheDocument();
     expect(within(section).getByText("Orange")).toBeInTheDocument();
-    expect(within(section).getByText("· Invoice mar")).toBeInTheDocument();
+    expect(within(section).getByText("Invoice mar")).toBeInTheDocument();
     expect(within(section).getByText(/^Found in the last 12 months/)).toBeInTheDocument();
     expect(within(section).getByText(/^3× since/)).toBeInTheDocument();
     expect(within(section).getByText("Every month on day 10")).toBeInTheDocument();
@@ -80,7 +80,7 @@ describe("BudgetRecurringSuggestions", () => {
   it("shows the actions disabled until they are wired", () => {
     renderSuggestions();
 
-    for (const button of screen.getAllByRole("button", { name: /Add as recurring|Not recurring/ })) {
+    for (const button of screen.getAllByRole("button", { name: /^(Add as recurring|Remove the suggestion): / })) {
       expect(button).toBeDisabled();
     }
   });

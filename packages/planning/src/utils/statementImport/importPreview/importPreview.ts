@@ -12,6 +12,10 @@ export type ImportPreviewRow = {
   rowNumber: number;
   /** Preview id `row-<rowNumber>`; the import gives the stored transaction its own id. */
   transaction: BudgetTransaction;
+  /** The file gives no amount: unchecked (and not importable) while it is 0. */
+  amountMissing?: true;
+  /** The missing amount was filled in from the recurring transaction the row belongs to. */
+  amountFromRecurring?: true;
 };
 
 export type ImportPreview = {
@@ -77,6 +81,7 @@ export const buildImportPreview = async ({
       return {
         status: row.pending ? "pending" : storedHashes.has(importHash) ? "duplicate" : "new",
         rowNumber: row.rowNumber,
+        ...(row.amountMissing ? { amountMissing: true as const } : {}),
         transaction: {
           id: `row-${row.rowNumber}`,
           accountId,

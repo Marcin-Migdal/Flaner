@@ -4,6 +4,9 @@ import {
   Badge,
   Button,
   Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -14,7 +17,7 @@ import {
   Select,
   type SelectOption,
 } from "@flaner/ui-components";
-import { Eye, EyeOff, MoreHorizontal, Pencil, Plus, Star, Trash2, Users, Wallet } from "lucide-react";
+import { Coins, Eye, EyeOff, Lock, MoreHorizontal, Pencil, Plus, Star, Trash2, Users, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { BudgetAccount } from "../../../../api/budget";
 import {
@@ -107,18 +110,20 @@ export const BudgetAccountsSection = () => {
   const mainCurrency = profile.data.mainCurrency;
 
   return (
-    <section className={styles.root} aria-labelledby="budget-accounts-title">
-      <div className={styles.header}>
-        <h2 id="budget-accounts-title" className={styles.title}>
-          {t("budget.accounts.title")}
-        </h2>
-        <Button variant="outline" onClick={() => setDialog({ mode: "add" })} disabled={!isOnline}>
-          <Plus aria-hidden="true" />
-          {t("budget.accounts.add")}
-        </Button>
-      </div>
-
-      <Card padding="none">
+    <div className={styles.root}>
+      <Card role="region" aria-labelledby="budget-accounts-title">
+        <CardHeader>
+          <h2 id="budget-accounts-title" className={styles.title}>
+            {t("budget.accounts.title")}
+          </h2>
+          <CardDescription>{t("budget.accounts.description")}</CardDescription>
+          <CardAction>
+            <Button variant="outline" onClick={() => setDialog({ mode: "add" })} disabled={!isOnline}>
+              <Plus aria-hidden="true" />
+              {t("budget.accounts.add")}
+            </Button>
+          </CardAction>
+        </CardHeader>
         <ul className={styles.list}>
           {sorted.map((account) => {
             const isMain = account.id === mainAccountId;
@@ -129,7 +134,19 @@ export const BudgetAccountsSection = () => {
               <ListItem
                 key={account.id}
                 asChild
-                leading={account.shared ? <Users aria-hidden="true" /> : <Wallet aria-hidden="true" />}
+                variant="plain"
+                className={styles.row}
+                leading={
+                  <span className={styles.tile}>
+                    {account.hidden ? (
+                      <EyeOff aria-hidden="true" />
+                    ) : account.shared ? (
+                      <Users aria-hidden="true" />
+                    ) : (
+                      <Wallet aria-hidden="true" />
+                    )}
+                  </span>
+                }
                 title={
                   <span className={styles.nameLine}>
                     <span className={styles.name}>{account.name}</span>
@@ -222,27 +239,43 @@ export const BudgetAccountsSection = () => {
           })}
         </ul>
       </Card>
-      <p className={styles.footnote}>{t("budget.accounts.hiddenHint")}</p>
-      <p className={styles.footnote}>{t("budget.accounts.sharedHint")}</p>
 
-      <Card className={styles.currencyCard}>
-        <Select
-          label={t("budget.accounts.mainCurrency.label")}
-          description={t(
-            sharesAccount
-              ? "budget.accounts.mainCurrency.lockedShared"
-              : mainCurrencyLocked
-                ? "budget.accounts.mainCurrency.locked"
-                : "budget.accounts.mainCurrency.editable",
-          )}
-          options={currencyOptions}
-          value={currencyOptions.find(({ value }) => value === mainCurrency) ?? null}
-          formatOptionLabel={showCode}
-          onChange={(option) => {
-            if (option && option.value !== mainCurrency) void run(() => setMainCurrency(option.value));
-          }}
-          disabled={mainCurrencyLocked || !isOnline || isSettingCurrency}
-        />
+      <Card role="region" aria-labelledby="budget-currency-title">
+        <CardHeader>
+          <h2 id="budget-currency-title" className={styles.title}>
+            {t("budget.accounts.mainCurrency.label")}
+          </h2>
+          <CardDescription>{t("budget.accounts.mainCurrency.description")}</CardDescription>
+        </CardHeader>
+        {mainCurrencyLocked ? (
+          <ListItem
+            variant="plain"
+            className={styles.row}
+            leading={
+              <span className={styles.tile}>
+                <Coins aria-hidden="true" />
+              </span>
+            }
+            title={`${mainCurrency} · ${new Intl.DisplayNames(i18n.language, { type: "currency" }).of(mainCurrency) ?? mainCurrency}`}
+            description={t(
+              sharesAccount ? "budget.accounts.mainCurrency.lockedShared" : "budget.accounts.mainCurrency.locked",
+            )}
+            trailing={<Lock aria-hidden="true" className={styles.lockIcon} />}
+          />
+        ) : (
+          <Select
+            className={styles.currencySelect}
+            aria-label={t("budget.accounts.mainCurrency.label")}
+            description={t("budget.accounts.mainCurrency.editable")}
+            options={currencyOptions}
+            value={currencyOptions.find(({ value }) => value === mainCurrency) ?? null}
+            formatOptionLabel={showCode}
+            onChange={(option) => {
+              if (option && option.value !== mainCurrency) void run(() => setMainCurrency(option.value));
+            }}
+            disabled={!isOnline || isSettingCurrency}
+          />
+        )}
       </Card>
 
       <BudgetAccountDialog
@@ -263,6 +296,6 @@ export const BudgetAccountsSection = () => {
         }}
         actionsDisabled={!isOnline}
       />
-    </section>
+    </div>
   );
 };

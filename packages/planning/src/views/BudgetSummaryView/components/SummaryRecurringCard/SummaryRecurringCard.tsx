@@ -1,6 +1,6 @@
 import { useMoneyFormatter } from "@flaner/shared/hooks";
 import { cn } from "@flaner/shared/utils";
-import { buttonVariants, Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@flaner/ui-components";
+import { buttonVariants, Card, CardAction, CardDescription, CardHeader, CardTitle } from "@flaner/ui-components";
 import { parseISO } from "date-fns";
 import { Link } from "react-router";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
@@ -47,6 +47,11 @@ export const SummaryRecurringCard = ({
             })}
           </CardDescription>
         )}
+        <CardAction>
+          <Link to={recurringHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            {t("budget.summary.recurring.open")}
+          </Link>
+        </CardAction>
       </CardHeader>
       {occurrences.length === 0 ? (
         <p className={styles.empty}>{t("budget.summary.recurring.empty")}</p>
@@ -68,11 +73,6 @@ export const SummaryRecurringCard = ({
           ))}
         </ul>
       )}
-      <CardFooter>
-        <Link to={recurringHref} className={buttonVariants({ variant: "outline", size: "sm" })}>
-          {t("budget.summary.recurring.open")}
-        </Link>
-      </CardFooter>
     </Card>
   );
 };

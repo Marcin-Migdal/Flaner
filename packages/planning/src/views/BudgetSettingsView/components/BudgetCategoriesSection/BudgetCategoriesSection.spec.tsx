@@ -114,7 +114,7 @@ describe("BudgetCategoriesSection", () => {
     expect(savedTree()?.expense.map(({ id }) => id)).toEqual(["home", "shopping"]);
   });
 
-  it("adds a main category with an icon and colour, and a subcategory by name only", async () => {
+  it("adds a main category with an icon and colour, and a subcategory with its own icon", async () => {
     const events = await renderSection();
 
     const income = screen.getByRole("region", { name: "Income categories" });
@@ -137,11 +137,15 @@ describe("BudgetCategoriesSection", () => {
     await events.click(screen.getByRole("button", { name: "Show subcategories of Home" }));
     await events.click(screen.getByRole("button", { name: "Add subcategory" }));
     dialog = screen.getByRole("dialog", { name: "Add subcategory to Home" });
-    expect(within(dialog).queryByRole("radio")).not.toBeInTheDocument();
+    // An icon of its own, no colour (it keeps its parent's)
+    expect(within(dialog).queryByRole("radio", { name: "Colour 5" })).not.toBeInTheDocument();
     await events.type(within(dialog).getByLabelText("Name"), "Rent");
+    await events.click(within(dialog).getByRole("radio", { name: "Gift" }));
     await events.click(within(dialog).getByRole("button", { name: "Add" }));
 
-    await waitFor(() => expect(savedTree()?.expense[1].subcategories).toEqual([{ id: expect.any(String), name: "Rent" }]));
+    await waitFor(() =>
+      expect(savedTree()?.expense[1].subcategories).toEqual([{ id: expect.any(String), name: "Rent", icon: "gift" }]),
+    );
   });
 
   it("renames a category", async () => {

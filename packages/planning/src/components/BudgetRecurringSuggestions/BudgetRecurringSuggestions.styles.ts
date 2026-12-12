@@ -4,17 +4,22 @@ export const budgetRecurringSuggestionsStyles = {
   title: "font-medium text-muted-foreground",
   hint: "basis-full text-xs text-muted-foreground md:ml-auto md:basis-auto",
   rows: "divide-y divide-border-subtle overflow-hidden rounded-xl border border-border bg-card",
-  itemOpen: "rounded-xl ring-1 ring-brand ring-inset",
+  // Two open suggestions in a row meet square-edged, as open split-off parts do
+  // The ring is drawn on top (::after), so the row's hover wash and the details' background never dim it
+  itemOpen:
+    "relative overflow-hidden rounded-xl after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-brand after:ring-inset has-[+li[data-open]]:rounded-b-none [[data-open]+&]:rounded-t-none",
   // Phone: the actions wrap under the summary; desktop: one line, the summary's hit area stretched over the row
-  row: "relative flex flex-wrap items-center md:flex-nowrap",
+  row: "relative flex flex-wrap items-center transition-colors hover:bg-accent/40 md:flex-nowrap",
   summary:
-    "flex min-w-0 flex-1 basis-full items-center md:basis-0 gap-3 after:absolute after:inset-0 px-3 py-2.5 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-4",
-  icon: "relative flex size-9 shrink-0 items-center justify-center rounded-full bg-muted [&>svg]:size-4",
-  uncategorizedIcon: "text-muted-foreground",
-  // Desktop: payee · evidence · rule in columns
-  body: "min-w-0 flex-1 md:grid md:grid-cols-3 md:items-center md:gap-3",
+    "flex min-w-0 flex-1 basis-full cursor-pointer items-center md:basis-0 gap-3 after:absolute after:inset-0 px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-4",
+  icon: "relative flex size-8 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&>svg]:size-4",
+  uncategorizedIcon: "border-dashed text-muted-foreground",
+  // Desktop: payee, description (160 px each, as on Transactions), evidence and rule in columns
+  // Above the summary's stretched hit area (::after), so its texts get the hover for their tooltips; a click on them
+  // still reaches the summary button they sit in
+  body: "relative z-10 min-w-0 flex-1 md:grid md:grid-cols-[10rem_10rem_minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-3",
   payee: "block truncate text-sm font-medium",
-  memo: "font-normal text-muted-foreground",
+  memo: "block truncate text-sm text-muted-foreground",
   meta: "block truncate text-xs text-muted-foreground first-letter:uppercase",
   ruleIcon: "mr-1.5 hidden size-3.5 align-text-bottom md:inline-block",
   amounts: "flex shrink-0 flex-col md:w-28 items-end gap-0.5 text-right tabular-nums",
@@ -22,15 +27,17 @@ export const budgetRecurringSuggestionsStyles = {
   income: "text-success-text",
   chevron: "size-4 shrink-0 text-muted-foreground transition-transform",
   chevronPhone: "md:hidden",
-  chevronDesktop: "mr-4 hidden md:block",
+  // Click-through: rotated (open), its transform lifts it above the summary's stretched hit area and ate the click
+  chevronDesktop: "pointer-events-none mr-4 hidden md:block",
   chevronOpen: "rotate-180",
   // Phone: a line of its own that wraps (long PL labels); above the summary's stretched hit area
   actions:
     "relative z-10 flex basis-full flex-wrap gap-2 pr-3 pb-2.5 pl-15 sm:pl-16 md:basis-auto md:shrink-0 md:flex-nowrap md:p-0 md:pr-3",
-  details: "space-y-3 border-t border-border-subtle bg-muted/30 px-3 py-3 sm:px-4",
+  // Indented to the payee, past the row's icon
+  details: "space-y-2 border-t border-border-subtle bg-muted/30 py-3 pr-3 pl-14 sm:pr-4 sm:pl-15",
   reason: "text-xs text-muted-foreground",
-  transactions: "space-y-1.5 text-sm",
-  transaction: "flex flex-wrap items-center gap-x-3 gap-y-1",
+  transactions: "divide-y divide-border-subtle text-sm",
+  transaction: "flex flex-wrap items-center gap-x-3 gap-y-1 py-2",
   transactionDate: "w-28 shrink-0 first-letter:uppercase",
   transactionTitle: "min-w-0 flex-1 truncate text-muted-foreground",
   transactionShift: "text-xs text-warning-text",

@@ -1,7 +1,7 @@
 import { cn } from "@flaner/shared/utils";
 import {
   Button,
-  Card,
+  Card, CardAction, CardHeader,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -11,7 +11,7 @@ import { ChevronDown, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react"
 import { useState } from "react";
 import type { BudgetCategory, BudgetCategoryType, BudgetSubcategory } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
-import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
+import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../../../utils/budgetCategoryIcons";
 import { SortableList } from "../SortableList";
 import { categoryTreeCardStyles as styles } from "./CategoryTreeCard.styles";
 
@@ -86,18 +86,20 @@ export const CategoryTreeCard = ({
     });
 
   return (
-    <section className={styles.root} aria-labelledby={titleId}>
-      <div className={styles.header}>
+    // The header sits in the card; its padding keeps the rows inside the rounded corners
+    <Card role="region" aria-labelledby={titleId} className={styles.root}>
+      <CardHeader>
         <h2 id={titleId} className={styles.title}>
           {t(`budget.categories.${type}Title`)}
         </h2>
-        <Button variant="outline" onClick={() => onAdd(null)} disabled={disabled}>
-          <Plus aria-hidden="true" />
-          {t("budget.categories.add")}
-        </Button>
-      </div>
-
-      <Card padding="none">
+        <CardAction>
+          <Button variant="outline" onClick={() => onAdd(null)} disabled={disabled}>
+            <Plus aria-hidden="true" />
+            {t("budget.categories.add")}
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <div>
         {categories.length === 0 ? (
           <p className={styles.empty}>{t("budget.categories.empty")}</p>
         ) : (
@@ -152,11 +154,13 @@ export const CategoryTreeCard = ({
                         disabled={disabled}
                         className={styles.list}
                         itemClassName={styles.item}
-                        renderItem={(subcategory, subHandle) => (
+                        renderItem={(subcategory, subHandle) => {
+                          const SubIcon = BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(category, subcategory)];
+                          return (
                           <div className={styles.subRow}>
                             {subHandle}
                             <span className={cn(styles.subTile, colorClass)}>
-                              <Icon aria-hidden="true" />
+                              <SubIcon aria-hidden="true" />
                             </span>
                             <span className={styles.subName}>{subcategory.name}</span>
                             <RowActions
@@ -166,7 +170,8 @@ export const CategoryTreeCard = ({
                               disabled={disabled}
                             />
                           </div>
-                        )}
+                          );
+                        }}
                       />
                       <Button
                         variant="ghost"
@@ -185,7 +190,7 @@ export const CategoryTreeCard = ({
             }}
           />
         )}
-      </Card>
-    </section>
+      </div>
+    </Card>
   );
 };

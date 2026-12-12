@@ -1,3 +1,4 @@
+import { Settings } from "lucide-react";
 import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@flaner/ui-components";
 import { BudgetInvitationsBanner } from "../../components/BudgetInvitationsBanner";
 import { LostMainAccountDialog } from "../../components/LostMainAccountDialog";
@@ -18,12 +19,12 @@ export const BudgetSettingsView = () => {
 
   return (
     <div className={styles.root}>
-      <PageHeader title={t("nav.budgetSettings")} />
+      <PageHeader title={t("nav.budgetSettings")} icon={<Settings />} description={t("budget.settings.description")} />
       <BudgetInvitationsBanner />
       <LostMainAccountDialog />
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className={styles.tabsList}>
+        <TabsList>
           {TABS.map((value) => (
             <TabsTrigger key={value} value={value}>
               {t(`budget.settings.tabs.${value}`)}

@@ -15,9 +15,18 @@ export class BudgetPlannerPage {
     this.addLimitDialog = page.getByRole("dialog", { name: /^(add limit|dodaj limit)$/i });
   }
 
-  /** The empty month's start (Copy from <last planned month> / Start empty). */
+  /** The empty month's start (Copy from <last planned month> / Start empty; the first month: Start planning). */
   get startCard(): Locator {
-    return this.page.getByRole("main").getByRole("region", { name: /^(start planning|zacznij planować) /i });
+    return this.page
+      .getByRole("main")
+      .getByRole("region", { name: /^((no plan for|brak planu na) .+|plan your first month|zaplanuj pierwszy miesiąc)$/i });
+  }
+
+  /** Starts the empty month without copying: Start empty, or Start planning on the first month. */
+  async startWithoutCopy() {
+    await this.startCard
+      .getByRole("button", { name: /^(start empty|zacznij od zera|start planning|zacznij planować)$/i })
+      .click();
   }
 
   async nextMonth() {
@@ -38,6 +47,10 @@ export class BudgetPlannerPage {
   async addLimit({ category, amount }: { category: RegExp; amount: string }) {
     await this.addLimitButton.click();
     await this.addLimitDialog.getByLabel(/^(category|kategoria)$/i).click();
+    // Categories open collapsed: show every one's subcategories first
+    const showSubcategories = this.page.getByRole("button", { name: /^(show the subcategories of|pokaż podkategorie:) /i });
+    // dispatchEvent: the menu can open below the viewport, where a pointer click never lands
+    while ((await showSubcategories.count()) > 0) await showSubcategories.first().dispatchEvent("click");
     await this.page.getByRole("option", { name: category }).click();
     await this.addLimitDialog.getByLabel(/^limit$/i).fill(amount);
     await this.addLimitDialog.getByRole("button", { name: /^(save|zapisz)$/i }).click();

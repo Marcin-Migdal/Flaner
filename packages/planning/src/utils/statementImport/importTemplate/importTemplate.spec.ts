@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ImportTemplate } from "../../../api/budget";
 import {
+  countEmptyAmounts,
+  detectDateFormat,
+  detectDecimalSeparator,
+  pickSampleRows,
   findImportTemplate,
   parseTemplateRows,
   importTemplateKey,
@@ -192,5 +196,112 @@ describe("withImportTemplate", () => {
 
     expect(withImportTemplate([first], second)).toEqual([first, second]);
     expect(withImportTemplate([first, second], edited)).toEqual([edited, second]);
+  });
+});
+
+describe("detectDateFormat", () => {
+  it("finds the one format that reads every value", () => {
+    expect(detectDateFormat(["2026-11-23", "2026-11-21"])).toBe("YYYY-MM-DD");
+    expect(detectDateFormat(["23.11.2026", "", "1.12.2026"])).toBe("DD.MM.YYYY");
+  });
+
+  it("leaves it to the user when several formats or none fit", () => {
+    // 01/02 and 03/04 read both as day/month and as month/day
+    expect(detectDateFormat(["01/02/2026", "03/04/2026"])).toBeNull();
+    expect(detectDateFormat(["yesterday"])).toBeNull();
+    expect(detectDateFormat([])).toBeNull();
+  });
+});
+
+describe("detectDecimalSeparator", () => {
+  it("reads the mark before the last one or two digits", () => {
+    expect(detectDecimalSeparator(["-35.00", "", "1914.47"])).toBe(".");
+    expect(detectDecimalSeparator(["-12,50", "1 234,5 PLN"])).toBe(",");
+  });
+
+  it("leaves it to the user when no value shows it or the values disagree", () => {
+    expect(detectDecimalSeparator(["1,234", "500"])).toBeNull();
+    expect(detectDecimalSeparator(["-35.00", "-12,50"])).toBeNull();
+  });
+});
+
+describe("pickSampleRows", () => {
+  it("prefers rows that fill columns the first ones leave empty, kept in file order", () => {
+    const rows = [
+      ["2026-11-28", "-584.81", ""],
+      ["2026-11-27", "-31.08", ""],
+      ["2026-11-15", "", "3474.70"],
+      ["2026-11-14", "-12.00", ""],
+    ];
+    expect(pickSampleRows(rows, 3)).toEqual([rows[0], rows[1], rows[2]]);
+    expect(pickSampleRows(rows, 2)).toEqual([rows[0], rows[2]]);
+  });
+
+  it("returns every row of a short file", () => {
+    expect(pickSampleRows([["a"]], 3)).toEqual([["a"]]);
+    expect(pickSampleRows([], 3)).toEqual([]);
+  });
+});
+
+describe("countEmptyAmounts", () => {
+  const records = [["Date", "Debit", "Credit"], ["2026-11-28", "-584.81", ""], ["2026-11-15", "", "3474.70"]];
+
+  it("counts the rows with an empty amount when one column is the signed amount", () => {
+    expect(countEmptyAmounts(["date", "amount", "ignore"], records)).toBe(1);
+  });
+
+  it("is 0 for a debit and credit pair or no amount column", () => {
+    expect(countEmptyAmounts(["date", "debit", "credit"], records)).toBe(0);
+    expect(countEmptyAmounts(["date", "ignore", "ignore"], records)).toBe(0);
+  });
+});
+
+describe("parseTemplateRows: counterparty account number", () => {
+  it("stores the counterparty account without spaces, as the bank parsers do, and checks there is one such column", () => {
+    const records = [
+      ["Data", "Kwota", "Kontrahent", "Na konto"],
+      ["2026-11-02", "-452.62", "Usługi Łąka", "36 67 1583 1618"],
+      ["2026-11-03", "-10.00", "Kiosk", ""],
+    ];
+    const [first, second] = parseTemplateRows(
+      {
+        name: "Konto",
+        header: records[0],
+        columns: ["date", "amount", "payee", "counterpartyAccount"],
+        dateFormat: "YYYY-MM-DD",
+        decimalSeparator: ".",
+      },
+      records,
+    );
+    expect(first).toMatchObject({ status: "ok", counterpartyAccount: "366715831618" });
+    expect(second).toMatchObject({ status: "ok", counterpartyAccount: null });
+    expect(validateImportColumns(["date", "amount", "payee", "counterpartyAccount", "counterpartyAccount"])).toBe(
+      "counterpartyAccount",
+    );
+  });
+});
+
+describe("parseTemplateRows: transaction type", () => {
+  it("falls back as the Millennium parser does: payee, else description, else transaction type", () => {
+    const records = [
+      ["Data", "Kwota", "Kontrahent", "Rodzaj", "Opis"],
+      ["2026-11-25", "-18.98", "", "WCZEŚN.SPŁ.KARTY:", ""],
+      ["2026-11-24", "-86.09", "Żółta Kawiarnia", "PRZELEW", "Kawa"],
+      ["2026-11-23", "-50.13", "", "ZAKUP KARTĄ", "STACJA DELTA 63 POZNAN"],
+    ];
+    const [repayment, transfer, card] = parseTemplateRows(
+      {
+        name: "Konto",
+        header: records[0],
+        columns: ["date", "amount", "payee", "kind", "description"],
+        dateFormat: "YYYY-MM-DD",
+        decimalSeparator: ".",
+      },
+      records,
+    );
+    expect(repayment).toMatchObject({ status: "ok", payee: "WCZEŚN.SPŁ.KARTY:", description: "" });
+    expect(transfer).toMatchObject({ status: "ok", payee: "Żółta Kawiarnia", description: "Kawa" });
+    // No payee: the description names it and the type becomes its description
+    expect(card).toMatchObject({ status: "ok", payee: "STACJA DELTA 63 POZNAN", description: "ZAKUP KARTĄ" });
   });
 });

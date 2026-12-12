@@ -1,10 +1,11 @@
 import { cn } from "@flaner/shared/utils";
 import { Badge, Select, type SelectOption } from "@flaner/ui-components";
-import { CircleHelp } from "lucide-react";
-import { useMemo } from "react";
+import { OverflowTooltip } from "../OverflowTooltip";
+import { ChevronDown, CircleHelp } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { BudgetCategoryIcon, BudgetCategoryTree, BudgetCategoryType, ChartColorIndex } from "../../api/budget";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
-import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../utils/budgetCategoryIcons";
+import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../utils/budgetCategoryIcons";
 import { categoryPickerStyles as styles } from "./CategoryPicker.styles";
 
 type CategoryOption = SelectOption & {
@@ -12,9 +13,15 @@ type CategoryOption = SelectOption & {
   color: ChartColorIndex;
   /** The main category's name for a subcategory, so searching a category also finds its subcategories. */
   parentName: string | null;
+  /** The main category's id for a subcategory (shown while that category is expanded). */
+  parentId: string | null;
+  /** A main category with subcategories: it gets an expand toggle. */
+  hasChildren: boolean;
 };
 
 export type CategoryPickerProps = {
+  /** `inline`: classes for the chip's select (e.g. its max width in that list). */
+  selectClassName?: string;
   tree: BudgetCategoryTree;
   /** Only this type's tree is offered. */
   type: BudgetCategoryType;
@@ -40,6 +47,8 @@ export type CategoryPickerProps = {
   confirmed?: boolean;
   /** `inline`: confirms the shown category (icon click). */
   onConfirm?: () => void;
+  /** `inline`: a small mark on the icon's corner (e.g. a transaction's recurring marker). */
+  iconMark?: ReactNode;
   "aria-label"?: string;
 };
 
@@ -59,31 +68,72 @@ export const CategoryPicker = ({
   variant = "field",
   confirmed = true,
   onConfirm,
+  iconMark,
   "aria-label": ariaLabel,
+  selectClassName,
 }: CategoryPickerProps) => {
   const { t } = usePlanningTranslations();
 
   const options = useMemo(
     () =>
       tree[type].flatMap((category): CategoryOption[] => [
-        { value: category.id, label: category.name, icon: category.icon, color: category.color, parentName: null },
+        {
+          value: category.id,
+          label: category.name,
+          icon: category.icon,
+          color: category.color,
+          parentName: null,
+          parentId: null,
+          hasChildren: category.subcategories.length > 0,
+        },
         ...category.subcategories.map((sub) => ({
           value: sub.id,
           label: sub.name,
-          icon: category.icon,
+          icon: categoryIconOf(category, sub),
           color: category.color,
           parentName: category.name,
+          parentId: category.id,
+          hasChildren: false,
         })),
       ]),
     [tree, type],
   );
   const selected = options.find((option) => option.value === value) ?? null;
+  const fullName = (option: CategoryOption) => (option.parentName ? `${option.parentName} / ${option.label}` : option.label);
+  const isInline = variant === "inline";
+  // Main categories start collapsed, except those holding the chosen or the suggested subcategory; a search shows
+  // every match
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        [selected, options.find((option) => option.value === suggestedId)].flatMap((option) =>
+          option?.parentId ? [option.parentId] : [],
+        ),
+      ),
+  );
+  const toggle = (categoryId: string) =>
+    setExpanded((ids) => {
+      const next = new Set(ids);
+      if (next.has(categoryId)) next.delete(categoryId);
+      else next.add(categoryId);
+      return next;
+    });
 
   const select = (
     <Select<CategoryOption>
       id={id}
       aria-label={ariaLabel}
-      containerClassName={variant === "inline" ? styles.inlineSelect : undefined}
+      containerClassName={isInline ? cn(styles.inlineSelect, selectClassName) : undefined}
+      // Inline it reads as a quiet chip (name + chevron), a field only in forms
+      classNames={
+        isInline
+          ? {
+              control: () => styles.chipControl,
+              valueContainer: () => styles.chipValue,
+              indicatorsContainer: () => styles.chipIndicators,
+            }
+          : undefined
+      }
       label={label}
       error={error}
       disabled={disabled}
@@ -92,27 +142,61 @@ export const CategoryPicker = ({
       onChange={(option) => onChange(option ? option.value : null)}
       placeholder={placeholder ?? t("budget.categoryPicker.placeholder")}
       noOptionsMessage={() => t("budget.categoryPicker.noResults")}
-      isClearable={clearable}
+      isClearable={clearable && !isInline}
       isSearchable
       filterOption={({ data }, input) => {
         const query = input.trim().toLowerCase();
-        return !query || [data.label, data.parentName ?? ""].some((name) => name.toLowerCase().includes(query));
+        if (!query) return data.parentId === null || expanded.has(data.parentId);
+        return [data.label, data.parentName ?? ""].some((name) => name.toLowerCase().includes(query));
       }}
       formatOptionLabel={(option, { context }) => {
         const Icon = BUDGET_CATEGORY_ICON_COMPONENTS[option.icon];
         return (
           <span className={cn(styles.option, context === "menu" && option.parentName && styles.subOption)}>
             {/* Inline, the icon is shown (and clickable) beside the select */}
-            {!(variant === "inline" && context === "value") && (
+            {!(isInline && context === "value") && (
               <Icon aria-hidden="true" className={cn(styles.icon, BUDGET_CATEGORY_COLOR_CLASSES[option.color])} />
             )}
-            <span className={styles.label}>
-              {context === "value" && option.parentName ? `${option.parentName} / ${option.label}` : option.label}
-            </span>
-            {context === "menu" && option.value === suggestedId && (
-              <Badge variant="neutral" size="sm" className={styles.suggestion}>
-                {t("budget.categoryPicker.suggested")}
-              </Badge>
+            {context === "value" ? (
+              <OverflowTooltip content={fullName(option)}>
+                <span className={styles.valueLabel}>{fullName(option)}</span>
+              </OverflowTooltip>
+            ) : (
+              <span className={styles.label}>{option.label}</span>
+            )}
+            {context === "menu" && (option.value === suggestedId || option.hasChildren) && (
+              <span className={styles.trailing}>
+                {option.value === suggestedId && (
+                  <Badge variant="neutral" size="sm">
+                    {t("budget.categoryPicker.suggested")}
+                  </Badge>
+                )}
+                {option.hasChildren && (
+                  // Its own click: the option itself still picks the main category
+                  <button
+                    type="button"
+                    className={styles.expand}
+                    aria-expanded={expanded.has(option.value)}
+                    aria-label={t(
+                      expanded.has(option.value) ? "budget.categoryPicker.collapse" : "budget.categoryPicker.expand",
+                      { category: option.label },
+                    )}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                    }}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      toggle(option.value);
+                    }}
+                  >
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn(styles.expandIcon, expanded.has(option.value) && styles.expandIconOpen)}
+                    />
+                  </button>
+                )}
+              </span>
             )}
           </span>
         );
@@ -120,10 +204,10 @@ export const CategoryPicker = ({
     />
   );
 
-  if (variant === "field") return select;
+  if (!isInline) return select;
 
   const Icon = selected ? BUDGET_CATEGORY_ICON_COMPONENTS[selected.icon] : CircleHelp;
-  const iconClass = cn(styles.icon, selected ? BUDGET_CATEGORY_COLOR_CLASSES[selected.color] : styles.uncategorizedIcon);
+  const tileClass = cn(styles.inlineIcon, selected ? BUDGET_CATEGORY_COLOR_CLASSES[selected.color] : styles.uncategorizedIcon);
   // Only a set category can be confirmed; Uncategorized is fixed by picking one
   const canConfirm = !!selected && !confirmed;
 
@@ -132,20 +216,22 @@ export const CategoryPicker = ({
       {canConfirm ? (
         <button
           type="button"
-          className={styles.inlineIcon}
+          className={tileClass}
           disabled={disabled}
           onClick={onConfirm}
           aria-label={t("budget.categoryPicker.confirm", { category: selected.label })}
           title={t("budget.categoryPicker.confirm", { category: selected.label })}
         >
-          <Icon aria-hidden="true" className={iconClass} />
+          <Icon aria-hidden="true" className={styles.icon} />
           <span aria-hidden="true" className={styles.unconfirmedMark}>
             ?
           </span>
+          {iconMark}
         </button>
       ) : (
-        <span className={styles.inlineIcon}>
-          <Icon aria-hidden="true" className={iconClass} />
+        <span className={tileClass}>
+          <Icon aria-hidden="true" className={styles.icon} />
+          {iconMark}
         </span>
       )}
       {select}

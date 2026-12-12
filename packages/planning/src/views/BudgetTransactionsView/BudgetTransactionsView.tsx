@@ -9,8 +9,8 @@ import {
   TabsList,
   TabsTrigger,
 } from "@flaner/ui-components";
-import { format } from "date-fns";
-import { FileUp, Plus, ReceiptText, SearchX, WifiOff } from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { FileUp, Plus, Receipt, SearchX, Upload, WifiOff } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import type {
@@ -50,7 +50,6 @@ import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { sortBudgetAccounts } from "../../utils/sortBudgetAccounts";
 import { guessCategory } from "../../utils/categorizationRules";
 import { buildMonthLedger, groupTransactionsByDay, resolveTransactionCategory } from "../../utils/monthLedger";
-import { isRefundLinked } from "../../utils/splitOffs";
 import { recurringTransactionIds } from "../../utils/recurringTransactions";
 import { categoryPatch } from "../../utils/transactionEdits";
 import {
@@ -124,7 +123,7 @@ export const BudgetTransactionsView = () => {
   // Only rows still shown take part in a bulk action (a filter change can hide selected ones)
   const selected = visible.filter((transaction) => selectedIds.has(transaction.id));
 
-  /** `clearFilters`: opens the month unfiltered (e.g. the import's "Show imported transactions"). */
+  /** `clearFilters`: opens the month unfiltered (e.g. closing the import's Result step). */
   const setMonth = (next: BudgetMonth, { clearFilters = false } = {}) => {
     setSelectedIds(new Set());
     setSearchParams(
@@ -224,6 +223,11 @@ export const BudgetTransactionsView = () => {
   const isLoading = profile.isPending || accounts.isPending || categories.isPending || transactions.isPending;
   const isError = profile.isError || accounts.isError || categories.isError || transactions.isError;
 
+  // As the month switcher shows it ("listopad 2026"), for the empty month's title
+  const monthLabel = new Intl.DateTimeFormat(i18n.language, { month: "long", year: "numeric" }).format(
+    parseISO(`${month}-01`),
+  );
+
   const renderTransactions = () => {
     // A month never opened before cannot load offline: its query waits paused for the connection
     if (transactions.isPending && transactions.fetchStatus === "paused") {
@@ -237,7 +241,6 @@ export const BudgetTransactionsView = () => {
 
     return (
       <>
-        <BudgetMonthTotals totals={ledger.totals} mainCurrency={profile.data.mainCurrency} />
         {/* Above the empty month too: a month with only excluded rows is empty, and Relevance → Excluded lists them */}
         <BudgetTransactionFilters
           filters={filters}
@@ -247,8 +250,9 @@ export const BudgetTransactionsView = () => {
         />
         {ledger.days.length === 0 && visibleDays.length === 0 && !hasActiveTransactionFilters(filters) ? (
           <EmptyState
-            icon={<ReceiptText aria-hidden="true" />}
-            title={t(isNewBudget ? "budget.transactionsEmpty.title" : "budget.transactionsEmpty.monthTitle")}
+            variant="card"
+            icon={<Receipt aria-hidden="true" />}
+            title={t("budget.transactionsEmpty.title", { month: monthLabel })}
             description={t(
               isNewBudget ? "budget.transactionsEmpty.description" : "budget.transactionsEmpty.monthDescription",
             )}
@@ -263,7 +267,19 @@ export const BudgetTransactionsView = () => {
           />
         ) : (
           <>
-            {visibleDays.length === 0 ? (
+            {selected.length > 0 && (
+              <BudgetBulkActions
+                selected={selected}
+                categories={categories.data}
+                onSetCategory={bulkSetCategory}
+                onConfirm={bulkConfirm}
+                onExclude={() => bulkSetExcluded(true)}
+                onRestore={() => bulkSetExcluded(false)}
+                onDelete={() => setIsBulkDeleteOpen(true)}
+                onClear={clearSelection}
+                disabled={!isOnline || isUpdating || isBulkDeleting}
+              />
+            )}            {visibleDays.length === 0 ? (
               <EmptyState
                 icon={<SearchX aria-hidden="true" />}
                 title={t("budget.transactionFilters.noMatches")}
@@ -299,19 +315,7 @@ export const BudgetTransactionsView = () => {
                 expandable
               />
             )}
-            {selected.length > 0 && (
-              <BudgetBulkActions
-                selected={selected}
-                categories={categories.data}
-                onSetCategory={bulkSetCategory}
-                onConfirm={bulkConfirm}
-                onExclude={() => bulkSetExcluded(true)}
-                onRestore={() => bulkSetExcluded(false)}
-                onDelete={() => setIsBulkDeleteOpen(true)}
-                onClear={clearSelection}
-                disabled={!isOnline || isUpdating || isBulkDeleting}
-              />
-            )}
+
           </>
         )}
       </>
@@ -324,10 +328,16 @@ export const BudgetTransactionsView = () => {
     <div className={styles.root}>
       <PageHeader
         title={t("nav.budgetTransactions")}
+        icon={<Receipt />}
+        description={
+          tab === "transactions" &&
+          !isLoading &&
+          profile.data && <BudgetMonthTotals totals={ledger.totals} mainCurrency={profile.data.mainCurrency} />
+        }
         actions={
           <div className={styles.headerActions}>
             <Button variant="outline" disabled={!isOnline || !canAdd} onClick={() => setIsImportOpen(true)}>
-              <FileUp aria-hidden="true" />
+              <Upload aria-hidden="true" />
               {t("budget.transactions.import")}
             </Button>
             <Button variant="brand" disabled={!isOnline || !canAdd} onClick={() => openDialog(null)}>
@@ -343,17 +353,18 @@ export const BudgetTransactionsView = () => {
       <LostMainAccountDialog />
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className={styles.tabsList}>
-          {TABS.map((value) => (
-            <TabsTrigger key={value} value={value}>
-              {t(`budget.transactions.tabs.${value}`)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        {/* Tabs and the month share one row; the month only on the Transactions tab */}
+        <div className={styles.tabsRow}>
+          <TabsList>
+            {TABS.map((value) => (
+              <TabsTrigger key={value} value={value}>
+                {t(`budget.transactions.tabs.${value}`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {tab === "transactions" && <BudgetMonthSwitcher month={month} onChange={setMonth} />}
+        </div>
         <TabsContent value="transactions" className={styles.tab}>
-          <div className={styles.monthBar}>
-            <BudgetMonthSwitcher month={month} onChange={setMonth} />
-          </div>
           {renderTransactions()}
         </TabsContent>
         <TabsContent value="recurring" className={styles.tab}>
@@ -409,16 +420,7 @@ export const BudgetTransactionsView = () => {
                 tip="delete"
                 className={styles.deleteMarker}
               />
-              {[
-                t("budget.deleteTransaction.description", { payee: toDelete.payee }),
-                // Re-import would bring an imported transaction back: excluding it is the lasting way out
-                toDelete.importHash && t("budget.deleteTransaction.imported"),
-                toDelete.splitOffs?.length &&
-                  t("budget.deleteTransaction.splitOffs", { count: toDelete.splitOffs.length }),
-                isRefundLinked(toDelete) && t("budget.deleteTransaction.linked"),
-              ]
-                .filter(Boolean)
-                .join(" ")}
+              {t("budget.deleteTransaction.description")}
             </span>
           )
         }

@@ -128,14 +128,10 @@ export const ImportResultStep = ({ result, onOpenMonth, onClose }: ImportResultS
       </ul>
 
       <div className={styles.footer}>
-        <Button variant="outline" onClick={onClose}>
+        {/* One way out: closing shows what was just imported (its newest month) */}
+        <Button variant="brand" onClick={() => (newestMonth ? onOpenMonth(newestMonth) : onClose())}>
           {t("budget.import.result.close")}
         </Button>
-        {newestMonth && (
-          <Button variant="brand" onClick={() => onOpenMonth(newestMonth)}>
-            {t("budget.import.result.openMonth")}
-          </Button>
-        )}
       </div>
     </div>
   );

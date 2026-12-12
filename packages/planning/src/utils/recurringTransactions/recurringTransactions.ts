@@ -130,6 +130,19 @@ export const newMatchesToExclude = (before: BudgetRecurring[], after: BudgetRecu
     );
 };
 
+/**
+ * Import: the recurring transaction a statement row without an amount belongs to (one of its occurrences matches it,
+ * as automatic matching would), whose expected amount fills it in; same currency only. `null` when none.
+ */
+export const recurringForMissingAmount = (list: BudgetRecurring[], transaction: BudgetTransaction) =>
+  list.find(
+    (recurring) =>
+      recurring.currency === transaction.currency &&
+      occurrencesBetween(recurring.rule, shiftDay(transaction.date, -MATCH_WINDOW_DAYS), shiftDay(transaction.date, MATCH_WINDOW_DAYS)).some(
+        (dueDate) => matchesOccurrence(recurring, transaction, dueDate),
+      ),
+  ) ?? null;
+
 /** The amount expected next: the last paid occurrence's, else the amount the recurring transaction was made from. */
 export const expectedAmount = ({ occurrences, amount, amountMain }: BudgetRecurring) => {
   const lastPaid = Object.keys(occurrences).sort().at(-1);

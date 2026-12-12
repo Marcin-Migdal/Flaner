@@ -1,36 +1,104 @@
-import { Badge, Button, Card, EmptyState, LoadingFallback, TextField } from "@flaner/ui-components";
-import { Trash2, Wand2 } from "lucide-react";
+import { cn } from "@flaner/shared/utils";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  LoadingFallback,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TextField,
+} from "@flaner/ui-components";
+import { CircleHelp, Trash2, Wand2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import type { BudgetCategoryTree, BudgetRule } from "../../../../api/budget";
+import {
+  BUDGET_CATEGORY_TYPES,
+  type BudgetCategoryTree,
+  type BudgetRule,
+} from "../../../../api/budget";
+import { CategoryFilterMenu } from "../../../../components/CategoryFilterMenu";
 import { CategoryPicker } from "../../../../components/CategoryPicker";
 import { InlineEdit } from "../../../../components/BudgetTransactionList/components/InlineEdit";
-import { useDeleteBudgetRuleMutation, useEditBudgetRuleMutation } from "../../../../hooks/api/mutation";
-import { useGetBudgetCategoriesQuery, useGetBudgetRulesQuery } from "../../../../hooks/api/query";
+import {
+  useDeleteBudgetRuleMutation,
+  useEditBudgetRuleMutation,
+} from "../../../../hooks/api/mutation";
+import {
+  useGetBudgetCategoriesQuery,
+  useGetBudgetRulesQuery,
+} from "../../../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../../../hooks/useBudgetWriteErrorToast";
 import { useIsOnline } from "../../../../hooks/useIsOnline";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
-import { maskAccountNumber, ruleId, shortenedKeyword } from "../../../../utils/categorizationRules";
+import {
+  maskAccountNumber,
+  ruleId,
+  shortenedKeyword,
+} from "../../../../utils/categorizationRules";
+import {
+  BUDGET_CATEGORY_COLOR_CLASSES,
+  BUDGET_CATEGORY_ICON_COMPONENTS,
+  categoryIconOf,
+} from "../../../../utils/budgetCategoryIcons";
 import { resolveTransactionCategory } from "../../../../utils/monthLedger";
+import { UNCATEGORIZED_FILTER } from "../../../../utils/transactionFilters";
 import { budgetRulesSectionStyles as styles } from "./BudgetRulesSection.styles";
 
 /** The rule's counterparty as listed: the keyword, or an account-number rule's latest payee. */
-const labelOf = (rule: BudgetRule) => (rule.kind === "keyword" ? rule.key : rule.payee || maskAccountNumber(rule.key));
+const labelOf = (rule: BudgetRule) =>
+  rule.kind === "keyword"
+    ? rule.key
+    : rule.payee || maskAccountNumber(rule.key);
 
 const categoryNameOf = (tree: BudgetCategoryTree, rule: BudgetRule) => {
   const resolved = resolveTransactionCategory(tree, rule);
   return resolved ? (resolved.subcategory?.name ?? resolved.category.name) : "";
 };
 
+const RULES_VIEWS = ["list", "grouped"] as const;
+type RulesView = (typeof RULES_VIEWS)[number];
+const isRulesView = (value: string): value is RulesView =>
+  RULES_VIEWS.some((view) => view === value);
+
+/**
+ * The rules grouped by their category or subcategory, in the tree's order (expenses, then income); rules whose
+ * category is gone come last, in one Uncategorized group.
+ */
+const groupsOf = (tree: BudgetCategoryTree, rules: BudgetRule[]) => {
+  const groups = BUDGET_CATEGORY_TYPES.flatMap((type) =>
+    tree[type]
+      .flatMap((main) => [main.id, ...main.subcategories.map((sub) => sub.id)])
+      .map((categoryId) => ({
+        key: `${type}:${categoryId}`,
+        resolved: resolveTransactionCategory(tree, { type, categoryId }),
+        rules: rules.filter(
+          (rule) => rule.type === type && rule.categoryId === categoryId,
+        ),
+      })),
+  );
+  const orphans = rules.filter(
+    (rule) => !resolveTransactionCategory(tree, rule),
+  );
+  return [
+    ...groups,
+    { key: "uncategorized", resolved: null, rules: orphans },
+  ].filter((group) => group.rules.length > 0);
+};
+
 /**
  * Settings → Rules: the categorization rules learned from the user's category choices (counterparty, how it is
- * recognized, category), with search. A keyword can be shortened in place, a rule's category changed or the rule
- * deleted; account-number rules show their latest payee and a masked number.
+ * recognized, category), with search, as one list or grouped by category. A keyword can be shortened in place, a
+ * rule's category changed or the rule deleted; account-number rules show their latest payee and a masked number.
  */
 export const BudgetRulesSection = () => {
   const { t, i18n } = usePlanningTranslations();
   const isOnline = useIsOnline();
   const showWriteError = useBudgetWriteErrorToast();
   const [search, setSearch] = useState("");
+  const [view, setView] = useState<RulesView>("list");
+  // As the Transactions filter: empty = every category; a main category also matches its subcategories
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
 
   const rules = useGetBudgetRulesQuery();
   const categories = useGetBudgetCategoriesQuery();
@@ -38,7 +106,10 @@ export const BudgetRulesSection = () => {
   const { mutateAsync: deleteRule } = useDeleteBudgetRuleMutation();
 
   const sorted = useMemo(
-    () => [...(rules.data ?? [])].sort((a, b) => labelOf(a).localeCompare(labelOf(b), i18n.language)),
+    () =>
+      [...(rules.data ?? [])].sort((a, b) =>
+        labelOf(a).localeCompare(labelOf(b), i18n.language),
+      ),
     [rules.data, i18n.language],
   );
 
@@ -47,7 +118,10 @@ export const BudgetRulesSection = () => {
       await write();
     } catch (error) {
       if (error instanceof Error) {
-        showWriteError(error, { retry: () => void writeWithRetry(write), fallbackKey: "toasts.budget.ruleSaveError" });
+        showWriteError(error, {
+          retry: () => void writeWithRetry(write),
+          fallbackKey: "toasts.budget.ruleSaveError",
+        });
       }
     }
   };
@@ -59,12 +133,84 @@ export const BudgetRulesSection = () => {
   const tree = categories.data;
 
   const query = search.trim().toLowerCase();
-  const visible = query
-    ? sorted.filter((rule) =>
-        [labelOf(rule), rule.key, categoryNameOf(tree, rule)].some((text) => text.toLowerCase().includes(query)),
-      )
-    : sorted;
+  const picked = new Set(categoryIds);
+  const inPickedCategory = (rule: BudgetRule) => {
+    if (picked.size === 0) return true;
+    const resolved = resolveTransactionCategory(tree, rule);
+    return resolved
+      ? picked.has(resolved.category.id) || (!!resolved.subcategory && picked.has(resolved.subcategory.id))
+      : picked.has(UNCATEGORIZED_FILTER);
+  };
+  const visible = sorted.filter(
+    (rule) =>
+      inPickedCategory(rule) &&
+      (!query || [labelOf(rule), rule.key, categoryNameOf(tree, rule)].some((text) => text.toLowerCase().includes(query))),
+  );
 
+  const renderRule = (rule: BudgetRule) => {
+    const id = ruleId(rule);
+    const label = labelOf(rule);
+    return (
+      <li key={id} className={styles.row}>
+        <div className={styles.counterparty}>
+          {rule.kind === "keyword" ? (
+            <InlineEdit
+              className={styles.keyword}
+              value={rule.key}
+              disabled={!isOnline}
+              aria-label={t("budget.rules.keyword", { keyword: rule.key })}
+              onCommit={(input) => {
+                const key = shortenedKeyword(rule, input);
+                if (!key) return false;
+                void writeWithRetry(() =>
+                  editRule({ ruleId: id, changes: { key } }),
+                );
+                return true;
+              }}
+            />
+          ) : (
+            <span className={styles.label}>{label}</span>
+          )}
+          <span className={styles.meta}>
+            <Badge variant="neutral" size="sm">
+              {t(`budget.rules.kinds.${rule.kind}`)}
+            </Badge>
+            {rule.kind === "accountNumber" && (
+              <span>{maskAccountNumber(rule.key)}</span>
+            )}
+            <span>{t(`budget.transactionForm.types.${rule.type}`)}</span>
+          </span>
+        </div>
+        <div className={styles.category}>
+          <CategoryPicker
+            tree={tree}
+            type={rule.type}
+            value={rule.categoryId}
+            clearable={false}
+            disabled={!isOnline}
+            aria-label={t("budget.rules.category", { counterparty: label })}
+            onChange={(categoryId) => {
+              if (categoryId && categoryId !== rule.categoryId) {
+                void writeWithRetry(() =>
+                  editRule({ ruleId: id, changes: { categoryId } }),
+                );
+              }
+            }}
+          />
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={styles.delete}
+          disabled={!isOnline}
+          aria-label={t("budget.rules.delete", { counterparty: label })}
+          onClick={() => void writeWithRetry(() => deleteRule(id))}
+        >
+          <Trash2 aria-hidden="true" />
+        </Button>
+      </li>
+    );
+  };
   return (
     <section className={styles.root} aria-labelledby="budget-rules-title">
       <div className={styles.header}>
@@ -82,80 +228,80 @@ export const BudgetRulesSection = () => {
         />
       ) : (
         <>
-          <TextField
-            type="search"
-            className={styles.search}
-            aria-label={t("budget.rules.search")}
-            placeholder={t("budget.rules.search")}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-          <Card padding="none">
-            {visible.length === 0 ? (
+          <div className={styles.toolbar}>
+            <span className={styles.filters}>
+              <TextField
+                type="search"
+                className={styles.search}
+                aria-label={t("budget.rules.search")}
+                placeholder={t("budget.rules.search")}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <CategoryFilterMenu categories={tree} value={categoryIds} onChange={setCategoryIds} />
+            </span>
+            <Tabs
+              value={view}
+              onValueChange={(value) => isRulesView(value) && setView(value)}
+            >
+              <TabsList aria-label={t("budget.rules.view.label")}>
+                {RULES_VIEWS.map((value) => (
+                  <TabsTrigger key={value} value={value}>
+                    {t(`budget.rules.view.${value}`)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </div>
+          {visible.length === 0 ? (
+            <Card padding="none">
               <p className={styles.empty}>{t("budget.rules.noMatches")}</p>
-            ) : (
-              <ul className={styles.list}>
-                {visible.map((rule) => {
-                  const id = ruleId(rule);
-                  const label = labelOf(rule);
-                  return (
-                    <li key={id} className={styles.row}>
-                      <div className={styles.counterparty}>
-                        {rule.kind === "keyword" ? (
-                          <InlineEdit
-                            className={styles.keyword}
-                            value={rule.key}
-                            disabled={!isOnline}
-                            aria-label={t("budget.rules.keyword", { keyword: rule.key })}
-                            onCommit={(input) => {
-                              const key = shortenedKeyword(rule, input);
-                              if (!key) return false;
-                              void writeWithRetry(() => editRule({ ruleId: id, changes: { key } }));
-                              return true;
-                            }}
-                          />
-                        ) : (
-                          <span className={styles.label}>{label}</span>
-                        )}
-                        <span className={styles.meta}>
-                          <Badge variant="neutral" size="sm">
-                            {t(`budget.rules.kinds.${rule.kind}`)}
-                          </Badge>
-                          {rule.kind === "accountNumber" && <span>{maskAccountNumber(rule.key)}</span>}
-                          <span>{t(`budget.transactionForm.types.${rule.type}`)}</span>
-                        </span>
-                      </div>
-                      <div className={styles.category}>
-                        <CategoryPicker
-                          tree={tree}
-                          type={rule.type}
-                          value={rule.categoryId}
-                          clearable={false}
-                          disabled={!isOnline}
-                          aria-label={t("budget.rules.category", { counterparty: label })}
-                          onChange={(categoryId) => {
-                            if (categoryId && categoryId !== rule.categoryId) {
-                              void writeWithRetry(() => editRule({ ruleId: id, changes: { categoryId } }));
-                            }
-                          }}
-                        />
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className={styles.delete}
-                        disabled={!isOnline}
-                        aria-label={t("budget.rules.delete", { counterparty: label })}
-                        onClick={() => void writeWithRetry(() => deleteRule(id))}
-                      >
-                        <Trash2 aria-hidden="true" />
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
+            </Card>
+          ) : view === "list" ? (
+            <Card padding="none">
+              <ul className={styles.list}>{visible.map(renderRule)}</ul>
+            </Card>
+          ) : (
+            // By category: one card per category or subcategory, in the tree's order (expenses, then income)
+            groupsOf(tree, visible).map(({ key, resolved, rules: grouped }) => {
+              const Icon = resolved
+                ? BUDGET_CATEGORY_ICON_COMPONENTS[
+                    categoryIconOf(resolved.category, resolved.subcategory)
+                  ]
+                : CircleHelp;
+              const name = resolved
+                ? resolved.subcategory
+                  ? t("budget.planner.categoryPath", {
+                      category: resolved.category.name,
+                      subcategory: resolved.subcategory.name,
+                    })
+                  : resolved.category.name
+                : t("budget.transactionList.uncategorized");
+              return (
+                <Card key={key} padding="none" role="region" aria-label={name}>
+                  <div className={styles.groupHeader}>
+                    <span
+                      className={cn(
+                        styles.groupIcon,
+                        resolved
+                          ? BUDGET_CATEGORY_COLOR_CLASSES[
+                              resolved.category.color
+                            ]
+                          : styles.uncategorizedIcon,
+                      )}
+                    >
+                      <Icon aria-hidden="true" />
+                    </span>
+                    <span className={styles.groupName}>{name}</span>
+                    <Badge variant="neutral" size="sm">
+                      {grouped.length}
+                    </Badge>
+                  </div>
+                  <ul className={styles.list}>{grouped.map(renderRule)}</ul>
+                </Card>
+              );
+            })
+          )}
           <p className={styles.hint}>{t("budget.rules.shortenHint")}</p>
         </>
       )}

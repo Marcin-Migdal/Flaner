@@ -6,5 +6,6 @@ export const summarySpendingCardStyles = {
   donut: "mx-auto w-full max-w-56",
   tile: "flex size-6 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&_svg]:size-3.5",
   uncategorizedTile: "border-dashed text-muted-foreground",
-  empty: "py-6 text-center text-sm text-muted-foreground",
+  // No spending: the message sits in the middle of the card, however tall its row makes it
+  emptyBody: "flex flex-1 items-center justify-center",
 };

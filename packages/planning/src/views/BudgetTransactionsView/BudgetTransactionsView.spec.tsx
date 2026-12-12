@@ -178,11 +178,11 @@ describe("BudgetTransactionsView", () => {
     renderView();
 
     expect(await screen.findByDisplayValue("Biedronka")).toBeInTheDocument();
-    const totals = screen.getByText("Balance").closest("dl");
-    if (!totals) throw new Error("totals missing");
-    expect(within(totals).getByText("PLN 5,000.00")).toBeInTheDocument();
-    expect(within(totals).getByText("-PLN 12.50")).toBeInTheDocument();
-    expect(within(totals).getByText("PLN 4,987.50")).toBeInTheDocument();
+    // Under the page title: signed income, expenses, then the labelled balance
+    const totals = screen.getByRole("group", { name: "Month totals" });
+    expect(totals).toHaveTextContent("+PLN 5,000.00");
+    expect(totals).toHaveTextContent("-PLN 12.50");
+    expect(totals).toHaveTextContent("PLN 4,987.50");
     expect(budgetApi.getBudgetTransactions).toHaveBeenCalledWith(budget, { from: "2026-11", to: "2026-11" });
 
     await userEvents.click(screen.getByRole("button", { name: "Previous month" }));
@@ -196,11 +196,10 @@ describe("BudgetTransactionsView", () => {
   it("invites to add a transaction in an empty month", async () => {
     renderView();
 
-    expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No transactions in November 2026" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add transaction" })).toBeEnabled();
     // No "-PLN 0.00" for an empty month
-    const totals = screen.getByText("Expenses").closest("dl");
-    expect(totals).not.toHaveTextContent("-");
+    expect(screen.getByRole("group", { name: "Month totals" })).not.toHaveTextContent("-");
   });
 
   it("adds a confirmed expense on the main account with the picked category", async () => {
@@ -346,9 +345,11 @@ describe("BudgetTransactionsView", () => {
     setUp({ accountsWithTransactions: ["main"] });
     renderView();
 
-    expect(await screen.findByRole("heading", { name: "No transactions this month" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "No transactions yet" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Import file" })).toBeEnabled();
+    expect(await screen.findByRole("heading", { name: "No transactions in November 2026" })).toBeInTheDocument();
+    // The description tells it from a new budget's empty state
+    expect(screen.getByText("Add a transaction or import a bank statement file covering this month.")).toBeInTheDocument();
+    // The header and the empty state both offer it
+    for (const button of screen.getAllByRole("button", { name: "Import file" })) expect(button).toBeEnabled();
   });
 
   it("keeps a loaded month browsable offline, with a banner and writes disabled", async () => {
@@ -371,7 +372,7 @@ describe("BudgetTransactionsView", () => {
   it("says a month never opened is not available offline instead of showing it empty", async () => {
     const userEvents = userEvent.setup();
     renderView();
-    expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No transactions in November 2026" })).toBeInTheDocument();
 
     onlineManager.setOnline(false);
     await userEvents.click(screen.getByRole("button", { name: "Previous month" }));
@@ -431,7 +432,7 @@ describe("BudgetTransactionsView", () => {
       // The only other account is hidden, so there is nothing to pick in an Accounts filter
       expect(screen.queryByRole("button", { name: "Accounts" })).not.toBeInTheDocument();
 
-      await userEvents.click(screen.getByRole("button", { name: "Type" }));
+      await userEvents.click(screen.getByRole("button", { name: /^Type: / }));
       await userEvents.click(screen.getByRole("menuitemradio", { name: "Excluded" }));
       await userEvents.keyboard("{Escape}");
       expect(screen.getByDisplayValue("Old fridge")).toBeInTheDocument();
@@ -439,6 +440,8 @@ describe("BudgetTransactionsView", () => {
       expect(screen.getByText("Excluded")).toBeInTheDocument();
 
       await userEvents.click(screen.getByRole("button", { name: "Clear filters" }));
+      // Search opens from its button
+      await userEvents.click(screen.getByRole("button", { name: "Search payee or description" }));
       await userEvents.type(screen.getByRole("searchbox", { name: "Search payee or description" }), "nothing");
       expect(screen.getByRole("heading", { name: "No transactions match these filters" })).toBeInTheDocument();
     });
@@ -448,15 +451,17 @@ describe("BudgetTransactionsView", () => {
       const userEvents = userEvent.setup();
       renderView();
 
-      expect(await screen.findByRole("heading", { name: "No transactions yet" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "No transactions in November 2026" })).toBeInTheDocument();
 
-      await userEvents.click(screen.getByRole("button", { name: "Type" }));
+      await userEvents.click(screen.getByRole("button", { name: /^Type: / }));
       await userEvents.click(screen.getByRole("menuitemradio", { name: "Excluded" }));
       await userEvents.keyboard("{Escape}");
       expect(screen.getByDisplayValue("Old fridge")).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "No transactions yet" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "No transactions in November 2026" })).not.toBeInTheDocument();
 
       // A filter matching nothing says so, not that the month is empty
+      // Search opens from its button
+      await userEvents.click(screen.getByRole("button", { name: "Search payee or description" }));
       await userEvents.type(screen.getByRole("searchbox", { name: "Search payee or description" }), "nothing");
       expect(screen.getByRole("heading", { name: "No transactions match these filters" })).toBeInTheDocument();
     });
@@ -557,7 +562,7 @@ describe("BudgetTransactionsView", () => {
     renderView("/planning/budget/transactions?month=2026-11&status=confirmed");
     expect(await screen.findByRole("heading", { name: "No transactions match these filters" })).toBeInTheDocument();
 
-    await userEvents.click(screen.getByRole("button", { name: "Import" }));
+    await userEvents.click(screen.getAllByRole("button", { name: "Import file" })[0]);
     await userEvents.click(screen.getByRole("button", { name: "Show imported transactions" }));
 
     await waitFor(() =>
@@ -637,7 +642,7 @@ describe("BudgetTransactionsView", () => {
       const userEvents = userEvent.setup();
       const region = await showSuggestion();
 
-      await userEvents.click(within(region).getByRole("button", { name: "Add as recurring" }));
+      await userEvents.click(within(region).getByRole("button", { name: /^Add as recurring: / }));
       const dialog = await screen.findByRole("dialog", { name: "Make recurring" });
       expect(within(dialog).getByText("Every month on day 10")).toBeInTheDocument();
       await userEvents.click(within(dialog).getByRole("button", { name: "Make recurring" }));
@@ -650,12 +655,12 @@ describe("BudgetTransactionsView", () => {
       );
     });
 
-    it("dismisses a suggestion with Not recurring", async () => {
+    it("dismisses a suggestion with Remove", async () => {
       vi.mocked(budgetApi.dismissBudgetRecurringSuggestion).mockResolvedValue(undefined);
       const userEvents = userEvent.setup();
       const region = await showSuggestion();
 
-      await userEvents.click(within(region).getByRole("button", { name: "Not recurring" }));
+      await userEvents.click(within(region).getByRole("button", { name: /^Remove the suggestion: / }));
 
       await waitFor(() =>
         expect(budgetApi.dismissBudgetRecurringSuggestion).toHaveBeenCalledWith(budget, {
@@ -691,5 +696,36 @@ describe("BudgetTransactionsView", () => {
     await userEvents.click(within(confirm).getByRole("button", { name: "Stop" }));
 
     await waitFor(() => expect(budgetApi.stopBudgetRecurring).toHaveBeenCalledWith(budget, rent));
+  });
+
+  it("filters the Recurring tab by search", async () => {
+    const item = (id: string, payee: string): BudgetRecurring => ({
+      id,
+      accountId: "main",
+      type: "expense",
+      payee,
+      categoryId: "groceries",
+      amount: 1000,
+      currency: "PLN",
+      amountMain: 1000,
+      rule: { pattern: { frequency: "monthly", interval: 1, day: 10 }, start: "2026-01-10", end: { type: "never" } },
+      occurrences: {},
+      createdAt: 1,
+    });
+    setUp({ recurring: [item("r1", "Landlord"), item("r2", "Netflix")] });
+    const userEvents = userEvent.setup();
+    renderView("/planning/budget/transactions#recurring");
+
+    const region = await screen.findByRole("region", { name: "Expenses" });
+    // Search and accounts only: no Categories or Type here
+    expect(screen.queryByRole("button", { name: /^Type: / })).not.toBeInTheDocument();
+    await userEvents.click(screen.getByRole("button", { name: "Search payee or description" }));
+    await userEvents.type(screen.getByRole("searchbox", { name: "Search payee or description" }), "net");
+
+    expect(within(region).getByRole("button", { name: /Netflix/ })).toBeInTheDocument();
+    expect(within(region).queryByRole("button", { name: /Landlord/ })).not.toBeInTheDocument();
+
+    await userEvents.type(screen.getByRole("searchbox", { name: "Search payee or description" }), "zzz");
+    expect(screen.getByRole("heading", { name: "No transactions match these filters" })).toBeInTheDocument();
   });
 });

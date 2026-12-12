@@ -24,6 +24,9 @@ test.describe("Budget Planner", () => {
     await page.goto("/planning/budget/planner");
     await gate.unlock(PASSPHRASE, { remember: false });
     await expect(planner.heading).toBeVisible();
+    // A month without a plan shows only its start
+    await planner.startWithoutCopy();
+    await expect(planner.startCard).toBeHidden();
 
     await planner.addLimit({ category: GROCERIES, amount: "500" });
     await expect(planner.addLimitDialog).toBeHidden();
@@ -74,7 +77,7 @@ test.describe("Budget Planner", () => {
     await planner.nextMonth();
     await expect(planner.startCard).toBeVisible();
     await expect(planner.startCard.getByText(GROCERIES)).toBeVisible();
-    await planner.startCard.getByRole("button", { name: /^(start empty|zacznij od zera)$/i }).click();
+    await planner.startWithoutCopy();
 
     await expect(planner.startCard).toBeHidden();
     await expect(planner.card(SHOPPING)).toBeVisible();

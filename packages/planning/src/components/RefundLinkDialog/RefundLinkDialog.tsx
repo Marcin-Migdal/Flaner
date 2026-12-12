@@ -23,7 +23,7 @@ import { SharedAccountMarker } from "../SharedAccountMarker";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { monthOfDate } from "../../utils/monthLedger";
 import { getBudgetRefundLinkSchema, type BudgetRefundLinkFormData } from "../../utils/schemas";
-import { refundAmountFor, refundCandidates, refundRoom } from "../../utils/splitOffs";
+import { rankRefundCandidates, refundAmountFor, refundCandidates, refundRoom } from "../../utils/splitOffs";
 import { refundLinkDialogStyles as styles } from "./RefundLinkDialog.styles";
 
 /** How many months after the purchase's month refunds are looked for. */
@@ -56,15 +56,19 @@ export const RefundLinkDialog = ({ open, onOpenChange, purchase, splitOff, accou
   const transactions = useGetBudgetTransactionsRangeQuery({ from, to }, { enabled: open });
   const hiddenAccountIds = new Set(accounts.filter((account) => account.hidden).map((account) => account.id));
   const sharedAccountIds = new Set(accounts.filter((account) => account.shared).map((account) => account.id));
-  const candidates = refundCandidates(purchase, splitOff?.id, sharedAccountIds, transactions.data ?? [])
-    .filter((candidate) => !hiddenAccountIds.has(candidate.accountId))
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const room = refundRoom(purchase, splitOff?.id);
+  const candidates = rankRefundCandidates(
+    purchase,
+    room,
+    refundCandidates(purchase, splitOff?.id, sharedAccountIds, transactions.data ?? []).filter(
+      (candidate) => !hiddenAccountIds.has(candidate.accountId),
+    ),
+  );
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
 
-  const room = refundRoom(purchase, splitOff?.id);
   const methods = useForm<BudgetRefundLinkFormData>({
-    resolver: zodResolver(getBudgetRefundLinkSchema(t, room)),
+    resolver: zodResolver(getBudgetRefundLinkSchema(t, room, !splitOff)),
     defaultValues: { refundId: "", amount: undefined },
   });
   const { control, reset, setValue, handleSubmit } = methods;
