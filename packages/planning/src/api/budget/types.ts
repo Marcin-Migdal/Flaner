@@ -84,6 +84,8 @@ export const IMPORT_COLUMN_ROLES = [
   "kind",
   "counterpartyAccount",
   "currency",
+  /** The file's own account or card number: a multi-account file is split per account (#334). At most one. */
+  "account",
 ] as const;
 
 export type ImportColumnRole = (typeof IMPORT_COLUMN_ROLES)[number];

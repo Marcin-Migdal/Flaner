@@ -8,8 +8,8 @@ import {
 import { collapseSpaces, parseCurrency, parseDate } from "../statementParser/fields";
 import type { StatementRow } from "../types";
 
-/** Why a column mapping can't read a file: no single date column, no amount (one column or a debit and credit pair), no payee or description, or more than one currency or counterparty account column. */
-export type ImportColumnsError = "date" | "amount" | "text" | "currency" | "counterpartyAccount";
+/** Why a column mapping can't read a file: no single date column, no amount (one column or a debit and credit pair), no payee or description, or more than one currency, counterparty account or account number column. */
+export type ImportColumnsError = "date" | "amount" | "text" | "currency" | "counterpartyAccount" | "account";
 
 /**
  * A template's identity (names are unique case-insensitively): its option in the import Settings and its rows'
@@ -44,6 +44,7 @@ export const validateImportColumns = (columns: ImportColumnRole[]): ImportColumn
   if (count("payee") === 0 && count("description") === 0) return "text";
   if (count("currency") > 1) return "currency";
   if (count("counterpartyAccount") > 1) return "counterpartyAccount";
+  if (count("account") > 1) return "account";
   return null;
 };
 
@@ -146,15 +147,16 @@ export const detectDecimalSeparator = (values: string[]): ImportDecimalSeparator
 /**
  * Reads every record after the header through the template: one signed amount column (negative: expense), or a
  * debit / credit pair where exactly one is filled and non-zero (its sign is ignored). Several payee or description
- * columns are joined; an empty payee falls back to the description. A row that fails is reported and the rest read.
+ * columns are joined; an empty payee falls back to the description. A row belongs to the account number in its
+ * account column, else to the template (`importTemplateKey`). A row that fails is reported and the rest read.
  */
 export const parseTemplateRows = (template: ImportTemplate, records: string[][]): StatementRow[] => {
   const { columns, dateFormat, decimalSeparator } = template;
   const fileAccount = importTemplateKey(template.name);
   const indexesOf = (role: ImportColumnRole) =>
     columns.flatMap((column, index) => (column === role ? [index] : []));
-  const [date, amount, debit, credit, currency, counterparty] = (
-    ["date", "amount", "debit", "credit", "currency", "counterpartyAccount"] as const
+  const [date, amount, debit, credit, currency, counterparty, account] = (
+    ["date", "amount", "debit", "credit", "currency", "counterpartyAccount", "account"] as const
   ).map((role) => indexesOf(role)[0]);
   const payees = indexesOf("payee");
   const descriptions = indexesOf("description");
@@ -191,7 +193,8 @@ export const parseTemplateRows = (template: ImportTemplate, records: string[][])
     return {
       status: "ok",
       rowNumber,
-      fileAccount,
+      // The row's own account number as written, as the bank parsers keep it; none: the template's one account
+      fileAccount: cell(account) || fileAccount,
       date: parsedDate,
       type: signed < 0 ? "expense" : "income",
       amount: Math.abs(signed),

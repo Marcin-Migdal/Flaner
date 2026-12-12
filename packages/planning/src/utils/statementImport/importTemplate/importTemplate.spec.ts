@@ -281,6 +281,28 @@ describe("parseTemplateRows: counterparty account number", () => {
   });
 });
 
+describe("parseTemplateRows: account number (#334)", () => {
+  it("gives each row the account number of its account column, as written; an empty one falls back to the template", () => {
+    const rows = read(
+      { header: ["Account", "Date", "Amount", "Payee"], columns: ["account", "date", "amount", "payee"] },
+      [" PL34 0215 8418 9694 ", "2026-11-03", "-12,50", "Shop"],
+      ["4246 xxxx xxxx 1234", "2026-11-04", "-5,00", "Kiosk"],
+      ["", "2026-11-05", "100,00", "Friend"],
+    );
+
+    expect(rows.map((row) => row.status === "ok" && row.fileAccount)).toEqual([
+      "PL34 0215 8418 9694",
+      "4246 xxxx xxxx 1234",
+      importTemplateKey("Pekao"),
+    ]);
+  });
+
+  it("allows at most one account column", () => {
+    expect(validateImportColumns(["account", "date", "amount", "payee"])).toBeNull();
+    expect(validateImportColumns(["account", "date", "amount", "payee", "account"])).toBe("account");
+  });
+});
+
 describe("parseTemplateRows: transaction type", () => {
   it("falls back as the Millennium parser does: payee, else description, else transaction type", () => {
     const records = [

@@ -1130,7 +1130,8 @@
         "unrecognizedText": "Point at its columns once. They are saved as an import template, so the same file is recognized next time.",
         "saveAndPreview": "Save template and preview",
         "noCurrencyColumn": "No currency column mapped: every row uses this one.",
-        "mainAccountPreselected": "Your main account is preselected."
+        "mainAccountPreselected": "Your main account is preselected.",
+        "noFileAccount": "No account number"
       },
       "validation": {
         "bankRequired": "Choose a bank.",
@@ -1141,7 +1142,8 @@
           "amount": "Choose one amount column, or one debit and one credit column.",
           "text": "Choose a payee or description column.",
           "currency": "Choose at most one currency column.",
-          "counterpartyAccount": "Choose at most one counterparty account number column."
+          "counterpartyAccount": "Choose at most one counterparty account number column.",
+          "account": "Choose at most one account / card number column."
         }
       },
       "preview": {
@@ -1239,7 +1241,8 @@
           "description": "Description",
           "kind": "Transaction type (when no payee or description)",
           "counterpartyAccount": "Counterparty account number",
-          "currency": "Currency"
+          "currency": "Currency",
+          "account": "Account / card number"
         },
         "amountGaps_one": "The amount column is empty in {{count}} row: map debit and credit instead.",
         "amountGaps_other": "The amount column is empty in {{count}} rows: map debit and credit instead."
