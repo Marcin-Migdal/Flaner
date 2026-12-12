@@ -12,29 +12,31 @@ export const transactionRowStyles = {
 
   // Desktop: one line of columns; every cell keeps its width whatever it holds, so the columns line up from row to row
   summary: "flex min-h-11 cursor-pointer items-center gap-3 px-3 py-1.5 select-none md:select-auto",
-  // Payee and description: fixed 200 px columns; the category takes the room left, the amount hugs its badges
+  // Payee and description: fixed 190 px columns; the category takes the room left
   title: "flex shrink-0 items-center gap-0.5",
-  payee: "w-50 shrink-0 truncate px-1.5 text-sm font-medium",
-  payeeField: "flex w-50 shrink-0",
+  titleDot: "shrink-0 text-muted-foreground",
+  payee: "w-47.5 shrink-0 truncate px-1.5 text-sm font-medium",
+  payeeField: "flex w-47.5 shrink-0",
   payeeInput: "text-sm font-medium",
-  description: "w-50 shrink-0 truncate px-1.5 text-sm text-muted-foreground",
-  descriptionField: "flex w-50 shrink-0",
+  description: "w-47.5 shrink-0 truncate px-1.5 text-sm text-muted-foreground",
+  descriptionField: "flex w-47.5 shrink-0",
   descriptionInput: "text-sm text-muted-foreground",
   categoryCell: "flex min-w-0 flex-1 items-center gap-2",
   // At the cell's right edge, so the badges line up whatever the category's name
   splitBadge: "ml-auto shrink-0",
   categoryName: "truncate text-sm text-muted-foreground",
   // Category chips have a fixed width, so the columns after them line up
-  categoryChip: "w-62.5",
-  // `compact` (import preview): 180 px text columns, a 200 px chip, a 100 px account
-  textCompact: "w-45",
-  categoryChipCompact: "w-50",
-  accountCellCompact: "w-25",
-  accountCell: "flex w-32 shrink-0 items-center gap-1 text-sm text-muted-foreground",
+  categoryChip: "w-60",
+  // `compact` (import preview): 170 px text columns, a 190 px chip, a 120 px account (with the recurring spot)
+  textCompact: "w-42.5",
+  categoryChipCompact: "w-47.5",
+  accountCellCompact: "w-30",
+  accountCell: "flex w-36 shrink-0 items-center gap-1 text-sm text-muted-foreground",
   accountName: "truncate",
   amountCell: "flex shrink-0 items-baseline justify-end gap-2",
   amountOf: "text-xs whitespace-nowrap text-muted-foreground tabular-nums",
-  amounts: "text-right tabular-nums",
+  // A fixed column (fits -99 999,99 zł), so the account before it never shifts with the amount's length
+  amounts: "w-26 shrink-0 text-right tabular-nums",
   amount: "block text-sm font-semibold",
   // The field's inner padding sits past the column's edge, so its number ends where a static amount does
   amountEdit: "-mr-1.5 flex justify-end text-sm font-semibold",
@@ -49,7 +51,7 @@ export const transactionRowStyles = {
   chevron: "transition-transform",
   chevronOpen: "rotate-180",
   parts: "divide-y divide-border-subtle rounded-xl border border-border",
-  recurringMark: "inline-flex shrink-0 text-brand-text [&>svg]:size-3.5",
+  recurringMark: "inline-flex size-3.5 shrink-0 text-brand-text [&>svg]:size-3.5",
 
   // Phone: icon, two lines and the amount
   mobileLine: "flex items-center has-[button[role=checkbox]]:pl-3",

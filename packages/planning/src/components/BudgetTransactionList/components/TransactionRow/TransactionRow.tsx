@@ -198,10 +198,20 @@ export const TransactionRow = ({
       ))}
     </ul>
   );
-  const recurringMark = recurring && (
+  // Its spot is kept on every row, so the account name always starts at the same place
+  const recurringMark = (
     <span className={styles.recurringMark}>
-      <Repeat aria-hidden="true" />
-      <span className="sr-only">{t("budget.transactionList.recurring")}</span>
+      {recurring && (
+        <>
+          <Repeat aria-hidden="true" />
+          <span className="sr-only">{t("budget.transactionList.recurring")}</span>
+        </>
+      )}
+    </span>
+  );
+  const titleDot = (
+    <span aria-hidden="true" className={styles.titleDot}>
+      ·
     </span>
   );
   const amountMain = currency !== mainCurrency && (
@@ -361,6 +371,7 @@ export const TransactionRow = ({
                   />
                 </span>
               </OverflowTooltip>
+              {titleDot}
               <OverflowTooltip content={transaction.description}>
                 <span className={cn(styles.descriptionField, compact && styles.textCompact)}>
                   <InlineEdit
@@ -381,6 +392,7 @@ export const TransactionRow = ({
               <OverflowTooltip content={payee}>
                 <span className={cn(styles.payee, compact && styles.textCompact)}>{payee}</span>
               </OverflowTooltip>
+              {titleDot}
               {/* Always there, empty or not, so the category column starts at the same place */}
               <OverflowTooltip content={transaction.description}>
                 <span className={cn(styles.description, compact && styles.textCompact)}>{transaction.description}</span>
