@@ -2,7 +2,7 @@ import { cn } from "@flaner/shared/utils";
 import { Badge, Select, type SelectOption } from "@flaner/ui-components";
 import { OverflowTooltip } from "../OverflowTooltip";
 import { ChevronDown, CircleHelp } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { BudgetCategoryIcon, BudgetCategoryTree, BudgetCategoryType, ChartColorIndex } from "../../api/budget";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../utils/budgetCategoryIcons";
@@ -47,6 +47,8 @@ export type CategoryPickerProps = {
   confirmed?: boolean;
   /** `inline`: confirms the shown category (icon click). */
   onConfirm?: () => void;
+  /** `inline`: a small mark on the icon's corner (e.g. a transaction's recurring marker). */
+  iconMark?: ReactNode;
   "aria-label"?: string;
 };
 
@@ -66,6 +68,7 @@ export const CategoryPicker = ({
   variant = "field",
   confirmed = true,
   onConfirm,
+  iconMark,
   "aria-label": ariaLabel,
   selectClassName,
 }: CategoryPickerProps) => {
@@ -223,10 +226,12 @@ export const CategoryPicker = ({
           <span aria-hidden="true" className={styles.unconfirmedMark}>
             ?
           </span>
+          {iconMark}
         </button>
       ) : (
         <span className={tileClass}>
           <Icon aria-hidden="true" className={styles.icon} />
+          {iconMark}
         </span>
       )}
       {select}

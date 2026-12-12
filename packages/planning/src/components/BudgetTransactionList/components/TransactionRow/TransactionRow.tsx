@@ -131,6 +131,13 @@ export const TransactionRow = ({
   const amountPrefix = amountParts.slice(0, numberStart).map((part) => part.value).join("");
   const amountSuffix = amountParts.slice(numberEnd + 1).map((part) => part.value).join("");
 
+  // A small mark on the category icon's corner, as the unconfirmed "?" on the other one
+  const recurringMark = recurring && (
+    <span className={styles.recurringMark}>
+      <Repeat aria-hidden="true" />
+      <span className="sr-only">{t("budget.transactionList.recurring")}</span>
+    </span>
+  );
   const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(resolved.category, resolved.subcategory)] : CircleHelp;
   const staticIcon = (
     <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
@@ -141,6 +148,7 @@ export const TransactionRow = ({
           <span className="sr-only">{t("budget.transactionList.unconfirmed")}</span>
         </span>
       )}
+      {recurringMark}
     </span>
   );
   const categoryPicker = onUpdate && (
@@ -156,6 +164,7 @@ export const TransactionRow = ({
       aria-label={t("budget.transactionList.category", { payee })}
       onChange={(categoryId) => onUpdate(categoryPatch(categoryId))}
       onConfirm={() => onUpdate({ confirmed: true })}
+      iconMark={recurringMark}
     />
   );
 
@@ -197,17 +206,6 @@ export const TransactionRow = ({
         />
       ))}
     </ul>
-  );
-  // Its spot is kept on every row, so the account name always starts at the same place
-  const recurringMark = (
-    <span className={cn(styles.recurringMark, recurring && styles.recurringTile)}>
-      {recurring && (
-        <>
-          <Repeat aria-hidden="true" />
-          <span className="sr-only">{t("budget.transactionList.recurring")}</span>
-        </>
-      )}
-    </span>
   );
   const titleDot = (
     <span aria-hidden="true" className={styles.titleDot}>
@@ -276,7 +274,6 @@ export const TransactionRow = ({
           {amountOf}
           {amountMain}
           {excludedBadge}
-          {recurringMark}
         </span>
       </>
     );
@@ -416,17 +413,13 @@ export const TransactionRow = ({
         </span>
         {/* The row's badges (import preview: Recurring?, status), then the account, then the amount */}
         {end}
-        {/* The recurring marker sits by the account (its own spot without one), so the category column never moves */}
-        {showAccount ? (
+        {showAccount && (
           <span className={cn(styles.accountCell, compact && styles.accountCellCompact)}>
-            {recurringMark}
             <OverflowTooltip content={accountName}>
               <span className={styles.accountName}>{accountName}</span>
             </OverflowTooltip>
             {sharedMarker}
           </span>
-        ) : (
-          recurringMark
         )}
         <span className={styles.amountCell}>
           {amountOf}
