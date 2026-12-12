@@ -183,7 +183,7 @@ export const BudgetCategoryDialog = ({ target, onClose, saveDisabled }: BudgetCa
 
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && !isPending && onClose()}>
-      <DialogContent showCloseButton={!isPending}>
+      <DialogContent showCloseButton={!isPending} className={styles.content}>
         <DialogHeader>
           <DialogTitle>{title()}</DialogTitle>
           <DialogDescription>
