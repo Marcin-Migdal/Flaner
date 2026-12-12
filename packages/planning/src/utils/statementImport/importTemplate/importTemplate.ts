@@ -146,7 +146,8 @@ export const detectDecimalSeparator = (values: string[]): ImportDecimalSeparator
 };
 /**
  * Reads every record after the header through the template: one signed amount column (negative: expense), or a
- * debit / credit pair where exactly one is filled and non-zero (its sign is ignored). Several payee or description
+ * debit / credit pair where at most one is filled and non-zero (its sign is ignored); no amount (or zero) reads the
+ * row as an expense marked `amountMissing`. Several payee or description
  * columns are joined; an empty payee falls back to the description. A row belongs to the account number in its
  * account column, else to the template (`importTemplateKey`). A row that fails is reported and the rest read.
  */
@@ -174,16 +175,18 @@ export const parseTemplateRows = (template: ImportTemplate, records: string[][])
     const parsedDate = parseTemplateDate(cell(date), dateFormat);
     if (!parsedDate) return { status: "error", rowNumber, reason: "date" };
 
+    // Empty counts as zero; a row with no amount (or a zero), e.g. a card fee, is read without one, for the user to
+    // type in the preview, as in the Millennium parser
     let signed: number | null;
     if (amount !== undefined) {
-      signed = parseTemplateAmount(cell(amount), decimalSeparator);
+      signed = cell(amount) ? parseTemplateAmount(cell(amount), decimalSeparator) : 0;
     } else {
-      // Empty counts as zero; exactly one side holds the amount
+      // At most one side holds the amount
       const out = cell(debit) ? parseTemplateAmount(cell(debit), decimalSeparator) : 0;
       const into = cell(credit) ? parseTemplateAmount(cell(credit), decimalSeparator) : 0;
-      signed = out === null || into === null || !out === !into ? null : out ? -Math.abs(out) : Math.abs(into);
+      signed = out === null || into === null || (out && into) ? null : out ? -Math.abs(out) : Math.abs(into);
     }
-    if (!signed) return { status: "error", rowNumber, reason: "amount" };
+    if (signed === null) return { status: "error", rowNumber, reason: "amount" };
 
     const parsedCurrency = parseCurrency(cell(currency).toUpperCase());
     if (parsedCurrency === undefined) return { status: "error", rowNumber, reason: "currency" };
@@ -196,8 +199,9 @@ export const parseTemplateRows = (template: ImportTemplate, records: string[][])
       // The row's own account number as written, as the bank parsers keep it; none: the template's one account
       fileAccount: cell(account) || fileAccount,
       date: parsedDate,
-      type: signed < 0 ? "expense" : "income",
+      type: signed > 0 ? "income" : "expense",
       amount: Math.abs(signed),
+      ...(signed === 0 ? { amountMissing: true as const } : {}),
       currency: parsedCurrency,
       // As in the Millennium parser: the payee, else the description, else the transaction type; the description then
       // moves up and the type takes its place

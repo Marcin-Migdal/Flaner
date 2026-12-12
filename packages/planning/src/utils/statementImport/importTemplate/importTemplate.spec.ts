@@ -48,7 +48,7 @@ describe("parseTemplateRows", () => {
     ]);
   });
 
-  it("reads a debit / credit pair: the filled (non-zero) column gives the amount and type", () => {
+  it("reads a debit / credit pair: the filled (non-zero) column gives the amount and type, none: no amount", () => {
     const rows = read(
       { header: ["Date", "Out", "In", "Payee"], columns: ["date", "debit", "credit", "payee"] },
       ["2026-11-03", "12,50", "", "Shop"],
@@ -60,7 +60,7 @@ describe("parseTemplateRows", () => {
     expect(rows).toEqual([
       expect.objectContaining({ status: "ok", type: "expense", amount: 1250 }),
       expect.objectContaining({ status: "ok", type: "income", amount: 3000 }),
-      { status: "error", rowNumber: 4, reason: "amount" },
+      expect.objectContaining({ status: "ok", rowNumber: 4, type: "expense", amount: 0, amountMissing: true }),
       { status: "error", rowNumber: 5, reason: "amount" },
     ]);
   });
@@ -111,13 +111,17 @@ describe("parseTemplateRows", () => {
     ]);
   });
 
-  it("rejects an amount written with the other decimal separator, zero or text", () => {
-    expect(
-      read({}, ["2026-11-03", "-1.50", "Shop", ""], ["2026-11-03", "0,00", "Shop", ""], ["2026-11-03", "abc", "Shop", ""]),
-    ).toEqual([
+  it("rejects an amount written with the other decimal separator or text", () => {
+    expect(read({}, ["2026-11-03", "-1.50", "Shop", ""], ["2026-11-03", "abc", "Shop", ""])).toEqual([
       { status: "error", rowNumber: 2, reason: "amount" },
       { status: "error", rowNumber: 3, reason: "amount" },
-      { status: "error", rowNumber: 4, reason: "amount" },
+    ]);
+  });
+
+  it("reads a row with an empty or zero amount without one, for the preview to ask for it", () => {
+    expect(read({}, ["2026-11-03", "", "Fee", ""], ["2026-11-03", "0,00", "Fee", ""])).toEqual([
+      expect.objectContaining({ status: "ok", rowNumber: 2, type: "expense", amount: 0, amountMissing: true }),
+      expect.objectContaining({ status: "ok", rowNumber: 3, type: "expense", amount: 0, amountMissing: true }),
     ]);
   });
 

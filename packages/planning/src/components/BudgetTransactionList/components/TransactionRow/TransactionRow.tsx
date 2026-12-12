@@ -175,22 +175,22 @@ export const TransactionRow = ({
       {t(transaction.refundOf ? "budget.refundLink.refundBadge" : "budget.transactionList.excluded")}
     </Badge>
   );
-  const splitBadge = isSplit && (
+  const splitCount = t("budget.splitOff.count", { count: splitOffs.length });
+  // The split button carries the count where the row has one; else (a refund, no split actions) this badge does
+  const hasSplitButton = !!splitActions && !transaction.refundOf;
+  const splitBadge = isSplit && !hasSplitButton && (
     // The icon and the count; the words for screen readers and on hover
-    <Badge variant="neutral" size="sm" className={styles.splitBadge} title={t("budget.splitOff.count", { count: splitOffs.length })}>
+    <Badge variant="neutral" size="sm" className={styles.splitBadge} title={splitCount}>
       <Split aria-hidden="true" />
       <span aria-hidden="true">{splitOffs.length}</span>
-      <span className="sr-only">{t("budget.splitOff.count", { count: splitOffs.length })}</span>
+      <span className="sr-only">{splitCount}</span>
     </Badge>
   );
-  // A split transaction shows what it counts itself, "of" its bank amount
+  // A split transaction shows what it counts itself (its bank amount is in the open row's details)
   const amountValue = (
     <span className={cn(styles.amount, isIncome && styles.income)}>
       {format(signedAmount(type, isSplit ? splitRest(transaction) : transaction.amount), currency)}
     </span>
-  );
-  const amountOf = isSplit && (
-    <span className={styles.amountOf}>{t("budget.splitOff.of", { amount: format(transaction.amount, currency) })}</span>
   );
   const parts = isSplit && (
     <ul className={styles.parts} aria-label={t("budget.splitOff.list", { payee })}>
@@ -271,7 +271,6 @@ export const TransactionRow = ({
         </span>
         <span className={styles.mobileAmounts}>
           {amountValue}
-          {amountOf}
           {amountMain}
           {excludedBadge}
         </span>
@@ -422,7 +421,6 @@ export const TransactionRow = ({
           </span>
         )}
         <span className={styles.amountCell}>
-          {amountOf}
           <span className={styles.amounts}>
             {/* A split transaction's total is edited in the dialog: in place it shows its rest */}
             {update && !isSplit ? (
@@ -452,7 +450,7 @@ export const TransactionRow = ({
         </span>
         {splitActions && (
           <span className={styles.iconCell}>
-            {!transaction.refundOf && (
+            {hasSplitButton && (
               <Button
                 type="button"
                 variant="ghost"
@@ -461,11 +459,18 @@ export const TransactionRow = ({
                 // An import row without an amount yet has nothing to split
                 disabled={actionsDisabled || transaction.amount <= 0}
                 aria-label={t("budget.splitOff.actionFor", { payee })}
+                title={isSplit ? splitCount : undefined}
                 onClick={() => splitActions.onSplitOff(transaction)}
               >
                 <Split aria-hidden="true" />
+                {isSplit && (
+                  <span aria-hidden="true" className={styles.splitCount}>
+                    {splitOffs.length}
+                  </span>
+                )}
               </Button>
             )}
+            {hasSplitButton && isSplit && <span className="sr-only">{splitCount}</span>}
           </span>
         )}
         {onToggleExpanded && (

@@ -1565,7 +1565,6 @@
       "remove": "Remove",
       "details": "Details of split-off {{name}}",
       "label": "Split-off",
-      "of": "of {{amount}}",
       "list": "Split-offs of {{payee}}",
       "breakdown": "bank amount {{amount}} − {{splitOff}} split off = {{rest}} stays here",
       "count_one": "{{count}} split off",

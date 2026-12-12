@@ -185,7 +185,7 @@ describe("BudgetTransactionList", () => {
 
       const row = rowOf("Ikea");
       expect(within(row).getByText("-PLN 7.50")).toBeInTheDocument();
-      expect(within(row).getByText("of PLN 12.50")).toBeInTheDocument();
+      expect(within(row).queryByText(/PLN 12\.50/)).not.toBeInTheDocument();
       expect(within(row).getByText("2 split off")).toBeInTheDocument();
       expect(within(row).queryByRole("list", { name: "Split-offs of Ikea" })).not.toBeInTheDocument();
 
@@ -204,8 +204,11 @@ describe("BudgetTransactionList", () => {
 
       await user.click(screen.getByRole("button", { name: "Details of Ikea" }));
       const row = rowOf("Ikea");
-      // Split off is the row's own icon
-      await user.click(within(row).getByRole("button", { name: "Split off part of Ikea" }));
+      // Split off is the row's own icon, with the count of split-offs on it (no badge beside the category)
+      const splitButton = within(row).getByRole("button", { name: "Split off part of Ikea" });
+      expect(splitButton).toHaveTextContent("2");
+      expect(within(row).getAllByText("2 split off")).toHaveLength(1);
+      await user.click(splitButton);
       await user.click(within(row).getByRole("button", { name: "Link a refund" }));
       await user.click(within(row).getByRole("button", { name: "Exclude" }));
       expect(actions.onSplitOff).toHaveBeenCalledWith(expect.objectContaining({ payee: "Ikea" }));
