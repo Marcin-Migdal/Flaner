@@ -79,6 +79,10 @@ test.describe("Budget statement import", () => {
       .filter({ has: page.locator('input[value="Opis 32"]') });
     await expect(gesRow).toContainText(/new|nowa/i);
 
+    // A mixed row is split off in the preview, with the Transactions dialog, and imported already split
+    await transactions.splitOffImportRow(gesRow, "Gęś i Syn", "100");
+    await expect(gesRow).toContainText(/1 (split off|wydzielona)/i);
+
     await sheet.getByRole("button", { name: /^(import 30 transactions|importuj 30 transakcji)$/i }).click();
     await expect(sheet.getByText(/^(30 transactions imported|zaimportowano 30 transakcji)$/i)).toBeVisible();
     await sheet.locator('button[data-variant="brand"]', { hasText: /^(close|zamknij)$/i }).click();
@@ -86,7 +90,9 @@ test.describe("Budget statement import", () => {
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(/month=2026-10/);
     // On desktop the list's description is an inline field, so the row is found by the field's value
-    await expect(transactions.row("Gęś i Syn").filter({ has: page.locator('input[value="Opis 32"]') })).toBeVisible();
+    const importedGes = transactions.row("Gęś i Syn").filter({ has: page.locator('input[value="Opis 32"]') });
+    await expect(importedGes).toBeVisible();
+    await expect(importedGes).toContainText(/1 (split off|wydzielona)/i);
     await expect(transactions.row("Usługi Łąka Sp. z o.o. 12")).toBeVisible();
 
     // The same file again, its bank accounts preselected from the remembered mapping: every row is already in the account

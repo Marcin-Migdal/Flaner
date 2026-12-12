@@ -77,7 +77,9 @@ export const TransactionDetails = ({
     .join(" · ");
 
   const { refundOf } = transaction;
-  const canLinkRefund = transaction.type === "expense" && !transaction.excluded;
+  const onLinkRefund = transaction.type === "expense" && !transaction.excluded ? splitActions?.onLinkRefund : undefined;
+  const onUnlinkRefund = refundOf ? splitActions?.onUnlinkRefund : undefined;
+  const onToggleExcluded = refundOf ? undefined : splitActions?.onToggleExcluded;
   const hasActions = !!(onEdit || onDelete || onMakeRecurring || splitActions);
 
   return (
@@ -92,7 +94,7 @@ export const TransactionDetails = ({
               type="button"
               variant="outline"
               size="sm"
-              disabled={actionsDisabled}
+              disabled={actionsDisabled || transaction.amount <= 0}
               onClick={() => splitActions.onSplitOff(transaction)}
             >
               <Split aria-hidden="true" />
@@ -105,42 +107,42 @@ export const TransactionDetails = ({
               {t("budget.transactionDetails.makeRecurring")}
             </Button>
           )}
-          {splitActions && canLinkRefund && (
+          {onLinkRefund && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               disabled={actionsDisabled}
-              onClick={() => splitActions.onLinkRefund(transaction)}
+              onClick={() => onLinkRefund(transaction)}
             >
               <Undo2 aria-hidden="true" />
               {t("budget.refundLink.action")}
             </Button>
           )}
-          {splitActions &&
-            (refundOf ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={actionsDisabled}
-                onClick={() => splitActions.onUnlinkRefund(linkRefOf(transaction))}
-              >
-                <Unlink aria-hidden="true" />
-                {t("budget.refundLink.unlink")}
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={actionsDisabled}
-                onClick={() => splitActions.onToggleExcluded(transaction)}
-              >
-                {transaction.excluded ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
-                {t(transaction.excluded ? "budget.exclusion.restore" : "budget.exclusion.exclude")}
-              </Button>
-            ))}
+          {onUnlinkRefund && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={actionsDisabled}
+              onClick={() => onUnlinkRefund(linkRefOf(transaction))}
+            >
+              <Unlink aria-hidden="true" />
+              {t("budget.refundLink.unlink")}
+            </Button>
+          )}
+          {onToggleExcluded && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={actionsDisabled}
+              onClick={() => onToggleExcluded(transaction)}
+            >
+              {transaction.excluded ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+              {t(transaction.excluded ? "budget.exclusion.restore" : "budget.exclusion.exclude")}
+            </Button>
+          )}
           {/* Not in the design, kept: the only way to change the date or the account */}
           {onEdit && (
             <Button type="button" variant="outline" size="sm" disabled={actionsDisabled} onClick={onEdit}>

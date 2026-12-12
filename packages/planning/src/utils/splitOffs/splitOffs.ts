@@ -1,4 +1,11 @@
-import type { BudgetLinkRef, BudgetSplitOff, BudgetTransaction, BudgetTransactionRef } from "../../api/budget";
+import type {
+  BudgetLinkRef,
+  BudgetSplitOff,
+  BudgetSplitOffInput,
+  BudgetSplitOffPatch,
+  BudgetTransaction,
+  BudgetTransactionRef,
+} from "../../api/budget";
 
 /**
  * Split-off and refund maths (GLOSSARY → Split-off, Linked refund). Pure: split-off amounts are in the transaction's
@@ -10,6 +17,49 @@ const splitOffsOf = (transaction: Pick<BudgetTransaction, "splitOffs">) => trans
 /** What the transaction counts itself: its total minus every split-off (transaction currency). */
 export const splitRest = (transaction: Pick<BudgetTransaction, "amount" | "splitOffs">) =>
   transaction.amount - splitOffsOf(transaction).reduce((sum, splitOff) => sum + splitOff.amount, 0);
+
+/**
+ * Every split-off above zero and their sum below the total, or equal to it once a refund split-off takes the rest
+ * (a purchase refunded in full).
+ */
+export const splitOffsFit = (transaction: Pick<BudgetTransaction, "amount" | "splitOffs">) => {
+  const splitOffs = splitOffsOf(transaction);
+  const rest = splitRest(transaction);
+  return (
+    splitOffs.every((splitOff) => splitOff.amount > 0) &&
+    (rest > 0 || (rest === 0 && splitOffs.some((splitOff) => !!splitOff.refund)))
+  );
+};
+
+const fitting = <T extends Pick<BudgetTransaction, "amount" | "splitOffs">>(transaction: T) =>
+  splitOffsFit(transaction) ? transaction : null;
+
+/** Adds a split-off (new id, counted) before the transaction is stored; `null` when it does not fit. */
+export const withSplitOff = <T extends Pick<BudgetTransaction, "amount" | "splitOffs">>(
+  transaction: T,
+  input: BudgetSplitOffInput,
+): T | null =>
+  fitting({
+    ...transaction,
+    splitOffs: [...splitOffsOf(transaction), { id: crypto.randomUUID(), ...input, excluded: false }],
+  });
+
+/** Edits a split-off before the transaction is stored; `null` when it no longer fits. */
+export const withSplitOffPatch = <T extends Pick<BudgetTransaction, "amount" | "splitOffs">>(
+  transaction: T,
+  splitOffId: string,
+  patch: BudgetSplitOffPatch,
+): T | null =>
+  fitting({
+    ...transaction,
+    splitOffs: splitOffsOf(transaction).map((splitOff) => (splitOff.id === splitOffId ? { ...splitOff, ...patch } : splitOff)),
+  });
+
+/** Removes a split-off before the transaction is stored (the last one leaves it unsplit). */
+export const withoutSplitOff = <T extends Pick<BudgetTransaction, "splitOffs">>(transaction: T, splitOffId: string): T => ({
+  ...transaction,
+  splitOffs: splitOffsOf(transaction).filter((splitOff) => splitOff.id !== splitOffId),
+});
 
 /** A split-off's amount in the main currency. */
 export const splitOffAmountMain = (

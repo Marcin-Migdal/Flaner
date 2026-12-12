@@ -14,7 +14,7 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
 import { FormProvider, useController, useForm, useWatch } from "react-hook-form";
-import type { BudgetCategoryTree, BudgetSplitOff, BudgetTransaction } from "../../api/budget";
+import type { BudgetCategoryTree, BudgetSplitOff, BudgetSplitOffInput, BudgetTransaction } from "../../api/budget";
 import { useAddBudgetSplitOffMutation, useUpdateBudgetSplitOffMutation } from "../../hooks/api/mutation";
 import { useBudgetWriteErrorToast } from "../../hooks/useBudgetWriteErrorToast";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
@@ -32,6 +32,8 @@ export type SplitOffDialogProps = {
   categories: BudgetCategoryTree;
   /** Disables saving (e.g. offline). */
   saveDisabled?: boolean;
+  /** Takes the split-off instead of storing it (a transaction not stored yet, e.g. an import preview row). */
+  onSave?: (input: BudgetSplitOffInput) => void;
 };
 
 const defaultValues = (splitOff?: BudgetSplitOff | null): Partial<BudgetSplitOffFormData> => ({
@@ -48,6 +50,7 @@ export const SplitOffDialog = ({
   splitOff,
   categories,
   saveDisabled,
+  onSave,
 }: SplitOffDialogProps) => {
   const { t } = usePlanningTranslations();
   const { format } = useMoneyFormatter();
@@ -74,6 +77,11 @@ export const SplitOffDialog = ({
 
   const onSubmit = async (data: BudgetSplitOffFormData) => {
     const input = { amount: toMinorUnits(data.amount), categoryId: data.categoryId, note: data.note.trim() };
+    if (onSave) {
+      onSave(input);
+      onOpenChange(false);
+      return;
+    }
     try {
       if (splitOff) await updateSplitOff({ ref: transaction, splitOffId: splitOff.id, patch: input });
       else await addSplitOff({ ref: transaction, input });
