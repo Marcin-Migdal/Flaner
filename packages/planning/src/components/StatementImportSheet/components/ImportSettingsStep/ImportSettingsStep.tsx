@@ -94,15 +94,23 @@ export const ImportSettingsStep = ({
   );
   const rows = useMemo(() => readImportRows(source, file.records), [source, file.records]);
   const readCount = rows.filter(isStatementTransactionRow).length;
-  // The file's bank accounts with their row counts, in file order; a template-read file has exactly one, keyed by
-  // the template (a new mapping's by a placeholder, so typing its name doesn't reset the target)
+  // The file's bank accounts with their row counts, in file order. A template-read file without an account number
+  // column has exactly one, keyed by the template (a new mapping's by a placeholder, so typing its name doesn't reset
+  // the target); with one, its rows without a number keep that key
   const templateAccount =
     source?.kind === "template" ? (source.isNew ? NEW_TEMPLATE_FILE_ACCOUNT : importTemplateKey(source.template.name)) : null;
-  const fileAccounts = useMemo(
-    () => (templateAccount ? new Map([[templateAccount, readCount]]) : countFileAccountRows(rows)),
-    [templateAccount, readCount, rows],
-  );
+  const fileAccounts = useMemo(() => {
+    if (source?.kind !== "template" || !templateAccount) return countFileAccountRows(rows);
+    if (!source.template.columns.includes("account") || readCount === 0) return new Map([[templateAccount, readCount]]);
+    const ownKey = importTemplateKey(source.template.name);
+    return new Map(
+      [...countFileAccountRows(rows)].map(([fileAccount, count]) => [fileAccount === ownKey ? templateAccount : fileAccount, count]),
+    );
+  }, [source, templateAccount, readCount, rows]);
   const isMultiAccount = fileAccounts.size > 1;
+  // Rows of a mapped file with no account number are listed under the template's own key
+  const accountLabel = (fileAccount: string) =>
+    fileAccount === templateAccount ? t("budget.import.settings.noFileAccount") : maskFileAccount(fileAccount);
 
   // Mapping a column fills in how it is written: the date format and the decimal separator its first rows show
   // (left as they are when the rows are ambiguous); a change by hand afterwards stays until the columns change again
@@ -267,14 +275,14 @@ export const ImportSettingsStep = ({
               {[...fileAccounts].map(([fileAccount, rowCount], index) => (
                 <li key={fileAccount} className={styles.fileAccountRow}>
                   <span className={styles.fileAccountName}>
-                    <span className={styles.fileAccountMask}>{maskFileAccount(fileAccount)}</span>
+                    <span className={styles.fileAccountMask}>{accountLabel(fileAccount)}</span>
                     <span className={styles.hint}>{t("budget.import.settings.fileAccountRows", { count: rowCount })}</span>
                   </span>
                   <ArrowRight aria-hidden="true" className={styles.fileAccountArrow} />
                   <TargetSelect
                     control={control}
                     index={index}
-                    ariaLabel={maskFileAccount(fileAccount)}
+                    ariaLabel={accountLabel(fileAccount)}
                     placeholder={t("budget.import.settings.selectPlaceholder")}
                     options={accountOrSkipOptions}
                     className={styles.fileAccountSelect}

@@ -1154,7 +1154,8 @@
         "unrecognizedText": "Wskaż raz jego kolumny. Zapiszemy je jako szablon importu, więc następnym razem ten plik zostanie rozpoznany.",
         "saveAndPreview": "Zapisz szablon i pokaż podgląd",
         "noCurrencyColumn": "Brak kolumny waluty: każdy wiersz użyje tej.",
-        "mainAccountPreselected": "Twoje konto główne jest wybrane domyślnie."
+        "mainAccountPreselected": "Twoje konto główne jest wybrane domyślnie.",
+        "noFileAccount": "Bez numeru rachunku"
       },
       "validation": {
         "bankRequired": "Wybierz bank.",
@@ -1165,7 +1166,8 @@
           "amount": "Wybierz jedną kolumnę z kwotą albo jedną kolumnę obciążeń i jedną uznań.",
           "text": "Wybierz kolumnę z odbiorcą lub opisem.",
           "currency": "Wybierz najwyżej jedną kolumnę z walutą.",
-          "counterpartyAccount": "Wybierz najwyżej jedną kolumnę z numerem konta odbiorcy."
+          "counterpartyAccount": "Wybierz najwyżej jedną kolumnę z numerem konta odbiorcy.",
+          "account": "Wybierz najwyżej jedną kolumnę z numerem rachunku / karty."
         }
       },
       "preview": {
@@ -1269,7 +1271,8 @@
           "description": "Opis",
           "kind": "Rodzaj transakcji (gdy brak odbiorcy i opisu)",
           "counterpartyAccount": "Numer konta odbiorcy",
-          "currency": "Waluta"
+          "currency": "Waluta",
+          "account": "Numer rachunku / karty"
         },
         "amountGaps_one": "Kolumna kwoty jest pusta w {{count}} wierszu: przypisz obciążenia i uznania.",
         "amountGaps_few": "Kolumna kwoty jest pusta w {{count}} wierszach: przypisz obciążenia i uznania.",

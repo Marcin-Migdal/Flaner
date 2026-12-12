@@ -276,7 +276,7 @@ An incoming transaction tied to the expense it refunds. The refund's amount is s
 _Avoid_: return, chargeback, reimbursement
 
 **Import template**:
-A user's saved description of a bank statement file Flaner does not recognize by itself: which column holds the date, amount, payee and description, and how dates and amounts are written. Once saved, the same kind of file is recognized automatically on the next import.
+A user's saved description of a bank statement file Flaner does not recognize by itself: which column holds the date, amount, payee and description (and, in a file with several accounts, the account number), and how dates and amounts are written. Once saved, the same kind of file is recognized automatically on the next import.
 _Avoid_: preset, mapping profile, bank format
 
 **Planner**:

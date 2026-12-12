@@ -44,7 +44,14 @@ import {
   ImportResultStep,
   ImportSettingsStep,
 } from "./components";
-import { blankMapping, mappingOf, readImportRows, resolveImportSource, type ImportSource } from "./importSource";
+import {
+  blankMapping,
+  mappingOf,
+  NEW_TEMPLATE_FILE_ACCOUNT,
+  readImportRows,
+  resolveImportSource,
+  type ImportSource,
+} from "./importSource";
 import { statementImportSheetStyles as styles } from "./StatementImportSheet.styles";
 import type { ImportFile, ImportResult } from "./types";
 import { sortBudgetAccounts } from "../../utils/sortBudgetAccounts";
@@ -198,11 +205,12 @@ const StatementImportWizard = ({
     [fileAccountMappings, accounts, mainAccount],
   );
 
-  // A template-read file's one target is remembered per template
+  // A template-read file's rows without an account number are remembered per template (a new mapping's placeholder
+  // becomes its name); the rest per account number
   const targetsOf = (values: ImportSettingsFormData, source: ImportSource): FileAccountTargets =>
     Object.fromEntries(
       values.fileAccounts.map(({ fileAccount, target }) => [
-        source.kind === "template" ? importTemplateKey(source.template.name) : fileAccount,
+        source.kind === "template" && fileAccount === NEW_TEMPLATE_FILE_ACCOUNT ? importTemplateKey(source.template.name) : fileAccount,
         target === SKIP_FILE_ACCOUNT ? null : target,
       ]),
     );
