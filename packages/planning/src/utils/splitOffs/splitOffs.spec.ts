@@ -10,7 +10,11 @@ import {
   refundFits,
   refundRoom,
   splitOffAmountMain,
+  splitOffsFit,
   splitRest,
+  withSplitOff,
+  withSplitOffPatch,
+  withoutSplitOff,
 } from "./splitOffs";
 
 let nextId = 0;
@@ -162,5 +166,46 @@ describe("refunds", () => {
     expect(isRefundLinked(tx())).toBe(false);
     expect(isRefundLinked(tx({ refundOf: { ...linkRef, splitOffId: "s" } }))).toBe(true);
     expect(isRefundLinked(tx({ splitOffs: [split({ refund: linkRef, excluded: true })] }))).toBe(true);
+  });
+});
+
+describe("split-offs edited before they are stored (import preview)", () => {
+  it("fits while every part is above zero and their sum below the total", () => {
+    expect(splitOffsFit(tx({ splitOffs: [split({ amount: 4000 }), split({ amount: 5999 })] }))).toBe(true);
+    expect(splitOffsFit(tx({ splitOffs: [split({ amount: 4000 }), split({ amount: 6000 })] }))).toBe(false);
+    expect(splitOffsFit(tx({ splitOffs: [split({ amount: 0 })] }))).toBe(false);
+    expect(splitOffsFit(tx())).toBe(true);
+  });
+
+  it("a refund part may take the whole rest", () => {
+    const refund = { transactionId: "r1", accountId: "main", month: "2026-11" };
+    expect(splitOffsFit(tx({ splitOffs: [split({ amount: 10000, refund })] }))).toBe(true);
+  });
+
+  it("adds a part with its own id, counted (not excluded)", () => {
+    const added = withSplitOff(tx({ splitOffs: [split({ amount: 1000 })] }), { amount: 2500, categoryId: "home", note: "Soap" });
+    expect(added?.splitOffs).toHaveLength(2);
+    expect(added?.splitOffs?.[1]).toMatchObject({ amount: 2500, categoryId: "home", note: "Soap", excluded: false });
+    expect(added?.splitOffs?.[1].id).toEqual(expect.any(String));
+    expect(splitRest(added ?? tx())).toBe(6500);
+  });
+
+  it("refuses a part that does not fit", () => {
+    expect(withSplitOff(tx(), { amount: 10000, categoryId: null, note: "" })).toBeNull();
+  });
+
+  it("edits a part, refusing an edit that does not fit", () => {
+    const part = split({ amount: 1000 });
+    const splitTx = tx({ splitOffs: [part] });
+    expect(withSplitOffPatch(splitTx, part.id, { amount: 3000, note: "Lamp" })?.splitOffs).toEqual([
+      { ...part, amount: 3000, note: "Lamp" },
+    ]);
+    expect(withSplitOffPatch(splitTx, part.id, { amount: 10000 })).toBeNull();
+  });
+
+  it("removes a part; the last one leaves the transaction unsplit", () => {
+    const [a, b] = [split({}), split({})];
+    expect(withoutSplitOff(tx({ splitOffs: [a, b] }), a.id).splitOffs).toEqual([b]);
+    expect(withoutSplitOff(tx({ splitOffs: [b] }), b.id).splitOffs).toEqual([]);
   });
 });

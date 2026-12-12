@@ -13,7 +13,7 @@ import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslatio
 import { useRepeatRuleText } from "../../../../hooks/useRepeatRuleText";
 import { buildMonthLedger, monthOfDate } from "../../../../utils/monthLedger";
 import type { ImportPreviewRow, ImportPreviewStatus, StatementErrorRow } from "../../../../utils/statementImport";
-import { BudgetTransactionList } from "../../../BudgetTransactionList";
+import { BudgetTransactionList, type TransactionSplitActions } from "../../../BudgetTransactionList";
 import { ImportRecurringToggle } from "../ImportRecurringToggle";
 import { importPreviewStepStyles as styles } from "./ImportPreviewStep.styles";
 
@@ -41,6 +41,8 @@ export type ImportPreviewStepProps = {
   onToggleRecurring: (transactionId: string, on: boolean) => void;
   /** Saves an in-place edit of a row (category, payee, title, amount). */
   onUpdate: (transactionId: string, patch: BudgetTransactionPatch) => void;
+  /** Split off, edit and remove a row's parts (kept on the row until Import). */
+  splitActions: TransactionSplitActions;
   /** The categorization rule's suggestion for a row, marked in its category picker. */
   suggestCategory: (transaction: BudgetTransaction) => string | null;
   onSetCategory: () => void;
@@ -68,6 +70,7 @@ export const ImportPreviewStep = ({
   recurringOn,
   onToggleRecurring,
   onUpdate,
+  splitActions,
   suggestCategory,
   onSetCategory,
   onConfirmCategories,
@@ -217,6 +220,9 @@ export const ImportPreviewStep = ({
               mainCurrency={mainCurrency}
               showDayNet={false}
               onUpdate={(transaction, patch) => onUpdate(transaction.id, patch)}
+              splitActions={splitActions}
+              // A row opens to show its split-off parts
+              expandable
               suggestCategory={suggestCategory}
               compact
               isAmountMissing={(transaction) => needsAmount(rowsById.get(transaction.id))}

@@ -1087,6 +1087,25 @@ describe("budget split-offs, exclusion and refunds", () => {
     month: refund.date.slice(0, 7),
   });
 
+  it("imports a transaction already split (import preview); invalid parts fail the import as a whole", async () => {
+    const { budget, mainId } = await setUp();
+    const part = { id: "part-1", amount: 4000, categoryId: "cat-food", note: "Chemicals", excluded: false };
+
+    const [imported] = await importBudgetTransactions(budget, [{ ...purchaseOf(mainId), splitOffs: [part] }]);
+    expect((await byId(budget, imported.id))?.splitOffs).toEqual([part]);
+
+    for (const splitOffs of [[{ ...part, amount: 0 }], [part, { ...part, id: "part-2", amount: 6000 }]]) {
+      await expect(
+        importBudgetTransactions(budget, [purchaseOf(mainId, "2026-11-20"), { ...purchaseOf(mainId), splitOffs }]),
+      ).rejects.toThrow("planning:errors.budget.splitOffsTooLarge");
+    }
+    const refund = { transactionId: "r1", accountId: mainId, month: "2026-11" };
+    await expect(
+      importBudgetTransactions(budget, [{ ...purchaseOf(mainId), splitOffs: [{ ...part, refund }] }]),
+    ).rejects.toThrow("planning:errors.budget.linkedLocked");
+    expect(await all(budget)).toHaveLength(1);
+  });
+
   it("adds, edits, excludes and removes split-offs; their sum stays below the total", async () => {
     const { budget, mainId } = await setUp();
     const purchase = await addBudgetTransaction(budget, purchaseOf(mainId));

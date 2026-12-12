@@ -458,7 +458,8 @@ export const TransactionRow = ({
                 variant="ghost"
                 size="icon-sm"
                 className={styles.iconButton}
-                disabled={actionsDisabled}
+                // An import row without an amount yet has nothing to split
+                disabled={actionsDisabled || transaction.amount <= 0}
                 aria-label={t("budget.splitOff.actionFor", { payee })}
                 onClick={() => splitActions.onSplitOff(transaction)}
               >

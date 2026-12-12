@@ -39,7 +39,10 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
   const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(resolved.category, resolved.subcategory)] : CircleHelp;
   const isIncome = transaction.type === "income";
   const { refund } = splitOff;
-  const canLinkRefund = transaction.type === "expense" && !transaction.excluded && !splitOff.excluded && !refund;
+  const onLinkRefund =
+    transaction.type === "expense" && !transaction.excluded && !splitOff.excluded && !refund ? actions?.onLinkRefund : undefined;
+  const onUnlinkRefund = refund ? actions?.onUnlinkRefund : undefined;
+  const onToggleExcluded = refund ? undefined : actions?.onToggleSplitOffExcluded;
   const toggle = () => setExpanded((open) => !open);
   const meta = t(splitOff.excluded ? "budget.splitOff.metaExcluded" : "budget.splitOff.meta", {
     payee: transaction.payee,
@@ -113,36 +116,37 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
         <div className={styles.details}>
           <p className={styles.meta}>{meta}</p>
           <div className={styles.actions}>
-            {canLinkRefund && (
+            {onLinkRefund && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={actionsDisabled}
-                onClick={() => actions.onLinkRefund(transaction, splitOff)}
+                onClick={() => onLinkRefund(transaction, splitOff)}
               >
                 <Undo2 aria-hidden="true" />
                 {t("budget.refundLink.action")}
               </Button>
             )}
-            {refund ? (
+            {refund && onUnlinkRefund && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={actionsDisabled}
-                onClick={() => actions.onUnlinkRefund(refund)}
+                onClick={() => onUnlinkRefund(refund)}
               >
                 <Unlink aria-hidden="true" />
                 {t("budget.refundLink.unlink")}
               </Button>
-            ) : (
+            )}
+            {onToggleExcluded && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 disabled={actionsDisabled}
-                onClick={() => actions.onToggleSplitOffExcluded(transaction, splitOff)}
+                onClick={() => onToggleExcluded(transaction, splitOff)}
               >
                 {splitOff.excluded ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
                 {t(splitOff.excluded ? "budget.exclusion.restore" : "budget.exclusion.exclude")}

@@ -1,4 +1,4 @@
-import { type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export type ManualTransactionInput = { amount: string; payee: string; category?: RegExp };
 
@@ -205,6 +205,16 @@ export class BudgetTransactionsPage {
   /** The import preview's checkbox that includes the row of `payee` in the import. */
   importRowCheckbox(payee: string): Locator {
     return this.importSheet.getByRole("checkbox", { name: new RegExp(`^(import|importuj) ${payee}$`, "i") });
+  }
+
+  /** Splits `amount` off a preview row (`row`, of `payee`) with the Split off dialog. */
+  async splitOffImportRow(row: Locator, payee: string, amount: string) {
+    await row.getByRole("button", { name: new RegExp(`^(split off part of|wydziel część z) ${payee}$`, "i") }).click();
+    const amountField = this.page.getByRole("spinbutton", { name: /^(amount|kwota)$/i });
+    const dialog = this.page.getByRole("dialog").filter({ has: amountField });
+    await amountField.fill(amount);
+    await dialog.getByRole("button", { name: /^(split off|wydziel)$/i }).click();
+    await expect(dialog).toBeHidden();
   }
 
   /** Clicks the preview's Import button for `count` rows (`countLabelPl`: its Polish plural of "transakcja"). */

@@ -79,7 +79,7 @@ import {
   type BudgetViewer,
   type ReadItem,
 } from "../../utils/memberEntries";
-import { linkRefOf, refundFits, refundRoom, splitRest } from "../../utils/splitOffs";
+import { linkRefOf, refundFits, refundRoom, splitOffsFit, splitRest } from "../../utils/splitOffs";
 import {
   MATCH_WINDOW_DAYS,
   daysApart,
@@ -1675,14 +1675,21 @@ export const addBudgetTransaction = async (
  * Adds an import's transactions in one transaction: every affected month is read, then written. An import that
  * would push any month over the size guard fails as a whole with `errors.budget.importTooLarge`. Rows whose category
  * was set or changed in the preview (confirmed) teach rules; guesses left untouched (unconfirmed) do not.
- * `recurring` (Recurring? toggles): each becomes a recurring transaction in the same write, as in Add as recurring
- * (`recurringFromGroup` over its history plus its imported rows).
+ * A transaction split off in the preview keeps its split-offs, checked as Split off checks them
+ * (`errors.budget.splitOffsTooLarge`); their categories teach no rule. An imported refund link fails it
+ * (`errors.budget.linkedLocked`). `recurring` (Recurring? toggles): each becomes a recurring transaction in the
+ * same write, as in Add as recurring (`recurringFromGroup` over its history plus its imported rows).
  */
 export const importBudgetTransactions = async (
   budget: UnlockedBudget,
   inputs: BudgetTransactionInput[],
   recurring: BudgetImportRecurringInput[] = [],
 ): Promise<BudgetTransaction[]> => {
+  // Split off in the preview: the same rules as Split off; a refund is linked only once both sides are stored
+  for (const input of inputs) {
+    if (input.refundOf || input.splitOffs?.some((splitOff) => splitOff.refund)) throw linkedLocked();
+    checkSplitOffs(input);
+  }
   const added = inputs.map((input): BudgetTransaction => ({ id: crypto.randomUUID(), ...input }));
   const createdAt = Date.now();
   const toCreate = recurring.map(({ rule, history, inputIndexes }) => {
@@ -2002,11 +2009,8 @@ const splitOffOrThrow = (stored: ResolvedTransaction, splitOffId: string) => {
  * Every split-off above zero and their sum below the total, or equal to it once a refund split-off takes the rest
  * (a purchase refunded in full) (`errors.budget.splitOffsTooLarge`).
  */
-const checkSplitOffs = (stored: ResolvedTransaction) => {
-  const splitOffs = stored.splitOffs ?? [];
-  const rest = splitRest(stored);
-  const refunded = splitOffs.some((splitOff) => !!splitOff.refund);
-  if (splitOffs.some((splitOff) => splitOff.amount <= 0) || rest < 0 || (rest === 0 && !refunded)) throw splitOffsTooLarge();
+const checkSplitOffs = <T extends Pick<BudgetTransaction, "amount" | "splitOffs">>(stored: T) => {
+  if (!splitOffsFit(stored)) throw splitOffsTooLarge();
   return stored;
 };
 

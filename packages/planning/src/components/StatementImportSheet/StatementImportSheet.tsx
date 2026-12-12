@@ -7,6 +7,7 @@ import type {
   BudgetImportRecurringInput,
   BudgetMonth,
   BudgetProfile,
+  BudgetSplitOff,
   BudgetTransaction,
   BudgetTransactionInput,
   BudgetTransactionPatch,
@@ -47,6 +48,9 @@ import { blankMapping, mappingOf, readImportRows, resolveImportSource, type Impo
 import { statementImportSheetStyles as styles } from "./StatementImportSheet.styles";
 import type { ImportFile, ImportResult } from "./types";
 import { sortBudgetAccounts } from "../../utils/sortBudgetAccounts";
+import { withoutSplitOff, withSplitOff, withSplitOffPatch } from "../../utils/splitOffs";
+import type { TransactionSplitActions } from "../BudgetTransactionList";
+import { SplitOffDialog } from "../SplitOffDialog";
 
 const STEPS = ["file", "settings", "preview", "result"] as const;
 type ImportStep = (typeof STEPS)[number];
@@ -151,6 +155,11 @@ const StatementImportWizard = ({
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [recurringOn, setRecurringOn] = useState<Set<string>>(new Set());
+  // The row (and its part, when editing one) the split-off dialog is open for
+  const [splitOffTarget, setSplitOffTarget] = useState<{
+    transaction: BudgetTransaction;
+    splitOff: BudgetSplitOff | null;
+  } | null>(null);
 
   // Recurring?: suggestions over the last 12 months plus the file rows that will be imported (an unchecked row drops
   // out, so the toggle moves to the group's newest checked row); loaded once the file is read, so ready by the Preview
@@ -254,6 +263,14 @@ const StatementImportWizard = ({
     if (patch.amount && rows.some((row) => row.transaction.id === id && row.amountMissing)) {
       setSelected((current) => new Set(current).add(id));
     }
+  };
+
+  // A split-off is kept on its row and stored with it on Import; the dialog checks it fits, as Split off does
+  const splitActions: TransactionSplitActions = {
+    onSplitOff: (transaction) => setSplitOffTarget({ transaction, splitOff: null }),
+    onEditSplitOff: (transaction, splitOff) => setSplitOffTarget({ transaction, splitOff }),
+    onRemoveSplitOff: ({ id }, splitOff) =>
+      updateRows((transaction) => (transaction.id === id ? withoutSplitOff(transaction, splitOff.id) : null)),
   };
 
   // A row without an amount is never imported at 0
@@ -402,6 +419,7 @@ const StatementImportWizard = ({
             })
           }
           onUpdate={updateRow}
+          splitActions={splitActions}
           suggestCategory={(transaction) => guessCategory(rules.data ?? [], categories, transaction)}
           onSetCategory={() => setIsCategoryOpen(true)}
           onConfirmCategories={() =>
@@ -420,6 +438,26 @@ const StatementImportWizard = ({
 
       {step === "result" && result && (
         <ImportResultStep result={result} onOpenMonth={onOpenMonth} onClose={onClose} />
+      )}
+
+      {splitOffTarget && (
+        <SplitOffDialog
+          open
+          onOpenChange={(next) => !next && setSplitOffTarget(null)}
+          transaction={splitOffTarget.transaction}
+          splitOff={splitOffTarget.splitOff}
+          categories={categories}
+          onSave={(input) => {
+            const { transaction: target, splitOff } = splitOffTarget;
+            updateRows((transaction) =>
+              transaction.id !== target.id
+                ? null
+                : splitOff
+                  ? withSplitOffPatch(transaction, splitOff.id, input)
+                  : withSplitOff(transaction, input),
+            );
+          }}
+        />
       )}
 
       <ImportCategoryDialog
