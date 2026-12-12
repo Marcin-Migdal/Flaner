@@ -36,6 +36,16 @@ describe("buildDefaultCategoryTree", () => {
     expect(tree.income.at(-1)?.name).toBe("Inne przychody");
   });
 
+  it("gives every subcategory its own icon, distinct from its parent's and its siblings'", () => {
+    const tree = buildDefaultCategoryTree(i18n.getFixedT("en", "planning"));
+
+    for (const category of [...tree.expense, ...tree.income]) {
+      const icons = [category.icon, ...category.subcategories.map((sub) => sub.icon)];
+      expect(icons.every(Boolean), category.name).toBe(true);
+      expect(new Set(icons).size, category.name).toBe(icons.length);
+    }
+  });
+
   it("gives every category and subcategory its own id", () => {
     const tree = buildDefaultCategoryTree(i18n.getFixedT("en", "planning"));
 

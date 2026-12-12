@@ -12,7 +12,8 @@ type DefaultCategory = {
   key: string;
   icon: BudgetCategoryIcon;
   color: ChartColorIndex;
-  subcategories?: string[];
+  /** Key and icon of each subcategory; the icon differs from the parent's and the siblings' (#340). */
+  subcategories?: [key: string, icon: BudgetCategoryIcon][];
 };
 
 // The default list (#159). Seeded once in the active UI language; plain user text afterwards.
@@ -22,64 +23,152 @@ const EXPENSE: DefaultCategory[] = [
     icon: "shopping-bag",
     color: 8,
     subcategories: [
-      "groceries", "newspapers", "householdChemicals", "hobbies", "clothing", "electronics", "alcohol", "other",
+      ["groceries", "shopping-cart"],
+      ["newspapers", "newspaper"],
+      ["householdChemicals", "spray-can"],
+      ["hobbies", "palette"],
+      ["clothing", "shirt"],
+      ["electronics", "laptop"],
+      ["alcohol", "wine"],
+      ["other", "circle-ellipsis"],
     ],
   },
-  { key: "kidsEducation", icon: "smile", color: 3, subcategories: ["education", "childcare", "toys", "other"] },
+  {
+    key: "kidsEducation",
+    icon: "backpack",
+    color: 3,
+    subcategories: [
+      ["education", "graduation-cap"],
+      ["childcare", "baby"],
+      ["toys", "toy-brick"],
+      ["other", "circle-ellipsis"],
+    ],
+  },
   {
     key: "home",
     icon: "house",
     color: 2,
-    subcategories: ["mortgage", "furniture", "garden", "renovation", "services", "other"],
+    subcategories: [
+      ["mortgage", "key-round"],
+      ["furniture", "sofa"],
+      ["garden", "sprout"],
+      ["renovation", "paint-roller"],
+      ["services", "wrench"],
+      ["other", "circle-ellipsis"],
+    ],
   },
   {
     key: "personal",
     icon: "user",
     color: 6,
     subcategories: [
-      "cosmetics", "ticketsTaxis", "sport", "barber", "spa", "pets", "loanRepayment", "loanGiven", "lifeInsurance",
-      "other",
+      ["cosmetics", "sparkles"],
+      ["ticketsTaxis", "car-taxi-front"],
+      ["sport", "dumbbell"],
+      ["barber", "scissors"],
+      ["spa", "bath"],
+      ["pets", "paw-print"],
+      ["loanRepayment", "hand-coins"],
+      ["loanGiven", "handshake"],
+      ["lifeInsurance", "umbrella"],
+      ["other", "circle-ellipsis"],
     ],
   },
   {
     key: "taxes",
     icon: "landmark",
     color: 1,
-    subcategories: ["incomeTax", "vat", "socialSecurity", "capitalGains", "other"],
+    subcategories: [
+      ["incomeTax", "file-text"],
+      ["vat", "percent"],
+      ["socialSecurity", "shield-check"],
+      ["capitalGains", "trending-up"],
+      ["other", "circle-ellipsis"],
+    ],
   },
-  { key: "gifts", icon: "gift", color: 5, subcategories: ["charity", "gift"] },
+  {
+    key: "gifts",
+    icon: "gift",
+    color: 5,
+    subcategories: [
+      ["charity", "hand-heart"],
+      ["gift", "party-popper"],
+    ],
+  },
   {
     key: "bills",
     icon: "receipt",
     color: 4,
     subcategories: [
-      "streaming", "electricity", "gas", "internet", "mobile", "landline", "tv", "water", "sewage", "homeInsurance",
-      "rent", "bankFees", "other",
+      ["streaming", "clapperboard"],
+      ["electricity", "zap"],
+      ["gas", "flame"],
+      ["internet", "wifi"],
+      ["mobile", "smartphone"],
+      ["landline", "phone"],
+      ["tv", "tv"],
+      ["water", "droplet"],
+      ["sewage", "waves"],
+      ["homeInsurance", "shield-check"],
+      ["rent", "key-round"],
+      ["bankFees", "credit-card"],
+      ["other", "circle-ellipsis"],
     ],
   },
   {
     key: "entertainment",
     icon: "music",
     color: 7,
-    subcategories: ["concerts", "restaurants", "filmsGames", "booksCinema", "trips", "gambling", "other"],
+    subcategories: [
+      ["concerts", "mic-vocal"],
+      ["restaurants", "utensils"],
+      ["filmsGames", "gamepad-2"],
+      ["booksCinema", "popcorn"],
+      ["trips", "plane"],
+      ["gambling", "dices"],
+      ["other", "circle-ellipsis"],
+    ],
   },
   {
     key: "car",
     icon: "car",
     color: 2,
-    subcategories: ["carWash", "fuel", "parking", "service", "fees", "insurance", "other"],
+    subcategories: [
+      ["carWash", "droplets"],
+      ["fuel", "fuel"],
+      ["parking", "square-parking"],
+      ["service", "wrench"],
+      ["fees", "receipt-text"],
+      ["insurance", "shield-check"],
+      ["other", "circle-ellipsis"],
+    ],
   },
   {
     key: "business",
     icon: "briefcase",
     color: 8,
-    subcategories: ["marketing", "legal", "hosting", "office", "goods", "other"],
+    subcategories: [
+      ["marketing", "megaphone"],
+      ["legal", "scale"],
+      ["hosting", "server"],
+      ["office", "printer"],
+      ["goods", "package"],
+      ["other", "circle-ellipsis"],
+    ],
   },
   {
     key: "health",
     icon: "heart-pulse",
     color: 6,
-    subcategories: ["tests", "medicines", "dentist", "eyeDoctor", "doctor", "insurance", "other"],
+    subcategories: [
+      ["tests", "test-tube"],
+      ["medicines", "pill"],
+      ["dentist", "smile"],
+      ["eyeDoctor", "glasses"],
+      ["doctor", "stethoscope"],
+      ["insurance", "shield-plus"],
+      ["other", "circle-ellipsis"],
+    ],
   },
   { key: "savings", icon: "piggy-bank", color: 3 },
 ];
@@ -111,7 +200,11 @@ const build = (
       name: t(type === "expense" ? `${base}.name` : base),
       icon,
       color,
-      subcategories: subcategories.map((sub) => ({ id: newId(), name: t(`${base}.subcategories.${sub}`) })),
+      subcategories: subcategories.map(([sub, subIcon]) => ({
+        id: newId(),
+        name: t(`${base}.subcategories.${sub}`),
+        icon: subIcon,
+      })),
     };
   });
 
