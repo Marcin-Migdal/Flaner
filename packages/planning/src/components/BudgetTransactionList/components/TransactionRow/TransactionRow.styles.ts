@@ -27,11 +27,11 @@ export const transactionRowStyles = {
   categoryName: "truncate text-sm text-muted-foreground",
   // Category chips have a fixed width, so the columns after them line up
   categoryChip: "w-60",
-  // `compact` (import preview): 170 px text columns, a 190 px chip, a 120 px account (with the recurring spot)
+  // `compact` (import preview): 170 px text columns, a 190 px chip, a 132 px account (with the recurring spot)
   textCompact: "w-42.5",
   categoryChipCompact: "w-47.5",
-  accountCellCompact: "w-30",
-  accountCell: "flex w-36 shrink-0 items-center gap-1 text-sm text-muted-foreground",
+  accountCellCompact: "w-33",
+  accountCell: "flex w-39 shrink-0 items-center gap-2 text-sm text-muted-foreground",
   accountName: "truncate",
   amountCell: "flex shrink-0 items-baseline justify-end gap-2",
   amountOf: "text-xs whitespace-nowrap text-muted-foreground tabular-nums",
@@ -51,7 +51,9 @@ export const transactionRowStyles = {
   chevron: "transition-transform",
   chevronOpen: "rotate-180",
   parts: "divide-y divide-border-subtle rounded-xl border border-border",
-  recurringMark: "inline-flex size-3.5 shrink-0 text-brand-text [&>svg]:size-3.5",
+  // Drawn like the category picker's icon tile; an empty spot of the same size on other rows
+  recurringMark: "flex size-5.5 shrink-0 items-center justify-center rounded-md text-brand-text [&>svg]:size-3.5",
+  recurringTile: "border border-current/40 bg-current/10",
 
   // Phone: icon, two lines and the amount
   mobileLine: "flex items-center has-[button[role=checkbox]]:pl-3",

@@ -200,7 +200,7 @@ export const TransactionRow = ({
   );
   // Its spot is kept on every row, so the account name always starts at the same place
   const recurringMark = (
-    <span className={styles.recurringMark}>
+    <span className={cn(styles.recurringMark, recurring && styles.recurringTile)}>
       {recurring && (
         <>
           <Repeat aria-hidden="true" />
@@ -386,6 +386,7 @@ export const TransactionRow = ({
                   />
                 </span>
               </OverflowTooltip>
+              {titleDot}
             </>
           ) : (
             <>
@@ -397,6 +398,7 @@ export const TransactionRow = ({
               <OverflowTooltip content={transaction.description}>
                 <span className={cn(styles.description, compact && styles.textCompact)}>{transaction.description}</span>
               </OverflowTooltip>
+              {titleDot}
             </>
           )}
           {excludedBadge}
