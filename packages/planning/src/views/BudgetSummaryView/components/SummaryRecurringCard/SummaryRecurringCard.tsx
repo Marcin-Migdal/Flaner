@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import type { RecurringMonth, RecurringMonthOccurrence } from "../../../../utils/budgetSummary";
 import { signedAmount } from "../../../../utils/monthLedger";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import { RecurringStatusBadge } from "../../../../components/RecurringStatusBadge";
 import { summaryRecurringCardStyles as styles } from "./SummaryRecurringCard.styles";
 
@@ -60,7 +61,9 @@ export const SummaryRecurringCard = ({
           {occurrences.map((occurrence) => (
             <li key={`${occurrence.recurring.id}-${occurrence.dueDate}`} className={styles.row}>
               <span className={styles.date}>{dayFormat.format(parseISO(occurrence.dueDate))}</span>
-              <span className={styles.payee}>{occurrence.recurring.payee}</span>
+              <OverflowTooltip content={occurrence.recurring.payee}>
+                <span className={styles.payee}>{occurrence.recurring.payee}</span>
+              </OverflowTooltip>
               <span className={cn(styles.amount, occurrence.recurring.type === "income" && styles.income)}>
                 {format(signedAmount(occurrence.recurring.type, occurrence.amountMain), mainCurrency)}
               </span>
