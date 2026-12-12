@@ -134,7 +134,8 @@ test.describe("Budget statement import", () => {
     await expect(transactions.importRecurringToggle(false)).toHaveCount(1);
     await transactions.importRecurringToggle(false).click();
     await expect(transactions.importRecurringToggle(true)).toHaveAttribute("aria-pressed", "true");
-    await expect(transactions.importRecurringToggle(true)).toContainText(/(every month|co miesiąc)/i);
+    // The pill reads "Recurring"; the rule is in its accessible name
+    await expect(transactions.importRecurringToggle(true)).toHaveAccessibleName(/(every month|co miesiąc)/i);
     // An unchecked row loses the toggle (2 months left); checked again, the toggle is back off
     await transactions.importRowCheckbox("Streamly").click();
     await expect(transactions.importRecurringToggle(false)).toHaveCount(0);

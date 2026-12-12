@@ -133,7 +133,8 @@ export class BudgetTransactionsPage {
       await this.addDialog.getByLabel(/^(category|kategoria)$/i).click();
       // Categories open collapsed: show every one's subcategories first
       const showSubcategories = this.page.getByRole("button", { name: /^(show the subcategories of|pokaż podkategorie:) /i });
-      while ((await showSubcategories.count()) > 0) await showSubcategories.first().click();
+      // dispatchEvent: the menu can open below the viewport, where a pointer click never lands
+      while ((await showSubcategories.count()) > 0) await showSubcategories.first().dispatchEvent("click");
       await this.page.getByRole("option", { name: category }).click();
     }
     await this.addDialog.getByRole("button", { name: /^(add transaction|dodaj transakcję)$/i }).click();

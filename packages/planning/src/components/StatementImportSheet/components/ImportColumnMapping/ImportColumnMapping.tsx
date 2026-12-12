@@ -1,5 +1,5 @@
 import { FormSelect } from "@flaner/ui-components";
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { useFormContext } from "react-hook-form";
 import {
   IMPORT_COLUMN_ROLES,
@@ -32,6 +32,8 @@ export const ImportColumnMapping = ({ records, emptyAmounts }: ImportColumnMappi
     formState: { errors },
   } = useFormContext<ImportSettingsFormData>();
   const [header = [], ...rows] = records;
+  const titleId = useId();
+  const hintId = useId();
   // A file whose first rows are all expenses still shows a credit, so a debit / credit layout is visible
   const samples = pickSampleRows(rows, SAMPLE_ROWS);
 
@@ -65,10 +67,11 @@ export const ImportColumnMapping = ({ records, emptyAmounts }: ImportColumnMappi
   const columnsError = errors.mapping?.columns?.root?.message ?? errors.mapping?.columns?.message;
 
   return (
-    <fieldset className={styles.root}>
+    // Named by the title alone: the legend also holds the hint, which describes it
+    <fieldset className={styles.root} aria-labelledby={titleId} aria-describedby={hintId}>
       <legend className={styles.legend}>
-        <span className={styles.title}>{t("budget.import.mapping.title")}</span>
-        <span className={styles.hint}>{t("budget.import.mapping.hint")}</span>
+        <span id={titleId} className={styles.title}>{t("budget.import.mapping.title")}</span>
+        <span id={hintId} className={styles.hint}>{t("budget.import.mapping.hint")}</span>
       </legend>
 
       {/* Scrolls sideways when the file has more columns than fit */}
