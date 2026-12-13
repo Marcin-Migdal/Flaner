@@ -31,7 +31,7 @@ const categories: BudgetCategoryTree = {
   ],
   income: [{ id: "salary", name: "Salary", icon: "wallet", color: 3, subcategories: [] }],
 };
-const rules: BudgetRule[] = [{ kind: "keyword", key: "biedronka", type: "expense", categoryId: "groceries" }];
+const rules: BudgetRule[] = [{ type: "expense", payeeKeywords: ["biedronka"], descriptionKeywords: [], categoryId: "groceries" }];
 
 // Stands in for the Budget gate: the actions render once the budget is unlocked
 const Unlocked = ({ children }: { children: ReactNode }) => {

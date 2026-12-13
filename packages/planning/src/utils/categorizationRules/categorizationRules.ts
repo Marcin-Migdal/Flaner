@@ -17,75 +17,150 @@ export const normalizeKeyword = (text: string): string => text.toLowerCase().rep
 /** What a rule looks at in a transaction. */
 export type RuleSubject = Pick<BudgetTransaction, "type" | "payee" | "description" | "counterpartyAccount">;
 
-/** The text a keyword rule is learned from and matched against: the payee, else the description. */
-const keywordText = ({ payee, description }: RuleSubject) => normalizeKeyword(payee) || normalizeKeyword(description);
+/**
+ * `normalizeKeyword` without the tokens that have no letters (`--` and `/` left over from dates and numbers), for
+ * texts and keywords alike, so a learned keyword always matches the transaction it was learned from.
+ */
+const letterWords = (text: string) =>
+  normalizeKeyword(text)
+    .split(" ")
+    .filter((token) => /\p{L}/u.test(token))
+    .join(" ");
 
-/** The rule that categorizes the transaction: an account-number rule beats a keyword rule; the longest keyword wins. */
-export const matchRule = (rules: BudgetRule[], subject: RuleSubject): BudgetRule | null => {
-  const sameType = rules.filter((rule) => rule.type === subject.type);
+// ISO 3166-1 alpha-3: card rows end with the merchant's country (`... WARSZAWA POL`)
+const COUNTRY_CODES = new Set(
+  (
+    "abw afg ago aia ala alb and are arg arm asm ata atf atg aus aut aze bdi bel ben bes bfa bgd bgr bhr bhs bih blm " +
+    "blr blz bmu bol bra brb brn btn bvt bwa caf can cck che chl chn civ cmr cod cog cok col com cpv cri cub cuw cxr " +
+    "cym cyp cze deu dji dma dnk dom dza ecu egy eri esh esp est eth fin fji flk fra fro fsm gab gbr geo ggy gha gib " +
+    "gin glp gmb gnb gnq grc grd grl gtm guf gum guy hkg hmd hnd hrv hti hun idn imn ind iot irl irn irq isl isr ita " +
+    "jam jey jor jpn kaz ken kgz khm kir kna kor kwt lao lbn lbr lby lca lie lka lso ltu lux lva mac maf mar mco mda " +
+    "mdg mdv mex mhl mkd mli mlt mmr mne mng mnp moz mrt msr mtq mus mwi mys myt nam ncl ner nfk nga nic niu nld nor " +
+    "npl nru nzl omn pak pan pcn per phl plw png pol pri prk prt pry pse pyf qat reu rou rus rwa sau sdn sen sgp sgs " +
+    "shn sjm slb sle slv smr som spm srb ssd stp sur svk svn swe swz sxm syc syr tca tcd tgo tha tjk tkl tkm tls ton " +
+    "tto tun tur tuv twn tza uga ukr umi ury usa uzb vat vct ven vgb vir vnm vut wlf wsm yem zaf zmb zwe"
+  ).split(" "),
+);
 
-  const number = normalizeAccountNumber(subject.counterpartyAccount);
-  const byNumber = number && sameType.find((rule) => rule.kind === "accountNumber" && rule.key === number);
-  if (byNumber) return byNumber;
-
-  const text = keywordText(subject);
-  if (!text) return null;
-  return sameType
-    .filter((rule) => rule.kind === "keyword" && text.includes(rule.key))
-    .reduce<BudgetRule | null>((longest, rule) => (longest && longest.key.length >= rule.key.length ? longest : rule), null);
+/**
+ * A payee or description as a learned keyword: `normalizeKeyword`, tokens without letters dropped and a trailing
+ * country code dropped (when a word is left). Cities and store names stay; the user shortens it in the Rules tab.
+ */
+export const cleanKeyword = (text: string): string => {
+  const tokens = letterWords(text).split(" ");
+  if (tokens.length > 1 && COUNTRY_CODES.has(tokens[tokens.length - 1])) tokens.pop();
+  return tokens.join(" ");
 };
 
-/** A rule's identity: one rule per kind, type and key. */
-export const ruleId = ({ kind, type, key }: Pick<BudgetRule, "kind" | "type" | "key">) => `${kind}:${type}:${key}`;
+/** Whether the keyword occurs at the start of the text or right after a character that is not a letter or digit. */
+const startsWord = (text: string, keyword: string) => {
+  for (let at = text.indexOf(keyword); at !== -1; at = text.indexOf(keyword, at + 1)) {
+    if (at === 0 || !/[\p{L}\p{N}]/u.test(text[at - 1])) return true;
+  }
+  return false;
+};
 
-const sameRule = (a: BudgetRule, b: BudgetRule) =>
-  ruleId(a) === ruleId(b) && a.categoryId === b.categoryId && a.payee === b.payee;
+const keywordsOf = (rule: BudgetRule) => [...rule.payeeKeywords, ...rule.descriptionKeywords];
 
-/** Adds the rule, or replaces the one with its identity; the same array when nothing changes. */
-const upsertRule = (rules: BudgetRule[], rule: BudgetRule): BudgetRule[] => {
-  const index = rules.findIndex((existing) => ruleId(existing) === ruleId(rule));
-  if (index === -1) return [...rules, rule];
-  if (sameRule(rules[index], rule)) return rules;
-  return rules.map((existing, at) => (at === index ? rule : existing));
+/** How specific a rule is, compared in order: an account, the keyword count, the total keyword length. */
+const specificity = (rule: BudgetRule) => {
+  const keywords = keywordsOf(rule);
+  return [rule.account ? 1 : 0, keywords.length, keywords.join("").length];
+};
+
+const isAtLeastAsSpecific = (rule: BudgetRule, than: BudgetRule) => {
+  const [a, b] = [specificity(rule), specificity(than)];
+  const differs = a.findIndex((value, index) => value !== b[index]);
+  return differs === -1 || a[differs] > b[differs];
 };
 
 /**
- * The rules after the user set or changed the transaction's category (the latest change wins). A transaction with a
- * counterparty account number teaches an account-number rule only; otherwise a keyword rule from the payee, else the
- * description — unless the rules already give it that category. Returns the same array when nothing is learned.
+ * The rule that categorizes the transaction: of the rules of its type whose account (if any) and every keyword match,
+ * the most specific; the latest wins a full tie.
+ */
+export const matchRule = (rules: BudgetRule[], subject: RuleSubject): BudgetRule | null => {
+  const account = normalizeAccountNumber(subject.counterpartyAccount);
+  const payee = letterWords(subject.payee);
+  const description = letterWords(subject.description);
+  const matches = (rule: BudgetRule) =>
+    rule.type === subject.type &&
+    (!rule.account || rule.account === account) &&
+    rule.payeeKeywords.every((keyword) => startsWord(payee, keyword)) &&
+    rule.descriptionKeywords.every((keyword) => startsWord(description, keyword));
+
+  return rules.reduce<BudgetRule | null>(
+    (best, rule) => (matches(rule) && (!best || isAtLeastAsSpecific(rule, best)) ? rule : best),
+    null,
+  );
+};
+
+/** A rule's identity: type, account and both keyword sets (order-independent). */
+export const ruleId = ({ type, account, payeeKeywords, descriptionKeywords }: BudgetRule) =>
+  JSON.stringify([type, account ?? null, [...payeeKeywords].sort(), [...descriptionKeywords].sort()]);
+
+/** The rules with the rule as the latest, replacing any rule with its identity (and `replacing`, when given). */
+const putLatest = (rules: BudgetRule[], rule: BudgetRule, replacing?: BudgetRule) => [
+  ...rules.filter((existing) => existing !== replacing && ruleId(existing) !== ruleId(rule)),
+  rule,
+];
+
+/**
+ * The rules after the user set or changed the transaction's category. The counterparty is the account number, else
+ * the cleaned payee (no payee text: nothing learned). No matching rule: a rule for the counterparty is added. A rule
+ * giving another category: a narrower rule (counterparty + cleaned description) is added — or, when it is that rule,
+ * only its category changes — so the general rule keeps categorizing everything else. The same array when nothing is
+ * learned.
  */
 export const learnRule = (rules: BudgetRule[], subject: RuleSubject, categoryId: string): BudgetRule[] => {
-  const { type } = subject;
-  const number = normalizeAccountNumber(subject.counterpartyAccount);
-  if (number) {
-    const payee = (subject.payee || subject.description).trim();
-    return upsertRule(rules, { kind: "accountNumber", key: number, type, categoryId, payee });
-  }
+  const account = normalizeAccountNumber(subject.counterpartyAccount);
+  const payee = subject.payee.trim();
+  const payeeKeyword = cleanKeyword(payee);
+  if (!account && !payeeKeyword) return rules;
 
-  if (matchRule(rules, subject)?.categoryId === categoryId) return rules;
-  const key = keywordText(subject);
-  return key ? upsertRule(rules, { kind: "keyword", key, type, categoryId }) : rules;
+  const best = matchRule(rules, subject);
+  if (best?.categoryId === categoryId) return rules;
+
+  const description = best ? cleanKeyword(subject.description) : "";
+  if (best && !description) return rules;
+  const rule: BudgetRule = {
+    type: subject.type,
+    ...(account ? { account } : {}),
+    payeeKeywords: account ? [] : [payeeKeyword],
+    descriptionKeywords: description ? [description] : [],
+    categoryId,
+    ...(account && payee ? { payee } : {}),
+  };
+  return putLatest(rules, rule);
 };
 
-/** The keyword a rule is shortened to (normalized), or `null` when the input is not a non-empty part of its keyword. */
-export const shortenedKeyword = (rule: Pick<BudgetRule, "key">, input: string): string | null => {
-  const key = normalizeKeyword(input);
-  return key && rule.key.includes(key) ? key : null;
+/** Keywords as typed in the Rules tab, normalized and without repeats; `null` when one is left empty. */
+const editedKeywords = (keywords: string[]) => {
+  const normalized = keywords.map(letterWords);
+  return normalized.every(Boolean) ? [...new Set(normalized)] : null;
 };
 
-/** Rules tab: a new category and / or (keyword rules) a shortened key; a rule the new key now equals is replaced. */
-export const editRule = (
-  rules: BudgetRule[],
-  id: string,
-  changes: BudgetRuleChanges,
-): BudgetRule[] => {
+/**
+ * Rules tab: a new category, keywords and / or the account turned off. Refused (the same array) when a keyword is
+ * empty or the rule would have neither an account nor a payee keyword. The edited rule becomes the latest and
+ * replaces a rule it now equals.
+ */
+export const editRule = (rules: BudgetRule[], id: string, changes: BudgetRuleChanges): BudgetRule[] => {
   const rule = rules.find((existing) => ruleId(existing) === id);
   if (!rule) return rules;
-  const edited = { ...rule, ...changes };
-  return rules.flatMap((existing) => {
-    if (existing === rule) return [edited];
-    return ruleId(existing) === ruleId(edited) ? [] : [existing];
-  });
+  const account = changes.account === false ? undefined : rule.account;
+  const payeeKeywords = account ? [] : editedKeywords(changes.payeeKeywords ?? rule.payeeKeywords);
+  const descriptionKeywords = editedKeywords(changes.descriptionKeywords ?? rule.descriptionKeywords);
+  if (!payeeKeywords || !descriptionKeywords || (!account && payeeKeywords.length === 0)) return rules;
+
+  const edited: BudgetRule = {
+    type: rule.type,
+    ...(account ? { account } : {}),
+    payeeKeywords,
+    descriptionKeywords,
+    categoryId: changes.categoryId ?? rule.categoryId,
+    ...(rule.payee ? { payee: rule.payee } : {}),
+  };
+  return putLatest(rules, edited, rule);
 };
 
 export const deleteRule = (rules: BudgetRule[], id: string): BudgetRule[] =>

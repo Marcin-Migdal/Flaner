@@ -2,13 +2,14 @@ import { expect, test } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
 import { seedBudget } from "../support/helpers/budget";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
+import { BudgetSettingsPage } from "../support/pages/BudgetSettings.page";
 import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page";
 
 const PASSPHRASE = "purple tractor sings loudly";
 const SHOPPING = /^(shopping|zakupy)$/i;
 
 test.describe("Budget categorization rules", () => {
-  test("a category set on the list teaches a rule that prefills the next manual entry and is tuned in Settings", async ({
+  test("a category set on the list teaches a rule that prefills the next manual entry and is listed in Settings", async ({
     page,
   }) => {
     const user = await signInAsNewUser(page);
@@ -38,15 +39,13 @@ test.describe("Budget categorization rules", () => {
       transactions.row("Bakery Central 99").getByRole("button", { name: /^(confirm category|potwierdź kategorię)/i }),
     ).toHaveCount(0);
 
-    // Settings → Rules lists the rule; its keyword is shortened in place (in-app navigation: no second unlock)
-    await page.getByRole("link", { name: /^(settings|ustawienia)$/i }).click();
-    await page.getByRole("tab", { name: /^(rules|reguły)$/i }).click();
+    // Settings → Rules lists the rule: its payee keyword and category (in-app navigation: no second unlock)
+    const settings = new BudgetSettingsPage(page);
+    await settings.openFromNav();
+    await settings.openTab(/^(rules|reguły)$/i);
     await expect(page).toHaveURL(/#rules$/);
-    const keyword = page.getByRole("textbox", { name: /^(keyword|słowo kluczowe) bakery central$/i });
-    await expect(keyword).toHaveValue("bakery central");
-    await expect(page.getByRole("main").getByText(SHOPPING)).toBeVisible();
-    await keyword.fill("bakery");
-    await keyword.press("Enter");
-    await expect(page.getByRole("textbox", { name: /^(keyword|słowo kluczowe) bakery$/i })).toHaveValue("bakery");
+    const rule = settings.ruleRow("bakery central");
+    await expect(rule).toHaveCount(1);
+    await expect(rule.getByText(SHOPPING)).toBeVisible();
   });
 });

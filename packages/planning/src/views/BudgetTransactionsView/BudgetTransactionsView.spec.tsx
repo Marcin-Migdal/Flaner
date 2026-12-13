@@ -236,7 +236,7 @@ describe("BudgetTransactionsView", () => {
   });
 
   it("prefills an empty category from a keyword rule once the payee is typed, and saves it confirmed", async () => {
-    setUp({ rules: [{ kind: "keyword", key: "biedronka", type: "expense", categoryId: "groceries" }] });
+    setUp({ rules: [{ type: "expense", payeeKeywords: ["biedronka"], descriptionKeywords: [], categoryId: "groceries" }] });
     const userEvents = userEvent.setup();
     renderView();
     const dialog = await openAddForm(userEvents);
@@ -255,7 +255,7 @@ describe("BudgetTransactionsView", () => {
   });
 
   it("never replaces a category the user picked with a rule's guess", async () => {
-    setUp({ rules: [{ kind: "keyword", key: "biedronka", type: "expense", categoryId: "groceries" }] });
+    setUp({ rules: [{ type: "expense", payeeKeywords: ["biedronka"], descriptionKeywords: [], categoryId: "groceries" }] });
     const userEvents = userEvent.setup();
     renderView();
     const dialog = await openAddForm(userEvents);

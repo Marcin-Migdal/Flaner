@@ -19,6 +19,7 @@ import {
   unwrapFromSender,
   wrapDataKey,
 } from "../../utils/budgetCrypto";
+import { ruleId } from "../../utils/categorizationRules";
 import { addCategory, addSubcategory, reorderCategories } from "../../utils/categoryTree";
 import { monthOfDate } from "../../utils/monthLedger";
 import { splitRest } from "../../utils/splitOffs";
@@ -1603,7 +1604,7 @@ describe("budget categorization rules", () => {
       expense: [{ id: "fees", name: "Fees", icon: "receipt", color: 4, subcategories: [{ id: "card", name: "Card", icon: "tag" }] }],
       income: [],
     };
-    const rules: BudgetRule[] = [{ kind: "keyword", key: "opł. za kartę", type: "expense", categoryId: "card" }];
+    const rules: BudgetRule[] = [{ type: "expense", payeeKeywords: ["opł. za kartę"], descriptionKeywords: ["prowizja"], categoryId: "card" }];
 
     await restoreBudgetCategoriesAndRules(budget, { categories, rules });
 
@@ -1617,12 +1618,12 @@ describe("budget categorization rules", () => {
     await addBudgetTransaction(budget, shop(account.id, { categoryId: "sub-groceries", confirmed: true }));
 
     expect(await getBudgetRules(budget)).toEqual([
-      { kind: "keyword", key: "biedronka warszawa", type: "expense", categoryId: "sub-groceries" },
+      { type: "expense", payeeKeywords: ["biedronka warszawa"], descriptionKeywords: [], categoryId: "sub-groceries" },
     ]);
     const stored = await read(`budget_rules/${ME}`);
     expect(stored).toEqual({ payload: expect.anything(), updatedAt: expect.any(Number) });
     const raw = JSON.stringify(stored);
-    for (const secret of ["biedronka", "sub-groceries", "keyword"]) expect(raw).not.toContain(secret);
+    for (const secret of ["biedronka", "sub-groceries", "payeeKeywords"]) expect(raw).not.toContain(secret);
   });
 
   it("an import teaches from rows changed in the preview (confirmed), not from untouched guesses", async () => {
@@ -1634,7 +1635,14 @@ describe("budget categorization rules", () => {
     ]);
 
     expect(await getBudgetRules(budget)).toEqual([
-      { kind: "accountNumber", key: "6110901014", type: "expense", categoryId: "cat-food", payee: "Landlord" },
+      {
+        type: "expense",
+        account: "6110901014",
+        payeeKeywords: [],
+        descriptionKeywords: [],
+        categoryId: "cat-food",
+        payee: "Landlord",
+      },
     ]);
   });
 
@@ -1648,10 +1656,14 @@ describe("budget categorization rules", () => {
     expect(await getBudgetRules(budget)).toEqual([]);
 
     await updateBudgetTransactions(budget, [{ ref: guessed, patch: { categoryId: "sub-groceries", confirmed: true } }]);
-    await updateBudgetTransactions(budget, [{ ref: guessed, patch: { categoryId: "cat-food", confirmed: true } }]);
+    // Disagreeing with the learned rule adds a narrower one (payee + description), leaving the general rule untouched
+    await updateBudgetTransactions(budget, [
+      { ref: guessed, patch: { categoryId: "cat-food", confirmed: true, description: "Catering 12/2026" } },
+    ]);
 
     expect(await getBudgetRules(budget)).toEqual([
-      { kind: "keyword", key: "biedronka warszawa", type: "expense", categoryId: "cat-food" },
+      { type: "expense", payeeKeywords: ["biedronka warszawa"], descriptionKeywords: [], categoryId: "sub-groceries" },
+      { type: "expense", payeeKeywords: ["biedronka warszawa"], descriptionKeywords: ["catering"], categoryId: "cat-food" },
     ]);
   });
 
@@ -1671,12 +1683,11 @@ describe("budget categorization rules", () => {
     await addBudgetTransaction(budget, shop(account.id, { categoryId: "cat-food", confirmed: true }));
     await addBudgetTransaction(budget, shop(account.id, { payee: "Rent", categoryId: "cat-food", confirmed: true }));
 
-    await editBudgetRule(budget, "keyword:expense:biedronka warszawa", { key: "biedronka", categoryId: "sub-groceries" });
-    await deleteBudgetRule(budget, "keyword:expense:rent");
+    const [biedronka, rent] = await getBudgetRules(budget);
+    await editBudgetRule(budget, ruleId(biedronka), { payeeKeywords: ["Biedronka"], categoryId: "sub-groceries" });
+    await deleteBudgetRule(budget, ruleId(rent));
 
-    expect(await getBudgetRules(budget)).toEqual([
-      { kind: "keyword", key: "biedronka", type: "expense", categoryId: "sub-groceries" },
-    ]);
+    expect(await getBudgetRules(budget)).toEqual([{ type: "expense", payeeKeywords: ["biedronka"], descriptionKeywords: [], categoryId: "sub-groceries" }]);
   });
 
   it("denies another user", async () => {
@@ -1685,7 +1696,7 @@ describe("budget categorization rules", () => {
 
     await signInAs(OTHER);
     await expect(getBudgetRules(budget)).rejects.toMatchObject(DENIED);
-    await expect(deleteBudgetRule(budget, "keyword:expense:biedronka warszawa")).rejects.toMatchObject(DENIED);
+    await expect(deleteBudgetRule(budget, "any rule")).rejects.toMatchObject(DENIED);
   });
 });
 
@@ -1772,7 +1783,7 @@ describe("budget category tree", () => {
       recurring: [recurring],
     } = await getBudgetRecurring(budget);
     expect(recurring).toMatchObject({ categoryId: "sub-rent", occurrences: { [today]: { transactionId: monthly.id } } });
-    expect((await getBudgetRules(budget)).map(({ key, categoryId }) => [key, categoryId])).toEqual(
+    expect((await getBudgetRules(budget)).map(({ payeeKeywords, categoryId }) => [payeeKeywords[0], categoryId])).toEqual(
       expect.arrayContaining([
         ["biedronka warszawa", "sub-rent"],
         ["gym", "sub-rent"],
@@ -1795,7 +1806,7 @@ describe("budget category tree", () => {
     // Not on the deleted subcategory: unchanged
     expect(await byId(budget, monthly.id)).toMatchObject({ categoryId: "cat-food", confirmed: true });
     expect((await byId(budget, split.id))?.splitOffs).toEqual([lamp]);
-    expect((await getBudgetRules(budget)).map(({ key }) => key)).toEqual(["ikea", "landlord", "gym"]);
+    expect((await getBudgetRules(budget)).flatMap(({ payeeKeywords }) => payeeKeywords)).toEqual(["ikea", "landlord", "gym"]);
 
     await deleteBudgetCategory(budget, { type: "expense", categoryId: "cat-food", replacementId: null });
     expect((await byId(budget, split.id))?.splitOffs).toEqual([{ ...lamp, categoryId: null }]);
@@ -2947,7 +2958,7 @@ describe("budget shared accounts: per-member categories (ADR 0003 §6)", () => {
       const first = await addBudgetTransaction(owner, landlord(accountId, dayIn(-2, 10)));
       await makeBudgetTransactionRecurring(owner, first, monthly);
       const later = await addBudgetTransaction(owner, landlord(accountId, dayIn(-1, 10)));
-      // The partner files them under two categories of theirs; their rules learn the last one (the guess)
+      // The partner files them under two categories of theirs
       await updateBudgetTransactions(await as(partner), [
         { ref: first, patch: { categoryId: "cat-food" } },
         { ref: later, patch: { categoryId: "sub-groceries" } },

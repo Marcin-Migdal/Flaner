@@ -15,7 +15,7 @@ import {
  */
 
 export const BUDGET_BACKUP_FORMAT = "flaner-budget-categories-rules";
-const BUDGET_BACKUP_VERSION = 1;
+const BUDGET_BACKUP_VERSION = 2;
 
 /** What a backup holds: the category tree, the rules, or both (the user picks when exporting). */
 export type BudgetBackupContent = { categories?: BudgetCategoryTree; rules?: BudgetRule[] };
@@ -48,22 +48,29 @@ const category = z.object({
   color: z.literal(CHART_COLOR_INDEXES),
   subcategories: z.array(z.object({ id, name: z.string().min(1), icon: z.enum(BUDGET_CATEGORY_ICONS).optional() })),
 });
-const backupSchema = z.object({
-  format: z.literal(BUDGET_BACKUP_FORMAT),
-  version: z.literal(BUDGET_BACKUP_VERSION),
-  categories: z.object({ expense: z.array(category), income: z.array(category) }).optional(),
-  rules: z
-    .array(
-      z.object({
-        kind: z.enum(["accountNumber", "keyword"]),
-        key: z.string().min(1),
-        type: z.enum(BUDGET_CATEGORY_TYPES),
-        categoryId: id,
-        payee: z.string().optional(),
-      }),
-    )
-    .optional(),
-});
+const categoriesSchema = z.object({ expense: z.array(category), income: z.array(category) }).optional();
+const keywords = z.array(z.string().min(1));
+const rule = z
+  .object({
+    type: z.enum(BUDGET_CATEGORY_TYPES),
+    account: z.string().min(1).optional(),
+    payeeKeywords: keywords,
+    descriptionKeywords: keywords,
+    categoryId: id,
+    payee: z.string().optional(),
+  })
+  // The counterparty: an account number or payee keywords, never both
+  .refine(({ account, payeeKeywords }) => (account ? payeeKeywords.length === 0 : payeeKeywords.length > 0));
+// Version 1 (rules as `kind` + `key`, before #349): its categories only, its rules are not read
+const backupSchema = z.discriminatedUnion("version", [
+  z.object({ format: z.literal(BUDGET_BACKUP_FORMAT), version: z.literal(1), categories: categoriesSchema }),
+  z.object({
+    format: z.literal(BUDGET_BACKUP_FORMAT),
+    version: z.literal(BUDGET_BACKUP_VERSION),
+    categories: categoriesSchema,
+    rules: z.array(rule).optional(),
+  }),
+]);
 
 const backupFileSchema = z
   .string()
@@ -82,14 +89,15 @@ const idsOf = (tree: BudgetCategoryTree, type: BudgetCategoryType) =>
 
 /**
  * Reads a backup file's text: what it holds (categories, rules or both), or `null` when it is not a backup (another
- * file, a broken or edited one, a later format, or one holding neither). Category ids must be unique. Rules pointing
+ * file, a broken or edited one, a later format, or one holding neither). A version 1 file gives its categories only. Category ids must be unique. Rules pointing
  * at a category missing from the tree they will live with — the file's, else `currentTree` (a rules-only file) — are
  * dropped, so nothing restored refers to a missing category.
  */
 export const parseBudgetBackup = (text: string, currentTree: BudgetCategoryTree | null = null): BudgetBackupContent | null => {
   const parsed = backupFileSchema.safeParse(text);
   if (!parsed.success) return null;
-  const { categories, rules } = parsed.data;
+  const { categories } = parsed.data;
+  const rules = parsed.data.version === BUDGET_BACKUP_VERSION ? parsed.data.rules : undefined;
   if (!categories && !rules) return null;
 
   if (categories) {
