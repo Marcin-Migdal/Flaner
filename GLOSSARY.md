@@ -268,7 +268,7 @@ A transaction whose category was guessed by a categorization rule, or that has n
 _Avoid_: pending, unverified
 
 **Categorization rule**:
-A user's learned link from a counterparty to a category or subcategory, created or replaced whenever the user sets or changes a transaction's category. It recognizes the counterparty by their bank account number when the transaction has one, otherwise by a keyword found in the payee or description. It guesses categories only for new transactions, which stay unconfirmed.
+A user's learned link from a counterparty to a category or subcategory, learned whenever the user sets or changes a transaction's category. It recognizes the counterparty by their bank account number, or else by one or more keywords that must all start a word in the payee; it may also require keywords that must all start a word in the description (what the transaction was for). When several rules match, the most specific wins: one with the account number first, then one with more keywords, then one with longer keywords, then the most recently learned or edited. A category change that disagrees with the matching rule adds a more specific rule instead of overwriting it. It guesses categories only for new transactions, which stay unconfirmed.
 _Avoid_: auto-category, filter, mapping
 
 **Linked refund**:

@@ -19,7 +19,6 @@ import {
 } from "../../../../api/budget";
 import { CategoryFilterMenu } from "../../../../components/CategoryFilterMenu";
 import { CategoryPicker } from "../../../../components/CategoryPicker";
-import { InlineEdit } from "../../../../components/BudgetTransactionList/components/InlineEdit";
 import {
   useDeleteBudgetRuleMutation,
   useEditBudgetRuleMutation,
@@ -34,7 +33,6 @@ import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslatio
 import {
   maskAccountNumber,
   ruleId,
-  shortenedKeyword,
 } from "../../../../utils/categorizationRules";
 import {
   BUDGET_CATEGORY_COLOR_CLASSES,
@@ -45,11 +43,18 @@ import { resolveTransactionCategory } from "../../../../utils/monthLedger";
 import { UNCATEGORIZED_FILTER } from "../../../../utils/transactionFilters";
 import { budgetRulesSectionStyles as styles } from "./BudgetRulesSection.styles";
 
-/** The rule's counterparty as listed: the keyword, or an account-number rule's latest payee. */
+/** The rule's counterparty in one line: an account rule's payee (else its masked number), or its payee keywords. */
 const labelOf = (rule: BudgetRule) =>
-  rule.kind === "keyword"
-    ? rule.key
-    : rule.payee || maskAccountNumber(rule.key);
+  rule.account
+    ? rule.payee || maskAccountNumber(rule.account)
+    : rule.payeeKeywords.join(", ");
+
+const Keywords = ({ keywords }: { keywords: string[] }) =>
+  keywords.map((keyword) => (
+    <Badge key={keyword} variant="neutral" size="sm">
+      {keyword}
+    </Badge>
+  ));
 
 const categoryNameOf = (tree: BudgetCategoryTree, rule: BudgetRule) => {
   const resolved = resolveTransactionCategory(tree, rule);
@@ -87,9 +92,9 @@ const groupsOf = (tree: BudgetCategoryTree, rules: BudgetRule[]) => {
 };
 
 /**
- * Settings → Rules: the categorization rules learned from the user's category choices (counterparty, how it is
- * recognized, category), with search, as one list or grouped by category. A keyword can be shortened in place, a
- * rule's category changed or the rule deleted; account-number rules show their latest payee and a masked number.
+ * Settings → Rules: the categorization rules learned from the user's category choices (counterparty — payee and masked
+ * account number, or payee keywords — then "Description contains" keywords and the category), with search, as one list
+ * or grouped by category. A rule's category can be changed or the rule deleted.
  */
 export const BudgetRulesSection = () => {
   const { t, i18n } = usePlanningTranslations();
@@ -144,7 +149,10 @@ export const BudgetRulesSection = () => {
   const visible = sorted.filter(
     (rule) =>
       inPickedCategory(rule) &&
-      (!query || [labelOf(rule), rule.key, categoryNameOf(tree, rule)].some((text) => text.toLowerCase().includes(query))),
+      (!query ||
+        [labelOf(rule), ...rule.descriptionKeywords, categoryNameOf(tree, rule)].some((text) =>
+          text.toLowerCase().includes(query),
+        )),
   );
 
   const renderRule = (rule: BudgetRule) => {
@@ -153,30 +161,22 @@ export const BudgetRulesSection = () => {
     return (
       <li key={id} className={styles.row}>
         <div className={styles.counterparty}>
-          {rule.kind === "keyword" ? (
-            <InlineEdit
-              className={styles.keyword}
-              value={rule.key}
-              disabled={!isOnline}
-              aria-label={t("budget.rules.keyword", { keyword: rule.key })}
-              onCommit={(input) => {
-                const key = shortenedKeyword(rule, input);
-                if (!key) return false;
-                void writeWithRetry(() =>
-                  editRule({ ruleId: id, changes: { key } }),
-                );
-                return true;
-              }}
-            />
+          {rule.account ? (
+            <span className={styles.label}>
+              {rule.payee && <span>{rule.payee}</span>}
+              <span className={styles.account}>{maskAccountNumber(rule.account)}</span>
+            </span>
           ) : (
-            <span className={styles.label}>{label}</span>
+            <span className={styles.keywords}>
+              <Keywords keywords={rule.payeeKeywords} />
+            </span>
           )}
           <span className={styles.meta}>
-            <Badge variant="neutral" size="sm">
-              {t(`budget.rules.kinds.${rule.kind}`)}
-            </Badge>
-            {rule.kind === "accountNumber" && (
-              <span>{maskAccountNumber(rule.key)}</span>
+            {rule.descriptionKeywords.length > 0 && (
+              <>
+                <span>{t("budget.rules.descriptionContains")}</span>
+                <Keywords keywords={rule.descriptionKeywords} />
+              </>
             )}
             <span>{t(`budget.transactionForm.types.${rule.type}`)}</span>
           </span>
@@ -302,7 +302,6 @@ export const BudgetRulesSection = () => {
               );
             })
           )}
-          <p className={styles.hint}>{t("budget.rules.shortenHint")}</p>
         </>
       )}
     </section>

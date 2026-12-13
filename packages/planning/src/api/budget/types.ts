@@ -209,22 +209,28 @@ export type UnlockedBudget = {
 export type CreatedBudget = UnlockedBudget & { locked: LockedBudget };
 
 /**
- * A categorization rule (GLOSSARY → Categorization rule): transactions of one type whose counterparty has this
- * account number, or whose payee (else description) contains this keyword, get this category. Identified by
- * (`kind`, `type`, `key`); learned from the user's category choices, never added by hand.
+ * A categorization rule (GLOSSARY → Categorization rule): transactions of one type from this counterparty — by account
+ * number, or by payee keywords — and, optionally, with these description keywords get this category. Every keyword
+ * must start a word in its field. Identified by type, account and both keyword sets (`ruleId`); learned from the
+ * user's category choices, never added by hand. The rules are stored oldest → newest (the latest wins a full tie).
  */
 export type BudgetRule = {
-  kind: "accountNumber" | "keyword";
-  /** Normalized (`normalizeAccountNumber` / `normalizeKeyword`). */
-  key: string;
   type: BudgetCategoryType;
+  /** Counterparty account number (`normalizeAccountNumber`). When set, `payeeKeywords` is empty and `payee` only a label. */
+  account?: string;
+  /** Each must start a word in the payee. At least one when there is no `account`. */
+  payeeKeywords: string[];
+  /** Each must start a word in the description. 0..n. */
+  descriptionKeywords: string[];
   categoryId: string;
-  /** Account-number rules: the payee of the transaction that taught it last (the Rules tab's label). */
+  /** Rules tab label: the payee of the transaction that taught the rule. */
   payee?: string;
 };
 
-/** Settings → Rules: a rule's new category and / or (keyword rules) its shortened key. */
-export type BudgetRuleChanges = Partial<Pick<BudgetRule, "key" | "categoryId">>;
+/** Settings → Rules: a rule's new category and / or keywords; `account: false` drops its account number. */
+export type BudgetRuleChanges = Partial<Pick<BudgetRule, "categoryId" | "payeeKeywords" | "descriptionKeywords">> & {
+  account?: false;
+};
 
 /** A calendar month, `YYYY-MM`. */
 export type BudgetMonth = string;

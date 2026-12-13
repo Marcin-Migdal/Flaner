@@ -137,8 +137,8 @@ describe("usesCategory", () => {
 
 describe("reassignRules", () => {
   const rules: BudgetRule[] = [
-    { kind: "keyword", key: "biedronka", type: "expense", categoryId: "groceries" },
-    { kind: "keyword", key: "orlen", type: "expense", categoryId: "fuel" },
+    { type: "expense", payeeKeywords: ["biedronka"], descriptionKeywords: [], categoryId: "groceries" },
+    { type: "expense", account: "61109010140000071219812874", payeeKeywords: [], descriptionKeywords: ["orlen"], categoryId: "fuel" },
   ];
   const deleted = new Set(["groceries"]);
 

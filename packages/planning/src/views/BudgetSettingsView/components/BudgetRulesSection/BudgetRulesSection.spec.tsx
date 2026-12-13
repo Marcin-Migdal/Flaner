@@ -7,6 +7,7 @@ import en from "../../../../../public/locales/en/planning.json";
 import * as budgetApi from "../../../../api/budget";
 import type { BudgetCategoryTree, BudgetRule, UnlockedBudget } from "../../../../api/budget";
 import { BudgetProvider, useBudgetSession } from "../../../../context/BudgetContext";
+import { ruleId } from "../../../../utils/categorizationRules";
 import { BudgetRulesSection } from "./BudgetRulesSection";
 
 vi.mock("../../../../api/budget", async (importOriginal) => ({
@@ -34,9 +35,16 @@ const categories: BudgetCategoryTree = {
 };
 
 const rules: BudgetRule[] = [
-  { kind: "keyword", key: "biedronka warszawa", type: "expense", categoryId: "groceries" },
-  { kind: "accountNumber", key: "61109010140000071219812874", type: "expense", categoryId: "home", payee: "Landlord" },
-  { kind: "keyword", key: "acme", type: "income", categoryId: "salary" },
+  { type: "expense", payeeKeywords: ["biedronka warszawa"], descriptionKeywords: [], categoryId: "groceries" },
+  {
+    type: "expense",
+    account: "61109010140000071219812874",
+    payeeKeywords: [],
+    descriptionKeywords: ["czynsz"],
+    categoryId: "home",
+    payee: "Landlord",
+  },
+  { type: "income", payeeKeywords: ["acme", "payroll"], descriptionKeywords: [], categoryId: "salary" },
 ];
 
 const setUp = (stored: BudgetRule[] = rules) => {
@@ -70,18 +78,20 @@ describe("BudgetRulesSection", () => {
   beforeEach(() => setUp());
   afterEach(() => vi.clearAllMocks());
 
-  it("lists each rule's counterparty, how it is recognized and its category; account numbers are masked", async () => {
+  it("lists each rule's counterparty, its description keywords and its category; account numbers are masked", async () => {
     await renderSection();
 
     const [acme, keyword, landlord] = screen.getAllByRole("listitem");
-    expect(within(acme).getByDisplayValue("acme")).toBeInTheDocument();
+    expect(within(acme).getByText("acme")).toBeInTheDocument();
+    expect(within(acme).getByText("payroll")).toBeInTheDocument();
     expect(within(acme).getByText("Income")).toBeInTheDocument();
-    expect(within(keyword).getByDisplayValue("biedronka warszawa")).toBeInTheDocument();
-    expect(within(keyword).getByText("Keyword")).toBeInTheDocument();
+    expect(within(acme).queryByText("Description contains")).not.toBeInTheDocument();
+    expect(within(keyword).getByText("biedronka warszawa")).toBeInTheDocument();
     expect(within(keyword).getByText("Shopping / Groceries")).toBeInTheDocument();
     expect(within(landlord).getByText("Landlord")).toBeInTheDocument();
-    expect(within(landlord).getByText("Account number")).toBeInTheDocument();
     expect(within(landlord).getByText("•••• 2874")).toBeInTheDocument();
+    expect(within(landlord).getByText("Description contains")).toBeInTheDocument();
+    expect(within(landlord).getByText("czynsz")).toBeInTheDocument();
     expect(screen.queryByText(/61109010140000071219812874/)).not.toBeInTheDocument();
   });
 
@@ -109,41 +119,33 @@ describe("BudgetRulesSection", () => {
     await events.click(await screen.findByRole("menuitemcheckbox", { name: /^Shopping/ }));
     await events.keyboard("{Escape}");
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.getByDisplayValue("biedronka warszawa")).toBeInTheDocument();
+    expect(screen.getByText("biedronka warszawa")).toBeInTheDocument();
 
     await events.click(screen.getByRole("tab", { name: "By category" }));
     expect(screen.getByRole("region", { name: "Shopping / Groceries" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Home" })).not.toBeInTheDocument();
   });
 
-  it("searches by counterparty and category", async () => {
+  it("searches by counterparty, description keyword and category", async () => {
     const events = await renderSection();
+    const search = screen.getByRole("searchbox", { name: "Search rules" });
 
-    await events.type(screen.getByRole("searchbox", { name: "Search rules" }), "home");
+    await events.type(search, "home");
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByText("Landlord")).toBeInTheDocument();
+
+    await events.clear(search);
+    await events.type(search, "czyn");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("Landlord")).toBeInTheDocument();
+
+    await events.clear(search);
+    await events.type(search, "payroll");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
 
     await events.clear(screen.getByRole("searchbox", { name: "Search rules" }));
     await events.type(screen.getByRole("searchbox", { name: "Search rules" }), "lidl");
     expect(screen.getByText("No matching rules")).toBeInTheDocument();
-  });
-
-  it("shortens a keyword in place, rejecting anything that is not a part of it", async () => {
-    const events = await renderSection();
-    const field = screen.getByRole("textbox", { name: "Keyword biedronka warszawa" });
-
-    await events.clear(field);
-    await events.type(field, "lidl{Enter}");
-    expect(budgetApi.editBudgetRule).not.toHaveBeenCalled();
-    expect(field).toHaveValue("biedronka warszawa");
-
-    await events.clear(field);
-    await events.type(field, "Biedronka{Enter}");
-    await waitFor(() =>
-      expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, "keyword:expense:biedronka warszawa", {
-        key: "biedronka",
-      }),
-    );
   });
 
   it("changes a rule's category and deletes a rule", async () => {
@@ -151,12 +153,10 @@ describe("BudgetRulesSection", () => {
 
     await events.type(screen.getByLabelText("Category for Landlord"), "Shop");
     await events.click(screen.getByRole("option", { name: "Shopping" }));
-    await events.click(screen.getByRole("button", { name: "Delete the rule for acme" }));
+    await events.click(screen.getByRole("button", { name: "Delete the rule for acme, payroll" }));
 
-    await waitFor(() => expect(budgetApi.deleteBudgetRule).toHaveBeenCalledWith(budget, "keyword:income:acme"));
-    expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, "accountNumber:expense:61109010140000071219812874", {
-      categoryId: "shopping",
-    });
+    await waitFor(() => expect(budgetApi.deleteBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[2])));
+    expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[1]), { categoryId: "shopping" });
   });
 
   it("explains how rules appear while there are none", async () => {

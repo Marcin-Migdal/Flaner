@@ -929,14 +929,9 @@
       "hint": "Learned from the categories you set. They categorize new transactions only, never the ones you already have.",
       "search": "Search rules",
       "noMatches": "No matching rules",
-      "keyword": "Keyword {{keyword}}",
+      "descriptionContains": "Description contains",
       "category": "Category for {{counterparty}}",
       "delete": "Delete the rule for {{counterparty}}",
-      "shortenHint": "Shorten a keyword to match more transactions, e.g. \"biedronka warszawa\" → \"biedronka\".",
-      "kinds": {
-        "keyword": "Keyword",
-        "accountNumber": "Account number"
-      },
       "empty": {
         "title": "No rules yet",
         "description": "Set a category on a transaction and Flaner will remember it for that payee."

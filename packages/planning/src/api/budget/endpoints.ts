@@ -1468,7 +1468,7 @@ const changeRules = (budget: UnlockedBudget, change: (rules: BudgetRule[]) => Bu
     return next;
   });
 
-/** Changes a rule's category and / or (keyword rules) its key, e.g. a shortened keyword (`shortenedKeyword`). */
+/** Settings → Rules: changes a rule's category, keywords and / or turns its account off (`editRule`). */
 export const editBudgetRule = (
   budget: UnlockedBudget,
   ruleId: string,

@@ -208,6 +208,11 @@ export class BudgetSettingsPage {
     await this.page.getByRole("tab", { name }).click();
   }
 
+  /** A row of the Rules tab, by text it shows (e.g. a payee keyword). */
+  ruleRow(text: string): Locator {
+    return this.page.getByRole("main").getByRole("listitem").filter({ hasText: text });
+  }
+
   get tabPanel(): Locator {
     return this.page.getByRole("tabpanel");
   }
