@@ -140,6 +140,24 @@ export class BudgetTransactionsPage {
     await this.addDialog.getByRole("button", { name: /^(add transaction|dodaj transakcję)$/i }).click();
   }
 
+  /** Adds an income dated today in the main account's currency, without a category. */
+  async addIncome({ amount, payee }: Omit<ManualTransactionInput, "category">) {
+    await this.addTransactionButton.click();
+    await this.addDialog.getByRole("tab", { name: /^(income|wpływ)$/i }).click();
+    await this.addDialog.getByLabel(/^(amount|kwota)$/i).fill(amount);
+    await this.addDialog.getByLabel(/^(payee|odbiorca \/ nadawca)$/i).fill(payee);
+    await this.addDialog.getByRole("button", { name: /^(add transaction|dodaj transakcję)$/i }).click();
+  }
+
+  /** Opens Link a refund for the (only) split-off part of the open row of `payee`; resolves with the dialog. */
+  async openRefundOfPart(payee: string): Promise<Locator> {
+    await this.expandRow(payee);
+    const part = this.row(payee).getByRole("list").getByRole("listitem");
+    await part.getByRole("button", { name: /^(details of split-off|szczegóły wydzielonej części)/i }).click();
+    await part.getByRole("button", { name: /^(link a refund|powiąż zwrot)$/i }).click();
+    return this.page.getByRole("dialog", { name: /^(link a refund|powiąż zwrot)$/i });
+  }
+
   /** Make recurring from the expanded row, with the dialog's default rule (monthly on the transaction's day). */
   async makeRecurring(payee: string) {
     await this.expandRow(payee);
@@ -207,8 +225,8 @@ export class BudgetTransactionsPage {
     return this.importSheet.getByRole("checkbox", { name: new RegExp(`^(import|importuj) ${payee}$`, "i") });
   }
 
-  /** Splits `amount` off a preview row (`row`, of `payee`) with the Split off dialog. */
-  async splitOffImportRow(row: Locator, payee: string, amount: string) {
+  /** Splits `amount` off a row of the list or of the import preview (`row`, of `payee`) with the Split off dialog. */
+  async splitOffRow(row: Locator, payee: string, amount: string) {
     await row.getByRole("button", { name: new RegExp(`^(split off part of|wydziel część z) ${payee}$`, "i") }).click();
     const amountField = this.page.getByRole("spinbutton", { name: /^(amount|kwota)$/i });
     const dialog = this.page.getByRole("dialog").filter({ has: amountField });

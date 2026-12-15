@@ -21,13 +21,13 @@ import { useGetBudgetTransactionsRangeQuery } from "../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../hooks/useBudgetWriteErrorToast";
 import { SharedAccountMarker } from "../SharedAccountMarker";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
-import { monthOfDate } from "../../utils/monthLedger";
 import { getBudgetRefundLinkSchema, type BudgetRefundLinkFormData } from "../../utils/schemas";
-import { rankRefundCandidates, refundAmountFor, refundCandidates, refundRoom } from "../../utils/splitOffs";
+import { rankRefundCandidates, refundAmountFor, refundCandidates, refundRoom, splitRest } from "../../utils/splitOffs";
+import { RefundCandidates } from "./components/RefundCandidates";
 import { refundLinkDialogStyles as styles } from "./RefundLinkDialog.styles";
 
-/** How many months after the purchase's month refunds are looked for. */
-export const REFUND_SEARCH_MONTHS = 6;
+/** How many months before and after the purchase's month refunds are looked for. */
+const REFUND_SEARCH_MONTHS = { before: 1, after: 6 };
 
 export type RefundLinkDialogProps = {
   open: boolean;
@@ -41,18 +41,19 @@ export type RefundLinkDialogProps = {
 };
 
 /**
- * Link a refund: picks an incoming transaction (not excluded, not linked, dated on or after the purchase, smaller
- * than what is left) from the purchase's month and the next `REFUND_SEARCH_MONTHS`. In another currency the split-off
+ * Link a refund: picks an incoming transaction (not excluded, not linked, no more than what is left)
+ * from the months around the purchase (`REFUND_SEARCH_MONTHS`), narrowed by a search and an amount range. In another currency the split-off
  * amount is converted through main-currency amounts, prefilled and editable.
  */
 export const RefundLinkDialog = ({ open, onOpenChange, purchase, splitOff, accounts, saveDisabled }: RefundLinkDialogProps) => {
-  const { t, i18n } = usePlanningTranslations();
+  const { t } = usePlanningTranslations();
   const { format } = useMoneyFormatter();
   const showWriteError = useBudgetWriteErrorToast();
   const { mutateAsync: linkRefund, isPending } = useLinkBudgetRefundMutation();
 
-  const from = monthOfDate(purchase.date);
-  const to = formatDate(addMonths(parseISO(purchase.date), REFUND_SEARCH_MONTHS), "yyyy-MM");
+  const monthFromPurchase = (by: number) => formatDate(addMonths(parseISO(purchase.date), by), "yyyy-MM");
+  const from = monthFromPurchase(-REFUND_SEARCH_MONTHS.before);
+  const to = monthFromPurchase(REFUND_SEARCH_MONTHS.after);
   const transactions = useGetBudgetTransactionsRangeQuery({ from, to }, { enabled: open });
   const hiddenAccountIds = new Set(accounts.filter((account) => account.hidden).map((account) => account.id));
   const sharedAccountIds = new Set(accounts.filter((account) => account.shared).map((account) => account.id));
@@ -64,11 +65,9 @@ export const RefundLinkDialog = ({ open, onOpenChange, purchase, splitOff, accou
       (candidate) => !hiddenAccountIds.has(candidate.accountId),
     ),
   );
-  const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
-  const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
 
   const methods = useForm<BudgetRefundLinkFormData>({
-    resolver: zodResolver(getBudgetRefundLinkSchema(t, room, !splitOff)),
+    resolver: zodResolver(getBudgetRefundLinkSchema(t, room)),
     defaultValues: { refundId: "", amount: undefined },
   });
   const { control, reset, setValue, handleSubmit } = methods;
@@ -105,28 +104,14 @@ export const RefundLinkDialog = ({ open, onOpenChange, purchase, splitOff, accou
     if (transactions.isError) return <p className={styles.error}>{t("errors.fetchError", { ns: "common" })}</p>;
     if (candidates.length === 0) return <p className={styles.empty}>{t("budget.refundLink.noCandidates")}</p>;
     return (
-      <div role="radiogroup" aria-label={t("budget.refundLink.candidates")} className={styles.candidates}>
-        {candidates.map((candidate) => (
-          <label key={candidate.id} className={styles.candidate}>
-            <input
-              type="radio"
-              name={refundField.name}
-              className={styles.radio}
-              checked={refundField.value === candidate.id}
-              onChange={() => pick(candidate)}
-            />
-            <span className={styles.candidateBody}>
-              <span className={styles.candidatePayee}>{candidate.payee}</span>
-              <span className={styles.candidateMeta}>
-                {[dateFormat.format(parseISO(candidate.date)), accountNames.get(candidate.accountId), candidate.description || null]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            </span>
-            <span className={styles.candidateAmount}>{format(candidate.amount, candidate.currency)}</span>
-          </label>
-        ))}
-      </div>
+      <RefundCandidates
+        candidates={candidates}
+        accounts={accounts}
+        limit={format(room, purchase.currency)}
+        name={refundField.name}
+        value={refundField.value}
+        onPick={pick}
+      />
     );
   };
 
@@ -159,7 +144,7 @@ export const RefundLinkDialog = ({ open, onOpenChange, purchase, splitOff, accou
                     currencyLabel={t("budget.transactionForm.currency")}
                     currency={purchase.currency}
                     currencyDisabled
-                    description={t("budget.refundLink.converted", { amount: format(picked.amount, picked.currency) })}
+                    description={t("budget.refundLink.converted", { amount: format(splitRest(picked), picked.currency) })}
                   />
                 ) : (
                   // Same currency: the refund's own amount, as is (read-only, not a `disabled` form field)

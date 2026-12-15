@@ -22,7 +22,7 @@ import {
 import { ruleId } from "../../utils/categorizationRules";
 import { addCategory, addSubcategory, reorderCategories } from "../../utils/categoryTree";
 import { monthOfDate } from "../../utils/monthLedger";
-import { splitRest } from "../../utils/splitOffs";
+import { countedAmountMain, splitRest } from "../../utils/splitOffs";
 import {
   buildImportPreview,
   decodeStatementFile,
@@ -1175,7 +1175,7 @@ describe("budget split-offs, exclusion and refunds", () => {
     await expect(
       updateBudgetTransactions(budget, [{ ref: purchase, patch: { date: "2026-09-30" } }]),
     ).rejects.toThrow("planning:errors.budget.linkedLocked");
-    // Not even within the month: a refund never predates its purchase
+    // Not even within the month
     await expect(
       updateBudgetTransactions(budget, [{ ref: linkedRefund, patch: { date: "2026-11-01" } }]),
     ).rejects.toThrow("planning:errors.budget.linkedLocked");
@@ -1206,17 +1206,15 @@ describe("budget split-offs, exclusion and refunds", () => {
   it("refuses refunds that do not qualify", async () => {
     const { budget, mainId } = await setUp();
     const purchase = await addBudgetTransaction(budget, purchaseOf(mainId, "2026-11-14"));
-    const before = await addBudgetTransaction(budget, refundOf(mainId, "2026-11-13"));
     const tooBig = await addBudgetTransaction(budget, refundOf(mainId, "2026-11-15", 10001));
     const expense = await addBudgetTransaction(budget, monthTransaction(mainId, "2026-11-15"));
     const refusal = "planning:errors.budget.refundNotAllowed";
 
-    await expect(linkBudgetRefund(budget, { purchase, refund: before, amount: 2000 })).rejects.toThrow(refusal);
     await expect(linkBudgetRefund(budget, { purchase, refund: tooBig, amount: 10001 })).rejects.toThrow(refusal);
     await expect(linkBudgetRefund(budget, { purchase, refund: expense, amount: 1000 })).rejects.toThrow(refusal);
   });
 
-  it("links a refund of the whole price: the purchase counts nothing; a split-off is only refunded in part", async () => {
+  it("links a refund of the whole price: the purchase counts nothing", async () => {
     const { budget, mainId } = await setUp();
     const purchase = await addBudgetTransaction(budget, purchaseOf(mainId, "2026-11-14"));
     const refund = await addBudgetTransaction(budget, refundOf(mainId, "2026-12-02", 10000));
@@ -1225,13 +1223,52 @@ describe("budget split-offs, exclusion and refunds", () => {
     const refunded = await byId(budget, purchase.id);
     expect(refunded?.splitOffs).toEqual([expect.objectContaining({ amount: 10000, excluded: true })]);
     expect(refunded && splitRest(refunded)).toBe(0);
+  });
+
+  it("links a refund of a whole split-off dated before the purchase; unlinking gives the split-off its amount back", async () => {
+    const { budget, mainId } = await setUp();
+    const purchase = await addBudgetTransaction(budget, purchaseOf(mainId, "2026-11-01"));
+    const lamp = await addBudgetSplitOff(budget, purchase, { amount: 5000, categoryId: "cat-food", note: "Lamp" });
+    const refund = await addBudgetTransaction(budget, refundOf(mainId, "2026-10-31", 5000));
+
+    await linkBudgetRefund(budget, { purchase, splitOffId: lamp.id, refund, amount: 5000 });
+    expect((await byId(budget, purchase.id))?.splitOffs).toEqual([
+      { ...lamp, amount: 0 },
+      expect.objectContaining({ amount: 5000, parentSplitOffId: lamp.id, excluded: true }),
+    ]);
+    // The rest can still be split and the emptied split-off edited
+    await addBudgetSplitOff(budget, purchase, { amount: 1000, categoryId: null, note: "Bulb" });
+    await updateBudgetSplitOff(budget, purchase, lamp.id, { note: "Desk lamp" });
 
     await unlinkBudgetRefund(budget, linkOf(refund));
-    const lamp = await addBudgetSplitOff(budget, purchase, { amount: 5000, categoryId: "cat-food", note: "Lamp" });
-    const lampRefund = await addBudgetTransaction(budget, refundOf(mainId, "2026-12-03", 5000));
-    await expect(linkBudgetRefund(budget, { purchase, splitOffId: lamp.id, refund: lampRefund, amount: 5000 })).rejects.toThrow(
-      "planning:errors.budget.refundNotAllowed",
-    );
+    expect((await byId(budget, purchase.id))?.splitOffs).toEqual([
+      { ...lamp, note: "Desk lamp" },
+      expect.objectContaining({ amount: 1000, note: "Bulb" }),
+    ]);
+    expect(await byId(budget, refund.id)).toMatchObject({ excluded: false });
+  });
+
+  it("links what is left of a split income; its other parts keep counting and the split stays locked until unlinked", async () => {
+    const { budget, mainId } = await setUp();
+    const purchase = await addBudgetTransaction(budget, purchaseOf(mainId));
+    const refund = await addBudgetTransaction(budget, refundOf(mainId, "2026-11-13", 6500));
+    const gift = await addBudgetSplitOff(budget, refund, { amount: 5000, categoryId: "cat-salary", note: "Gift" });
+
+    await linkBudgetRefund(budget, { purchase, refund, amount: 1500 });
+    const linked = await byId(budget, refund.id);
+    expect(linked).toMatchObject({ excluded: true, splitOffs: [gift] });
+    expect(linked && countedAmountMain(linked)).toBe(5000);
+
+    const locked = "planning:errors.budget.linkedLocked";
+    await expect(addBudgetSplitOff(budget, refund, { amount: 100, categoryId: null, note: "" })).rejects.toThrow(locked);
+    await expect(updateBudgetSplitOff(budget, refund, gift.id, { amount: 4000 })).rejects.toThrow(locked);
+    await expect(removeBudgetSplitOff(budget, refund, gift.id)).rejects.toThrow(locked);
+    await updateBudgetSplitOff(budget, refund, gift.id, { amount: 5000, note: "Birthday" });
+
+    await unlinkBudgetRefund(budget, linkOf(refund));
+    const released = await byId(budget, refund.id);
+    expect(released && countedAmountMain(released)).toBe(6500);
+    await removeBudgetSplitOff(budget, refund, gift.id);
   });
 
   it("deleting either side cleans up the other, across months", async () => {

@@ -93,7 +93,7 @@ test.describe("Budget statement import", () => {
     await expect(sheet.getByRole("listitem").filter({ has: page.getByRole("combobox") }).first()).toContainText("Groceries");
 
     // A mixed row is split off in the preview, with the Transactions dialog, and imported already split
-    await transactions.splitOffImportRow(gesRow, "Gęś i Syn", "100");
+    await transactions.splitOffRow(gesRow, "Gęś i Syn", "100");
     await expect(gesRow).toContainText(/1 (split off|wydzielona)/i);
 
     await sheet.getByRole("button", { name: /^(import 30 transactions|importuj 30 transakcji)$/i }).click();

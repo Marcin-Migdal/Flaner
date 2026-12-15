@@ -7,15 +7,10 @@ const messages = (value: unknown) => {
 };
 
 describe("getBudgetRefundLinkSchema", () => {
-  it("needs a picked refund and an amount below the room", () => {
+  it("needs a picked refund and an amount up to the room", () => {
     expect(messages({ refundId: "r", amount: 49.99 })).toEqual([]);
     expect(messages({ refundId: "", amount: 10 })).toEqual(["budget.validation.refundRequired"]);
-    expect(messages({ refundId: "r", amount: 50 })).toEqual(["budget.validation.refundTooLarge"]);
-  });
-
-  it("lets a whole purchase be refunded in full, never more", () => {
-    const whole = (amount: number) => getBudgetRefundLinkSchema((key) => key, 5000, true).safeParse({ refundId: "r", amount }).success;
-    expect(whole(50)).toBe(true);
-    expect(whole(50.01)).toBe(false);
+    expect(messages({ refundId: "r", amount: 50 })).toEqual([]);
+    expect(messages({ refundId: "r", amount: 50.01 })).toEqual(["budget.validation.refundTooLarge"]);
   });
 });

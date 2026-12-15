@@ -36,9 +36,13 @@ export type SplitOffDialogProps = {
   onSave?: (input: BudgetSplitOffInput) => void;
 };
 
-const defaultValues = (splitOff?: BudgetSplitOff | null): Partial<BudgetSplitOffFormData> => ({
+/** A new part starts in the transaction's category; an edited one keeps its own. */
+const defaultValues = (
+  splitOff: BudgetSplitOff | null | undefined,
+  transactionCategoryId: string | null,
+): Partial<BudgetSplitOffFormData> => ({
   amount: splitOff ? fromMinorUnits(splitOff.amount) : undefined,
-  categoryId: splitOff?.categoryId ?? null,
+  categoryId: splitOff ? splitOff.categoryId : transactionCategoryId,
   note: splitOff?.note ?? "",
 });
 
@@ -58,22 +62,22 @@ export const SplitOffDialog = ({
   const { mutateAsync: addSplitOff, isPending: isAdding } = useAddBudgetSplitOffMutation();
   const { mutateAsync: updateSplitOff, isPending: isUpdating } = useUpdateBudgetSplitOffMutation();
   const isPending = isAdding || isUpdating;
-  const isAmountLocked = !!splitOff?.refund;
+  const isAmountLocked = !!splitOff && (!!splitOff.refund || !!transaction.refundOf);
 
   // What this split-off may take: the rest, plus its own amount when editing
   const room = splitRest(transaction) + (splitOff?.amount ?? 0);
 
   const methods = useForm<BudgetSplitOffFormData>({
     resolver: zodResolver(getBudgetSplitOffSchema(t, room)),
-    defaultValues: defaultValues(splitOff),
+    defaultValues: defaultValues(splitOff, transaction.categoryId),
   });
   const { control, reset, handleSubmit } = methods;
   const { field: categoryField } = useController({ control, name: "categoryId" });
   const amount = useWatch({ control, name: "amount" });
 
   useEffect(() => {
-    if (open) reset(defaultValues(splitOff));
-  }, [open, splitOff, reset]);
+    if (open) reset(defaultValues(splitOff, transaction.categoryId));
+  }, [open, splitOff, transaction.categoryId, reset]);
 
   const onSubmit = async (data: BudgetSplitOffFormData) => {
     const input = { amount: toMinorUnits(data.amount), categoryId: data.categoryId, note: data.note.trim() };

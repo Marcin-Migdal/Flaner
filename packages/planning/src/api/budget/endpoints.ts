@@ -1934,8 +1934,8 @@ export const updateBudgetTransactions = async (
       const changes = (key: "amount" | "amountMain" | "currency" | "excluded" | "date" | "type") =>
         patch[key] !== undefined && patch[key] !== stored[key];
       if (stored.refundOf || stored.splitOffs?.some((splitOff) => splitOff.refund)) {
-        // Both sides of a link keep their place (the link points at their month), date (a refund never predates its
-        // purchase), type and currency (the refund split-off is in the purchase's currency)
+        // Both sides of a link keep their place (the link points at their month), date, type
+        // and currency (the refund split-off is in the purchase's currency)
         const moved = slotId(targetOf(update)) !== slotId(slotOf(ref));
         if (moved || changes("date") || changes("type") || changes("currency")) throw linkedLocked();
       }
@@ -2014,6 +2014,11 @@ const checkSplitOffs = <T extends Pick<BudgetTransaction, "amount" | "splitOffs"
   return stored;
 };
 
+/** While an income's rest is a linked refund, its parts keep their amounts: the purchase holds that rest. */
+const checkRestUnlocked = (stored: Pick<BudgetTransaction, "refundOf">) => {
+  if (stored.refundOf) throw linkedLocked();
+};
+
 /** Splits off part of a transaction (own amount, category and note); the transaction keeps the rest. */
 export const addBudgetSplitOff = async (
   budget: UnlockedBudget,
@@ -2021,9 +2026,10 @@ export const addBudgetSplitOff = async (
   input: BudgetSplitOffInput,
 ): Promise<BudgetSplitOff> => {
   const splitOff: BudgetSplitOff = { id: crypto.randomUUID(), ...input, excluded: false };
-  await changeTransaction(budget, ref, (stored) =>
-    checkSplitOffs({ ...stored, splitOffs: [...(stored.splitOffs ?? []), splitOff] }),
-  );
+  await changeTransaction(budget, ref, (stored) => {
+    checkRestUnlocked(stored);
+    return checkSplitOffs({ ...stored, splitOffs: [...(stored.splitOffs ?? []), splitOff] });
+  });
   return splitOff;
 };
 
@@ -2037,6 +2043,7 @@ export const updateBudgetSplitOff = (
   changeTransaction(budget, ref, (stored) => {
     const current = splitOffOrThrow(stored, splitOffId);
     const amountChanges = patch.amount !== undefined && patch.amount !== current.amount;
+    if (amountChanges) checkRestUnlocked(stored);
     if (current.refund && (amountChanges || patch.excluded === false)) throw linkedLocked();
     return checkSplitOffs({
       ...stored,
@@ -2054,6 +2061,7 @@ export const removeBudgetSplitOff = async (
     const months = await readMonths(transaction, budget, [slotOf(ref)]);
     const { month, index, stored } = locateOrThrow(months, slotOf(ref), ref.id);
     const { refund } = splitOffOrThrow(stored, splitOffId);
+    checkRestUnlocked(stored);
     if (refund) await readMoreMonths(transaction, budget, months, [linkSlot(refund)]);
 
     month.transactions[index] = refund
@@ -2069,10 +2077,9 @@ export const removeBudgetSplitOff = async (
 /**
  * Links an incoming refund to a purchase (or one of its split-offs): the refund's amount (`input.amount`, in the
  * purchase's currency) is split off the purchase as an excluded refund split-off under the same category, and the
- * refund is excluded. Fails with `errors.budget.refundNotAllowed` unless the refund is income, relevant, not linked,
- * dated on or after the purchase, and at most what is left of the purchase (a whole refund zeroes it) / smaller than
- * the split-off. Both months (any months
- * and accounts) are written in one transaction.
+ * refund (of an income already split: what is left of it) is excluded. Fails with `errors.budget.refundNotAllowed` unless the refund is income, relevant, not linked,
+ * and at most what is left of the purchase / the split-off (a whole refund zeroes it). Both months (any months and
+ * accounts) are written in one transaction.
  */
 export const linkBudgetRefund = async (
   budget: UnlockedBudget,
@@ -2096,8 +2103,7 @@ export const linkBudgetRefund = async (
       returned.stored.type === "income" &&
       !returned.stored.excluded &&
       !returned.stored.refundOf &&
-      returned.stored.date >= purchaseTx.date &&
-      refundFits(amount, refundRoom(purchaseTx, splitOffId), splitOffId);
+      refundFits(amount, refundRoom(purchaseTx, splitOffId));
     if (!allowed) throw new Error("planning:errors.budget.refundNotAllowed");
 
     const refundSplitOff: BudgetSplitOff = {
