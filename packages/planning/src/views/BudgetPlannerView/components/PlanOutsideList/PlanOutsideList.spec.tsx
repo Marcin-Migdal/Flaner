@@ -33,9 +33,9 @@ const rows: OutsideRow[] = [
   row({ id: null, category: null, spent: 3000 }),
 ];
 
-const renderList = (type: "expense" | "income", onAdd = vi.fn()) =>
+const renderList = (onAdd = vi.fn()) =>
   renderWithProviders(
-    <PlanOutsideList rows={rows} type={type} mainCurrency="PLN" month="2026-11" onAdd={onAdd} onOpen={vi.fn()} />,
+    <PlanOutsideList rows={rows} mainCurrency="PLN" month="2026-11" onAdd={onAdd} onOpen={vi.fn()} />,
     { i18nInstance: i18n },
   );
 
@@ -43,7 +43,7 @@ describe("PlanOutsideList", () => {
   it("names every Add limit button after its category", async () => {
     const onAdd = vi.fn();
     const userEvents = userEvent.setup();
-    renderList("expense", onAdd);
+    renderList(onAdd);
 
     expect(screen.getByRole("button", { name: "Add limit: Shopping" })).toBeInTheDocument();
     await userEvents.click(screen.getByRole("button", { name: "Add limit: Shopping / Hobbies" }));
@@ -51,24 +51,11 @@ describe("PlanOutsideList", () => {
     expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ id: "hobbies" }));
   });
 
-  it("names Add planned income buttons after their category on the income side", () => {
-    renderList("income");
-
-    expect(screen.getByRole("button", { name: "Add planned income: Shopping / Hobbies" })).toBeInTheDocument();
-  });
-
-  it("opens Uncategorized in Transactions for the same month, filtered to uncategorized rows of the section's type", () => {
-    const { unmount } = renderList("expense");
+  it("opens Uncategorized in Transactions for the same month, filtered to its uncategorized expenses", () => {
+    renderList();
     expect(screen.getByRole("link", { name: "Review in Transactions" })).toHaveAttribute(
       "href",
       "/transactions?month=2026-11&categories=uncategorized&direction=expense",
-    );
-    unmount();
-
-    renderList("income");
-    expect(screen.getByRole("link", { name: "Review in Transactions" })).toHaveAttribute(
-      "href",
-      "/transactions?month=2026-11&categories=uncategorized&direction=income",
     );
   });
 });

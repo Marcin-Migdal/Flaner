@@ -16,6 +16,8 @@ const i18n = createTestI18n({
           suggested: "Rule suggestion",
           expand: "Show the subcategories of {{category}}",
           collapse: "Hide the subcategories of {{category}}",
+          selected: "{{category}}, selected",
+          guidance: "Enter chooses a subcategory or opens and closes a category",
         },
       },
     },
@@ -105,6 +107,100 @@ describe("CategoryPicker", () => {
     renderPicker({ value: "deleted" });
 
     expect(screen.getByText("Choose a category")).toBeInTheDocument();
+  });
+
+  describe("subcategoriesOnly", () => {
+    const options = () => screen.getAllByRole("option").map((option) => option.textContent);
+
+    it("opens and closes a category with subcategories on a click instead of choosing it", async () => {
+      const user = userEvent.setup();
+      const { onChange } = renderPicker({ subcategoriesOnly: true });
+
+      await user.click(screen.getByLabelText("Category"));
+      expect(screen.queryByRole("option")).not.toBeInTheDocument();
+      const shopping = screen.getByRole("button", { name: "Show the subcategories of Shopping" });
+      expect(shopping).toHaveAttribute("aria-expanded", "false");
+
+      await user.click(shopping);
+      expect(options()).toEqual(["Groceries", "Clothing"]);
+      const opened = screen.getByRole("button", { name: "Hide the subcategories of Shopping" });
+      expect(opened).toHaveAttribute("aria-expanded", "true");
+      await user.click(opened);
+      expect(screen.queryByRole("option")).not.toBeInTheDocument();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("works with the keyboard: Enter opens the category, the arrows reach its subcategories", async () => {
+      const user = userEvent.setup();
+      const { onChange } = renderPicker({ subcategoriesOnly: true });
+
+      await user.click(screen.getByLabelText("Category"));
+      await user.keyboard("{Enter}");
+      expect(onChange).not.toHaveBeenCalled();
+      await user.keyboard("{ArrowDown}");
+      // The screen reader follows the focus into the opened category
+      expect(screen.getByLabelText("Category")).toHaveAttribute(
+        "aria-activedescendant",
+        screen.getByRole("option", { name: "Groceries" }).id,
+      );
+      await user.keyboard("{Enter}");
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith("groceries");
+      expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    });
+
+    it("never tells a screen reader that a category can be chosen", async () => {
+      const user = userEvent.setup();
+      renderPicker({ subcategoriesOnly: true });
+
+      await user.click(screen.getByLabelText("Category"));
+
+      expect(screen.getByText("Enter chooses a subcategory or opens and closes a category")).toBeInTheDocument();
+      expect(screen.queryByText(/press Enter to select/)).not.toBeInTheDocument();
+    });
+
+    it("lets Tab leave the list from a category", async () => {
+      const user = userEvent.setup();
+      const { onChange } = renderPicker({ subcategoriesOnly: true });
+
+      await user.click(screen.getByLabelText("Category"));
+      await user.tab();
+
+      expect(screen.getByLabelText("Category")).not.toHaveFocus();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("finds only what can be chosen, under its category's name", async () => {
+      const user = userEvent.setup();
+      const { onChange } = renderPicker({ subcategoriesOnly: true });
+
+      await user.type(screen.getByLabelText("Category"), "shop");
+      expect(options()).toEqual(["Shopping / Groceries", "Shopping / Clothing"]);
+      expect(screen.queryByRole("button", { name: /Shopping/ })).not.toBeInTheDocument();
+
+      await user.keyboard("{Enter}");
+      expect(onChange).toHaveBeenCalledWith("groceries");
+    });
+
+    it("still offers a category without subcategories", async () => {
+      const user = userEvent.setup();
+      const { onChange } = renderPicker({ subcategoriesOnly: true, type: "income" });
+
+      await user.click(screen.getByLabelText("Category"));
+      await user.click(screen.getByRole("option", { name: "Salary" }));
+
+      expect(onChange).toHaveBeenCalledWith("salary");
+    });
+
+    it("shows a whole category set before, opened on its subcategories", async () => {
+      const user = userEvent.setup();
+      renderPicker({ subcategoriesOnly: true, value: "shopping" });
+
+      expect(screen.getByText("Shopping")).toBeInTheDocument();
+      await user.click(screen.getByLabelText("Category"));
+
+      expect(options()).toEqual(["Groceries", "Clothing"]);
+    });
   });
 
   describe("inline", () => {

@@ -356,6 +356,7 @@ export const BudgetTransactionDialog = ({
               <CategoryPicker
                 label={t("budget.transactionForm.category")}
                 tree={categories}
+                subcategoriesOnly
                 type={type}
                 value={categoryField.value}
                 onChange={(categoryId) => {

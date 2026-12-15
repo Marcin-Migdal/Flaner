@@ -6,7 +6,7 @@ import { BudgetSettingsPage } from "../support/pages/BudgetSettings.page";
 import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page";
 
 const PASSPHRASE = "purple tractor sings loudly";
-const SHOPPING = /^(shopping|zakupy)$/i;
+const GROCERIES = /^(shopping|zakupy) \/ (groceries|spożywcze)$/i;
 
 test.describe("Budget categorization rules", () => {
   test("a category set on the list teaches a rule that prefills the next manual entry; its keyword edited in Settings matches more", async ({
@@ -24,15 +24,15 @@ test.describe("Budget categorization rules", () => {
 
     // Setting the category on the list teaches a keyword rule for that payee
     const picker = transactions.row("Bakery Central 12").getByRole("combobox", { name: /^(category of|kategoria:)/i });
-    await picker.fill("Shopping");
+    await picker.fill("Groceries");
     await page.keyboard.press("Enter");
-    await expect(transactions.row("Bakery Central 12").getByText(SHOPPING)).toBeVisible();
+    await expect(transactions.row("Bakery Central 12").getByText(GROCERIES)).toBeVisible();
 
     // The next entry from that payee gets the category as soon as the payee is typed, saved confirmed
     await transactions.addTransactionButton.click();
     await transactions.addDialog.getByLabel(/^(amount|kwota)$/i).fill("7");
     await transactions.addDialog.getByLabel(/^(payee|odbiorca \/ nadawca)$/i).fill("Bakery Central 99");
-    await expect(transactions.addDialog.getByText(SHOPPING)).toBeVisible();
+    await expect(transactions.addDialog.getByText(GROCERIES)).toBeVisible();
     await transactions.addDialog.getByRole("button", { name: /^(add transaction|dodaj transakcję)$/i }).click();
     await expect(transactions.addDialog).toBeHidden();
     await expect(
@@ -46,7 +46,7 @@ test.describe("Budget categorization rules", () => {
     await expect(page).toHaveURL(/#rules$/);
     const rule = settings.ruleRow("bakery central");
     await expect(rule).toHaveCount(1);
-    await expect(rule.getByText(SHOPPING)).toBeVisible();
+    await expect(rule.getByText(GROCERIES)).toBeVisible();
 
     // A shorter keyword also matches the bakery's other shops
     await settings.editRulePayeeKeyword("bakery central", "bakery central", "Bakery");
@@ -61,6 +61,6 @@ test.describe("Budget categorization rules", () => {
     await transactions.openFromNav();
     await transactions.addTransactionButton.click();
     await transactions.addDialog.getByLabel(/^(payee|odbiorca \/ nadawca)$/i).fill("Bakery North");
-    await expect(transactions.addDialog.getByText(SHOPPING)).toBeVisible();
+    await expect(transactions.addDialog.getByText(GROCERIES)).toBeVisible();
   });
 });

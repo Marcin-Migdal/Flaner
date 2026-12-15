@@ -10,7 +10,7 @@ const i18n = createTestI18n({ en: { planning: en } });
 
 const accounts: BudgetAccount[] = [{ id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, ownerId: "me", members: [], createdAt: 1 }];
 const categories: BudgetCategoryTree = {
-  expense: [{ id: "home", name: "Home", icon: "house", color: 2, subcategories: [{ id: "rent", name: "Rent" }] }],
+  expense: [{ id: "home", name: "Home", icon: "house", color: 2, subcategories: [{ id: "rent", name: "Rent" }, { id: "power", name: "Power" }] }],
   income: [{ id: "salary", name: "Salary", icon: "wallet", color: 3, subcategories: [] }],
 };
 
@@ -130,10 +130,11 @@ describe("BudgetRecurringList", () => {
 
     // Right in the row, as on a transaction
     await user.click(screen.getByRole("combobox", { name: "Category for Landlord" }));
-    // Only expense categories, the main one picked here
+    // Only expense categories, the main one opening its subcategories
     expect(screen.queryByRole("option", { name: "Salary" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("option", { name: "Home" }));
-    expect(onCategoryChange).toHaveBeenCalledWith(expect.objectContaining({ id: "rent" }), "home");
+    expect(screen.getByRole("button", { name: "Hide the subcategories of Home" })).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Power" }));
+    expect(onCategoryChange).toHaveBeenCalledWith(expect.objectContaining({ id: "rent" }), "power");
   });
 
   it("shows the next due date when nothing is overdue", () => {

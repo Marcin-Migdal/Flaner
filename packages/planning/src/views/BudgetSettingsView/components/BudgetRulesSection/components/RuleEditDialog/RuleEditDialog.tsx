@@ -107,6 +107,7 @@ export const RuleEditDialog = ({ rule, tree, onClose, saveDisabled }: RuleEditDi
             <div className={styles.body}>
               <CategoryPicker
                 tree={tree}
+                subcategoriesOnly
                 type={rule.type}
                 label={t("budget.rules.columns.category")}
                 value={categoryField.value}

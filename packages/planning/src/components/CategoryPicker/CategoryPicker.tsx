@@ -1,9 +1,10 @@
 import { useIsMobile } from "@flaner/shared/hooks";
 import { cn } from "@flaner/shared/utils";
-import { Badge, Select, type SelectOption } from "@flaner/ui-components";
+import { Badge, CustomMenu, CustomMenuList, Select, type SelectOption } from "@flaner/ui-components";
 import { OverflowTooltip } from "../OverflowTooltip";
 import { ChevronDown, CircleHelp } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
+import { components, type GroupBase, type OptionProps } from "react-select";
 import type { BudgetCategoryIcon, BudgetCategoryTree, BudgetCategoryType, ChartColorIndex } from "../../api/budget";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../utils/budgetCategoryIcons";
@@ -18,7 +19,50 @@ type CategoryOption = SelectOption & {
   parentId: string | null;
   /** A main category with subcategories: it gets an expand toggle. */
   hasChildren: boolean;
+  /** `subcategoriesOnly`: a main category that only opens and closes its subcategories. */
+  isGroup: boolean;
 };
+
+type CategoryGroups = {
+  expanded: ReadonlySet<string>;
+  toggle: (categoryId: string) => void;
+  /** The expand / collapse button's name. */
+  toggleLabel: (option: CategoryOption) => string;
+  /** The group under the list's focus, for the keys the input handles; `null` on an option. */
+  setFocusedGroup: (categoryId: string | null) => void;
+};
+
+const CategoryGroupsContext = createContext<CategoryGroups | null>(null);
+
+/** An option of the list; a group is a button that opens and closes its subcategories, never an option to choose. */
+const CategoryListOption = (props: OptionProps<CategoryOption, false, GroupBase<CategoryOption>>) => {
+  const groups = use(CategoryGroupsContext);
+  const { data, isFocused } = props;
+  const { isGroup, value } = data;
+  const setFocusedGroup = groups?.setFocusedGroup;
+  useEffect(() => {
+    if (!setFocusedGroup || !isGroup || !isFocused) return;
+    setFocusedGroup(value);
+    return () => setFocusedGroup(null);
+  }, [setFocusedGroup, isGroup, isFocused, value]);
+
+  if (!groups || !isGroup) return <components.Option {...props} />;
+  return (
+    <components.Option
+      {...props}
+      innerProps={{
+        ...props.innerProps,
+        role: "button",
+        "aria-selected": undefined,
+        "aria-expanded": groups.expanded.has(value),
+        "aria-label": groups.toggleLabel(data),
+        onClick: () => groups.toggle(value),
+      }}
+    />
+  );
+};
+
+const listComponents = { Menu: CustomMenu, MenuList: CustomMenuList, Option: CategoryListOption };
 
 export type CategoryPickerProps = {
   /** `inline`: classes for the chip's select (e.g. its max width in that list). */
@@ -31,6 +75,11 @@ export type CategoryPickerProps = {
   onChange: (categoryId: string | null) => void;
   /** The categorization rule's suggestion for the transaction (`matchRule`): marked in the list. */
   suggestedId?: string | null;
+  /**
+   * Where a transaction gets its category: a main category with subcategories cannot be chosen, it only opens and
+   * closes them. One without subcategories can. Off by default (limits, replacements).
+   */
+  subcategoriesOnly?: boolean;
   /** Offers clearing the category (default); off where a category is required (e.g. a rule's). */
   clearable?: boolean;
   label?: string;
@@ -60,6 +109,7 @@ export const CategoryPicker = ({
   value,
   onChange,
   suggestedId,
+  subcategoriesOnly = false,
   clearable = true,
   label,
   placeholder,
@@ -87,6 +137,7 @@ export const CategoryPicker = ({
           parentName: null,
           parentId: null,
           hasChildren: category.subcategories.length > 0,
+          isGroup: subcategoriesOnly && category.subcategories.length > 0,
         },
         ...category.subcategories.map((sub) => ({
           value: sub.id,
@@ -96,9 +147,10 @@ export const CategoryPicker = ({
           parentName: category.name,
           parentId: category.id,
           hasChildren: false,
+          isGroup: false,
         })),
       ]),
-    [tree, type],
+    [tree, type, subcategoriesOnly],
   );
   const selected = options.find((option) => option.value === value) ?? null;
   const fullName = (option: CategoryOption) => (option.parentName ? `${option.parentName} / ${option.label}` : option.label);
@@ -109,7 +161,7 @@ export const CategoryPicker = ({
     () =>
       new Set(
         [selected, options.find((option) => option.value === suggestedId)].flatMap((option) =>
-          option?.parentId ? [option.parentId] : [],
+          option?.parentId ? [option.parentId] : option?.isGroup ? [option.value] : [],
         ),
       ),
   );
@@ -120,93 +172,129 @@ export const CategoryPicker = ({
       else next.add(categoryId);
       return next;
     });
+  const toggleLabel = (option: CategoryOption) =>
+    t(expanded.has(option.value) ? "budget.categoryPicker.collapse" : "budget.categoryPicker.expand", {
+      category: option.label,
+    });
+  const [focusedGroup, setFocusedGroup] = useState<string | null>(null);
 
   const select = (
-    <Select<CategoryOption>
-      id={id}
-      aria-label={ariaLabel}
-      containerClassName={isInline ? cn(styles.inlineSelect, selectClassName) : undefined}
-      // Inline it reads as a quiet chip (name + chevron), a field only in forms
-      classNames={
-        isInline
-          ? {
-              control: () => styles.chipControl,
-              valueContainer: () => styles.chipValue,
-              indicatorsContainer: () => styles.chipIndicators,
-            }
-          : undefined
-      }
-      label={label}
-      error={error}
-      disabled={disabled}
-      options={options}
-      value={selected}
-      onChange={(option) => onChange(option ? option.value : null)}
-      placeholder={placeholder ?? t("budget.categoryPicker.placeholder")}
-      noOptionsMessage={() => t("budget.categoryPicker.noResults")}
-      isClearable={clearable && !isInline}
-      isSearchable
-      // Blurring hides a phone's keyboard; by default react-select also does it on a laptop with a touchscreen, where the
-      // next Tab then starts from nowhere
-      blurInputOnSelect={isMobile}
-      filterOption={({ data }, input) => {
-        const query = input.trim().toLowerCase();
-        if (!query) return data.parentId === null || expanded.has(data.parentId);
-        return [data.label, data.parentName ?? ""].some((name) => name.toLowerCase().includes(query));
-      }}
-      formatOptionLabel={(option, { context }) => {
-        const Icon = BUDGET_CATEGORY_ICON_COMPONENTS[option.icon];
-        return (
-          <span className={cn(styles.option, context === "menu" && option.parentName && styles.subOption)}>
-            {/* Inline, the icon is shown (and clickable) beside the select */}
-            {!(isInline && context === "value") && (
-              <Icon aria-hidden="true" className={cn(styles.icon, BUDGET_CATEGORY_COLOR_CLASSES[option.color])} />
-            )}
-            {context === "value" ? (
-              <OverflowTooltip content={fullName(option)}>
-                <span className={styles.valueLabel}>{fullName(option)}</span>
-              </OverflowTooltip>
-            ) : (
-              <span className={styles.label}>{option.label}</span>
-            )}
-            {context === "menu" && (option.value === suggestedId || option.hasChildren) && (
-              <span className={styles.trailing}>
-                {option.value === suggestedId && (
-                  <Badge variant="neutral" size="sm">
-                    {t("budget.categoryPicker.suggested")}
-                  </Badge>
-                )}
-                {option.hasChildren && (
-                  // Its own click: the option itself still picks the main category
-                  <button
-                    type="button"
-                    className={styles.expand}
-                    aria-expanded={expanded.has(option.value)}
-                    aria-label={t(
-                      expanded.has(option.value) ? "budget.categoryPicker.collapse" : "budget.categoryPicker.expand",
-                      { category: option.label },
-                    )}
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                    }}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      toggle(option.value);
-                    }}
-                  >
+    <CategoryGroupsContext value={{ expanded, toggle, toggleLabel, setFocusedGroup }}>
+      <Select<CategoryOption>
+        id={id}
+        aria-label={ariaLabel}
+        containerClassName={isInline ? cn(styles.inlineSelect, selectClassName) : undefined}
+        // Inline it reads as a quiet chip (name + chevron), a field only in forms
+        classNames={
+          isInline
+            ? {
+                control: () => styles.chipControl,
+                valueContainer: () => styles.chipValue,
+                indicatorsContainer: () => styles.chipIndicators,
+              }
+            : undefined
+        }
+        label={label}
+        error={error}
+        disabled={disabled}
+        // A new array each time: react-select numbers the shown options (what a screen reader follows) only when it changes
+        options={[...options]}
+        components={listComponents}
+        // The built-in messages read every row as an option to select
+        ariaLiveMessages={
+          subcategoriesOnly
+            ? {
+                guidance: ({ context }) => (context === "menu" ? t("budget.categoryPicker.guidance") : ""),
+                // Elsewhere the focused row is read by itself (aria-activedescendant)
+                onFocus: ({ context, focused, isSelected, isAppleDevice }) => {
+                  if (context !== "menu" || !isAppleDevice) return "";
+                  if (focused.isGroup) return toggleLabel(focused);
+                  return isSelected ? t("budget.categoryPicker.selected", { category: focused.label }) : focused.label;
+                },
+              }
+            : undefined
+        }
+        // On a group, Enter and Space open or close it and Tab leaves the list
+        tabSelectsValue={focusedGroup === null}
+        onKeyDown={(event) => {
+          if (focusedGroup === null || (event.key !== "Enter" && event.key !== " ")) return;
+          event.preventDefault();
+          toggle(focusedGroup);
+        }}
+        value={selected}
+        onChange={(option) => onChange(option ? option.value : null)}
+        placeholder={placeholder ?? t("budget.categoryPicker.placeholder")}
+        noOptionsMessage={() => t("budget.categoryPicker.noResults")}
+        isClearable={clearable && !isInline}
+        isSearchable
+        // Blurring hides a phone's keyboard; by default react-select also does it on a laptop with a touchscreen, where the
+        // next Tab then starts from nowhere
+        blurInputOnSelect={isMobile}
+        filterOption={({ data }, input) => {
+          const query = input.trim().toLowerCase();
+          if (!query) return data.parentId === null || expanded.has(data.parentId);
+          if (data.isGroup) return false;
+          return [data.label, data.parentName ?? ""].some((name) => name.toLowerCase().includes(query));
+        }}
+        formatOptionLabel={(option, { context, inputValue }) => {
+          // Found by a search without its group above it, a subcategory says which category it is in
+          const isFoundAlone = subcategoriesOnly && inputValue.trim() !== "";
+          const Icon = BUDGET_CATEGORY_ICON_COMPONENTS[option.icon];
+          return (
+            <span className={cn(styles.option, context === "menu" && option.parentName && !isFoundAlone && styles.subOption)}>
+              {/* Inline, the icon is shown (and clickable) beside the select */}
+              {!(isInline && context === "value") && (
+                <Icon aria-hidden="true" className={cn(styles.icon, BUDGET_CATEGORY_COLOR_CLASSES[option.color])} />
+              )}
+              {context === "value" ? (
+                <OverflowTooltip content={fullName(option)}>
+                  <span className={styles.valueLabel}>{fullName(option)}</span>
+                </OverflowTooltip>
+              ) : (
+                <span className={styles.label}>{isFoundAlone ? fullName(option) : option.label}</span>
+              )}
+              {context === "menu" && (option.value === suggestedId || option.hasChildren) && (
+                <span className={styles.trailing}>
+                  {option.value === suggestedId && (
+                    <Badge variant="neutral" size="sm">
+                      {t("budget.categoryPicker.suggested")}
+                    </Badge>
+                  )}
+                  {option.isGroup && (
                     <ChevronDown
                       aria-hidden="true"
                       className={cn(styles.expandIcon, expanded.has(option.value) && styles.expandIconOpen)}
                     />
-                  </button>
-                )}
-              </span>
-            )}
-          </span>
-        );
-      }}
-    />
+                  )}
+                  {option.hasChildren && !option.isGroup && (
+                    // Its own click: the option itself still picks the main category
+                    <button
+                      type="button"
+                      className={styles.expand}
+                      aria-expanded={expanded.has(option.value)}
+                      aria-label={toggleLabel(option)}
+                      onMouseDown={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        toggle(option.value);
+                      }}
+                    >
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={cn(styles.expandIcon, expanded.has(option.value) && styles.expandIconOpen)}
+                      />
+                    </button>
+                  )}
+                </span>
+              )}
+            </span>
+          );
+        }}
+      />
+    </CategoryGroupsContext>
   );
 
   if (!isInline) return select;

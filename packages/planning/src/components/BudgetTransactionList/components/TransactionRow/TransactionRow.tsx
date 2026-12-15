@@ -156,6 +156,7 @@ export const TransactionRow = ({
       variant="inline"
       selectClassName={compact ? styles.categoryChipCompact : styles.categoryChip}
       tree={categories}
+      subcategoriesOnly
       type={type}
       value={transaction.categoryId}
       confirmed={transaction.confirmed}

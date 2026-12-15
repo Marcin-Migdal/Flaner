@@ -995,7 +995,9 @@
       "confirm": "Potwierdź kategorię {{category}}",
       "suggested": "Sugestia reguły",
       "expand": "Pokaż podkategorie: {{category}}",
-      "collapse": "Ukryj podkategorie: {{category}}"
+      "collapse": "Ukryj podkategorie: {{category}}",
+      "selected": "{{category}}, wybrana",
+      "guidance": "Strzałki w górę i w dół zmieniają pozycję. Enter wybiera podkategorię albo rozwija i zwija kategorię. Escape zamyka listę."
     },
     "monthSwitcher": {
       "previous": "Poprzedni miesiąc",
@@ -1365,57 +1367,40 @@
     },
     "planner": {
       "monthHeader": {
-        "expenses": "Wydatki",
-        "income": "Przychody",
-        "balance": "Bilans",
-        "spentOfLimit": "{{spent}} z {{limit}}",
-        "receivedOfPlanned": "{{received}} z {{planned}}",
-        "actual": "Faktyczny",
-        "planned": "Planowany"
+        "planned": "Zaplanowane",
+        "spentInPlanned": "Wydane z planu",
+        "spentOverall": "Wydane łącznie"
       },
       "sections": {
         "expenses": "Wydatki",
         "outside": "Poza planem",
-        "outsideHint": "Wydatki bez limitu · {{amount}}",
-        "income": "Przychody",
-        "incomeHint": "Otrzymano {{received}} z {{planned}} planowanych"
+        "outsideHint": "Wydatki bez limitu · {{amount}}"
       },
       "stats": {
         "spent": "Wydane",
         "limit": "Limit",
-        "received": "Otrzymane",
-        "plannedIncome": "Planowany przychód",
+        "left": "Zostało",
         "recurring": "Cykliczne"
       },
       "addLimit": "Dodaj limit",
       "addLimitFor": "Dodaj limit: {{name}}",
-      "addPlannedIncome": "Dodaj planowany przychód",
-      "addPlannedIncomeFor": "Dodaj planowany przychód: {{name}}",
       "reviewInTransactions": "Przejrzyj w Transakcjach",
       "uncategorized": "Bez kategorii",
-      "shortOfPlan": "Poniżej planu · {{amount}}",
-      "outsideTag": "Poza planem",
       "noLimits": "W tym miesiącu nie ma jeszcze limitów. Dodaj limit do kategorii lub podkategorii.",
-      "noIncome": "Brak planowanych i otrzymanych przychodów w tym miesiącu.",
       "limitFor": "Limit dla: {{name}}",
-      "plannedIncomeFor": "Planowany przychód dla: {{name}}",
       "openDetails": "Szczegóły: {{name}}",
       "valueText": "{{value}} z {{max}}",
       "dialog": {
         "limitTitle": "Dodaj limit",
-        "incomeTitle": "Dodaj planowany przychód",
         "description": "{{month}} · kategoria lub pojedyncza podkategoria",
         "category": "Kategoria",
         "limit": "Limit",
-        "plannedIncome": "Planowany przychód",
         "spentHint": "Wydano już w tym miesiącu: {{amount}}",
-        "receivedHint": "Otrzymano już w tym miesiącu: {{amount}}",
         "cancel": "Anuluj",
         "save": "Zapisz"
       },
       "details": {
         "removeLimit": "Usuń limit",
-        "removePlannedIncome": "Usuń planowany przychód",
         "left": "Zostało {{amount}}",
         "over": "{{amount}} ponad limit",
         "transactions": "Transakcje w tym miesiącu ({{count}})",
@@ -1439,7 +1424,6 @@
       },
       "recurringValue": "{{paid}} / {{expected}}",
       "recurringPaidOf": "Cykliczne: zapłacono {{paid}} z oczekiwanych {{expected}}",
-      "recurringReceivedOf": "Cykliczne: otrzymano {{paid}} z oczekiwanych {{expected}}",
       "outsideRecurring": "Cykliczne {{amount}}",
       "start": {
         "title": "Brak planu na {{month}}",

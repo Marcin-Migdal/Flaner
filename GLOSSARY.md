@@ -292,7 +292,7 @@ The Planner group of every expense category or subcategory that has spending (or
 _Avoid_: unplanned, unbudgeted, other
 
 **Planned income**:
-The income a user expects in one income category or subcategory in one calendar month.
+The income a user expects in one income category or subcategory in one calendar month. Only stored: plans saved before the Planner became about spending keep it, and the Planner neither shows nor sets it.
 _Avoid_: income limit, income target
 
 **Recurring occurrence**:

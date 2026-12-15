@@ -38,6 +38,11 @@ export class BudgetPlannerPage {
     return this.page.getByRole("main").getByRole("region", { name: category });
   }
 
+  /** Shows a category card's subcategory rows (cards open collapsed). */
+  async expandCard(category: RegExp) {
+    await this.card(category).getByRole("button", { name: category, expanded: false }).click();
+  }
+
   /** The inline limit field of a category or subcategory. */
   limitField(name: RegExp): Locator {
     return this.page.getByRole("spinbutton", { name: new RegExp(`^(limit for|limit dla:) ${name.source}$`, "i") });

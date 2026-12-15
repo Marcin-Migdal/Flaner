@@ -134,6 +134,7 @@ export const SplitOffDialog = ({
               <CategoryPicker
                 label={t("budget.splitOff.category")}
                 tree={categories}
+                subcategoriesOnly
                 type={transaction.type}
                 value={categoryField.value}
                 onChange={categoryField.onChange}
