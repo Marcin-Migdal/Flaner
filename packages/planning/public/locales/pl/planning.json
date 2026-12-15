@@ -836,7 +836,8 @@
       "refundRequired": "Wybierz zwrot",
       "refundTooLarge": "Zwrot nie może być większy niż pozostała kwota zakupu",
       "categoryNameRequired": "Podaj nazwę.",
-      "categoryNameMax": "Użyj najwyżej 40 znaków."
+      "categoryNameMax": "Użyj najwyżej 40 znaków.",
+      "ruleCounterpartyRequired": "Dodaj słowo kluczowe odbiorcy. Reguła potrzebuje numeru konta albo co najmniej jednego słowa kluczowego odbiorcy."
     },
     "transactionsEmpty": {
       "title": "Brak transakcji: {{month}}",
@@ -942,6 +943,40 @@
       "search": "Szukaj reguł",
       "noMatches": "Brak pasujących reguł",
       "descriptionContains": "Opis zawiera",
+      "keyword": "Słowo kluczowe {{keyword}} reguły dla {{counterparty}}",
+      "anyDescription": "Dowolny opis",
+      "account": "Konto {{number}}",
+      "payeeKeywords": "Słowa kluczowe odbiorcy",
+      "priority": "Gdy pasuje kilka reguł, wygrywa najdokładniejsza: najpierw ta z numerem konta, potem z większą liczbą słów kluczowych, potem z dłuższymi. Edytuj regułę, żeby ją poszerzyć, np. „czynsz grudzien” → „czynsz”.",
+      "columns": {
+        "counterparty": "Odbiorca / nadawca",
+        "category": "Kategoria"
+      },
+      "edit": {
+        "open": "Edytuj regułę dla {{counterparty}}",
+        "title": "Edytuj regułę",
+        "types": {
+          "expense": "Reguła wydatku",
+          "income": "Reguła przychodu"
+        },
+        "learnedFrom": "{{type}} · wyuczona z: {{payee}}",
+        "matchByAccount": "Dopasuj po numerze konta",
+        "accountHelp": {
+          "label": "Jak działa dopasowanie po numerze konta",
+          "on": "Pasuje każda transakcja z tego konta. Wyłącz, żeby dopasowywać po nazwie odbiorcy, np. gdy płaci też z innego konta.",
+          "off": "Wyłączone: decydują słowa kluczowe odbiorcy poniżej. Włącz ponownie, żeby przywrócić numer konta – do czasu zapisania."
+        },
+        "noPayeeKeywords": "Brak słów kluczowych odbiorcy",
+        "payeeHelp": {
+          "label": "Jak działają słowa kluczowe odbiorcy",
+          "text": "Każde słowo kluczowe musi zaczynać słowo w nazwie odbiorcy, np. „uber” pasuje do „Uber Eats”, ale nie do „Huberta”."
+        },
+        "descriptionHelp": {
+          "label": "Jak działają słowa kluczowe opisu",
+          "text": "Każde słowo kluczowe musi zaczynać słowo w opisie transakcji. Puste: dowolny opis."
+        },
+        "save": "Zapisz"
+      },
       "category": "Kategoria dla {{counterparty}}",
       "delete": "Usuń regułę dla {{counterparty}}",
       "empty": {
@@ -1200,7 +1235,8 @@
           "willAdd": "Zostanie dodana jako cykliczna: {{rule}}"
         },
         "willImport": "Do importu: {{count}} z {{total}} wierszy",
-        "hint": "Zaznaczone wiersze zostaną zaimportowane",
+        "hint": "Zaznaczone wiersze zostaną zaimportowane.",
+        "keyboardHint": "Tab: następna kategoria, ← →: inne pola wiersza.",
         "fromRecurring": "z cyklicznej",
         "fromRecurringHint": "Oczekiwana kwota transakcji cyklicznej, do której pasuje ten wiersz",
         "confirmCategories_one": "Potwierdź {{count}} kategorię",

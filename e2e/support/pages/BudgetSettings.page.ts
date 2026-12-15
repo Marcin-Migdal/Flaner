@@ -208,9 +208,23 @@ export class BudgetSettingsPage {
     await this.page.getByRole("tab", { name }).click();
   }
 
-  /** A row of the Rules tab, by text it shows (e.g. a payee keyword). */
-  ruleRow(text: string): Locator {
-    return this.page.getByRole("main").getByRole("listitem").filter({ hasText: text });
+  /** A row of the Rules tab, by one of its keywords (each an editable field). */
+  ruleRow(keyword: string): Locator {
+    return this.page
+      .getByRole("main")
+      .getByRole("listitem")
+      .filter({ has: this.page.locator(`input[value="${keyword}"]`) });
+  }
+
+  /** Replaces a payee keyword of a rule (found by a keyword) in its edit dialog and saves. */
+  async editRulePayeeKeyword(rule: string, from: string, to: string) {
+    await this.ruleRow(rule).getByRole("button", { name: /^(edit the rule for|edytuj regułę dla) /i }).click();
+    const dialog = this.page.getByRole("dialog", { name: /^(edit rule|edytuj regułę)$/i });
+    await dialog.getByRole("button", { name: from, exact: true }).click();
+    await dialog.getByRole("textbox", { name: /^(keyword|słowo kluczowe)$/i }).fill(to);
+    await this.page.keyboard.press("Enter");
+    await dialog.getByRole("button", { name: /^(save|zapisz)$/i }).click();
+    await dialog.waitFor({ state: "hidden" });
   }
 
   get tabPanel(): Locator {

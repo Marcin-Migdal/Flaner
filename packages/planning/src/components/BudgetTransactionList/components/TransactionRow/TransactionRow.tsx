@@ -10,10 +10,10 @@ import { resolveTransactionCategory, signedAmount } from "../../../../utils/mont
 import { splitRest } from "../../../../utils/splitOffs";
 import { amountPatch, categoryPatch } from "../../../../utils/transactionEdits";
 import { CategoryPicker } from "../../../CategoryPicker";
+import { InlineEdit } from "../../../InlineEdit";
 import { OverflowTooltip } from "../../../OverflowTooltip";
 import { SharedAccountMarker } from "../../../SharedAccountMarker";
 import type { TransactionSplitActions } from "../../types";
-import { InlineEdit } from "../InlineEdit";
 import { SplitOffRow } from "../SplitOffRow";
 import { TransactionDetails } from "../TransactionDetails";
 import { transactionRowStyles as styles } from "./TransactionRow.styles";

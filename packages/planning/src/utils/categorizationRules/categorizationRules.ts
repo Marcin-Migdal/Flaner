@@ -19,9 +19,10 @@ export type RuleSubject = Pick<BudgetTransaction, "type" | "payee" | "descriptio
 
 /**
  * `normalizeKeyword` without the tokens that have no letters (`--` and `/` left over from dates and numbers), for
- * texts and keywords alike, so a learned keyword always matches the transaction it was learned from.
+ * texts and keywords alike (learned or typed in the Rules tab), so a learned keyword always matches the transaction
+ * it was learned from.
  */
-const letterWords = (text: string) =>
+export const letterWords = (text: string) =>
   normalizeKeyword(text)
     .split(" ")
     .filter((token) => /\p{L}/u.test(token))

@@ -14,12 +14,12 @@ export const categoryPickerStyles = {
   inline: "flex min-w-0 items-center gap-1",
   // A 22 px tile; unconfirmed it is the confirm button, marked by a "?" at its corner
   inlineIcon:
-    "relative flex size-5.5 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 enabled:cursor-pointer enabled:hover:bg-current/20 disabled:opacity-60 [&_svg]:size-3.5",
+    "relative flex size-5.5 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 enabled:cursor-pointer enabled:hover:bg-current/20 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60 [&_svg]:size-3.5",
   unconfirmedMark: "absolute -top-1.5 -right-1 text-3xs leading-none font-extrabold text-warning-text",
   uncategorizedIcon: "border-dashed text-muted-foreground",
   inlineSelect: "min-w-0",
   chipControl:
-    "flex min-h-7 cursor-pointer items-center rounded-lg border border-transparent text-sm text-muted-foreground hover:bg-muted",
+    "flex min-h-7 cursor-pointer items-center rounded-lg border border-transparent text-sm text-muted-foreground hover:bg-muted focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50",
   chipValue: "flex min-w-0 items-center px-1.5 whitespace-nowrap",
   chipIndicators: "pr-1 [&_svg]:size-3.5",
 };

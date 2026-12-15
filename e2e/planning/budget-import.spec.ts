@@ -79,6 +79,19 @@ test.describe("Budget statement import", () => {
       .filter({ has: page.locator('input[value="Opis 32"]') });
     await expect(gesRow).toContainText(/new|nowa/i);
 
+    // Escape and a click beside the sheet keep the import; with the keyboard, Tab goes from category to category
+    const categories = sheet.getByRole("combobox");
+    await expect(categories.first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await page.mouse.click(5, 5);
+    await expect(sheet).toBeVisible();
+    await categories.first().focus();
+    await page.keyboard.type("Groceries");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(categories.nth(1)).toBeFocused();
+    await expect(sheet.getByRole("listitem").filter({ has: page.getByRole("combobox") }).first()).toContainText("Groceries");
+
     // A mixed row is split off in the preview, with the Transactions dialog, and imported already split
     await transactions.splitOffImportRow(gesRow, "Gęś i Syn", "100");
     await expect(gesRow).toContainText(/1 (split off|wydzielona)/i);

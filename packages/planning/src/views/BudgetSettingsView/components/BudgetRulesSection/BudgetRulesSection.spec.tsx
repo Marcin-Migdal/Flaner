@@ -4,10 +4,11 @@ import { useEffect, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import en from "../../../../../public/locales/en/planning.json";
+import ui from "../../../../../public/locales/en/ui.json";
 import * as budgetApi from "../../../../api/budget";
 import type { BudgetCategoryTree, BudgetRule, UnlockedBudget } from "../../../../api/budget";
 import { BudgetProvider, useBudgetSession } from "../../../../context/BudgetContext";
-import { ruleId } from "../../../../utils/categorizationRules";
+import { editRule, ruleId } from "../../../../utils/categorizationRules";
 import { BudgetRulesSection } from "./BudgetRulesSection";
 
 vi.mock("../../../../api/budget", async (importOriginal) => ({
@@ -18,7 +19,7 @@ vi.mock("../../../../api/budget", async (importOriginal) => ({
   deleteBudgetRule: vi.fn(),
 }));
 
-const i18n = createTestI18n({ en: { planning: en } });
+const i18n = createTestI18n({ en: { planning: en, ui } });
 
 let budget: UnlockedBudget;
 beforeAll(async () => {
@@ -82,16 +83,16 @@ describe("BudgetRulesSection", () => {
     await renderSection();
 
     const [acme, keyword, landlord] = screen.getAllByRole("listitem");
-    expect(within(acme).getByText("acme")).toBeInTheDocument();
-    expect(within(acme).getByText("payroll")).toBeInTheDocument();
-    expect(within(acme).getByText("Income")).toBeInTheDocument();
-    expect(within(acme).queryByText("Description contains")).not.toBeInTheDocument();
-    expect(within(keyword).getByText("biedronka warszawa")).toBeInTheDocument();
+    expect(within(acme).getByDisplayValue("acme")).toBeInTheDocument();
+    expect(within(acme).getByDisplayValue("payroll")).toBeInTheDocument();
+    expect(within(acme).getByText("Payee keywords · Income")).toBeInTheDocument();
+    expect(within(acme).getByText("Any description")).toBeInTheDocument();
+    expect(within(keyword).getByDisplayValue("biedronka warszawa")).toBeInTheDocument();
     expect(within(keyword).getByText("Shopping / Groceries")).toBeInTheDocument();
     expect(within(landlord).getByText("Landlord")).toBeInTheDocument();
-    expect(within(landlord).getByText("•••• 2874")).toBeInTheDocument();
-    expect(within(landlord).getByText("Description contains")).toBeInTheDocument();
-    expect(within(landlord).getByText("czynsz")).toBeInTheDocument();
+    expect(within(landlord).getByText("Account •••• 2874 · Expense")).toBeInTheDocument();
+    expect(within(landlord).getByDisplayValue("czynsz")).toBeInTheDocument();
+    expect(within(landlord).queryByText("Any description")).not.toBeInTheDocument();
     expect(screen.queryByText(/61109010140000071219812874/)).not.toBeInTheDocument();
   });
 
@@ -119,7 +120,7 @@ describe("BudgetRulesSection", () => {
     await events.click(await screen.findByRole("menuitemcheckbox", { name: /^Shopping/ }));
     await events.keyboard("{Escape}");
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.getByText("biedronka warszawa")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("biedronka warszawa")).toBeInTheDocument();
 
     await events.click(screen.getByRole("tab", { name: "By category" }));
     expect(screen.getByRole("region", { name: "Shopping / Groceries" })).toBeInTheDocument();
@@ -157,6 +158,225 @@ describe("BudgetRulesSection", () => {
 
     await waitFor(() => expect(budgetApi.deleteBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[2])));
     expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[1]), { categoryId: "shopping" });
+  });
+
+  describe("keywords in the row", () => {
+    const field = (keyword: string) => screen.getByDisplayValue(keyword);
+    // As the server applies them: one edit at a time
+    const stored = () => {
+      let current = rules;
+      vi.mocked(budgetApi.getBudgetRules).mockImplementation(async () => current);
+      vi.mocked(budgetApi.editBudgetRule).mockImplementation(async (_budget, id, changes) => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        current = editRule(current, id, changes);
+        return current;
+      });
+      return () => current;
+    };
+
+    it("saves an edited keyword on blur, normalized, and keeps the row where it was", async () => {
+      stored();
+      const events = await renderSection();
+
+      await events.clear(field("biedronka warszawa"));
+      await events.type(screen.getByRole("textbox", { name: /^Keyword biedronka warszawa of the rule/ }), "ZABKA 24");
+      expect(budgetApi.editBudgetRule).not.toHaveBeenCalled();
+      await events.tab();
+
+      await waitFor(() =>
+        expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[0]), { payeeKeywords: ["zabka"] }),
+      );
+      expect(field("zabka")).toBeInTheDocument();
+      expect(within(screen.getAllByRole("listitem")[1]).getByDisplayValue("zabka")).toBeInTheDocument();
+    });
+
+    it("saves quick edits of several keywords of one rule, without losing the focus", async () => {
+      const current = stored();
+      const events = await renderSection();
+
+      await events.clear(field("acme"));
+      await events.type(screen.getByRole("textbox", { name: /^Keyword acme of the rule/ }), "corp");
+      await events.tab();
+      expect(field("payroll")).toHaveFocus();
+      await events.keyboard("{End}s");
+      await events.tab();
+
+      await waitFor(() => expect(current().at(-1)?.payeeKeywords).toEqual(["corp", "payrolls"]));
+      expect(current()).toHaveLength(3);
+    });
+
+    it("an emptied keyword or Escape brings the old one back", async () => {
+      const events = await renderSection();
+
+      await events.clear(field("czynsz"));
+      await events.tab();
+      expect(field("czynsz")).toBeInTheDocument();
+      await events.type(field("czynsz"), "x{Escape}");
+      expect(field("czynsz")).toBeInTheDocument();
+      expect(budgetApi.editBudgetRule).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("edit dialog", () => {
+    const openDialog = async (events: ReturnType<typeof userEvent.setup>, counterparty: string) => {
+      await events.click(screen.getByRole("button", { name: `Edit the rule for ${counterparty}` }));
+      return within(await screen.findByRole("dialog", { name: "Edit rule" }));
+    };
+    type Dialog = Awaited<ReturnType<typeof openDialog>>;
+    const keywordsOf = (dialog: Dialog, label: string) => within(dialog.getByRole("group", { name: label }));
+    const addKeyword = async (events: ReturnType<typeof userEvent.setup>, dialog: Dialog, label: string, text: string) => {
+      const list = keywordsOf(dialog, label);
+      await events.click(list.getByRole("button", { name: "Add keyword" }));
+      await events.type(list.getByRole("textbox", { name: "Keyword" }), `${text}{Enter}`);
+    };
+    const save = (events: ReturnType<typeof userEvent.setup>, dialog: Dialog) =>
+      events.click(dialog.getByRole("button", { name: "Save" }));
+    const isClosed = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    it("saves a new category, keeping the account and the description keywords", async () => {
+      const events = await renderSection();
+      const dialog = await openDialog(events, "Landlord");
+
+      expect(dialog.getByText("Expense rule · learned from Landlord")).toBeInTheDocument();
+      await events.type(dialog.getByLabelText("Category"), "Shop");
+      await events.click(screen.getByRole("option", { name: "Shopping" }));
+      await save(events, dialog);
+
+      await isClosed();
+      expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[1]), {
+        categoryId: "shopping",
+        descriptionKeywords: ["czynsz"],
+      });
+    });
+
+    it("turning the account off prefills the cleaned payee and saves a keyword rule", async () => {
+      const landlord: BudgetRule = { ...rules[1], payee: "LANDLORD 12 WARSZAWA POL" };
+      setUp([landlord]);
+      const events = await renderSection();
+      const dialog = await openDialog(events, "LANDLORD 12 WARSZAWA POL");
+
+      expect(dialog.queryByRole("group", { name: "Payee keywords" })).not.toBeInTheDocument();
+      await events.click(dialog.getByRole("checkbox", { name: "Match by account number" }));
+      expect(keywordsOf(dialog, "Payee keywords").getByText("landlord warszawa")).toBeInTheDocument();
+      await save(events, dialog);
+
+      await isClosed();
+      expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, ruleId(landlord), {
+        account: false,
+        categoryId: "home",
+        payeeKeywords: ["landlord warszawa"],
+        descriptionKeywords: ["czynsz"],
+      });
+    });
+
+    it("turning the account back on before saving keeps the account rule", async () => {
+      const events = await renderSection();
+      const dialog = await openDialog(events, "Landlord");
+
+      await events.click(dialog.getByRole("checkbox", { name: "Match by account number" }));
+      await addKeyword(events, dialog, "Payee keywords", "flat");
+      await events.click(dialog.getByRole("checkbox", { name: "Match by account number" }));
+      expect(dialog.queryByRole("group", { name: "Payee keywords" })).not.toBeInTheDocument();
+      await save(events, dialog);
+
+      await isClosed();
+      expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[1]), {
+        categoryId: "home",
+        descriptionKeywords: ["czynsz"],
+      });
+    });
+
+    it("adds, edits and removes payee and description keywords, normalized", async () => {
+      const events = await renderSection();
+      const dialog = await openDialog(events, "acme, payroll");
+      const payee = keywordsOf(dialog, "Payee keywords");
+
+      await events.click(payee.getByRole("button", { name: "Remove keyword payroll" }));
+      await events.click(payee.getByRole("button", { name: "acme" }));
+      await events.clear(payee.getByRole("textbox", { name: "Keyword" }));
+      await events.type(payee.getByRole("textbox", { name: "Keyword" }), "ACME 24 Corp{Enter}");
+      await addKeyword(events, dialog, "Description contains", "Salary");
+      await addKeyword(events, dialog, "Description contains", "Bonus");
+      await events.click(dialog.getByRole("button", { name: "Remove keyword salary" }));
+      await save(events, dialog);
+
+      await isClosed();
+      expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[2]), {
+        account: false,
+        categoryId: "salary",
+        payeeKeywords: ["acme corp"],
+        descriptionKeywords: ["bonus"],
+      });
+    });
+
+    it("shortens a description keyword, so the rule matches every month", async () => {
+      const rent: BudgetRule = { ...rules[1], descriptionKeywords: ["czynsz grudzien"] };
+      setUp([rent]);
+      const events = await renderSection();
+      const dialog = await openDialog(events, "Landlord");
+
+      await events.click(dialog.getByRole("button", { name: "czynsz grudzien" }));
+      await events.clear(dialog.getByRole("textbox", { name: "Keyword" }));
+      await events.type(dialog.getByRole("textbox", { name: "Keyword" }), "Czynsz");
+      await save(events, dialog);
+
+      await isClosed();
+      expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, ruleId(rent), {
+        categoryId: "home",
+        descriptionKeywords: ["czynsz"],
+      });
+    });
+
+    it("rejects an empty keyword, and Escape closes only its field", async () => {
+      const events = await renderSection();
+      const dialog = await openDialog(events, "Landlord");
+
+      await addKeyword(events, dialog, "Description contains", "12 --");
+      expect(dialog.getByText("Enter a word, not only numbers or symbols.")).toBeInTheDocument();
+      await events.keyboard("{Escape}");
+
+      expect(screen.getByRole("dialog", { name: "Edit rule" })).toBeInTheDocument();
+      expect(dialog.queryByRole("textbox", { name: "Keyword" })).not.toBeInTheDocument();
+      await events.keyboard("{Escape}");
+      await isClosed();
+      expect(budgetApi.editBudgetRule).not.toHaveBeenCalled();
+    });
+
+    it("refuses a rule with neither an account number nor a payee keyword", async () => {
+      const events = await renderSection();
+      const dialog = await openDialog(events, "biedronka warszawa");
+
+      await events.click(dialog.getByRole("button", { name: "Remove keyword biedronka warszawa" }));
+      await save(events, dialog);
+
+      expect(
+        await dialog.findByText("Add a payee keyword. A rule needs an account number or at least one payee keyword."),
+      ).toBeInTheDocument();
+      expect(budgetApi.editBudgetRule).not.toHaveBeenCalled();
+    });
+
+    it("an edit that makes the rule equal to another one replaces that rule", async () => {
+      const general: BudgetRule = { type: "expense", payeeKeywords: ["biedronka"], descriptionKeywords: [], categoryId: "home" };
+      let stored = [general, rules[0]];
+      vi.mocked(budgetApi.getBudgetRules).mockImplementation(async () => stored);
+      vi.mocked(budgetApi.editBudgetRule).mockImplementation(async (_budget, id, changes) => {
+        stored = editRule(stored, id, changes);
+        return stored;
+      });
+      const events = await renderSection();
+      const dialog = await openDialog(events, "biedronka warszawa");
+
+      await events.click(dialog.getByRole("button", { name: "biedronka warszawa" }));
+      await events.clear(dialog.getByRole("textbox", { name: "Keyword" }));
+      await events.type(dialog.getByRole("textbox", { name: "Keyword" }), "Biedronka{Enter}");
+      await save(events, dialog);
+
+      await isClosed();
+      await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(1));
+      const row = within(screen.getByRole("listitem"));
+      expect(row.getByDisplayValue("biedronka")).toBeInTheDocument();
+      expect(row.getByText("Shopping / Groceries")).toBeInTheDocument();
+    });
   });
 
   it("explains how rules appear while there are none", async () => {
