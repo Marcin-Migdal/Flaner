@@ -830,7 +830,8 @@
       "refundRequired": "Pick the refund",
       "refundTooLarge": "A refund can't be more than what is left of the purchase",
       "categoryNameRequired": "Enter a name.",
-      "categoryNameMax": "Use at most 40 characters."
+      "categoryNameMax": "Use at most 40 characters.",
+      "ruleCounterpartyRequired": "Add a payee keyword. A rule needs an account number or at least one payee keyword."
     },
     "transactionsEmpty": {
       "title": "No transactions in {{month}}",
@@ -930,6 +931,39 @@
       "search": "Search rules",
       "noMatches": "No matching rules",
       "descriptionContains": "Description contains",
+      "anyDescription": "Any description",
+      "account": "Account {{number}}",
+      "payeeKeywords": "Payee keywords",
+      "priority": "When rules overlap, the most specific wins: an account number first, then more keywords, then longer ones. Edit a rule to widen it, e.g. “czynsz grudzien” → “czynsz”.",
+      "columns": {
+        "counterparty": "Counterparty",
+        "category": "Category"
+      },
+      "edit": {
+        "open": "Edit the rule for {{counterparty}}",
+        "title": "Edit rule",
+        "types": {
+          "expense": "Expense rule",
+          "income": "Income rule"
+        },
+        "learnedFrom": "{{type}} · learned from {{payee}}",
+        "matchByAccount": "Match by account number",
+        "accountHelp": {
+          "label": "How matching by account number works",
+          "on": "Every transaction from this account matches. Turn it off to match the payee name instead, e.g. when they also pay from another account.",
+          "off": "Off: the payee keywords below decide. Turn it back on to restore the account number, until you save."
+        },
+        "noPayeeKeywords": "No payee keywords",
+        "payeeHelp": {
+          "label": "How payee keywords match",
+          "text": "Each keyword must start a word in the payee name, e.g. “uber” matches “Uber Eats” but not “Huberta”."
+        },
+        "descriptionHelp": {
+          "label": "How description keywords match",
+          "text": "Each keyword must start a word in the transaction description. Empty: any description."
+        },
+        "save": "Save"
+      },
       "category": "Category for {{counterparty}}",
       "delete": "Delete the rule for {{counterparty}}",
       "empty": {

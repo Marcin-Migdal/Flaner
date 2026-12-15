@@ -1,3 +1,6 @@
+// The header and the rows are separate grids: the same columns keep them aligned
+const TABLE_COLUMNS = "desktop:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_16rem_3.5rem] desktop:gap-x-4";
+
 export const budgetRulesSectionStyles = {
   root: "space-y-3",
   header: "space-y-1",
@@ -13,14 +16,21 @@ export const budgetRulesSectionStyles = {
   uncategorizedIcon: "border-dashed text-muted-foreground",
   groupName: "min-w-0 flex-1 truncate text-sm font-semibold text-foreground",
   list: "divide-y divide-border",
-  // Phone: counterparty + delete on one line, the category below; desktop: one line
-  row: "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_16rem_auto]",
+  // Table from `desktop`: counterparty, "Description contains", category, actions (`columns` heads it)
+  columns:
+    `hidden rounded-t-2xl border-b border-border-subtle bg-surface-subtle px-4 py-2.5 text-xs font-medium text-muted-foreground desktop:grid ${TABLE_COLUMNS}`,
+  // Phone: counterparty + actions on one line, then the description keywords, then the category
+  row: `grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 ${TABLE_COLUMNS}`,
   counterparty: "min-w-0 space-y-0.5",
-  label: "flex min-w-0 items-baseline gap-2 truncate text-sm font-medium text-foreground",
-  account: "shrink-0 text-xs font-normal text-muted-foreground",
-  keywords: "flex flex-wrap gap-1",
-  meta: "flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground",
-  category: "col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1",
-  delete: "col-start-2 row-start-1 sm:col-start-3",
+  label: "truncate text-sm font-medium text-foreground",
+  keywords: "flex min-w-0 flex-wrap gap-1",
+  keyword: "max-w-full shrink",
+  keywordText: "truncate",
+  meta: "flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground [&_svg]:size-3 [&_svg]:shrink-0",
+  description:
+    "col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground desktop:col-span-1 desktop:col-start-2 desktop:row-start-1",
+  descriptionLabel: "desktop:sr-only",
+  category: "col-span-2 min-w-0 desktop:col-span-1 desktop:col-start-3 desktop:row-start-1",
+  actions: "col-start-2 row-start-1 flex justify-end desktop:col-start-4",
   empty: "px-4 py-6 text-center text-sm text-muted-foreground",
 };

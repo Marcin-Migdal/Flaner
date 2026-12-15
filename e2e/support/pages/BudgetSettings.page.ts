@@ -213,6 +213,17 @@ export class BudgetSettingsPage {
     return this.page.getByRole("main").getByRole("listitem").filter({ hasText: text });
   }
 
+  /** Replaces a payee keyword of a rule (found by text its row shows) in its edit dialog and saves. */
+  async editRulePayeeKeyword(rule: string, from: string, to: string) {
+    await this.ruleRow(rule).getByRole("button", { name: /^(edit the rule for|edytuj regułę dla) /i }).click();
+    const dialog = this.page.getByRole("dialog", { name: /^(edit rule|edytuj regułę)$/i });
+    await dialog.getByRole("button", { name: from, exact: true }).click();
+    await dialog.getByRole("textbox", { name: /^(keyword|słowo kluczowe)$/i }).fill(to);
+    await this.page.keyboard.press("Enter");
+    await dialog.getByRole("button", { name: /^(save|zapisz)$/i }).click();
+    await dialog.waitFor({ state: "hidden" });
+  }
+
   get tabPanel(): Locator {
     return this.page.getByRole("tabpanel");
   }

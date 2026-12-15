@@ -6,7 +6,7 @@ import { budgetInvalidation } from "../../queryKeys";
 
 export type EditBudgetRuleInput = { ruleId: string; changes: BudgetRuleChanges };
 
-/** Settings → Rules: changes a rule's category or shortens its keyword. Errors are left to the caller. */
+/** Settings → Rules: changes a rule's category, keywords or turns its account number off. Errors are left to the caller. */
 export const useEditBudgetRuleMutation = (
   options?: UseMutationOptions<BudgetRule[], Error, EditBudgetRuleInput>,
 ) => {

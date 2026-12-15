@@ -85,5 +85,13 @@
   "textField": {
     "increment": "Zwiększ",
     "decrement": "Zmniejsz"
+  },
+  "keywordList": {
+    "add": "Dodaj słowo kluczowe",
+    "confirm": "Dodaj",
+    "field": "Słowo kluczowe",
+    "edit": "Edytuj słowo kluczowe {{keyword}}",
+    "remove": "Usuń słowo kluczowe {{keyword}}",
+    "invalid": "Wpisz słowo, a nie same cyfry lub symbole."
   }
 }

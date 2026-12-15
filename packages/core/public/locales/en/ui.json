@@ -85,5 +85,13 @@
   "textField": {
     "increment": "Increase",
     "decrement": "Decrease"
+  },
+  "keywordList": {
+    "add": "Add keyword",
+    "confirm": "Add",
+    "field": "Keyword",
+    "edit": "Edit keyword {{keyword}}",
+    "remove": "Remove keyword {{keyword}}",
+    "invalid": "Enter a word, not only numbers or symbols."
   }
 }

@@ -231,6 +231,14 @@ describe("Rules tab edits", () => {
     expect(editRule(rules, ruleId(rules[0]), { payeeKeywords: ["Sklep Alfa"] })).toEqual([rules[2], byPayee(["sklep alfa"], "groceries")]);
   });
 
+  it("the edited rule wins a full tie, even when the edit changes nothing", () => {
+    const tied = [byPayee(["alfa"], "groceries"), byPayee(["beta"], "shopping")];
+    const transaction = subject({ payee: "Alfa Beta" });
+    expect(matchRule(tied, transaction)?.categoryId).toBe("shopping");
+    expect(matchRule(editRule(tied, ruleId(tied[0]), {}), transaction)?.categoryId).toBe("groceries");
+    expect(matchRule(editRule(tied, ruleId(tied[0]), { payeeKeywords: ["Alfa"] }), transaction)?.categoryId).toBe("groceries");
+  });
+
   it("deletes a rule", () => {
     expect(deleteRule(rules, ruleId(rules[1]))).toEqual([rules[0], rules[2]]);
   });

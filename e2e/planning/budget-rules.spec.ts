@@ -9,7 +9,7 @@ const PASSPHRASE = "purple tractor sings loudly";
 const SHOPPING = /^(shopping|zakupy)$/i;
 
 test.describe("Budget categorization rules", () => {
-  test("a category set on the list teaches a rule that prefills the next manual entry and is listed in Settings", async ({
+  test("a category set on the list teaches a rule that prefills the next manual entry; its keyword edited in Settings matches more", async ({
     page,
   }) => {
     const user = await signInAsNewUser(page);
@@ -47,5 +47,15 @@ test.describe("Budget categorization rules", () => {
     const rule = settings.ruleRow("bakery central");
     await expect(rule).toHaveCount(1);
     await expect(rule.getByText(SHOPPING)).toBeVisible();
+
+    // A shorter keyword also matches the bakery's other shops
+    await settings.editRulePayeeKeyword("bakery central", "bakery central", "Bakery");
+    await expect(settings.ruleRow("bakery central")).toHaveCount(0);
+    await expect(settings.ruleRow("bakery")).toHaveCount(1);
+
+    await transactions.openFromNav();
+    await transactions.addTransactionButton.click();
+    await transactions.addDialog.getByLabel(/^(payee|odbiorca \/ nadawca)$/i).fill("Bakery North");
+    await expect(transactions.addDialog.getByText(SHOPPING)).toBeVisible();
   });
 });

@@ -10,7 +10,7 @@ import {
   TabsTrigger,
   TextField,
 } from "@flaner/ui-components";
-import { CircleHelp, Trash2, Wand2 } from "lucide-react";
+import { CircleHelp, Hash, Pencil, TextSearch, Trash2, Wand2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   BUDGET_CATEGORY_TYPES,
@@ -42,6 +42,7 @@ import {
 import { resolveTransactionCategory } from "../../../../utils/monthLedger";
 import { UNCATEGORIZED_FILTER } from "../../../../utils/transactionFilters";
 import { budgetRulesSectionStyles as styles } from "./BudgetRulesSection.styles";
+import { RuleEditDialog } from "./components/RuleEditDialog";
 
 /** The rule's counterparty in one line: an account rule's payee (else its masked number), or its payee keywords. */
 const labelOf = (rule: BudgetRule) =>
@@ -49,12 +50,15 @@ const labelOf = (rule: BudgetRule) =>
     ? rule.payee || maskAccountNumber(rule.account)
     : rule.payeeKeywords.join(", ");
 
-const Keywords = ({ keywords }: { keywords: string[] }) =>
-  keywords.map((keyword) => (
-    <Badge key={keyword} variant="neutral" size="sm">
-      {keyword}
-    </Badge>
-  ));
+const Keywords = ({ keywords }: { keywords: string[] }) => (
+  <span className={styles.keywords}>
+    {keywords.map((keyword) => (
+      <Badge key={keyword} variant="neutral" shape="tag" className={styles.keyword}>
+        <span className={styles.keywordText}>{keyword}</span>
+      </Badge>
+    ))}
+  </span>
+);
 
 const categoryNameOf = (tree: BudgetCategoryTree, rule: BudgetRule) => {
   const resolved = resolveTransactionCategory(tree, rule);
@@ -94,7 +98,8 @@ const groupsOf = (tree: BudgetCategoryTree, rules: BudgetRule[]) => {
 /**
  * Settings → Rules: the categorization rules learned from the user's category choices (counterparty — payee and masked
  * account number, or payee keywords — then "Description contains" keywords and the category), with search, as one list
- * or grouped by category. A rule's category can be changed or the rule deleted.
+ * or grouped by category. A rule's category can be changed in its row, everything else in its edit dialog; a rule can be
+ * deleted.
  */
 export const BudgetRulesSection = () => {
   const { t, i18n } = usePlanningTranslations();
@@ -104,6 +109,7 @@ export const BudgetRulesSection = () => {
   const [view, setView] = useState<RulesView>("list");
   // As the Transactions filter: empty = every category; a main category also matches its subcategories
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
+  const [edited, setEdited] = useState<BudgetRule | null>(null);
 
   const rules = useGetBudgetRulesQuery();
   const categories = useGetBudgetCategoriesQuery();
@@ -162,24 +168,29 @@ export const BudgetRulesSection = () => {
       <li key={id} className={styles.row}>
         <div className={styles.counterparty}>
           {rule.account ? (
-            <span className={styles.label}>
-              {rule.payee && <span>{rule.payee}</span>}
-              <span className={styles.account}>{maskAccountNumber(rule.account)}</span>
-            </span>
+            rule.payee && <p className={styles.label}>{rule.payee}</p>
           ) : (
-            <span className={styles.keywords}>
-              <Keywords keywords={rule.payeeKeywords} />
-            </span>
+            <Keywords keywords={rule.payeeKeywords} />
           )}
-          <span className={styles.meta}>
-            {rule.descriptionKeywords.length > 0 && (
-              <>
-                <span>{t("budget.rules.descriptionContains")}</span>
-                <Keywords keywords={rule.descriptionKeywords} />
-              </>
-            )}
-            <span>{t(`budget.transactionForm.types.${rule.type}`)}</span>
-          </span>
+          <div className={styles.meta}>
+            {rule.account ? <Hash aria-hidden="true" /> : <TextSearch aria-hidden="true" />}
+            <span>
+              {[
+                rule.account
+                  ? t("budget.rules.account", { number: maskAccountNumber(rule.account) })
+                  : t("budget.rules.payeeKeywords"),
+                t(`budget.transactionForm.types.${rule.type}`),
+              ].join(" · ")}
+            </span>
+          </div>
+        </div>
+        <div className={styles.description}>
+          <span className={styles.descriptionLabel}>{t("budget.rules.descriptionContains")}</span>
+          {rule.descriptionKeywords.length > 0 ? (
+            <Keywords keywords={rule.descriptionKeywords} />
+          ) : (
+            <span>{t("budget.rules.anyDescription")}</span>
+          )}
         </div>
         <div className={styles.category}>
           <CategoryPicker
@@ -198,19 +209,30 @@ export const BudgetRulesSection = () => {
             }}
           />
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className={styles.delete}
-          disabled={!isOnline}
-          aria-label={t("budget.rules.delete", { counterparty: label })}
-          onClick={() => void writeWithRetry(() => deleteRule(id))}
-        >
-          <Trash2 aria-hidden="true" />
-        </Button>
+        <div className={styles.actions}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled={!isOnline}
+            aria-label={t("budget.rules.edit.open", { counterparty: label })}
+            onClick={() => setEdited(rule)}
+          >
+            <Pencil aria-hidden="true" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled={!isOnline}
+            aria-label={t("budget.rules.delete", { counterparty: label })}
+            onClick={() => void writeWithRetry(() => deleteRule(id))}
+          >
+            <Trash2 aria-hidden="true" />
+          </Button>
+        </div>
       </li>
     );
   };
+
   return (
     <section className={styles.root} aria-labelledby="budget-rules-title">
       <div className={styles.header}>
@@ -259,6 +281,12 @@ export const BudgetRulesSection = () => {
             </Card>
           ) : view === "list" ? (
             <Card padding="none">
+              {/* Each row names its own values for screen readers */}
+              <div className={styles.columns} aria-hidden="true">
+                <span>{t("budget.rules.columns.counterparty")}</span>
+                <span>{t("budget.rules.descriptionContains")}</span>
+                <span>{t("budget.rules.columns.category")}</span>
+              </div>
               <ul className={styles.list}>{visible.map(renderRule)}</ul>
             </Card>
           ) : (
@@ -302,7 +330,12 @@ export const BudgetRulesSection = () => {
               );
             })
           )}
+          <p className={styles.hint}>{t("budget.rules.priority")}</p>
         </>
+      )}
+
+      {edited && (
+        <RuleEditDialog rule={edited} tree={tree} saveDisabled={!isOnline} onClose={() => setEdited(null)} />
       )}
     </section>
   );
