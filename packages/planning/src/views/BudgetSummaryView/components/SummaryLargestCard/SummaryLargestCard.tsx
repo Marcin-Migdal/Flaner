@@ -9,7 +9,7 @@ import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslatio
 import type { OneOffExpense } from "../../../../utils/budgetAnalysis";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../../../utils/budgetCategoryIcons";
 import { monthOfDate, resolveTransactionCategory } from "../../../../utils/monthLedger";
-import { transactionsHref } from "../../summaryHrefs";
+import { transactionsHref } from "../../../../utils/transactionFilters";
 import { summaryLargestCardStyles as styles } from "./SummaryLargestCard.styles";
 
 export type SummaryLargestCardProps = {

@@ -55,7 +55,6 @@ export const BudgetPlannerView = () => {
   const monthFormat = new Intl.DateTimeFormat(i18n.language, { month: "long", year: "numeric" });
   const monthLabel = monthFormat.format(parseISO(`${month}-01`));
   const today = format(new Date(), "yyyy-MM-dd");
-  const transactionsHref = `../transactions?month=${month}`;
   const isOnline = useIsOnline();
   const showWriteError = useBudgetWriteErrorToast();
 
@@ -316,7 +315,7 @@ export const BudgetPlannerView = () => {
           accounts={accounts.data}
           mainCurrency={mainCurrency}
           monthLabel={monthLabel}
-          transactionsHref={transactionsHref}
+          month={month}
           disabled={writesDisabled}
           onAmountChange={(detail, amount) => saveAmount(detail.categoryId, amount)}
           monthTransactions={transactions.data ?? []}

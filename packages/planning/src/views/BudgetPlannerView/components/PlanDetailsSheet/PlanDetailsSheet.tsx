@@ -21,12 +21,13 @@ import { parseISO } from "date-fns";
 import { Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import type { BudgetAccount, BudgetRecurring, BudgetTransaction } from "../../../../api/budget";
+import type { BudgetAccount, BudgetMonth, BudgetRecurring, BudgetTransaction } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { signedAmount } from "../../../../utils/monthLedger";
 import type { PlannerRow } from "../../../../utils/plannerMonth";
 import { linkCandidates } from "../../../../utils/plannerRecurring";
 import { expectedAmount } from "../../../../utils/recurringTransactions";
+import { transactionsHref } from "../../../../utils/transactionFilters";
 import { RecurringStatusBadge } from "../../../../components/RecurringStatusBadge";
 import { LinkOccurrenceDialog } from "../LinkOccurrenceDialog";
 import { PlanAmountField } from "../PlanAmountField";
@@ -42,8 +43,8 @@ export type PlanDetailsSheetProps = {
   accounts: BudgetAccount[];
   mainCurrency: string;
   monthLabel: string;
-  /** The month in Transactions. */
-  transactionsHref: string;
+  /** Open in Transactions: this month, filtered to the row's category. */
+  month: BudgetMonth;
   onAmountChange: (detail: PlanDetail, amount: number | null) => Promise<void>;
   /** Every transaction of the month (link candidates). */
   monthTransactions: BudgetTransaction[];
@@ -69,7 +70,7 @@ export const PlanDetailsSheet = ({
   accounts,
   mainCurrency,
   monthLabel,
-  transactionsHref,
+  month,
   onAmountChange,
   monthTransactions,
   allRecurring,
@@ -259,7 +260,10 @@ export const PlanDetailsSheet = ({
                   ))}
                 </ul>
               )}
-              <Link to={transactionsHref} className={buttonVariants({ variant: "link", size: "sm", className: styles.footerLink })}>
+              <Link
+                to={transactionsHref(month, { categoryIds: [detail.categoryId], direction: "expense" })}
+                className={buttonVariants({ variant: "link", size: "sm", className: styles.footerLink })}
+              >
                 {t("budget.planner.details.openInTransactions")}
               </Link>
             </AccordionContent>

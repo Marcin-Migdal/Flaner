@@ -280,6 +280,21 @@ describe("BudgetPlannerView", () => {
     expect(await screen.findByRole("dialog", { name: "Food" })).toBeInTheDocument();
   });
 
+  it("opens the row's transactions from its details, filtered to its category", async () => {
+    setUp({ transactions: [tx("coffee", 6400)] });
+    const userEvents = userEvent.setup();
+    renderView();
+
+    await userEvents.click(await screen.findByRole("button", { name: "Details of Coffee" }));
+    const sheet = await screen.findByRole("dialog", { name: "Coffee" });
+    await userEvents.click(within(sheet).getByRole("button", { name: "Transactions this month (1)" }));
+
+    expect(within(sheet).getByRole("link", { name: "Open in Transactions" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/\/transactions\?month=2026-11&categories=coffee&direction=expense$/),
+    );
+  });
+
   it("shows what is left of each limit, an overspend as a negative amount", async () => {
     setUp({
       transactions: [tx("groceries", 42000), tx("coffee", 6400)],

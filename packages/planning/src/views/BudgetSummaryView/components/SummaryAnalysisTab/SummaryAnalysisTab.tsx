@@ -14,7 +14,7 @@ import {
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { buildRangeLedgers, largestOneOffExpenses, topPayees } from "../../../../utils/budgetAnalysis";
 import { todayDay } from "../../../../utils/repeatRules";
-import { transactionsHref } from "../../summaryHrefs";
+import { transactionsHref } from "../../../../utils/transactionFilters";
 import { SummaryCategoryCard } from "../SummaryCategoryCard";
 import { SummaryLargestCard } from "../SummaryLargestCard";
 import { SummaryPayeesCard } from "../SummaryPayeesCard";

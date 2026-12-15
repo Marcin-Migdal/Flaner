@@ -51,7 +51,8 @@ import {
   SummarySpendingCard,
   SummaryTotalsCard,
 } from "./components";
-import { plannerHref, transactionsHref } from "./summaryHrefs";
+import { transactionsHref } from "../../utils/transactionFilters";
+import { plannerHref } from "./summaryHrefs";
 import { budgetSummaryViewStyles as styles } from "./BudgetSummaryView.styles";
 
 const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;

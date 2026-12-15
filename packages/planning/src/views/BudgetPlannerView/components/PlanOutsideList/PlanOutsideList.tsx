@@ -7,11 +7,7 @@ import type { BudgetMonth } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
 import type { OutsideRow } from "../../../../utils/plannerMonth";
-import {
-  DEFAULT_TRANSACTION_FILTERS,
-  UNCATEGORIZED_FILTER,
-  writeTransactionFilters,
-} from "../../../../utils/transactionFilters";
+import { transactionsHref, UNCATEGORIZED_FILTER } from "../../../../utils/transactionFilters";
 import { planOutsideListStyles as styles } from "./PlanOutsideList.styles";
 
 export type PlanOutsideListProps = {
@@ -23,16 +19,6 @@ export type PlanOutsideListProps = {
   onAdd: (row: OutsideRow & { id: string }) => void;
   onOpen: (categoryId: string) => void;
   disabled?: boolean;
-};
-
-/** The month in Transactions (a sibling route of the Planner), filtered to uncategorized expenses. */
-const uncategorizedHref = (month: BudgetMonth) => {
-  const params = writeTransactionFilters(new URLSearchParams({ month }), {
-    ...DEFAULT_TRANSACTION_FILTERS,
-    categoryIds: [UNCATEGORIZED_FILTER],
-    direction: "expense",
-  });
-  return `../transactions?${params.toString()}`;
 };
 
 const hasCategory = (row: OutsideRow): row is OutsideRow & { id: string } => row.id !== null;
@@ -64,7 +50,10 @@ export const PlanOutsideList = ({ rows, mainCurrency, month, onAdd, onOpen, disa
               {recurring(row)}
               <span className={styles.spent}>{format(row.spent, mainCurrency)}</span>
               {/* Not `Button asChild`: Slot needs a single child and Button adds its busy spinner slot */}
-              <Link to={uncategorizedHref(month)} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+              <Link
+                to={transactionsHref(month, { categoryIds: [UNCATEGORIZED_FILTER], direction: "expense" })}
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
+              >
                 {t("budget.planner.reviewInTransactions")}
               </Link>
             </li>

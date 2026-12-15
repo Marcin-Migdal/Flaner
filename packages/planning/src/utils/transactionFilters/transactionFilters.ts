@@ -1,4 +1,4 @@
-import type { BudgetAccount, BudgetCategoryTree, BudgetTransaction } from "../../api/budget";
+import type { BudgetAccount, BudgetCategoryTree, BudgetMonth, BudgetTransaction } from "../../api/budget";
 import { resolveTransactionCategory } from "../monthLedger";
 
 /** The Transactions list filters (GLOSSARY → Budget). The Type filter is `direction` + `status` + `relevance`. */
@@ -123,4 +123,10 @@ export const writeTransactionFilters = (params: URLSearchParams, filters: Transa
     else params.delete(name);
   }
   return params;
+};
+
+/** The month in Transactions, from a sibling Budget route, optionally filtered (and on a tab, e.g. `#recurring`). */
+export const transactionsHref = (month: BudgetMonth, filters: Partial<TransactionFilters> = {}, hash = "") => {
+  const params = writeTransactionFilters(new URLSearchParams({ month }), { ...DEFAULT_TRANSACTION_FILTERS, ...filters });
+  return `../transactions?${params.toString()}${hash}`;
 };
