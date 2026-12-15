@@ -1,3 +1,4 @@
+import { useIsMobile } from "@flaner/shared/hooks";
 import { cn } from "@flaner/shared/utils";
 import { Badge, Select, type SelectOption } from "@flaner/ui-components";
 import { OverflowTooltip } from "../OverflowTooltip";
@@ -73,6 +74,7 @@ export const CategoryPicker = ({
   selectClassName,
 }: CategoryPickerProps) => {
   const { t } = usePlanningTranslations();
+  const isMobile = useIsMobile();
 
   const options = useMemo(
     () =>
@@ -144,6 +146,9 @@ export const CategoryPicker = ({
       noOptionsMessage={() => t("budget.categoryPicker.noResults")}
       isClearable={clearable && !isInline}
       isSearchable
+      // Blurring hides a phone's keyboard; by default react-select also does it on a laptop with a touchscreen, where the
+      // next Tab then starts from nowhere
+      blurInputOnSelect={isMobile}
       filterOption={({ data }, input) => {
         const query = input.trim().toLowerCase();
         if (!query) return data.parentId === null || expanded.has(data.parentId);

@@ -11,14 +11,17 @@ import {
   TextField,
 } from "@flaner/ui-components";
 import { CircleHelp, Hash, Pencil, TextSearch, Trash2, Wand2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   BUDGET_CATEGORY_TYPES,
   type BudgetCategoryTree,
   type BudgetRule,
+  type BudgetRuleChanges,
 } from "../../../../api/budget";
 import { CategoryFilterMenu } from "../../../../components/CategoryFilterMenu";
 import { CategoryPicker } from "../../../../components/CategoryPicker";
+import { InlineEdit } from "../../../../components/InlineEdit";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import {
   useDeleteBudgetRuleMutation,
   useEditBudgetRuleMutation,
@@ -31,6 +34,8 @@ import { useBudgetWriteErrorToast } from "../../../../hooks/useBudgetWriteErrorT
 import { useIsOnline } from "../../../../hooks/useIsOnline";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import {
+  editRule,
+  letterWords,
   maskAccountNumber,
   ruleId,
 } from "../../../../utils/categorizationRules";
@@ -50,12 +55,35 @@ const labelOf = (rule: BudgetRule) =>
     ? rule.payee || maskAccountNumber(rule.account)
     : rule.payeeKeywords.join(", ");
 
-const Keywords = ({ keywords }: { keywords: string[] }) => (
+type KeywordsProps = {
+  keywords: string[];
+  /** The accessible name of a keyword's field. */
+  nameOf: (keyword: string) => string;
+  onEdit: (keywords: string[]) => void;
+  disabled: boolean;
+};
+
+/** Keywords as chips that are text fields: saved on blur or Enter; an emptied one goes back to what it was. */
+const Keywords = ({ keywords, nameOf, onEdit, disabled }: KeywordsProps) => (
   <span className={styles.keywords}>
-    {keywords.map((keyword) => (
-      <Badge key={keyword} variant="neutral" shape="tag" className={styles.keyword}>
-        <span className={styles.keywordText}>{keyword}</span>
-      </Badge>
+    {keywords.map((keyword, index) => (
+      // By place: the field stays itself when its keyword changes
+      <OverflowTooltip key={index} content={keyword}>
+        <span className={styles.keyword}>
+          <InlineEdit
+            value={keyword}
+            className={styles.keywordInput}
+            aria-label={nameOf(keyword)}
+            disabled={disabled}
+            onCommit={(text) => {
+              const next = letterWords(text);
+              if (!next || next === keyword) return false;
+              onEdit(keywords.map((existing, at) => (at === index ? next : existing)));
+              return true;
+            }}
+          />
+        </span>
+      </OverflowTooltip>
     ))}
   </span>
 );
@@ -98,8 +126,8 @@ const groupsOf = (tree: BudgetCategoryTree, rules: BudgetRule[]) => {
 /**
  * Settings → Rules: the categorization rules learned from the user's category choices (counterparty — payee and masked
  * account number, or payee keywords — then "Description contains" keywords and the category), with search, as one list
- * or grouped by category. A rule's category can be changed in its row, everything else in its edit dialog; a rule can be
- * deleted.
+ * or grouped by category. A rule's category and keywords can be changed in its row, everything in its edit dialog; a rule
+ * can be deleted.
  */
 export const BudgetRulesSection = () => {
   const { t, i18n } = usePlanningTranslations();
@@ -113,16 +141,14 @@ export const BudgetRulesSection = () => {
 
   const rules = useGetBudgetRulesQuery();
   const categories = useGetBudgetCategoriesQuery();
-  const { mutateAsync: editRule } = useEditBudgetRuleMutation();
+  const { mutateAsync: saveRule } = useEditBudgetRuleMutation();
   const { mutateAsync: deleteRule } = useDeleteBudgetRuleMutation();
 
-  const sorted = useMemo(
-    () =>
-      [...(rules.data ?? [])].sort((a, b) =>
-        labelOf(a).localeCompare(labelOf(b), i18n.language),
-      ),
-    [rules.data, i18n.language],
-  );
+  // Editing a keyword changes the rule's id and label: its row keeps its key and place, so neither the focus nor the
+  // next click is lost
+  const [rows, setRows] = useState<ReadonlyMap<string, { key: string; label: string }>>(new Map());
+  const rowOf = (rule: BudgetRule) => rows.get(ruleId(rule)) ?? { key: ruleId(rule), label: labelOf(rule) };
+  const sorted = [...(rules.data ?? [])].sort((a, b) => rowOf(a).label.localeCompare(rowOf(b).label, i18n.language));
 
   const writeWithRetry = async (write: () => Promise<BudgetRule[]>) => {
     try {
@@ -135,6 +161,12 @@ export const BudgetRulesSection = () => {
         });
       }
     }
+  };
+
+  const editInRow = (rule: BudgetRule, changes: BudgetRuleChanges) => {
+    const [edited] = editRule([rule], ruleId(rule), changes);
+    setRows((current) => new Map(current).set(ruleId(edited), rowOf(rule)));
+    void writeWithRetry(() => saveRule({ ruleId: ruleId(rule), changes }));
   };
 
   if (rules.isPending || categories.isPending) return <LoadingFallback />;
@@ -164,13 +196,19 @@ export const BudgetRulesSection = () => {
   const renderRule = (rule: BudgetRule) => {
     const id = ruleId(rule);
     const label = labelOf(rule);
+    const nameOf = (keyword: string) => t("budget.rules.keyword", { keyword, counterparty: label });
     return (
-      <li key={id} className={styles.row}>
+      <li key={rowOf(rule).key} className={styles.row}>
         <div className={styles.counterparty}>
           {rule.account ? (
             rule.payee && <p className={styles.label}>{rule.payee}</p>
           ) : (
-            <Keywords keywords={rule.payeeKeywords} />
+            <Keywords
+              keywords={rule.payeeKeywords}
+              nameOf={nameOf}
+              disabled={!isOnline}
+              onEdit={(payeeKeywords) => editInRow(rule, { payeeKeywords })}
+            />
           )}
           <div className={styles.meta}>
             {rule.account ? <Hash aria-hidden="true" /> : <TextSearch aria-hidden="true" />}
@@ -187,7 +225,12 @@ export const BudgetRulesSection = () => {
         <div className={styles.description}>
           <span className={styles.descriptionLabel}>{t("budget.rules.descriptionContains")}</span>
           {rule.descriptionKeywords.length > 0 ? (
-            <Keywords keywords={rule.descriptionKeywords} />
+            <Keywords
+              keywords={rule.descriptionKeywords}
+              nameOf={nameOf}
+              disabled={!isOnline}
+              onEdit={(descriptionKeywords) => editInRow(rule, { descriptionKeywords })}
+            />
           ) : (
             <span>{t("budget.rules.anyDescription")}</span>
           )}
@@ -201,11 +244,7 @@ export const BudgetRulesSection = () => {
             disabled={!isOnline}
             aria-label={t("budget.rules.category", { counterparty: label })}
             onChange={(categoryId) => {
-              if (categoryId && categoryId !== rule.categoryId) {
-                void writeWithRetry(() =>
-                  editRule({ ruleId: id, changes: { categoryId } }),
-                );
-              }
+              if (categoryId && categoryId !== rule.categoryId) editInRow(rule, { categoryId });
             }}
           />
         </div>

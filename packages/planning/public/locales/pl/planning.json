@@ -943,6 +943,7 @@
       "search": "Szukaj reguł",
       "noMatches": "Brak pasujących reguł",
       "descriptionContains": "Opis zawiera",
+      "keyword": "Słowo kluczowe {{keyword}} reguły dla {{counterparty}}",
       "anyDescription": "Dowolny opis",
       "account": "Konto {{number}}",
       "payeeKeywords": "Słowa kluczowe odbiorcy",
@@ -1234,7 +1235,8 @@
           "willAdd": "Zostanie dodana jako cykliczna: {{rule}}"
         },
         "willImport": "Do importu: {{count}} z {{total}} wierszy",
-        "hint": "Zaznaczone wiersze zostaną zaimportowane",
+        "hint": "Zaznaczone wiersze zostaną zaimportowane.",
+        "keyboardHint": "Tab: następna kategoria, ← →: inne pola wiersza.",
         "fromRecurring": "z cyklicznej",
         "fromRecurringHint": "Oczekiwana kwota transakcji cyklicznej, do której pasuje ten wiersz",
         "confirmCategories_one": "Potwierdź {{count}} kategorię",

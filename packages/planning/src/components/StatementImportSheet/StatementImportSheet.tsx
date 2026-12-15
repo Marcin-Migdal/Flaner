@@ -105,6 +105,9 @@ export const StatementImportSheet = ({ open, onOpenChange, ...props }: Statement
         title={t("budget.import.title")}
         description={fileLabel ?? t("budget.import.description")}
         className={styles.panel}
+        // Escape or a stray click would throw the whole import away: only × and Close leave it
+        onEscapeKeyDown={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
       >
         {/* Mounted only while open, so every import starts from the File step */}
         <StatementImportWizard

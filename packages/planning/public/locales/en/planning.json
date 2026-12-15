@@ -931,6 +931,7 @@
       "search": "Search rules",
       "noMatches": "No matching rules",
       "descriptionContains": "Description contains",
+      "keyword": "Keyword {{keyword}} of the rule for {{counterparty}}",
       "anyDescription": "Any description",
       "account": "Account {{number}}",
       "payeeKeywords": "Payee keywords",
@@ -1208,7 +1209,8 @@
           "willAdd": "Will be added as recurring: {{rule}}"
         },
         "willImport": "{{count}} of {{total}} rows will be imported",
-        "hint": "Checked rows are imported",
+        "hint": "Checked rows are imported.",
+        "keyboardHint": "Tab: next category, ← →: other fields of the row.",
         "fromRecurring": "from recurring",
         "fromRecurringHint": "The expected amount of the recurring transaction this row belongs to",
         "confirmCategories_one": "Confirm {{count}} category",

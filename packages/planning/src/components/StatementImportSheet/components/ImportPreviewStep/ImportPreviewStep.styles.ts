@@ -4,6 +4,9 @@ export const importPreviewStepStyles = {
   filterCount: "ml-1 tabular-nums text-muted-foreground",
   toolbar: "flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground",
   toolbarActions: "flex flex-wrap items-center gap-2",
+  keyboardHint: "hidden md:inline",
+  // Scroll margin: a row reached with the keyboard stops above the sticky footer
+  months: "flex flex-col gap-4 [&_:is(input,button)]:scroll-my-20",
   month: "space-y-2",
   monthHeader: "flex flex-wrap items-baseline gap-x-2.5 px-1",
   monthHeading: "text-sm font-semibold first-letter:uppercase",

@@ -53,6 +53,11 @@ test.describe("Budget categorization rules", () => {
     await expect(settings.ruleRow("bakery central")).toHaveCount(0);
     await expect(settings.ruleRow("bakery")).toHaveCount(1);
 
+    // A keyword is also edited right in its row, saved when it is left
+    await settings.ruleRow("bakery").getByRole("textbox").fill("Baker");
+    await page.keyboard.press("Tab");
+    await expect(settings.ruleRow("baker")).toHaveCount(1);
+
     await transactions.openFromNav();
     await transactions.addTransactionButton.click();
     await transactions.addDialog.getByLabel(/^(payee|odbiorca \/ nadawca)$/i).fill("Bakery North");

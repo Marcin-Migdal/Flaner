@@ -83,15 +83,15 @@ describe("BudgetRulesSection", () => {
     await renderSection();
 
     const [acme, keyword, landlord] = screen.getAllByRole("listitem");
-    expect(within(acme).getByText("acme")).toBeInTheDocument();
-    expect(within(acme).getByText("payroll")).toBeInTheDocument();
+    expect(within(acme).getByDisplayValue("acme")).toBeInTheDocument();
+    expect(within(acme).getByDisplayValue("payroll")).toBeInTheDocument();
     expect(within(acme).getByText("Payee keywords · Income")).toBeInTheDocument();
     expect(within(acme).getByText("Any description")).toBeInTheDocument();
-    expect(within(keyword).getByText("biedronka warszawa")).toBeInTheDocument();
+    expect(within(keyword).getByDisplayValue("biedronka warszawa")).toBeInTheDocument();
     expect(within(keyword).getByText("Shopping / Groceries")).toBeInTheDocument();
     expect(within(landlord).getByText("Landlord")).toBeInTheDocument();
     expect(within(landlord).getByText("Account •••• 2874 · Expense")).toBeInTheDocument();
-    expect(within(landlord).getByText("czynsz")).toBeInTheDocument();
+    expect(within(landlord).getByDisplayValue("czynsz")).toBeInTheDocument();
     expect(within(landlord).queryByText("Any description")).not.toBeInTheDocument();
     expect(screen.queryByText(/61109010140000071219812874/)).not.toBeInTheDocument();
   });
@@ -120,7 +120,7 @@ describe("BudgetRulesSection", () => {
     await events.click(await screen.findByRole("menuitemcheckbox", { name: /^Shopping/ }));
     await events.keyboard("{Escape}");
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.getByText("biedronka warszawa")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("biedronka warszawa")).toBeInTheDocument();
 
     await events.click(screen.getByRole("tab", { name: "By category" }));
     expect(screen.getByRole("region", { name: "Shopping / Groceries" })).toBeInTheDocument();
@@ -158,6 +158,63 @@ describe("BudgetRulesSection", () => {
 
     await waitFor(() => expect(budgetApi.deleteBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[2])));
     expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[1]), { categoryId: "shopping" });
+  });
+
+  describe("keywords in the row", () => {
+    const field = (keyword: string) => screen.getByDisplayValue(keyword);
+    // As the server applies them: one edit at a time
+    const stored = () => {
+      let current = rules;
+      vi.mocked(budgetApi.getBudgetRules).mockImplementation(async () => current);
+      vi.mocked(budgetApi.editBudgetRule).mockImplementation(async (_budget, id, changes) => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        current = editRule(current, id, changes);
+        return current;
+      });
+      return () => current;
+    };
+
+    it("saves an edited keyword on blur, normalized, and keeps the row where it was", async () => {
+      stored();
+      const events = await renderSection();
+
+      await events.clear(field("biedronka warszawa"));
+      await events.type(screen.getByRole("textbox", { name: /^Keyword biedronka warszawa of the rule/ }), "ZABKA 24");
+      expect(budgetApi.editBudgetRule).not.toHaveBeenCalled();
+      await events.tab();
+
+      await waitFor(() =>
+        expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[0]), { payeeKeywords: ["zabka"] }),
+      );
+      expect(field("zabka")).toBeInTheDocument();
+      expect(within(screen.getAllByRole("listitem")[1]).getByDisplayValue("zabka")).toBeInTheDocument();
+    });
+
+    it("saves quick edits of several keywords of one rule, without losing the focus", async () => {
+      const current = stored();
+      const events = await renderSection();
+
+      await events.clear(field("acme"));
+      await events.type(screen.getByRole("textbox", { name: /^Keyword acme of the rule/ }), "corp");
+      await events.tab();
+      expect(field("payroll")).toHaveFocus();
+      await events.keyboard("{End}s");
+      await events.tab();
+
+      await waitFor(() => expect(current().at(-1)?.payeeKeywords).toEqual(["corp", "payrolls"]));
+      expect(current()).toHaveLength(3);
+    });
+
+    it("an emptied keyword or Escape brings the old one back", async () => {
+      const events = await renderSection();
+
+      await events.clear(field("czynsz"));
+      await events.tab();
+      expect(field("czynsz")).toBeInTheDocument();
+      await events.type(field("czynsz"), "x{Escape}");
+      expect(field("czynsz")).toBeInTheDocument();
+      expect(budgetApi.editBudgetRule).not.toHaveBeenCalled();
+    });
   });
 
   describe("edit dialog", () => {
@@ -317,7 +374,7 @@ describe("BudgetRulesSection", () => {
       await isClosed();
       await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(1));
       const row = within(screen.getByRole("listitem"));
-      expect(row.getByText("biedronka")).toBeInTheDocument();
+      expect(row.getByDisplayValue("biedronka")).toBeInTheDocument();
       expect(row.getByText("Shopping / Groceries")).toBeInTheDocument();
     });
   });

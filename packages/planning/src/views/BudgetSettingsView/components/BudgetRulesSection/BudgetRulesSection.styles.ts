@@ -24,8 +24,10 @@ export const budgetRulesSectionStyles = {
   counterparty: "min-w-0 space-y-0.5",
   label: "truncate text-sm font-medium text-foreground",
   keywords: "flex min-w-0 flex-wrap gap-1",
-  keyword: "max-w-full shrink",
-  keywordText: "truncate",
+  keyword: "flex min-w-0 max-w-full",
+  // A `Badge` (neutral tag) to look at, as wide as its text
+  keywordInput:
+    "w-auto min-w-6 max-w-full field-sizing-content cursor-text border-border bg-muted text-xs font-semibold text-muted-foreground enabled:hover:border-input-border focus:bg-muted",
   meta: "flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground [&_svg]:size-3 [&_svg]:shrink-0",
   description:
     "col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground desktop:col-span-1 desktop:col-start-2 desktop:row-start-1",
