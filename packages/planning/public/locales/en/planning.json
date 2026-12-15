@@ -181,7 +181,7 @@
       "linkedLocked": "This transaction is part of a linked refund: its amount, type, date and account are locked. Unlink the refund first.",
       "splitOffsTooLarge": "Split-offs must stay below the transaction's amount.",
       "splitOffMissing": "This split-off no longer exists. Reload the page.",
-      "refundNotAllowed": "This refund can't be linked: it must be relevant income, not linked yet, dated no earlier than the purchase and no more than what is left of the purchase.",
+      "refundNotAllowed": "This refund can't be linked: it must be relevant income, not linked yet and no more than what is left of the purchase.",
       "splitTypeLocked": "A split transaction can't change between expense and income. Remove its split-offs first.",
       "occurrenceAlreadyPaid": "This occurrence is already paid. Unlink it first.",
       "alreadyMatched": "This transaction is already matched to a recurring transaction.",
@@ -983,7 +983,9 @@
       "confirm": "Confirm category {{category}}",
       "suggested": "Rule suggestion",
       "expand": "Show the subcategories of {{category}}",
-      "collapse": "Hide the subcategories of {{category}}"
+      "collapse": "Hide the subcategories of {{category}}",
+      "selected": "{{category}}, selected",
+      "guidance": "Use Up and Down to move. Enter chooses a subcategory or opens and closes a category. Escape closes the list."
     },
     "monthSwitcher": {
       "previous": "Previous month",
@@ -1331,57 +1333,40 @@
     },
     "planner": {
       "monthHeader": {
-        "expenses": "Expenses",
-        "income": "Income",
-        "balance": "Balance",
-        "spentOfLimit": "{{spent}} of {{limit}}",
-        "receivedOfPlanned": "{{received}} of {{planned}}",
-        "actual": "Actual",
-        "planned": "Planned"
+        "planned": "Planned",
+        "spentInPlanned": "Spent in planned",
+        "spentOverall": "Spent overall"
       },
       "sections": {
         "expenses": "Expenses",
         "outside": "Outside the plan",
-        "outsideHint": "Spending with no limit · {{amount}}",
-        "income": "Income",
-        "incomeHint": "Received {{received}} of {{planned}} planned"
+        "outsideHint": "Spending with no limit · {{amount}}"
       },
       "stats": {
         "spent": "Spent",
         "limit": "Limit",
-        "received": "Received",
-        "plannedIncome": "Planned income",
+        "left": "Left",
         "recurring": "Recurring"
       },
       "addLimit": "Add limit",
       "addLimitFor": "Add limit: {{name}}",
-      "addPlannedIncome": "Add planned income",
-      "addPlannedIncomeFor": "Add planned income: {{name}}",
       "reviewInTransactions": "Review in Transactions",
       "uncategorized": "Uncategorized",
-      "shortOfPlan": "Short of plan · {{amount}}",
-      "outsideTag": "Outside the plan",
       "noLimits": "No limits this month yet. Add one to a category or subcategory.",
-      "noIncome": "No income planned or received this month.",
       "limitFor": "Limit for {{name}}",
-      "plannedIncomeFor": "Planned income for {{name}}",
       "openDetails": "Details of {{name}}",
       "valueText": "{{value}} of {{max}}",
       "dialog": {
         "limitTitle": "Add limit",
-        "incomeTitle": "Add planned income",
         "description": "{{month}} · a category or a single subcategory",
         "category": "Category",
         "limit": "Limit",
-        "plannedIncome": "Planned income",
         "spentHint": "Already spent this month: {{amount}}",
-        "receivedHint": "Already received this month: {{amount}}",
         "cancel": "Cancel",
         "save": "Save"
       },
       "details": {
         "removeLimit": "Remove limit",
-        "removePlannedIncome": "Remove planned income",
         "left": "{{amount}} left",
         "over": "{{amount}} over the limit",
         "transactions": "Transactions this month ({{count}})",
@@ -1405,7 +1390,6 @@
       },
       "recurringValue": "{{paid}} / {{expected}}",
       "recurringPaidOf": "Recurring: {{paid}} paid of {{expected}} expected",
-      "recurringReceivedOf": "Recurring: {{paid}} received of {{expected}} expected",
       "outsideRecurring": "Recurring {{amount}}",
       "start": {
         "title": "No plan for {{month}}",
@@ -1609,13 +1593,17 @@
       "title": "Link a refund",
       "description": "Pick the incoming refund of \"{{payee}}\". It is split off the purchase (up to {{amount}}) and no longer counted as income.",
       "candidates": "Incoming transactions",
-      "noCandidates": "No income fits: it can't be excluded or linked, must be dated no earlier than the purchase and be no more than what is left of the purchase.",
+      "noCandidates": "No income fits: it can't be excluded or linked, and must be no more than what is left of the purchase.",
       "amount": "Refunded amount ({{currency}})",
       "converted": "Converted from {{amount}} through the main-currency amounts. You can change it.",
       "save": "Link refund",
       "action": "Link a refund",
       "unlink": "Unlink refund",
-      "refundBadge": "Refund"
+      "refundBadge": "Refund",
+      "search": "Search payee or description",
+      "amountFrom": "Amount from",
+      "amountTo": "Amount to",
+      "noMatches": "No income matches. One above {{amount}} has to be split in Transactions first."
     },
     "exclusion": {
       "exclude": "Exclude",

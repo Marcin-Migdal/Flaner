@@ -1,5 +1,6 @@
-import type { BudgetAccount, BudgetCategoryTree, BudgetTransaction } from "../../api/budget";
+import type { BudgetAccount, BudgetCategoryTree, BudgetMonth, BudgetTransaction } from "../../api/budget";
 import { resolveTransactionCategory } from "../monthLedger";
+import { isFullyExcluded } from "../splitOffs";
 
 /** The Transactions list filters (GLOSSARY → Budget). The Type filter is `direction` + `status` + `relevance`. */
 
@@ -35,12 +36,17 @@ export const DEFAULT_TRANSACTION_FILTERS: TransactionFilters = {
   relevance: "relevant",
 };
 
+/** Whether the payee or the description contains `search` (case-insensitive; an empty search matches all). */
+export const matchesTransactionSearch = ({ payee, description }: BudgetTransaction, search: string) => {
+  const query = search.trim().toLowerCase();
+  return [payee, description].some((text) => text.toLowerCase().includes(query));
+};
+
 export const filterTransactions = (
   transactions: BudgetTransaction[],
   filters: TransactionFilters,
   { accounts, categories }: { accounts: BudgetAccount[]; categories: BudgetCategoryTree },
 ): BudgetTransaction[] => {
-  const search = filters.search.trim().toLowerCase();
   const picked = new Set(filters.accountIds);
   const visibleAccountIds = new Set(
     accounts
@@ -53,10 +59,10 @@ export const filterTransactions = (
     if (!visibleAccountIds.has(transaction.accountId)) return false;
     if (filters.direction !== "all" && transaction.type !== filters.direction) return false;
     if (filters.status !== "all" && transaction.confirmed !== (filters.status === "confirmed")) return false;
-    if (filters.relevance !== "all" && transaction.excluded !== (filters.relevance === "excluded")) return false;
-    if (search && ![transaction.payee, transaction.description].some((text) => text.toLowerCase().includes(search))) {
-      return false;
-    }
+    // A linked refund whose other parts still count is listed both ways
+    if (filters.relevance === "relevant" && isFullyExcluded(transaction)) return false;
+    if (filters.relevance === "excluded" && !transaction.excluded) return false;
+    if (!matchesTransactionSearch(transaction, filters.search)) return false;
     if (categoryIds.size > 0) {
       // A split transaction matches through its own category or any split-off's
       const matches = [transaction, ...(transaction.splitOffs ?? [])].some(({ categoryId }) => {
@@ -123,4 +129,10 @@ export const writeTransactionFilters = (params: URLSearchParams, filters: Transa
     else params.delete(name);
   }
   return params;
+};
+
+/** The month in Transactions, from a sibling Budget route, optionally filtered (and on a tab, e.g. `#recurring`). */
+export const transactionsHref = (month: BudgetMonth, filters: Partial<TransactionFilters> = {}, hash = "") => {
+  const params = writeTransactionFilters(new URLSearchParams({ month }), { ...DEFAULT_TRANSACTION_FILTERS, ...filters });
+  return `../transactions?${params.toString()}${hash}`;
 };

@@ -181,7 +181,7 @@
       "linkedLocked": "Ta transakcja należy do powiązanego zwrotu: jej kwota, typ, data i konto są zablokowane. Najpierw odłącz zwrot.",
       "splitOffsTooLarge": "Wydzielone części muszą być mniejsze niż kwota transakcji.",
       "splitOffMissing": "Ta wydzielona część już nie istnieje. Odśwież stronę.",
-      "refundNotAllowed": "Nie można powiązać tego zwrotu: musi to być uwzględniany wpływ, jeszcze niepowiązany, z datą nie wcześniejszą niż zakup i nie większy niż pozostała kwota zakupu.",
+      "refundNotAllowed": "Nie można powiązać tego zwrotu: musi to być uwzględniany wpływ, jeszcze niepowiązany i nie większy niż pozostała kwota zakupu.",
       "splitTypeLocked": "Podzielona transakcja nie może zmienić typu (wydatek / wpływ). Najpierw usuń wydzielone części.",
       "occurrenceAlreadyPaid": "To wystąpienie jest już opłacone. Najpierw je rozłącz.",
       "alreadyMatched": "Ta transakcja jest już dopasowana do transakcji cyklicznej.",
@@ -995,7 +995,9 @@
       "confirm": "Potwierdź kategorię {{category}}",
       "suggested": "Sugestia reguły",
       "expand": "Pokaż podkategorie: {{category}}",
-      "collapse": "Ukryj podkategorie: {{category}}"
+      "collapse": "Ukryj podkategorie: {{category}}",
+      "selected": "{{category}}, wybrana",
+      "guidance": "Strzałki w górę i w dół zmieniają pozycję. Enter wybiera podkategorię albo rozwija i zwija kategorię. Escape zamyka listę."
     },
     "monthSwitcher": {
       "previous": "Poprzedni miesiąc",
@@ -1365,57 +1367,40 @@
     },
     "planner": {
       "monthHeader": {
-        "expenses": "Wydatki",
-        "income": "Przychody",
-        "balance": "Bilans",
-        "spentOfLimit": "{{spent}} z {{limit}}",
-        "receivedOfPlanned": "{{received}} z {{planned}}",
-        "actual": "Faktyczny",
-        "planned": "Planowany"
+        "planned": "Zaplanowane",
+        "spentInPlanned": "Wydane z planu",
+        "spentOverall": "Wydane łącznie"
       },
       "sections": {
         "expenses": "Wydatki",
         "outside": "Poza planem",
-        "outsideHint": "Wydatki bez limitu · {{amount}}",
-        "income": "Przychody",
-        "incomeHint": "Otrzymano {{received}} z {{planned}} planowanych"
+        "outsideHint": "Wydatki bez limitu · {{amount}}"
       },
       "stats": {
         "spent": "Wydane",
         "limit": "Limit",
-        "received": "Otrzymane",
-        "plannedIncome": "Planowany przychód",
+        "left": "Zostało",
         "recurring": "Cykliczne"
       },
       "addLimit": "Dodaj limit",
       "addLimitFor": "Dodaj limit: {{name}}",
-      "addPlannedIncome": "Dodaj planowany przychód",
-      "addPlannedIncomeFor": "Dodaj planowany przychód: {{name}}",
       "reviewInTransactions": "Przejrzyj w Transakcjach",
       "uncategorized": "Bez kategorii",
-      "shortOfPlan": "Poniżej planu · {{amount}}",
-      "outsideTag": "Poza planem",
       "noLimits": "W tym miesiącu nie ma jeszcze limitów. Dodaj limit do kategorii lub podkategorii.",
-      "noIncome": "Brak planowanych i otrzymanych przychodów w tym miesiącu.",
       "limitFor": "Limit dla: {{name}}",
-      "plannedIncomeFor": "Planowany przychód dla: {{name}}",
       "openDetails": "Szczegóły: {{name}}",
       "valueText": "{{value}} z {{max}}",
       "dialog": {
         "limitTitle": "Dodaj limit",
-        "incomeTitle": "Dodaj planowany przychód",
         "description": "{{month}} · kategoria lub pojedyncza podkategoria",
         "category": "Kategoria",
         "limit": "Limit",
-        "plannedIncome": "Planowany przychód",
         "spentHint": "Wydano już w tym miesiącu: {{amount}}",
-        "receivedHint": "Otrzymano już w tym miesiącu: {{amount}}",
         "cancel": "Anuluj",
         "save": "Zapisz"
       },
       "details": {
         "removeLimit": "Usuń limit",
-        "removePlannedIncome": "Usuń planowany przychód",
         "left": "Zostało {{amount}}",
         "over": "{{amount}} ponad limit",
         "transactions": "Transakcje w tym miesiącu ({{count}})",
@@ -1439,7 +1424,6 @@
       },
       "recurringValue": "{{paid}} / {{expected}}",
       "recurringPaidOf": "Cykliczne: zapłacono {{paid}} z oczekiwanych {{expected}}",
-      "recurringReceivedOf": "Cykliczne: otrzymano {{paid}} z oczekiwanych {{expected}}",
       "outsideRecurring": "Cykliczne {{amount}}",
       "start": {
         "title": "Brak planu na {{month}}",
@@ -1673,13 +1657,17 @@
       "title": "Powiąż zwrot",
       "description": "Wybierz wpływ będący zwrotem za „{{payee}}”. Zostanie wydzielony z zakupu (do {{amount}}) i przestanie liczyć się jako wpływ.",
       "candidates": "Wpływy",
-      "noCandidates": "Żaden wpływ nie pasuje: nie może być wykluczony ani powiązany, musi mieć datę nie wcześniejszą niż zakup i nie może być większy niż pozostała kwota zakupu.",
+      "noCandidates": "Żaden wpływ nie pasuje: nie może być wykluczony ani powiązany i nie może być większy niż pozostała kwota zakupu.",
       "amount": "Zwrócona kwota ({{currency}})",
       "converted": "Przeliczone z {{amount}} przez kwoty w walucie głównej. Możesz ją zmienić.",
       "save": "Powiąż zwrot",
       "action": "Powiąż zwrot",
       "unlink": "Odłącz zwrot",
-      "refundBadge": "Zwrot"
+      "refundBadge": "Zwrot",
+      "search": "Szukaj nadawcy lub opisu",
+      "amountFrom": "Kwota od",
+      "amountTo": "Kwota do",
+      "noMatches": "Żaden wpływ nie pasuje. Wpływ większy niż {{amount}} trzeba najpierw podzielić w Transakcjach."
     },
     "exclusion": {
       "exclude": "Wyklucz",

@@ -142,9 +142,9 @@ export type LimitProgress = {
 };
 
 export type PlanProgress = {
-  /** All of the month's expenses (the Planner header's Spent). */
+  /** All of the month's expenses (the Planner header's Spent overall). */
   spent: number;
-  /** Sum of the limits (the Planner header's Limit). */
+  /** Sum of the limits (the Planner header's Planned). */
   limit: number;
   /** In the plan's order: each card's own limit, then its lines'. */
   limits: LimitProgress[];
@@ -158,9 +158,9 @@ const limitProgress = (
   limit: number,
 ): LimitProgress => ({ id: (subcategory ?? category).id, category, subcategory, spent, limit, exceeded: spent > limit });
 
-/** The Plan card: the month's expenses against the sum of limits (as the Planner header), then each limit. */
+/** The Plan card: all of the month's expenses against the sum of limits, then each limit. */
 export const buildPlanProgress = (planner: PlannerMonth, month: BudgetMonth, today: string): PlanProgress => {
-  const { cards, spent, planned } = planner.expenses;
+  const { cards, spent, planned } = planner;
   return {
     spent,
     limit: planned,

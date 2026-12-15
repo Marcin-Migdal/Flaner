@@ -153,11 +153,11 @@ describe("BudgetRulesSection", () => {
     const events = await renderSection();
 
     await events.type(screen.getByLabelText("Category for Landlord"), "Shop");
-    await events.click(screen.getByRole("option", { name: "Shopping" }));
+    await events.click(screen.getByRole("option", { name: "Shopping / Groceries" }));
     await events.click(screen.getByRole("button", { name: "Delete the rule for acme, payroll" }));
 
     await waitFor(() => expect(budgetApi.deleteBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[2])));
-    expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[1]), { categoryId: "shopping" });
+    expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[1]), { categoryId: "groceries" });
   });
 
   describe("keywords in the row", () => {
@@ -239,12 +239,12 @@ describe("BudgetRulesSection", () => {
 
       expect(dialog.getByText("Expense rule · learned from Landlord")).toBeInTheDocument();
       await events.type(dialog.getByLabelText("Category"), "Shop");
-      await events.click(screen.getByRole("option", { name: "Shopping" }));
+      await events.click(screen.getByRole("option", { name: "Shopping / Groceries" }));
       await save(events, dialog);
 
       await isClosed();
       expect(budgetApi.editBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[1]), {
-        categoryId: "shopping",
+        categoryId: "groceries",
         descriptionKeywords: ["czynsz"],
       });
     });

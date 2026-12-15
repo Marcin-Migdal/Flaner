@@ -40,7 +40,7 @@ export const prefillLimits = ({ limits, ...input }: PrefillInput): PrefillLimit[
     transactions: [],
     plan: { month: input.month, limits, plannedIncome: {} },
   });
-  return planner.expenses.outside.flatMap(({ id, category, subcategory, recurringExpected }): PrefillLimit[] =>
+  return planner.outside.flatMap(({ id, category, subcategory, recurringExpected }): PrefillLimit[] =>
     id !== null && category && recurringExpected > 0
       ? [{ categoryId: id, category, subcategory, amount: Math.round(recurringExpected) }]
       : [],
@@ -76,7 +76,7 @@ export const missingLimits = (planner: PlannerMonth, plan: BudgetPlan | null): M
   if (!plan) return [];
   const dismissed = new Set(plan.dismissedRecurring ?? []);
 
-  return planner.expenses.outside.flatMap(({ id, category, subcategory, recurring, recurringExpected }) =>
+  return planner.outside.flatMap(({ id, category, subcategory, recurring, recurringExpected }) =>
     id === null || !category
       ? []
       : recurring

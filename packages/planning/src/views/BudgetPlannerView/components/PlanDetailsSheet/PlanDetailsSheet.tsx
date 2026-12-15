@@ -21,19 +21,20 @@ import { parseISO } from "date-fns";
 import { Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import type { BudgetAccount, BudgetCategoryType, BudgetRecurring, BudgetTransaction } from "../../../../api/budget";
+import type { BudgetAccount, BudgetMonth, BudgetRecurring, BudgetTransaction } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { signedAmount } from "../../../../utils/monthLedger";
 import type { PlannerRow } from "../../../../utils/plannerMonth";
 import { linkCandidates } from "../../../../utils/plannerRecurring";
 import { expectedAmount } from "../../../../utils/recurringTransactions";
+import { transactionsHref } from "../../../../utils/transactionFilters";
 import { RecurringStatusBadge } from "../../../../components/RecurringStatusBadge";
 import { LinkOccurrenceDialog } from "../LinkOccurrenceDialog";
 import { PlanAmountField } from "../PlanAmountField";
 import { planDetailsSheetStyles as styles } from "./PlanDetailsSheet.styles";
 
 /** One category or subcategory of the month, as the details sheet shows it. */
-export type PlanDetail = PlannerRow & { type: BudgetCategoryType; categoryId: string };
+export type PlanDetail = PlannerRow & { categoryId: string };
 
 export type PlanDetailsSheetProps = {
   /** `null`: closed. */
@@ -42,8 +43,8 @@ export type PlanDetailsSheetProps = {
   accounts: BudgetAccount[];
   mainCurrency: string;
   monthLabel: string;
-  /** The month in Transactions. */
-  transactionsHref: string;
+  /** Open in Transactions: this month, filtered to the row's category. */
+  month: BudgetMonth;
   onAmountChange: (detail: PlanDetail, amount: number | null) => Promise<void>;
   /** Every transaction of the month (link candidates). */
   monthTransactions: BudgetTransaction[];
@@ -69,7 +70,7 @@ export const PlanDetailsSheet = ({
   accounts,
   mainCurrency,
   monthLabel,
-  transactionsHref,
+  month,
   onAmountChange,
   monthTransactions,
   allRecurring,
@@ -86,21 +87,18 @@ export const PlanDetailsSheet = ({
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
 
   const renderBody = (detail: PlanDetail) => {
-    const { type, spent, target, transactions, recurring, recurringExpected } = detail;
+    const { spent, target, transactions, recurring, recurringExpected } = detail;
     const name = (detail.subcategory ?? detail.category).name;
     const { color } = detail.category;
-    const isExpense = type === "expense";
-    const isOver = isExpense && target !== null && spent > target;
-    const targetLabel = t(isExpense ? "budget.planner.stats.limit" : "budget.planner.stats.plannedIncome");
-    const removeLabel = t(isExpense ? "budget.planner.details.removeLimit" : "budget.planner.details.removePlannedIncome");
+    const isOver = target !== null && spent > target;
+    const targetLabel = t("budget.planner.stats.limit");
+    const removeLabel = t("budget.planner.details.removeLimit");
 
     return (
       <>
         <dl className={styles.stats}>
           <div className={styles.stat}>
-            <dt className={styles.statLabel}>
-              {t(isExpense ? "budget.planner.stats.spent" : "budget.planner.stats.received")}
-            </dt>
+            <dt className={styles.statLabel}>{t("budget.planner.stats.spent")}</dt>
             <dd className={cn(styles.statValue, isOver && styles.over)}>{format(spent, mainCurrency)}</dd>
           </div>
           <div className={styles.stat}>
@@ -115,20 +113,17 @@ export const PlanDetailsSheet = ({
               value={spent}
               max={target}
               color={color}
-              overTone={isExpense ? "danger" : "none"}
               label={name}
               valueText={t("budget.planner.valueText", {
                 value: format(spent, mainCurrency),
                 max: format(target, mainCurrency),
               })}
             />
-            {isExpense && (
-              <span className={styles.progressText}>
-                {isOver
-                  ? t("budget.planner.details.over", { amount: format(spent - target, mainCurrency) })
-                  : t("budget.planner.details.left", { amount: format(target - spent, mainCurrency) })}
-              </span>
-            )}
+            <span className={styles.progressText}>
+              {isOver
+                ? t("budget.planner.details.over", { amount: format(spent - target, mainCurrency) })
+                : t("budget.planner.details.left", { amount: format(target - spent, mainCurrency) })}
+            </span>
           </div>
         )}
 
@@ -137,7 +132,7 @@ export const PlanDetailsSheet = ({
             {targetLabel}
             <PlanAmountField
               value={target}
-              label={t(isExpense ? "budget.planner.limitFor" : "budget.planner.plannedIncomeFor", { name })}
+              label={t("budget.planner.limitFor", { name })}
               disabled={disabled}
               onCommit={(amount) => onAmountChange(detail, amount)}
             />
@@ -163,7 +158,7 @@ export const PlanDetailsSheet = ({
           )}
         </div>
 
-        {isExpense && target !== null && recurringExpected > target && (
+        {target !== null && recurringExpected > target && (
           <Alert className={styles.warning}>
             <TriangleAlert aria-hidden="true" />
             <AlertDescription className={styles.warningBody}>
@@ -265,7 +260,10 @@ export const PlanDetailsSheet = ({
                   ))}
                 </ul>
               )}
-              <Link to={transactionsHref} className={buttonVariants({ variant: "link", size: "sm", className: styles.footerLink })}>
+              <Link
+                to={transactionsHref(month, { categoryIds: [detail.categoryId], direction: "expense" })}
+                className={buttonVariants({ variant: "link", size: "sm", className: styles.footerLink })}
+              >
                 {t("budget.planner.details.openInTransactions")}
               </Link>
             </AccordionContent>

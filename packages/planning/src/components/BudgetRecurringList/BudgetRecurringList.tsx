@@ -163,6 +163,7 @@ export const BudgetRecurringList = ({
                 variant="inline"
                 selectClassName={styles.categoryChip}
                 tree={categories}
+                subcategoriesOnly
                 type={item.type}
                 value={item.categoryId}
                 disabled={actionsDisabled}

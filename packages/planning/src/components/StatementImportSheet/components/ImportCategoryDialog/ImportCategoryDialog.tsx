@@ -46,6 +46,7 @@ export const ImportCategoryDialog = ({ open, onOpenChange, types, categories, on
               key={type}
               label={t(`budget.import.categoryDialog.${type}`)}
               tree={categories}
+              subcategoriesOnly
               type={type}
               value={picked[type] ?? null}
               onChange={(categoryId) =>

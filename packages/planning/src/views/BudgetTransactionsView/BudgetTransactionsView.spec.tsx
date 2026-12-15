@@ -61,7 +61,16 @@ const user = createMockUser({ uid: "user-1" });
 
 const categories: BudgetCategoryTree = {
   expense: [
-    { id: "shopping", name: "Shopping", icon: "shopping-bag", color: 1, subcategories: [{ id: "groceries", name: "Groceries" }] },
+    {
+      id: "shopping",
+      name: "Shopping",
+      icon: "shopping-bag",
+      color: 1,
+      subcategories: [
+        { id: "groceries", name: "Groceries" },
+        { id: "clothing", name: "Clothing" },
+      ],
+    },
   ],
   income: [{ id: "salary", name: "Salary", icon: "wallet", color: 2, subcategories: [] }],
 };
@@ -210,7 +219,7 @@ describe("BudgetTransactionsView", () => {
     await userEvents.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "12.5");
     await userEvents.type(within(dialog).getByLabelText("Payee"), "Biedronka");
     await userEvents.type(within(dialog).getByLabelText("Category"), "Groc");
-    await userEvents.click(screen.getByRole("option", { name: "Groceries" }));
+    await userEvents.click(screen.getByRole("option", { name: "Shopping / Groceries" }));
     // The only account cannot be changed
     expect(within(dialog).getByLabelText("Account")).toBeDisabled();
     await userEvents.click(within(dialog).getByRole("button", { name: "Add transaction" }));
@@ -260,10 +269,11 @@ describe("BudgetTransactionsView", () => {
     renderView();
     const dialog = await openAddForm(userEvents);
 
-    await userEvents.type(within(dialog).getByLabelText("Category"), "Shop");
-    await userEvents.click(screen.getByRole("option", { name: "Shopping" }));
+    await userEvents.type(within(dialog).getByLabelText("Category"), "Cloth");
+    await userEvents.click(screen.getByRole("option", { name: "Shopping / Clothing" }));
     await userEvents.type(within(dialog).getByLabelText("Payee"), "Biedronka");
 
+    expect(within(dialog).getByText("Shopping / Clothing")).toBeInTheDocument();
     expect(within(dialog).queryByText("Shopping / Groceries")).not.toBeInTheDocument();
   });
 
@@ -273,7 +283,7 @@ describe("BudgetTransactionsView", () => {
     const dialog = await openAddForm(userEvents);
 
     await userEvents.type(within(dialog).getByLabelText("Category"), "Groc");
-    await userEvents.click(screen.getByRole("option", { name: "Groceries" }));
+    await userEvents.click(screen.getByRole("option", { name: "Shopping / Groceries" }));
     await userEvents.click(within(dialog).getByRole("tab", { name: "Income" }));
 
     expect(within(dialog).getByText("Choose a category")).toBeInTheDocument();
@@ -539,12 +549,13 @@ describe("BudgetTransactionsView", () => {
       await userEvents.click(screen.getByRole("button", { name: "Set category" }));
       const dialog = await screen.findByRole("dialog", { name: "Set the category of 2 transactions" });
       await userEvents.click(within(dialog).getByLabelText("Category"));
-      await userEvents.click(screen.getByRole("option", { name: "Shopping" }));
+      await userEvents.click(screen.getByRole("button", { name: "Show the subcategories of Shopping" }));
+      await userEvents.click(screen.getByRole("option", { name: "Groceries" }));
       await userEvents.click(within(dialog).getByRole("button", { name: "Set category" }));
       await waitFor(() =>
         expect(budgetApi.updateBudgetTransactions).toHaveBeenLastCalledWith(budget, [
-          { ref: expenses[0], patch: { categoryId: "shopping", confirmed: true } },
-          { ref: expenses[1], patch: { categoryId: "shopping", confirmed: true } },
+          { ref: expenses[0], patch: { categoryId: "groceries", confirmed: true } },
+          { ref: expenses[1], patch: { categoryId: "groceries", confirmed: true } },
         ]),
       );
 

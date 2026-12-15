@@ -6,7 +6,7 @@ import type {
   BudgetSubcategory,
   BudgetTransaction,
 } from "../../api/budget";
-import { countedAmountMain, ledgerEntries } from "../splitOffs";
+import { countedAmountMain, isFullyExcluded, ledgerEntries } from "../splitOffs";
 
 /**
  * The month ledger: every counting rule of a Budget month, shared by Transactions, the Planner and Summary so
@@ -61,7 +61,7 @@ const hiddenAccountIdsOf = (accounts: BudgetAccount[]) =>
   new Set(accounts.filter((account) => account.hidden).map((account) => account.id));
 
 const isCounted = (transaction: BudgetTransaction, hiddenAccountIds: Set<string>) =>
-  !transaction.excluded && !hiddenAccountIds.has(transaction.accountId);
+  !isFullyExcluded(transaction) && !hiddenAccountIds.has(transaction.accountId);
 
 /**
  * Rows grouped by day, newest day first; within a day the one added last comes first. Every given row is listed

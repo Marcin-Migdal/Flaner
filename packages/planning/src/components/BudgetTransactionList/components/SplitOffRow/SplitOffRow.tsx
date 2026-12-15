@@ -40,7 +40,9 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
   const isIncome = transaction.type === "income";
   const { refund } = splitOff;
   const onLinkRefund =
-    transaction.type === "expense" && !transaction.excluded && !splitOff.excluded && !refund ? actions?.onLinkRefund : undefined;
+    transaction.type === "expense" && !transaction.excluded && !splitOff.excluded && !refund && splitOff.amount > 0
+      ? actions?.onLinkRefund
+      : undefined;
   const onUnlinkRefund = refund ? actions?.onUnlinkRefund : undefined;
   const onToggleExcluded = refund ? undefined : actions?.onToggleSplitOffExcluded;
   const toggle = () => setExpanded((open) => !open);
@@ -162,17 +164,20 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
               <Pencil aria-hidden="true" />
               {t("budget.splitOff.edit")}
             </Button>
-            <Button
-              type="button"
-              variant="brand"
-              size="sm"
-              className={styles.remove}
-              disabled={actionsDisabled}
-              onClick={() => actions.onRemoveSplitOff(transaction, splitOff)}
-            >
-              <Trash2 aria-hidden="true" />
-              {t("budget.splitOff.removePart")}
-            </Button>
+            {/* Its amount would go back to a rest that is a linked refund */}
+            {!transaction.refundOf && (
+              <Button
+                type="button"
+                variant="brand"
+                size="sm"
+                className={styles.remove}
+                disabled={actionsDisabled}
+                onClick={() => actions.onRemoveSplitOff(transaction, splitOff)}
+              >
+                <Trash2 aria-hidden="true" />
+                {t("budget.splitOff.removePart")}
+              </Button>
+            )}
           </div>
         </div>
       )}

@@ -30,7 +30,8 @@ test.describe("Budget Planner", () => {
 
     await planner.addLimit({ category: GROCERIES, amount: "500" });
     await expect(planner.addLimitDialog).toBeHidden();
-    await expect(planner.card(SHOPPING)).toBeVisible();
+    await expect(planner.limitField(GROCERIES)).toHaveCount(0);
+    await planner.expandCard(SHOPPING);
     await expect(planner.limitField(GROCERIES)).toHaveValue("500");
     // The Planner opens on the current month
     const today = new Date();
@@ -50,6 +51,7 @@ test.describe("Budget Planner", () => {
 
     await page.reload();
     await gate.unlock(PASSPHRASE);
+    await planner.expandCard(SHOPPING);
     await expect(planner.limitField(GROCERIES)).toHaveValue("650.5");
   });
 
@@ -80,7 +82,8 @@ test.describe("Budget Planner", () => {
     await planner.startWithoutCopy();
 
     await expect(planner.startCard).toBeHidden();
-    await expect(planner.card(SHOPPING)).toBeVisible();
+    await expect(planner.limitField(GROCERIES)).toHaveCount(0);
+    await planner.expandCard(SHOPPING);
     await expect(planner.limitField(GROCERIES)).toHaveValue("43");
     const next = new Date();
     next.setDate(1);

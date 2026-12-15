@@ -125,6 +125,7 @@ export const BudgetBulkActions = ({
             <CategoryPicker
               label={t("budget.bulkActions.category")}
               tree={categories}
+              subcategoriesOnly
               type={type}
               value={categoryId}
               onChange={setCategoryId}

@@ -4,7 +4,7 @@ import { setBudgetPlanAmount, type BudgetPlan, type BudgetPlanAmountInput } from
 import { useUnlockedBudget } from "../../../../context/BudgetContext";
 import { budgetInvalidation } from "../../queryKeys";
 
-/** Sets or removes a limit / planned income. Errors are left to the caller (No connection toast with Retry). */
+/** Sets or removes a limit. Errors are left to the caller (No connection toast with Retry). */
 export const useSetBudgetPlanAmountMutation = (
   options?: UseMutationOptions<BudgetPlan, Error, BudgetPlanAmountInput>,
 ) => {

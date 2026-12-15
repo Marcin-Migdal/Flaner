@@ -1,56 +1,32 @@
 import { useMoneyFormatter } from "@flaner/shared/hooks";
 import { cn } from "@flaner/shared/utils";
-import { Badge, Button, buttonVariants } from "@flaner/ui-components";
+import { Button, buttonVariants } from "@flaner/ui-components";
 import { CircleHelp, Plus, Repeat } from "lucide-react";
 import { Link } from "react-router";
-import type { BudgetCategoryType, BudgetMonth } from "../../../../api/budget";
+import type { BudgetMonth } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
 import type { OutsideRow } from "../../../../utils/plannerMonth";
-import {
-  DEFAULT_TRANSACTION_FILTERS,
-  UNCATEGORIZED_FILTER,
-  writeTransactionFilters,
-} from "../../../../utils/transactionFilters";
+import { transactionsHref, UNCATEGORIZED_FILTER } from "../../../../utils/transactionFilters";
 import { planOutsideListStyles as styles } from "./PlanOutsideList.styles";
 
 export type PlanOutsideListProps = {
   rows: OutsideRow[];
-  type: BudgetCategoryType;
   mainCurrency: string;
-  /** Uncategorized links to this month in Transactions, filtered to uncategorized rows of `type`. */
+  /** Uncategorized links to this month in Transactions, filtered to uncategorized expenses. */
   month: BudgetMonth;
-  /** Add limit / planned income, preset to the row's category (the caller picks the amount). */
+  /** Add limit, preset to the row's category (the caller picks the amount). */
   onAdd: (row: OutsideRow & { id: string }) => void;
   onOpen: (categoryId: string) => void;
   disabled?: boolean;
 };
 
-/** The month in Transactions (a sibling route of the Planner), filtered to `type`'s uncategorized rows. */
-const uncategorizedHref = (month: BudgetMonth, type: BudgetCategoryType) => {
-  const params = writeTransactionFilters(new URLSearchParams({ month }), {
-    ...DEFAULT_TRANSACTION_FILTERS,
-    categoryIds: [UNCATEGORIZED_FILTER],
-    direction: type,
-  });
-  return `../transactions?${params.toString()}`;
-};
-
 const hasCategory = (row: OutsideRow): row is OutsideRow & { id: string } => row.id !== null;
 
-/** Spending, income or recurring without a target of its own, each with Add limit; Uncategorized links to Transactions. */
-export const PlanOutsideList = ({
-  rows,
-  type,
-  mainCurrency,
-  month,
-  onAdd,
-  onOpen,
-  disabled,
-}: PlanOutsideListProps) => {
+/** Spending or recurring without a limit of its own, each with Add limit; Uncategorized links to Transactions. */
+export const PlanOutsideList = ({ rows, mainCurrency, month, onAdd, onOpen, disabled }: PlanOutsideListProps) => {
   const { t } = usePlanningTranslations();
   const { format } = useMoneyFormatter();
-  const isExpense = type === "expense";
   const recurring = ({ recurringExpected }: OutsideRow) =>
     recurringExpected > 0 && (
       <span className={styles.recurring}>
@@ -60,7 +36,7 @@ export const PlanOutsideList = ({
     );
 
   return (
-    <ul className={styles.root} aria-label={isExpense ? t("budget.planner.sections.outside") : undefined}>
+    <ul className={styles.root} aria-label={t("budget.planner.sections.outside")}>
       {rows.map((row) => {
         if (!hasCategory(row) || !row.category) {
           return (
@@ -74,7 +50,10 @@ export const PlanOutsideList = ({
               {recurring(row)}
               <span className={styles.spent}>{format(row.spent, mainCurrency)}</span>
               {/* Not `Button asChild`: Slot needs a single child and Button adds its busy spinner slot */}
-              <Link to={uncategorizedHref(month, type)} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+              <Link
+                to={transactionsHref(month, { categoryIds: [UNCATEGORIZED_FILTER], direction: "expense" })}
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
+              >
                 {t("budget.planner.reviewInTransactions")}
               </Link>
             </li>
@@ -99,24 +78,19 @@ export const PlanOutsideList = ({
                 {name}
               </span>
             </button>
-            {!isExpense && (
-              <Badge variant="neutral" shape="tag" size="sm">
-                {t("budget.planner.outsideTag")}
-              </Badge>
-            )}
             {recurring(row)}
             <span className={styles.spent}>{format(row.spent, mainCurrency)}</span>
             <Button
               variant="outline"
               size="sm"
               disabled={disabled}
-              aria-label={t(isExpense ? "budget.planner.addLimitFor" : "budget.planner.addPlannedIncomeFor", {
+              aria-label={t("budget.planner.addLimitFor", {
                 name: row.subcategory ? `${row.category.name} / ${name}` : name,
               })}
               onClick={() => onAdd(row)}
             >
               <Plus aria-hidden="true" />
-              {t(isExpense ? "budget.planner.addLimit" : "budget.planner.addPlannedIncome")}
+              {t("budget.planner.addLimit")}
             </Button>
           </li>
         );

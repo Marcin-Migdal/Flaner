@@ -238,6 +238,7 @@ export const BudgetRulesSection = () => {
         <div className={styles.category}>
           <CategoryPicker
             tree={tree}
+            subcategoriesOnly
             type={rule.type}
             value={rule.categoryId}
             clearable={false}

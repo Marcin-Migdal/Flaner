@@ -1,20 +1,18 @@
 import type {
   BudgetCategory,
   BudgetCategoryTree,
-  BudgetCategoryType,
   BudgetPlan,
   BudgetRecurring,
   BudgetSubcategory,
   BudgetTransaction,
 } from "../../api/budget";
-import { buildMonthLedger, resolveTransactionCategory, type MonthLedgerInput, type MonthTotals } from "../monthLedger";
+import { buildMonthLedger, resolveTransactionCategory, type MonthLedgerInput } from "../monthLedger";
 import { expectedAmount, monthOccurrences, type RecurringOccurrence } from "../recurringTransactions";
 
 /**
- * The Planner's view of the month ledger (GLOSSARY → Planner, Limit, Outside the plan, Planned income). Built on
+ * The Planner's view of the month ledger (GLOSSARY → Planner, Limit, Outside the plan). Built on
  * `buildMonthLedger`, so it counts exactly the transactions the Transactions month totals count; every counted amount
- * lands once, either in a card or in Outside the plan. Income mirrors expenses: there, "spent" is what was received and
- * the target is the planned income.
+ * lands once, either in a card or in Outside the plan. Expenses only.
  *
  * Recurring transactions (#182) sit on the row of their category the same way: a row's `recurringPaid` /
  * `recurringExpected` cover the recurring transactions whose spending that row counts, and a category or subcategory
@@ -60,7 +58,7 @@ export type PlanCard = RowRecurring & {
   transactions: BudgetTransaction[];
 };
 
-/** Spending, income or recurring without a target of its own. `id` / `category` `null`: Uncategorized. */
+/** Spending or recurring without a limit of its own. `id` / `category` `null`: Uncategorized. */
 export type OutsideRow = RowRecurring & {
   id: string | null;
   category: BudgetCategory | null;
@@ -70,23 +68,15 @@ export type OutsideRow = RowRecurring & {
   transactions: BudgetTransaction[];
 };
 
-export type PlanSide = {
+export type PlannerMonth = {
   cards: PlanCard[];
   /** In the tree's order, Uncategorized last. */
   outside: OutsideRow[];
-  /** Everything counted of this type (equals the month total). */
+  /** All of the month's expenses (equals the month total). */
   spent: number;
   outsideSpent: number;
   /** Sum of the cards' limits. */
   planned: number;
-};
-
-export type PlannerMonth = {
-  totals: MonthTotals;
-  expenses: PlanSide;
-  income: PlanSide;
-  /** Planned income minus planned expenses. */
-  plannedBalance: number;
 };
 
 export type PlannerMonthInput = MonthLedgerInput & {
@@ -121,15 +111,11 @@ const planRecurringOf = ({ month, accounts, recurring }: PlannerMonthInput): Pla
   });
 };
 
-/** Groups by the category / subcategory id the item sits on in `type`'s tree; `null` = Uncategorized. */
-const groupByCategory = <T extends Pick<BudgetTransaction, "type" | "categoryId">>(
-  tree: BudgetCategoryTree,
-  type: BudgetCategoryType,
-  items: T[],
-) => {
+/** Groups expenses by the category / subcategory id they sit on; `null` = Uncategorized. */
+const groupByCategory = <T extends Pick<BudgetTransaction, "type" | "categoryId">>(tree: BudgetCategoryTree, items: T[]) => {
   const byCategory = new Map<string | null, T[]>();
   for (const item of items) {
-    if (item.type !== type) continue;
+    if (item.type !== "expense") continue;
     const resolved = resolveTransactionCategory(tree, item);
     const key = resolved ? (resolved.subcategory ?? resolved.category).id : null;
     byCategory.set(key, [...(byCategory.get(key) ?? []), item]);
@@ -137,22 +123,16 @@ const groupByCategory = <T extends Pick<BudgetTransaction, "type" | "categoryId"
   return (id: string | null) => byCategory.get(id) ?? [];
 };
 
-const buildSide = (
-  tree: BudgetCategoryTree,
-  type: BudgetCategoryType,
-  targets: Record<string, number>,
-  transactions: BudgetTransaction[],
-  planRecurring: PlanRecurring[],
-): PlanSide => {
-  // Counted transactions (and recurring transactions) of this type by the category / subcategory they sit on
-  const transactionsOf = groupByCategory(tree, type, transactions);
+export const buildPlannerMonth = (input: PlannerMonthInput): PlannerMonth => {
+  const { categories: tree, plan } = input;
+  // Split-offs count under their own category, the transaction's rest under its category
+  const transactionsOf = groupByCategory(tree, buildMonthLedger(input).entries);
   const byRecurring = groupByCategory(
     tree,
-    type,
-    planRecurring.map((item) => ({ type: item.recurring.type, categoryId: item.recurring.categoryId, item })),
+    planRecurringOf(input).map((item) => ({ type: item.recurring.type, categoryId: item.recurring.categoryId, item })),
   );
   const recurringOf = (id: string | null) => byRecurring(id).map(({ item }) => item);
-  const targetOf = (id: string): number | null => targets[id] ?? null;
+  const targetOf = (id: string): number | null => plan?.limits[id] ?? null;
 
   const cards: PlanCard[] = [];
   const outside: OutsideRow[] = [];
@@ -172,7 +152,7 @@ const buildSide = (
     }
   };
 
-  for (const category of tree[type]) {
+  for (const category of tree.expense) {
     const target = targetOf(category.id);
     const lines: PlanLine[] = [];
 
@@ -233,17 +213,6 @@ const buildSide = (
   };
 };
 
-export const buildPlannerMonth = (input: PlannerMonthInput): PlannerMonth => {
-  const { categories, plan } = input;
-  // Split-offs count under their own category, the transaction's rest under its category
-  const { totals, entries: counted } = buildMonthLedger(input);
-  const planRecurring = planRecurringOf(input);
-
-  const expenses = buildSide(categories, "expense", plan?.limits ?? {}, counted, planRecurring);
-  const income = buildSide(categories, "income", plan?.plannedIncome ?? {}, counted, planRecurring);
-  return { totals, expenses, income, plannedBalance: income.planned - expenses.planned };
-};
-
 /** A category or subcategory as the Planner shows it this month: in a card, as a line or outside the plan. */
 export type PlannerRow = RowRecurring & {
   category: BudgetCategory;
@@ -251,24 +220,22 @@ export type PlannerRow = RowRecurring & {
   subcategory: BudgetSubcategory | null;
   /** Counted against `target` in a card or line; the row's own amount outside the plan. */
   spent: number;
-  /** Its own limit / planned income. */
+  /** Its own limit. */
   target: number | null;
   transactions: BudgetTransaction[];
 };
 
-/** The row of a category or subcategory of `type`'s tree; `null` when the id is not in that tree. */
+/** The row of an expense category or subcategory; `null` when the id is not in the tree. */
 export const findPlannerRow = (
   planner: PlannerMonth,
   tree: BudgetCategoryTree,
-  type: BudgetCategoryType,
   categoryId: string,
 ): PlannerRow | null => {
-  const side = type === "expense" ? planner.expenses : planner.income;
-  for (const category of tree[type]) {
+  for (const category of tree.expense) {
     const subcategory = category.subcategories.find((sub) => sub.id === categoryId) ?? null;
     if (category.id !== categoryId && !subcategory) continue;
 
-    const card = side.cards.find((candidate) => candidate.category.id === category.id);
+    const card = planner.cards.find((candidate) => candidate.category.id === category.id);
     const line = card?.lines.find((candidate) => candidate.subcategory.id === categoryId);
     const toRow = (
       { spent, transactions, recurring }: Pick<PlannerRow, "spent" | "transactions" | "recurring">,
@@ -276,7 +243,7 @@ export const findPlannerRow = (
     ): PlannerRow => ({ category, subcategory, spent, target, transactions, ...rowRecurring(recurring) });
     if (line) return toRow(line, line.target);
     if (card && !subcategory && card.target !== null) return toRow(card, card.target);
-    const row = side.outside.find((candidate) => candidate.id === categoryId);
+    const row = planner.outside.find((candidate) => candidate.id === categoryId);
     return toRow(row ?? { spent: 0, transactions: [], recurring: [] }, null);
   }
   return null;

@@ -272,7 +272,7 @@ A user's learned link from a counterparty to a category or subcategory, learned 
 _Avoid_: auto-category, filter, mapping
 
 **Linked refund**:
-An incoming transaction tied to the expense it refunds. The refund's amount is split off from the expense as an excluded split-off and the refund itself becomes excluded, so the expense costs less and the refund never counts as income. On a shared account, the expense and its refund must both be on that account.
+An incoming transaction tied to the expense it refunds. The refund's amount is split off from the expense as an excluded split-off and the refund itself becomes excluded, so the expense costs less and the refund never counts as income. A refund may cover the whole expense (or the whole split-off it is linked to), and may be dated before it, e.g. when someone pays their share in advance. Of an income already split, only what is left of it is the refund; its other parts still count. On a shared account, the expense and its refund must both be on that account.
 _Avoid_: return, chargeback, reimbursement
 
 **Import template**:
@@ -292,7 +292,7 @@ The Planner group of every expense category or subcategory that has spending (or
 _Avoid_: unplanned, unbudgeted, other
 
 **Planned income**:
-The income a user expects in one income category or subcategory in one calendar month.
+The income a user expects in one income category or subcategory in one calendar month. Only stored: plans saved before the Planner became about spending keep it, and the Planner neither shows nor sets it.
 _Avoid_: income limit, income target
 
 **Recurring occurrence**:

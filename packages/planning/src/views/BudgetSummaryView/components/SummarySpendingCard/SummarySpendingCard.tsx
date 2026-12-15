@@ -13,7 +13,7 @@ import type { BudgetMonth, ChartColorIndex } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
 import type { SpendingBreakdown, SpendingCategory } from "../../../../utils/budgetSummary";
-import { transactionsHref } from "../../summaryHrefs";
+import { transactionsHref } from "../../../../utils/transactionFilters";
 import { summarySpendingCardStyles as styles } from "./SummarySpendingCard.styles";
 
 const OTHERS_ID = "others";

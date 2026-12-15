@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BudgetSplitOff, BudgetTransaction } from "../../api/budget";
 import {
   countedAmountMain,
+  isFullyExcluded,
   isRefundLinked,
   ledgerEntries,
   refundAmountFor,
@@ -89,6 +90,23 @@ describe("ledgerEntries", () => {
 
   it("is nothing for an excluded transaction", () => {
     expect(ledgerEntries(tx({ excluded: true }))).toEqual([]);
+    expect(ledgerEntries(tx({ excluded: true, splitOffs: [split({})] }))).toEqual([]);
+  });
+
+  it("is only the other parts of an income whose rest is a linked refund", () => {
+    const gift = split({ amount: 3000, categoryId: "gift" });
+    const refund = tx({
+      type: "income",
+      excluded: true,
+      refundOf: { transactionId: "buy", accountId: "main", month: "2026-11", splitOffId: "s" },
+      splitOffs: [gift, split({ amount: 1000, excluded: true })],
+    });
+
+    expect(ledgerEntries(refund).map(({ categoryId, amountMain }) => [categoryId, amountMain])).toEqual([["gift", 3000]]);
+    expect(isFullyExcluded(refund)).toBe(false);
+    expect(isFullyExcluded({ ...refund, splitOffs: [] })).toBe(true);
+    expect(isFullyExcluded(tx({ excluded: true, splitOffs: [gift] }))).toBe(true);
+    expect(isFullyExcluded(tx())).toBe(false);
   });
 });
 
@@ -107,7 +125,7 @@ describe("refunds", () => {
     expect(refundAmountFor(tx(), tx({ type: "income", amount: 1234, amountMain: 1234 }))).toBe(1234);
   });
 
-  it("offers incoming, relevant, unlinked transactions dated on or after the purchase that fit the amount", () => {
+  it("offers incoming, relevant, unlinked transactions that fit the amount, also dated before the purchase", () => {
     const purchase = tx({ id: "buy", date: "2026-11-10", amount: 5000, amountMain: 5000 });
     const fits = tx({ id: "fits", type: "income", date: "2026-12-02", amount: 2000, amountMain: 2000 });
     const sameDay = tx({ id: "sameDay", type: "income", date: "2026-11-10", amount: 100, amountMain: 100 });
@@ -124,18 +142,39 @@ describe("refunds", () => {
       tx({ id: "tooBig", type: "income", amount: 5001, amountMain: 5001 }),
     ]);
 
-    expect(candidates.map(({ id }) => id)).toEqual(["fits", "sameDay", "whole"]);
+    expect(candidates.map(({ id }) => id)).toEqual(["fits", "sameDay", "before", "whole"]);
   });
 
-  it("refunds a whole purchase in full, a split-off only in part", () => {
+  it("offers a refund of a whole split-off, not more", () => {
+    const part = split({ amount: 2400 });
+    const purchase = tx({ id: "buy", amount: 4699, amountMain: 4699, splitOffs: [part] });
+    const income = (id: string, amount: number) => tx({ id, type: "income", amount, amountMain: amount });
+
+    expect(refundCandidates(purchase, part.id, new Set(), [income("exact", 2400), income("more", 2401)]).map(({ id }) => id)).toEqual([
+      "exact",
+    ]);
+  });
+
+  it("takes an income already split for what is left of it, in any currency", () => {
+    const part = split({ amount: 150000 });
+    const purchase = tx({ id: "buy", amount: 189998, amountMain: 189998, splitOffs: [part] });
+    const halfUsed = tx({ id: "income", type: "income", amount: 650000, amountMain: 650000, splitOffs: [split({ amount: 500000 })] });
+
+    expect(refundAmountFor(purchase, halfUsed)).toBe(150000);
+    expect(refundCandidates(purchase, part.id, new Set(), [halfUsed])).toEqual([halfUsed]);
+    const euro = tx({ amount: 2000, currency: "EUR", amountMain: 8600 });
+    expect(
+      refundAmountFor(euro, tx({ type: "income", amount: 1000, amountMain: 1000, splitOffs: [split({ amount: 570 })] })),
+    ).toBe(100);
+  });
+
+  it("refunds up to the whole room", () => {
     expect(refundFits(5000, 5000)).toBe(true);
     expect(refundFits(5001, 5000)).toBe(false);
-    expect(refundFits(5000, 5000, "part")).toBe(false);
-    expect(refundFits(4999, 5000, "part")).toBe(true);
     expect(refundFits(0, 5000)).toBe(false);
   });
 
-  it("ranks refund candidates: same merchant, then the amount closest to the room left, then the earliest", () => {
+  it("ranks refund candidates: the exact amount, then the same merchant, then the closest amount", () => {
     const purchase = tx({ id: "buy", payee: "www.store.steampowered.com", amount: 38000, amountMain: 38000 });
     const income = (id: string, payee: string, amount: number, date: string) =>
       tx({ id, type: "income", payee, amount, amountMain: amount, date });
@@ -146,7 +185,20 @@ describe("refunds", () => {
       income("steam", "STEAM PURCHASE REFUND", 38000, "2026-12-10"),
     ]);
 
-    expect(ranked.map(({ id }) => id)).toEqual(["steam", "steamPart", "friend", "salary"]);
+    expect(ranked.map(({ id }) => id)).toEqual(["steam", "friend", "steamPart", "salary"]);
+  });
+
+  it("recognizes the merchant in the refund's description, and prefers the date nearest to the purchase", () => {
+    const purchase = tx({ id: "buy", payee: "Google GOOGLE*ONE 18M Dublin IRL", date: "2026-11-17", amount: 2400, amountMain: 2400 });
+    const income = (id: string, description: string, date: string) =>
+      tx({ id, type: "income", payee: "Jan Kowalski", description, amount: 2400, amountMain: 2400, date });
+    const ranked = rankRefundCandidates(purchase, 2400, [
+      income("later", "rent", "2026-12-20"),
+      income("near", "rent", "2026-11-15"),
+      income("google", "Google", "2026-12-30"),
+    ]);
+
+    expect(ranked.map(({ id }) => id)).toEqual(["google", "near", "later"]);
   });
 
   it("offers refunds of a shared account only within that account", () => {
@@ -175,6 +227,13 @@ describe("split-offs edited before they are stored (import preview)", () => {
     expect(splitOffsFit(tx({ splitOffs: [split({ amount: 4000 }), split({ amount: 6000 })] }))).toBe(false);
     expect(splitOffsFit(tx({ splitOffs: [split({ amount: 0 })] }))).toBe(false);
     expect(splitOffsFit(tx())).toBe(true);
+  });
+
+  it("a part is zero only while a refund has taken all of it", () => {
+    const refund = { transactionId: "r1", accountId: "main", month: "2026-11" };
+    const empty = split({ id: "part", amount: 0 });
+    expect(splitOffsFit(tx({ splitOffs: [empty, split({ amount: 2400, refund, parentSplitOffId: "part" })] }))).toBe(true);
+    expect(splitOffsFit(tx({ splitOffs: [empty, split({ amount: 2400, refund })] }))).toBe(false);
   });
 
   it("a refund part may take the whole rest", () => {
