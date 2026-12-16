@@ -1730,7 +1730,6 @@
     "categories": {
       "expenseTitle": "Expense categories",
       "incomeTitle": "Income categories",
-      "hint": "Drag the handle to reorder, or focus it and use Space and the arrow keys. A subcategory has its own icon and its category's colour.",
       "add": "Add category",
       "addSubcategory": "Add subcategory",
       "empty": "No categories yet.",

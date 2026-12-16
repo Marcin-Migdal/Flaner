@@ -46,7 +46,6 @@ export const BudgetCategoriesSection = () => {
 
   return (
     <>
-      <p className={styles.hint}>{t("budget.categories.hint")}</p>
       <div className={styles.grid}>
         {BUDGET_CATEGORY_TYPES.map((type) => (
           <CategoryTreeCard

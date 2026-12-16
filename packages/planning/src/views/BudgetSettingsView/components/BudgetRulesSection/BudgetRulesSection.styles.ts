@@ -3,7 +3,7 @@ const TABLE_COLUMNS = "desktop:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_16rem_3.
 
 export const budgetRulesSectionStyles = {
   root: "space-y-3",
-  header: "space-y-1",
+  header: "flex items-center gap-1",
   title: "text-base font-semibold text-foreground",
   hint: "text-sm text-muted-foreground",
   toolbar: "flex flex-wrap items-center justify-between gap-2",

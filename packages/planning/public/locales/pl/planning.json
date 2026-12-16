@@ -1802,7 +1802,6 @@
     "categories": {
       "expenseTitle": "Kategorie wydatków",
       "incomeTitle": "Kategorie przychodów",
-      "hint": "Przeciągnij uchwyt, aby zmienić kolejność, albo ustaw na nim fokus i użyj spacji oraz strzałek. Podkategoria ma własną ikonę i kolor swojej kategorii.",
       "add": "Dodaj kategorię",
       "addSubcategory": "Dodaj podkategorię",
       "empty": "Brak kategorii.",
