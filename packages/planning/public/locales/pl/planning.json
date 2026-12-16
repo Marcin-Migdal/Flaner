@@ -1765,13 +1765,13 @@
           "soFar": "{{month}} do tej pory",
           "dayOf": "Dzień {{day}} z {{days}}",
           "previous": {
-            "label": "Względem poprzedniego",
+            "label": "Wzgl. poprzedniego",
             "more": "więcej niż poprzednio ({{month}})",
             "less": "mniej niż poprzednio ({{month}})",
             "same": "tyle samo co poprzednio ({{month}})"
           },
           "average": {
-            "label": "Względem średniej",
+            "label": "Wzgl. średniej",
             "more": "więcej niż średnio",
             "less": "mniej niż średnio",
             "same": "tyle samo co średnio"
