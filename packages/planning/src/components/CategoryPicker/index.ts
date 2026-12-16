@@ -1,1 +1,1 @@
-export * from "./CategoryPicker";
+export { CategoryPicker, type CategoryPickerProps } from "./CategoryPicker";

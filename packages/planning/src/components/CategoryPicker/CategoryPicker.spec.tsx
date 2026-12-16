@@ -222,6 +222,11 @@ describe("CategoryPicker", () => {
       );
       return { onChange, onConfirm };
     };
+    const renderInlineIn = () =>
+      renderWithProviders(
+        <CategoryPicker tree={tree} type="expense" value="fuel" onChange={vi.fn()} variant="inline" aria-label="Category of Orlen" />,
+        { i18nInstance: i18n },
+      );
 
     it("marks an unconfirmed category with ? and confirms it on an icon click", async () => {
       const user = userEvent.setup();
@@ -250,6 +255,48 @@ describe("CategoryPicker", () => {
 
       expect(onChange).toHaveBeenCalledWith("groceries");
       expect(onConfirm).not.toHaveBeenCalled();
+    });
+  
+    it("is a static chip with the same combobox until it is used", () => {
+      const { container } = renderInlineIn();
+
+      expect(screen.getByRole("combobox", { name: "Category of Orlen" })).toHaveAttribute("aria-expanded", "false");
+      expect(screen.getByText("Car / Fuel")).toBeInTheDocument();
+      expect(container.querySelector(".react-select__control")).toBeNull();
+    });
+
+    it("mounts the real picker on keyboard focus and searches what is typed", async () => {
+      const user = userEvent.setup();
+      const { onChange } = renderInline();
+
+      await user.tab();
+      const combobox = screen.getByRole("combobox", { name: "Category of Orlen" });
+      expect(combobox).toHaveFocus();
+      expect(combobox).toHaveAttribute("aria-expanded", "false");
+      await user.keyboard("groc");
+      await user.keyboard("{Enter}");
+
+      expect(onChange).toHaveBeenCalledWith("groceries");
+    });
+
+    it("opens the list at once when the chip is pressed", async () => {
+      const user = userEvent.setup();
+      renderInline();
+
+      await user.click(screen.getByText("Car / Fuel"));
+
+      expect(screen.getByRole("combobox", { name: "Category of Orlen" })).toHaveFocus();
+      expect(screen.getByRole("option", { name: "Fuel" })).toBeInTheDocument();
+    });
+
+    it("cannot be used while disabled", async () => {
+      const user = userEvent.setup();
+      renderInline({ disabled: true });
+
+      await user.click(screen.getByText("Car / Fuel"));
+
+      expect(screen.getByRole("combobox", { name: "Category of Orlen" })).toBeDisabled();
+      expect(screen.queryByRole("option")).not.toBeInTheDocument();
     });
   });
 });

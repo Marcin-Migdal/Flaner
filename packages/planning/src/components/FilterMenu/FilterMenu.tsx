@@ -8,7 +8,8 @@ export type FilterMenuProps = { icon: ReactNode; label: string; count: number; c
 
 /** A filter button showing its icon and current value ("All accounts", "Type: Relevant"); `count` = active choices. */
 export const FilterMenu = ({ icon, label, count, children }: FilterMenuProps) => (
-  <DropdownMenu>
+  // Not modal: a modal menu restyles the whole page (body pointer-events), slow behind a long list
+  <DropdownMenu modal={false}>
     <DropdownMenuTrigger asChild>
       <Button type="button" variant="outline" size="lg" className={cn(count > 0 && styles.activeTrigger)}>
         {icon}
