@@ -11,22 +11,24 @@ export type BudgetMonthSwitcherProps = {
   /** `YYYY-MM`. */
   month: BudgetMonth;
   onChange: (month: BudgetMonth) => void;
-  /** Phone: spans the page, with outlined arrows at its edges. */
-  fullWidth?: boolean;
+  /** Phone: `full` spans the page with outlined arrows at its edges; `compact` shares a row ("Dec 2026"). */
+  layout?: "inline" | "full" | "compact";
 };
 
 const toDate = (month: BudgetMonth) => parseISO(`${month}-01`);
 const shift = (month: BudgetMonth, by: number): BudgetMonth => format(addMonths(toDate(month), by), "yyyy-MM");
 
 /** One calendar month at a time: previous / next arrows and a month picker (year + 12 months). */
-export const BudgetMonthSwitcher = ({ month, onChange, fullWidth = false }: BudgetMonthSwitcherProps) => {
+export const BudgetMonthSwitcher = ({ month, onChange, layout = "inline" }: BudgetMonthSwitcherProps) => {
   const { t, i18n } = usePlanningTranslations();
   const [open, setOpen] = useState(false);
   const [year, setYear] = useState(() => toDate(month).getFullYear());
   const monthLabel = new Intl.DateTimeFormat(i18n.language, { month: "long", year: "numeric" });
   const shortMonth = new Intl.DateTimeFormat(i18n.language, { month: "short" });
 
-  const arrowVariant = fullWidth ? "outline" : "ghost";
+  const arrowVariant = layout === "full" ? "outline" : "ghost";
+  const isCompact = layout === "compact";
+  const triggerLabel = isCompact ? new Intl.DateTimeFormat(i18n.language, { month: "short", year: "numeric" }) : monthLabel;
 
   const pick = (monthIndex: number) => {
     onChange(`${year}-${String(monthIndex + 1).padStart(2, "0")}`);
@@ -34,7 +36,7 @@ export const BudgetMonthSwitcher = ({ month, onChange, fullWidth = false }: Budg
   };
 
   return (
-    <div className={cn(styles.root, fullWidth && styles.fullWidth)}>
+    <div className={cn(styles.root, styles[layout])}>
       <Button variant={arrowVariant} size="icon" aria-label={t("budget.monthSwitcher.previous")} onClick={() => onChange(shift(month, -1))}>
         <ChevronLeft aria-hidden="true" />
       </Button>
@@ -47,9 +49,9 @@ export const BudgetMonthSwitcher = ({ month, onChange, fullWidth = false }: Budg
         }}
       >
         <PopoverTrigger asChild>
-          <Button variant="ghost" className={styles.trigger} aria-label={t("budget.monthSwitcher.pick")}>
-            <span className={styles.label}>{monthLabel.format(toDate(month))}</span>
-            <ChevronDown aria-hidden="true" />
+          <Button variant="ghost" className={cn(styles.trigger, isCompact && styles.triggerCompact)} aria-label={t("budget.monthSwitcher.pick")}>
+            <span className={styles.label}>{triggerLabel.format(toDate(month))}</span>
+            {!isCompact && <ChevronDown aria-hidden="true" />}
           </Button>
         </PopoverTrigger>
         <PopoverContent className={styles.popover}>

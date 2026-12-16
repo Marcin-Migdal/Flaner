@@ -132,7 +132,7 @@ export const BudgetSummaryView = () => {
     value: String(value),
     label: t("budget.summary.analysis.lastMonths", { count: value }),
   }));
-  const monthSwitcher = <BudgetMonthSwitcher month={month} onChange={setMonth} fullWidth={isMobile} />;
+  const monthSwitcher = <BudgetMonthSwitcher month={month} onChange={setMonth} layout={isMobile ? "full" : "inline"} />;
   const rangeSelect = (
     <Select
       aria-label={t("budget.summary.analysis.rangeLabel")}

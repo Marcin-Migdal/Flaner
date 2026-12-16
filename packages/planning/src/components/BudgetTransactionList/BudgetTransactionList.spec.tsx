@@ -335,7 +335,8 @@ describe("BudgetTransactionList", () => {
       renderList({ onUpdate: vi.fn() });
 
       expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-      expect(screen.getByText("Uncategorized · Cash · milk")).toBeInTheDocument();
+      expect(within(rowOf("Lidl")).getByText("Uncategorized · milk")).toBeInTheDocument();
+      expect(within(rowOf("Lidl")).getByText("Cash")).toBeInTheDocument();
 
       await user.click(screen.getByText("Lidl"));
       expect(within(rowOf("Lidl")).getByText(/added by hand|imported from/)).toBeInTheDocument();

@@ -1,7 +1,7 @@
 export const ruleEditDialogStyles = {
   content: "w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] sm:max-w-xl p-0 gap-0 overflow-hidden",
   header: "px-4 py-4 md:px-6 md:pt-6 md:pb-4 border-b",
-  body: "flex flex-col gap-5 px-4 py-4 md:px-6 md:py-5 max-h-[70dvh] overflow-y-auto",
+  body: "flex flex-col gap-5 px-4 py-4 md:px-6 md:py-5 max-h-[calc(100dvh-11rem)] md:max-h-[70dvh] overflow-y-auto",
   counterparty: "flex flex-col gap-4 border-t border-border-subtle pt-5",
   accountRow: "flex items-center justify-between gap-4",
   accountText: "min-w-0 flex-1 space-y-0.5",

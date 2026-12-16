@@ -91,7 +91,7 @@ const parseAmount = (text: string) => Number(text.replace(/\s/g, "").replace(","
 /**
  * One transaction. Desktop: a single line (payee and title · category · account · amount · split · chevron), all
  * editable in place; open, it shows its details line, its split-off parts and its actions inside a brand ring.
- * Phone: icon, payee, category · account · title, amount; a tap expands, a long-press selects.
+ * Phone: icon, payee, amount; under them category · title and the account; a tap expands, a long-press selects.
  */
 export const TransactionRow = memo(function TransactionRow({
   transaction,
@@ -291,20 +291,20 @@ export const TransactionRow = memo(function TransactionRow({
       <>
         {staticIcon}
         <span className={styles.body}>
-          <span className={styles.payee}>{payee}</span>
-          <span className={styles.metaLine}>
-            <span className={styles.meta}>
-              {[categoryName, showAccount ? accountName : null, transaction.description || null]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-            {sharedMarker}
+          <span className={styles.mobileRow}>
+            <span className={styles.mobilePayee}>{payee}</span>
+            {excludedBadge}
+            <span className={styles.mobileAmount}>{amountValue}</span>
           </span>
-        </span>
-        <span className={styles.mobileAmounts}>
-          {amountValue}
-          {amountMain}
-          {excludedBadge}
+          <span className={styles.mobileRow}>
+            <span className={styles.meta}>{[categoryName, transaction.description].filter(Boolean).join(" · ")}</span>
+            <span className={styles.mobileSide}>
+              {amountMain}
+              {amountMain && showAccount && <span aria-hidden="true">·</span>}
+              {showAccount && <span className={styles.mobileAccount}>{accountName}</span>}
+              {sharedMarker}
+            </span>
+          </span>
         </span>
       </>
     );

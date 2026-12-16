@@ -57,7 +57,7 @@ export const transactionRowStyles = {
   recurringMark:
     "absolute -right-1.5 -bottom-1.5 flex size-3.5 items-center justify-center rounded-full bg-card text-brand-text [&>svg]:size-2.5",
 
-  // Phone: icon, two lines and the amount
+  // Phone: icon and two lines
   mobileLine: "flex items-center has-[button[role=checkbox]]:pl-3",
   mobileSummary: "flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5",
   mobileSummaryInteractive: "cursor-pointer select-none",
@@ -65,8 +65,12 @@ export const transactionRowStyles = {
   unconfirmedMark:
     "absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-warning text-3xs font-bold text-warning-foreground",
   uncategorizedIcon: "border-dashed text-muted-foreground",
-  body: "min-w-0 flex-1",
-  meta: "block truncate text-xs text-muted-foreground",
-  metaLine: "flex min-w-0 items-center gap-1",
-  mobileAmounts: "shrink-0 text-right tabular-nums",
+  // Two lines: payee and amount, then category · description and account. Each line shares its own width
+  body: "flex min-w-0 flex-1 flex-col gap-0.5",
+  mobileRow: "flex min-w-0 items-center gap-2",
+  mobilePayee: "min-w-0 flex-1 truncate text-sm font-medium",
+  mobileAmount: "shrink-0 text-right tabular-nums",
+  meta: "min-w-0 flex-1 truncate text-xs text-muted-foreground",
+  mobileSide: "flex max-w-1/2 shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums",
+  mobileAccount: "truncate",
 };

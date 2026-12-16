@@ -1101,6 +1101,10 @@
         "all": "Wszystkie"
       },
       "clear": "Wyczyść filtry",
+      "show_one": "Pokaż {{count}} transakcję",
+      "show_few": "Pokaż {{count}} transakcje",
+      "show_many": "Pokaż {{count}} transakcji",
+      "show_other": "Pokaż {{count}} transakcji",
       "noMatches": "Żadna transakcja nie pasuje do filtrów",
       "selectionHelpLabel": "Jak zaznaczyć wiele transakcji",
       "selectionClick": "klik",
