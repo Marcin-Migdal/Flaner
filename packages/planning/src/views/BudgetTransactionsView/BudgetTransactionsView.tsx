@@ -48,7 +48,7 @@ import { useIsOnline } from "../../hooks/useIsOnline";
 import { useTransactionSplitActions } from "../../hooks/useTransactionSplitActions";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { sortBudgetAccounts } from "../../utils/sortBudgetAccounts";
-import { guessCategory } from "../../utils/categorizationRules";
+import { cachedGuessCategory } from "../../utils/categorizationRules";
 import { buildMonthLedger, groupTransactionsByDay, resolveTransactionCategory } from "../../utils/monthLedger";
 import { recurringTransactionIds } from "../../utils/recurringTransactions";
 import { categoryPatch } from "../../utils/transactionEdits";
@@ -108,6 +108,11 @@ export const BudgetTransactionsView = () => {
     categories: categories.data,
     saveDisabled: !isOnline,
   });
+  // Asked for every row on every render: worked out once per row
+  const suggestCategory = useMemo(
+    () => (categories.data ? cachedGuessCategory(rules.data ?? [], categories.data) : undefined),
+    [rules.data, categories.data],
+  );
   const recurring = useGetBudgetRecurringQuery();
   const recurringIds = useMemo(() => recurringTransactionIds(recurring.data ?? []), [recurring.data]);
 
@@ -237,7 +242,6 @@ export const BudgetTransactionsView = () => {
     if (isError || !profile.data || !categories.data || !accounts.data) {
       return <EmptyState title={t("errors.fetchError", { ns: "common" })} />;
     }
-    const tree = categories.data;
 
     return (
       <>
@@ -311,7 +315,7 @@ export const BudgetTransactionsView = () => {
                 actionsDisabled={!isOnline}
                 selectedIds={selectedIds}
                 onSelectionChange={setSelectedIds}
-                suggestCategory={(transaction) => guessCategory(rules.data ?? [], tree, transaction)}
+                suggestCategory={suggestCategory}
                 expandable
               />
             )}

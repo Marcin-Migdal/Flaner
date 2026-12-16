@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useEffect, type ReactNode } from "react";
+import { createElement, useEffect, type ComponentProps, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import en from "../../../../../public/locales/en/planning.json";
@@ -20,6 +20,20 @@ vi.mock("../../../../api/budget", async (importOriginal) => ({
 }));
 
 const i18n = createTestI18n({ en: { planning: en, ui } });
+
+// Counts each rule row's renders: its category picker renders exactly when the row does
+const pickerRenders = vi.hoisted(() => new Map<string, number>());
+vi.mock("../../../../components/CategoryPicker", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../../components/CategoryPicker")>();
+  return {
+    ...actual,
+    CategoryPicker: (props: ComponentProps<typeof actual.CategoryPicker>) => {
+      const name = props["aria-label"] ?? "";
+      pickerRenders.set(name, (pickerRenders.get(name) ?? 0) + 1);
+      return createElement(actual.CategoryPicker, props);
+    },
+  };
+});
 
 let budget: UnlockedBudget;
 beforeAll(async () => {
@@ -384,5 +398,23 @@ describe("BudgetRulesSection", () => {
     await renderSection();
 
     expect(screen.getByText("No rules yet")).toBeInTheDocument();
+  });
+
+  it("re-renders only the edited rule, also once the refetch brings every rule back as a new object (#355)", async () => {
+    let current = rules;
+    // As a read decrypts them: new objects, the edited rule moved to the end
+    vi.mocked(budgetApi.getBudgetRules).mockImplementation(async () => structuredClone(current));
+    vi.mocked(budgetApi.editBudgetRule).mockImplementation(async (_budget, id, changes) => {
+      current = editRule(current, id, changes);
+      return current;
+    });
+    const events = await renderSection();
+    await events.type(screen.getByLabelText("Category for biedronka warszawa"), "Hom");
+
+    pickerRenders.clear();
+    await events.click(screen.getByRole("option", { name: "Home" }));
+    await waitFor(() => expect(budgetApi.getBudgetRules).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByLabelText("Category for biedronka warszawa")).toBeInTheDocument());
+    expect([...pickerRenders.keys()].filter((name) => !name.startsWith("Category for biedronka"))).toEqual([]);
   });
 });

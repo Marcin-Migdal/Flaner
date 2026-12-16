@@ -24,7 +24,7 @@ import { useImportPreview } from "../../hooks/useImportPreview";
 import { useIsOnline } from "../../hooks/useIsOnline";
 import { useRecurringSuggestions } from "../../hooks/useRecurringSuggestions";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
-import { guessCategory } from "../../utils/categorizationRules";
+import { cachedGuessCategory, guessCategory } from "../../utils/categorizationRules";
 import { hasUnconfirmedCategory } from "../../utils/transactionEdits";
 import { monthOfDate } from "../../utils/monthLedger";
 import type { RecurringSuggestion } from "../../utils/recurringSuggestions";
@@ -192,6 +192,9 @@ const StatementImportWizard = ({
     () => new Map([...suggestionsByRow].map(([rowId, { pattern }]): [string, RepeatPattern] => [rowId, pattern])),
     [suggestionsByRow],
   );
+
+  // Asked for every row on every render: worked out once per row
+  const suggestCategory = useMemo(() => cachedGuessCategory(rules.data ?? [], categories), [rules.data, categories]);
 
   const mainAccount = accounts.find((account) => account.id === profile.mainAccountId) ?? accounts[0];
 
@@ -431,7 +434,7 @@ const StatementImportWizard = ({
           }
           onUpdate={updateRow}
           splitActions={splitActions}
-          suggestCategory={(transaction) => guessCategory(rules.data ?? [], categories, transaction)}
+          suggestCategory={suggestCategory}
           onSetCategory={() => setIsCategoryOpen(true)}
           onConfirmCategories={() =>
             updateRows((transaction) =>

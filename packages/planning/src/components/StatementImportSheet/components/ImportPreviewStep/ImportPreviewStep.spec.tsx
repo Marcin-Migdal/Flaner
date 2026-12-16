@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { createElement, useState, type ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import en from "../../../../../public/locales/en/planning.json";
@@ -9,6 +9,20 @@ import type { ImportPreviewRow } from "../../../../utils/statementImport";
 import { ImportPreviewStep } from "./ImportPreviewStep";
 
 const i18n = createTestI18n({ en: { planning: en } });
+
+// Counts each row's renders: the category picker renders exactly when its row does
+const pickerRenders = vi.hoisted(() => new Map<string, number>());
+vi.mock("../../../CategoryPicker", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../CategoryPicker")>();
+  return {
+    ...actual,
+    CategoryPicker: (props: ComponentProps<typeof actual.CategoryPicker>) => {
+      const name = props["aria-label"] ?? "";
+      pickerRenders.set(name, (pickerRenders.get(name) ?? 0) + 1);
+      return createElement(actual.CategoryPicker, props);
+    },
+  };
+});
 
 const categories: BudgetCategoryTree = {
   expense: [
@@ -112,5 +126,73 @@ describe("ImportPreviewStep keyboard", () => {
     await events.tab();
     await events.tab();
     expect(screen.getByRole("textbox", { name: "Amount of Ikea" })).toHaveFocus();
+  });
+});
+
+describe("ImportPreviewStep rendering (#355)", () => {
+  const rows = [row("a", "Lidl", 1), row("b", "Ikea", 2), row("c", "Zara", 3)];
+
+  // Holds what the wizard holds, with new callbacks every render as the wizard passes them
+  const StatefulHarness = () => {
+    const [current, setCurrent] = useState(rows);
+    const [selected, setSelected] = useState(new Set(["a", "b", "c"]));
+    return (
+      <ImportPreviewStep
+        rows={current}
+        errors={[]}
+        selected={selected}
+        categories={categories}
+        accounts={[]}
+        mainCurrency="PLN"
+        onToggle={(id, checked) =>
+          setSelected((ids) => {
+            const next = new Set(ids);
+            if (checked) next.add(id);
+            else next.delete(id);
+            return next;
+          })
+        }
+        recurringPatterns={new Map()}
+        recurringOn={new Set()}
+        onToggleRecurring={() => undefined}
+        onUpdate={(id, patch) =>
+          setCurrent((items) =>
+            items.map((item) => (item.transaction.id === id ? { ...item, transaction: { ...item.transaction, ...patch } } : item)),
+          )
+        }
+        splitActions={{ onSplitOff: () => undefined, onEditSplitOff: () => undefined, onRemoveSplitOff: () => undefined }}
+        suggestCategory={() => null}
+        onSetCategory={() => undefined}
+        onConfirmCategories={() => undefined}
+        onBack={() => undefined}
+        onImport={() => undefined}
+        isImporting={false}
+        importDisabled={false}
+      />
+    );
+  };
+  const rendered = () => [...pickerRenders].filter(([, count]) => count > 0).map(([name]) => name);
+
+  it("re-renders only the row a checkbox, an amount commit or an expand changes", async () => {
+    const events = userEvent.setup();
+    renderWithProviders(<StatefulHarness />, { i18nInstance: i18n });
+
+    pickerRenders.clear();
+    await events.click(screen.getByRole("checkbox", { name: "Import Ikea" }));
+    expect(screen.getByRole("checkbox", { name: "Import Ikea" })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Import 2 transactions" })).toBeInTheDocument();
+    expect(rendered()).toEqual([]);
+
+    pickerRenders.clear();
+    const amount = screen.getByRole("textbox", { name: "Amount of Zara" });
+    await events.clear(amount);
+    await events.type(amount, "4{Enter}");
+    expect(screen.getByRole("textbox", { name: "Amount of Zara" })).toHaveValue("4.00");
+    expect(rendered()).toEqual(["Category of Zara"]);
+
+    pickerRenders.clear();
+    await events.click(screen.getByRole("button", { name: "Details of Lidl" }));
+    expect(screen.getByRole("button", { name: "Details of Lidl" })).toHaveAttribute("aria-expanded", "true");
+    expect(rendered()).toEqual(["Category of Lidl"]);
   });
 });

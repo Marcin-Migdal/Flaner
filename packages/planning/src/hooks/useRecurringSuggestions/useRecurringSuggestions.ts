@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { useMemo } from "react";
+import { useDeferredValue, useMemo } from "react";
 import type { BudgetAccount } from "../../api/budget";
 import { monthsEndingOn } from "../../utils/budgetSummary";
 import {
@@ -28,7 +28,9 @@ export type UseRecurringSuggestionsOptions = {
  * The current Recurring suggestions over the last 12 months (through Summary's per-month cache), `null` while loading.
  * `isUnavailable`: the history failed or waits offline. Use behind the Budget gate.
  */
-export const useRecurringSuggestions = ({ accounts, fileRows, enabled = true }: UseRecurringSuggestionsOptions) => {
+export const useRecurringSuggestions = ({ accounts, fileRows: currentFileRows, enabled = true }: UseRecurringSuggestionsOptions) => {
+  // An import checkbox re-renders its row at once; the suggestions over 12 months follow in a deferred render
+  const fileRows = useDeferredValue(currentFileRows);
   const recurring = useGetBudgetRecurringQuery();
   const dismissedKeys = useGetBudgetRecurringDismissedKeysQuery();
   const months = useMemo(

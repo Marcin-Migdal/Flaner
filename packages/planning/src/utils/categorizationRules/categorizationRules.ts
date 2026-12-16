@@ -173,5 +173,20 @@ export const guessCategory = (rules: BudgetRule[], tree: BudgetCategoryTree, sub
   return categoryId && resolveTransactionCategory(tree, { type: subject.type, categoryId }) ? categoryId : null;
 };
 
+/**
+ * `guessCategory` for many transactions against the same rules and tree, each worked out once per transaction object:
+ * a long list asks again on every render, and an unchanged row keeps its object.
+ */
+export const cachedGuessCategory = (rules: BudgetRule[], tree: BudgetCategoryTree) => {
+  const guesses = new WeakMap<RuleSubject, string | null>();
+  return (subject: RuleSubject) => {
+    const cached = guesses.get(subject);
+    if (cached !== undefined) return cached;
+    const guess = guessCategory(rules, tree, subject);
+    guesses.set(subject, guess);
+    return guess;
+  };
+};
+
 /** An account number as the Rules tab shows it: only its last four characters. */
 export const maskAccountNumber = (number: string) => `•••• ${number.slice(-4)}`;

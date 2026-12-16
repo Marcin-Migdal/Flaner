@@ -2,11 +2,12 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import en from "../../../public/locales/en/planning.json";
 import type { BudgetAccount, BudgetCategoryTree, BudgetTransaction } from "../../api/budget";
 import { buildMonthLedger, groupTransactionsByDay } from "../../utils/monthLedger";
-import { BudgetTransactionList, type BudgetTransactionListProps } from "./BudgetTransactionList";
+import { BudgetTransactionList, FIRST_ROWS, type BudgetTransactionListProps } from "./BudgetTransactionList";
+import type { TransactionRowSlot } from "./components/TransactionRow";
 
 let mockIsMobile = false;
 
@@ -374,5 +375,83 @@ describe("BudgetTransactionList", () => {
     await user.click(screen.getByRole("button", { name: "Details of Zalando" }));
     await user.click(within(rowOf("Zalando")).getByRole("button", { name: "Make recurring" }));
     expect(onMakeRecurring).toHaveBeenCalledWith(expect.objectContaining({ payee: "Zalando" }));
+  });
+
+  describe("rendering (#355)", () => {
+    // A row slot renders exactly when its row does
+    const renders = new Map<string, number>();
+    const CountRenders: TransactionRowSlot = ({ transaction }) => {
+      renders.set(transaction.payee, (renders.get(transaction.payee) ?? 0) + 1);
+      return null;
+    };
+    const rendered = () => [...renders].filter(([, count]) => count > 0).map(([payee]) => payee);
+
+    // As Transactions: the rows come back from the store, an edited one as a new object
+    const EditableList = () => {
+      const [rows, setRows] = useState(transactions);
+      const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+      const days = useMemo(() => buildMonthLedger({ month: "2026-11", transactions: rows, accounts }).days, [rows]);
+      return (
+        <BudgetTransactionList
+          days={days}
+          categories={categories}
+          accounts={accounts}
+          mainCurrency="PLN"
+          expandable
+          selectedIds={selectedIds}
+          onSelectionChange={setSelectedIds}
+          // New callbacks every render, as the views pass them
+          onUpdate={(transaction, patch) =>
+            setRows((current) => current.map((row) => (row.id === transaction.id ? { ...row, ...patch } : row)))
+          }
+          onEdit={() => undefined}
+          RowStart={CountRenders}
+        />
+      );
+    };
+
+    it("re-renders only the rows a selection, an amount commit or an expand changes", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<EditableList />, { i18nInstance: i18n });
+      renders.clear();
+
+      await user.keyboard("{Control>}");
+      await user.click(screen.getByRole("textbox", { name: "Payee of Zalando" }));
+      await user.keyboard("{/Control}");
+      expect(screen.getByRole("checkbox", { name: "Select Zalando" })).toBeChecked();
+      expect(rendered()).toEqual(["Zalando"]);
+
+      renders.clear();
+      const amount = screen.getByRole("textbox", { name: "Amount of Lidl" });
+      await user.clear(amount);
+      await user.type(amount, "7{Enter}");
+      expect(screen.getByRole("textbox", { name: "Amount of Lidl" })).toHaveValue("7.00");
+      expect(rendered()).toEqual(["Lidl"]);
+
+      renders.clear();
+      await user.click(screen.getByRole("button", { name: "Details of Biedronka" }));
+      expect(screen.getByRole("button", { name: "Details of Biedronka" })).toHaveAttribute("aria-expanded", "true");
+      expect(rendered()).toEqual(["Biedronka"]);
+    });
+
+    it("Shift + click after a selection made elsewhere still extends it (read at click time)", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<EditableList />, { i18nInstance: i18n });
+
+      await user.click(screen.getByRole("checkbox", { name: "Select Zalando" }));
+      await user.keyboard("{Shift>}");
+      await user.click(screen.getByRole("textbox", { name: "Payee of Biedronka" }));
+      await user.keyboard("{/Shift}");
+      expect(screen.getAllByRole("checkbox", { checked: true })).toHaveLength(3);
+    });
+
+    it("shows every row in the end, past the first batch", async () => {
+      const many = Array.from({ length: FIRST_ROWS + 15 }, (_, index) =>
+        tx({ payee: `Shop ${index}`, date: `2026-11-${String(1 + (index % 28)).padStart(2, "0")}` }),
+      );
+      renderList({ days: groupTransactionsByDay(many, accounts) });
+
+      expect(await screen.findAllByRole("listitem")).toHaveLength(FIRST_ROWS + 15);
+    });
   });
 });
