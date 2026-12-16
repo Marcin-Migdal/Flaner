@@ -1,7 +1,6 @@
 import { cn } from "@flaner/shared/utils";
 import {
   Badge,
-  Button,
   Card,
   EmptyState,
   LoadingFallback,
@@ -10,8 +9,8 @@ import {
   TabsTrigger,
   TextField,
 } from "@flaner/ui-components";
-import { CircleHelp, Hash, Pencil, TextSearch, Trash2, Wand2 } from "lucide-react";
-import { useState } from "react";
+import { CircleHelp, Wand2 } from "lucide-react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   BUDGET_CATEGORY_TYPES,
   type BudgetCategoryTree,
@@ -19,9 +18,6 @@ import {
   type BudgetRuleChanges,
 } from "../../../../api/budget";
 import { CategoryFilterMenu } from "../../../../components/CategoryFilterMenu";
-import { CategoryPicker } from "../../../../components/CategoryPicker";
-import { InlineEdit } from "../../../../components/InlineEdit";
-import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import {
   useDeleteBudgetRuleMutation,
   useEditBudgetRuleMutation,
@@ -32,13 +28,9 @@ import {
 } from "../../../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../../../hooks/useBudgetWriteErrorToast";
 import { useIsOnline } from "../../../../hooks/useIsOnline";
+import { useLatest } from "../../../../hooks/useLatest";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
-import {
-  editRule,
-  letterWords,
-  maskAccountNumber,
-  ruleId,
-} from "../../../../utils/categorizationRules";
+import { editRule, ruleId } from "../../../../utils/categorizationRules";
 import {
   BUDGET_CATEGORY_COLOR_CLASSES,
   BUDGET_CATEGORY_ICON_COMPONENTS,
@@ -48,50 +40,15 @@ import { resolveTransactionCategory } from "../../../../utils/monthLedger";
 import { UNCATEGORIZED_FILTER } from "../../../../utils/transactionFilters";
 import { budgetRulesSectionStyles as styles } from "./BudgetRulesSection.styles";
 import { RuleEditDialog } from "./components/RuleEditDialog";
-
-/** The rule's counterparty in one line: an account rule's payee (else its masked number), or its payee keywords. */
-const labelOf = (rule: BudgetRule) =>
-  rule.account
-    ? rule.payee || maskAccountNumber(rule.account)
-    : rule.payeeKeywords.join(", ");
-
-type KeywordsProps = {
-  keywords: string[];
-  /** The accessible name of a keyword's field. */
-  nameOf: (keyword: string) => string;
-  onEdit: (keywords: string[]) => void;
-  disabled: boolean;
-};
-
-/** Keywords as chips that are text fields: saved on blur or Enter; an emptied one goes back to what it was. */
-const Keywords = ({ keywords, nameOf, onEdit, disabled }: KeywordsProps) => (
-  <span className={styles.keywords}>
-    {keywords.map((keyword, index) => (
-      // By place: the field stays itself when its keyword changes
-      <OverflowTooltip key={index} content={keyword}>
-        <span className={styles.keyword}>
-          <InlineEdit
-            value={keyword}
-            className={styles.keywordInput}
-            aria-label={nameOf(keyword)}
-            disabled={disabled}
-            onCommit={(text) => {
-              const next = letterWords(text);
-              if (!next || next === keyword) return false;
-              onEdit(keywords.map((existing, at) => (at === index ? next : existing)));
-              return true;
-            }}
-          />
-        </span>
-      </OverflowTooltip>
-    ))}
-  </span>
-);
+import { labelOf, RuleRow, type RuleRowHandlers } from "./components/RuleRow";
 
 const categoryNameOf = (tree: BudgetCategoryTree, rule: BudgetRule) => {
   const resolved = resolveTransactionCategory(tree, rule);
   return resolved ? (resolved.subcategory?.name ?? resolved.category.name) : "";
 };
+
+/** Rules in the first render of a view: a tall screen shows fewer. The rest follow in a deferred render. */
+const FIRST_RULES = 45;
 
 const RULES_VIEWS = ["list", "grouped"] as const;
 type RulesView = (typeof RULES_VIEWS)[number];
@@ -138,6 +95,9 @@ export const BudgetRulesSection = () => {
   // As the Transactions filter: empty = every category; a main category also matches its subcategories
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [edited, setEdited] = useState<BudgetRule | null>(null);
+  // Typing and filtering respond at once; the rows follow in a deferred (interruptible) render
+  const deferredSearch = useDeferredValue(search);
+  const deferredCategoryIds = useDeferredValue(categoryIds);
 
   const rules = useGetBudgetRulesQuery();
   const categories = useGetBudgetCategoriesQuery();
@@ -169,14 +129,29 @@ export const BudgetRulesSection = () => {
     void writeWithRetry(() => saveRule({ ruleId: ruleId(rule), changes }));
   };
 
+  // Rows are memoised: they get one stable object that calls the latest state
+  const latest = useLatest({ editInRow, remove: (rule: BudgetRule) => void writeWithRetry(() => deleteRule(ruleId(rule))) });
+  const handlers = useMemo<RuleRowHandlers>(
+    () => ({
+      edit: (rule, changes) => latest.current.editInRow(rule, changes),
+      remove: (rule) => latest.current.remove(rule),
+      open: setEdited,
+    }),
+    [latest],
+  );
+
+  // The first render of each view (and the first with data) shows the first rules; the deferred one after it, all
+  const shownView = useDeferredValue(rules.data && categories.data ? view : null, null);
+  const showAll = shownView === view;
+
   if (rules.isPending || categories.isPending) return <LoadingFallback />;
   if (rules.isError || categories.isError || !categories.data) {
     return <EmptyState title={t("errors.fetchError", { ns: "common" })} />;
   }
   const tree = categories.data;
 
-  const query = search.trim().toLowerCase();
-  const picked = new Set(categoryIds);
+  const query = deferredSearch.trim().toLowerCase();
+  const picked = new Set(deferredCategoryIds);
   const inPickedCategory = (rule: BudgetRule) => {
     if (picked.size === 0) return true;
     const resolved = resolveTransactionCategory(tree, rule);
@@ -184,7 +159,7 @@ export const BudgetRulesSection = () => {
       ? picked.has(resolved.category.id) || (!!resolved.subcategory && picked.has(resolved.subcategory.id))
       : picked.has(UNCATEGORIZED_FILTER);
   };
-  const visible = sorted.filter(
+  const matching = sorted.filter(
     (rule) =>
       inPickedCategory(rule) &&
       (!query ||
@@ -192,86 +167,11 @@ export const BudgetRulesSection = () => {
           text.toLowerCase().includes(query),
         )),
   );
+  const visible = showAll ? matching : matching.slice(0, FIRST_RULES);
 
-  const renderRule = (rule: BudgetRule) => {
-    const id = ruleId(rule);
-    const label = labelOf(rule);
-    const nameOf = (keyword: string) => t("budget.rules.keyword", { keyword, counterparty: label });
-    return (
-      <li key={rowOf(rule).key} className={styles.row}>
-        <div className={styles.counterparty}>
-          {rule.account ? (
-            rule.payee && <p className={styles.label}>{rule.payee}</p>
-          ) : (
-            <Keywords
-              keywords={rule.payeeKeywords}
-              nameOf={nameOf}
-              disabled={!isOnline}
-              onEdit={(payeeKeywords) => editInRow(rule, { payeeKeywords })}
-            />
-          )}
-          <div className={styles.meta}>
-            {rule.account ? <Hash aria-hidden="true" /> : <TextSearch aria-hidden="true" />}
-            <span>
-              {[
-                rule.account
-                  ? t("budget.rules.account", { number: maskAccountNumber(rule.account) })
-                  : t("budget.rules.payeeKeywords"),
-                t(`budget.transactionForm.types.${rule.type}`),
-              ].join(" · ")}
-            </span>
-          </div>
-        </div>
-        <div className={styles.description}>
-          <span className={styles.descriptionLabel}>{t("budget.rules.descriptionContains")}</span>
-          {rule.descriptionKeywords.length > 0 ? (
-            <Keywords
-              keywords={rule.descriptionKeywords}
-              nameOf={nameOf}
-              disabled={!isOnline}
-              onEdit={(descriptionKeywords) => editInRow(rule, { descriptionKeywords })}
-            />
-          ) : (
-            <span>{t("budget.rules.anyDescription")}</span>
-          )}
-        </div>
-        <div className={styles.category}>
-          <CategoryPicker
-            tree={tree}
-            subcategoriesOnly
-            type={rule.type}
-            value={rule.categoryId}
-            clearable={false}
-            disabled={!isOnline}
-            aria-label={t("budget.rules.category", { counterparty: label })}
-            onChange={(categoryId) => {
-              if (categoryId && categoryId !== rule.categoryId) editInRow(rule, { categoryId });
-            }}
-          />
-        </div>
-        <div className={styles.actions}>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            disabled={!isOnline}
-            aria-label={t("budget.rules.edit.open", { counterparty: label })}
-            onClick={() => setEdited(rule)}
-          >
-            <Pencil aria-hidden="true" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            disabled={!isOnline}
-            aria-label={t("budget.rules.delete", { counterparty: label })}
-            onClick={() => void writeWithRetry(() => deleteRule(id))}
-          >
-            <Trash2 aria-hidden="true" />
-          </Button>
-        </div>
-      </li>
-    );
-  };
+  const renderRule = (rule: BudgetRule) => (
+    <RuleRow key={rowOf(rule).key} rule={rule} tree={tree} disabled={!isOnline} handlers={handlers} />
+  );
 
   return (
     <section className={styles.root} aria-labelledby="budget-rules-title">
