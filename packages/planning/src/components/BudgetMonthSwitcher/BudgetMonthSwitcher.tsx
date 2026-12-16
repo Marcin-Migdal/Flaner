@@ -1,3 +1,4 @@
+import { cn } from "@flaner/shared/utils";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@flaner/ui-components";
 import { addMonths, format, parseISO } from "date-fns";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
@@ -10,18 +11,22 @@ export type BudgetMonthSwitcherProps = {
   /** `YYYY-MM`. */
   month: BudgetMonth;
   onChange: (month: BudgetMonth) => void;
+  /** Phone: spans the page, with outlined arrows at its edges. */
+  fullWidth?: boolean;
 };
 
 const toDate = (month: BudgetMonth) => parseISO(`${month}-01`);
 const shift = (month: BudgetMonth, by: number): BudgetMonth => format(addMonths(toDate(month), by), "yyyy-MM");
 
 /** One calendar month at a time: previous / next arrows and a month picker (year + 12 months). */
-export const BudgetMonthSwitcher = ({ month, onChange }: BudgetMonthSwitcherProps) => {
+export const BudgetMonthSwitcher = ({ month, onChange, fullWidth = false }: BudgetMonthSwitcherProps) => {
   const { t, i18n } = usePlanningTranslations();
   const [open, setOpen] = useState(false);
   const [year, setYear] = useState(() => toDate(month).getFullYear());
   const monthLabel = new Intl.DateTimeFormat(i18n.language, { month: "long", year: "numeric" });
   const shortMonth = new Intl.DateTimeFormat(i18n.language, { month: "short" });
+
+  const arrowVariant = fullWidth ? "outline" : "ghost";
 
   const pick = (monthIndex: number) => {
     onChange(`${year}-${String(monthIndex + 1).padStart(2, "0")}`);
@@ -29,8 +34,8 @@ export const BudgetMonthSwitcher = ({ month, onChange }: BudgetMonthSwitcherProp
   };
 
   return (
-    <div className={styles.root}>
-      <Button variant="ghost" size="icon" aria-label={t("budget.monthSwitcher.previous")} onClick={() => onChange(shift(month, -1))}>
+    <div className={cn(styles.root, fullWidth && styles.fullWidth)}>
+      <Button variant={arrowVariant} size="icon" aria-label={t("budget.monthSwitcher.previous")} onClick={() => onChange(shift(month, -1))}>
         <ChevronLeft aria-hidden="true" />
       </Button>
 
@@ -78,7 +83,7 @@ export const BudgetMonthSwitcher = ({ month, onChange }: BudgetMonthSwitcherProp
         </PopoverContent>
       </Popover>
 
-      <Button variant="ghost" size="icon" aria-label={t("budget.monthSwitcher.next")} onClick={() => onChange(shift(month, 1))}>
+      <Button variant={arrowVariant} size="icon" aria-label={t("budget.monthSwitcher.next")} onClick={() => onChange(shift(month, 1))}>
         <ChevronRight aria-hidden="true" />
       </Button>
     </div>

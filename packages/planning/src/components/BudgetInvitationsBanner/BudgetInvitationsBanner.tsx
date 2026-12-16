@@ -21,7 +21,7 @@ export const BudgetInvitationsBanner = () => {
           <AlertTitle className={styles.title}>
             {t("budget.invitation.banner", { inviter: inviter.username, name })}
           </AlertTitle>
-          <AlertDescription>
+          <AlertDescription className={styles.action}>
             <Button variant="outline" size="sm" onClick={() => setReviewingId(accountId)}>
               {t("budget.invitation.review")}
               <ArrowRight aria-hidden="true" />

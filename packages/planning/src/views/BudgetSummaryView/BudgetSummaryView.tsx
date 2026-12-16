@@ -10,7 +10,7 @@ import {
   TabsTrigger,
 } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
-import { WifiOff } from "lucide-react";
+import { ChartPie, WifiOff } from "lucide-react";
 import { useMemo } from "react";
 import { useSearchParams } from "react-router";
 import type { BudgetMonth } from "../../api/budget";
@@ -132,7 +132,7 @@ export const BudgetSummaryView = () => {
     value: String(value),
     label: t("budget.summary.analysis.lastMonths", { count: value }),
   }));
-  const monthSwitcher = <BudgetMonthSwitcher month={month} onChange={setMonth} />;
+  const monthSwitcher = <BudgetMonthSwitcher month={month} onChange={setMonth} fullWidth={isMobile} />;
   const rangeSelect = (
     <Select
       aria-label={t("budget.summary.analysis.rangeLabel")}
@@ -211,6 +211,7 @@ export const BudgetSummaryView = () => {
     <div className={styles.root}>
       <PageHeader
         title={t("nav.budgetSummary")}
+        icon={<ChartPie />}
         actions={isMobile ? undefined : tab === "overview" ? monthSwitcher : rangeSelect}
       />
       {!isOnline && <BudgetOfflineBanner />}
@@ -228,7 +229,7 @@ export const BudgetSummaryView = () => {
           ))}
         </TabsList>
         <TabsContent value="overview" className={styles.tab}>
-          {isMobile && <div className={styles.monthBar}>{monthSwitcher}</div>}
+          {isMobile && monthSwitcher}
           {renderContent()}
         </TabsContent>
         <TabsContent value="analysis" className={styles.tab}>

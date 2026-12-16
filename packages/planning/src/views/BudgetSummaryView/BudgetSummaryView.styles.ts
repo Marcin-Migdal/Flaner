@@ -1,10 +1,9 @@
 export const budgetSummaryViewStyles = {
   // w-full: in the shell's flex column, auto margins would otherwise size the page to its content
-  root: "w-full max-w-6xl mx-auto py-4 space-y-6",
+  root: "w-full max-w-6xl mx-auto space-y-4 py-1 md:space-y-6 md:py-4",
   // Phone: full width tabs under the title
   tabsList: "w-full md:w-fit",
-  tab: "space-y-4 pt-2",
-  monthBar: "flex justify-center",
+  tab: "space-y-4 pt-1 md:pt-2",
   rangeBar: "flex items-center justify-between gap-3",
   rangeLabel: "text-sm font-semibold tabular-nums",
   rangeSelect: "w-48 shrink-0",
