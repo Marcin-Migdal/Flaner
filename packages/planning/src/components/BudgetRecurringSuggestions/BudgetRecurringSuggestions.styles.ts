@@ -20,7 +20,8 @@ export const budgetRecurringSuggestionsStyles = {
   body: "relative z-10 min-w-0 flex-1 md:grid md:grid-cols-[10rem_10rem_minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-3",
   payee: "block truncate text-sm font-medium",
   memo: "block truncate text-sm text-muted-foreground",
-  meta: "block truncate text-xs text-muted-foreground first-letter:uppercase",
+  // Phone: wraps, the account and the rule are never cut off
+  meta: "block text-xs md:truncate text-muted-foreground first-letter:uppercase",
   ruleIcon: "mr-1.5 hidden size-3.5 align-text-bottom md:inline-block",
   amounts: "flex shrink-0 flex-col md:w-28 items-end gap-0.5 text-right tabular-nums",
   amount: "text-sm font-semibold",
@@ -32,13 +33,13 @@ export const budgetRecurringSuggestionsStyles = {
   chevronOpen: "rotate-180",
   // Phone: a line of its own that wraps (long PL labels); above the summary's stretched hit area
   actions:
-    "relative z-10 flex basis-full flex-wrap gap-2 pr-3 pb-2.5 pl-15 sm:pl-16 md:basis-auto md:shrink-0 md:flex-nowrap md:p-0 md:pr-3",
+    "relative z-10 flex basis-full flex-wrap gap-2 pr-3 pb-2.5 pl-14 sm:pl-15 md:basis-auto md:shrink-0 md:flex-nowrap md:p-0 md:pr-3",
   // Indented to the payee, past the row's icon
   details: "space-y-2 border-t border-border-subtle bg-muted/30 py-3 pr-3 pl-14 sm:pr-4 sm:pl-15",
   reason: "text-xs text-muted-foreground",
   transactions: "divide-y divide-border-subtle text-sm",
   transaction: "flex flex-wrap items-center gap-x-3 gap-y-1 py-2",
-  transactionDate: "w-28 shrink-0 first-letter:uppercase",
+  transactionDate: "w-24 md:w-28 shrink-0 first-letter:uppercase",
   transactionTitle: "min-w-0 flex-1 truncate text-muted-foreground",
   transactionShift: "text-xs text-warning-text",
   transactionAmount: "tabular-nums",
