@@ -5,7 +5,7 @@ export const transactionRowStyles = {
   // own ring leads)
   open: "relative z-10 rounded-xl ring-1 ring-brand ring-inset has-[li[data-open]]:ring-brand/40",
   excluded: "[&>div:first-child]:opacity-60",
-  footer: "empty:hidden px-3 pb-2 sm:px-4",
+  footer: "px-3 max-md:empty:hidden pb-2 sm:px-4",
   staticCursor: "cursor-default",
   checkbox: "shrink-0",
   checkboxKeyboardOnly: "sr-only focus-visible:not-sr-only",

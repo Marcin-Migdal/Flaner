@@ -8,5 +8,7 @@ export const donutChartStyles = {
   center: "pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5 px-10 text-center",
   centerLabel: "line-clamp-2 text-xs text-muted-foreground",
   centerValue: "text-lg font-semibold tabular-nums text-foreground",
+  // Seven digits and more at the normal size would touch the ring
+  centerValueLong: "text-sm",
   centerShare: "text-xs tabular-nums text-muted-foreground",
 };

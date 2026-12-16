@@ -267,6 +267,19 @@ export class BudgetTransactionsPage {
     await this.page.keyboard.press("Escape");
   }
 
+  /** Phone: opens the Filters dialog, shows only incomes and closes it with its "Show N transactions" button. */
+  async showIncomesOnPhone(count: number) {
+    await this.page.getByRole("main").getByRole("button", { name: /^(filters|filtry)/i }).click();
+    const dialog = this.page.getByRole("dialog", { name: /^(filters|filtry)$/i });
+    await dialog.getByRole("tab", { name: /^(income|wpływy)$/i }).click();
+    await dialog.getByRole("button", { name: new RegExp(`^(show|pokaż) ${count} transa`, "i") }).click();
+  }
+
+  /** The list's empty state once the filters match nothing. */
+  get noMatches(): Locator {
+    return this.page.getByText(/^(no transactions match these filters|żadna transakcja nie pasuje do filtrów)$/i);
+  }
+
   /** Restores an excluded transaction from its expanded row (it has to be listed: `?relevance=excluded` / `all`). */
   async restoreTransaction(payee: string) {
     await this.expandRow(payee);

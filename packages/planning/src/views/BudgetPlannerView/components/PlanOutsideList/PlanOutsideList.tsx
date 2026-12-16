@@ -3,6 +3,7 @@ import { cn } from "@flaner/shared/utils";
 import { Button, buttonVariants } from "@flaner/ui-components";
 import { CircleHelp, Plus, Repeat } from "lucide-react";
 import { Link } from "react-router";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import type { BudgetMonth } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
@@ -73,10 +74,12 @@ export const PlanOutsideList = ({ rows, mainCurrency, month, onAdd, onOpen, disa
               <span className={cn(styles.tile, BUDGET_CATEGORY_COLOR_CLASSES[row.category.color])}>
                 <Icon aria-hidden="true" />
               </span>
-              <span className={styles.label}>
-                {row.subcategory && <span className={styles.parent}>{row.category.name} / </span>}
-                {name}
-              </span>
+              <OverflowTooltip content={row.subcategory ? `${row.category.name} / ${name}` : name}>
+                <span className={styles.label}>
+                  {row.subcategory && <span className={styles.parent}>{row.category.name} / </span>}
+                  {name}
+                </span>
+              </OverflowTooltip>
             </button>
             {recurring(row)}
             <span className={styles.spent}>{format(row.spent, mainCurrency)}</span>

@@ -13,14 +13,14 @@ export const budgetRecurringListStyles = {
   itemOpen:
     "overflow-hidden rounded-xl after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-brand after:ring-inset has-[+li[data-open]]:rounded-b-none [[data-open]+&]:rounded-t-none",
   // Phone: three lines (payee, amount and chevron; category and status; rule and next date), each sharing its own
-  // width (the half basis of its first cell starts a new line); desktop: one line in the columns above
+  // width (the wide basis of its first cell starts a new line); desktop: one line in the columns above
   summary:
     "relative flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left transition-colors hover:bg-accent/40 sm:px-4 md:flex-nowrap",
   // The toggle for the keyboard (the row's click toggles for the mouse)
   titleCell:
     "flex min-w-0 flex-1 basis-1/2 cursor-pointer items-center gap-1 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-50 md:flex-none",
   payee: "truncate text-sm font-medium",
-  categoryCell: "flex min-w-0 flex-1 items-center max-md:order-2 max-md:basis-1/2 gap-1.5 text-sm text-muted-foreground",
+  categoryCell: "flex min-w-0 flex-1 items-center max-md:order-2 max-md:basis-3/5 gap-1.5 text-sm text-muted-foreground",
   categoryChip: "w-full max-w-60 md:w-60",
   icon: "relative flex size-5.5 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&>svg]:size-3.5",
   uncategorizedIcon: "border-dashed text-muted-foreground",

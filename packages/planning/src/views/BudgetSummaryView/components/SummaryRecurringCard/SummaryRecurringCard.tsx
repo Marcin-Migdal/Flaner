@@ -8,6 +8,7 @@ import type { RecurringMonth, RecurringMonthOccurrence } from "../../../../utils
 import { signedAmount } from "../../../../utils/monthLedger";
 import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import { RecurringStatusBadge } from "../../../../components/RecurringStatusBadge";
+import { SummaryScrollList } from "../SummaryScrollList";
 import { summaryRecurringCardStyles as styles } from "./SummaryRecurringCard.styles";
 
 export type SummaryRecurringCardProps = {
@@ -57,7 +58,7 @@ export const SummaryRecurringCard = ({
       {occurrences.length === 0 ? (
         <p className={styles.empty}>{t("budget.summary.recurring.empty")}</p>
       ) : (
-        <ul className={styles.list}>
+        <SummaryScrollList className={styles.list} aria-label={t("budget.summary.recurring.title")}>
           {occurrences.map((occurrence) => (
             <li key={`${occurrence.recurring.id}-${occurrence.dueDate}`} className={styles.row}>
               <span className={styles.date}>{dayFormat.format(parseISO(occurrence.dueDate))}</span>
@@ -74,7 +75,7 @@ export const SummaryRecurringCard = ({
               />
             </li>
           ))}
-        </ul>
+        </SummaryScrollList>
       )}
     </Card>
   );

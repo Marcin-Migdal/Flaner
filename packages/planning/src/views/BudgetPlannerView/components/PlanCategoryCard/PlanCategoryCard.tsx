@@ -9,6 +9,7 @@ import {
   PlanProgressBar,
 } from "@flaner/ui-components";
 import { PanelRightOpen, Repeat } from "lucide-react";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
 import type { PlanCard } from "../../../../utils/plannerMonth";
@@ -51,7 +52,9 @@ export const PlanCategoryCard = ({ card, mainCurrency, onAmountChange, onOpen, d
       <span className={cn(styles.tile, BUDGET_CATEGORY_COLOR_CLASSES[category.color])}>
         <Icon aria-hidden="true" />
       </span>
-      <span className={styles.name}>{category.name}</span>
+      <OverflowTooltip content={category.name}>
+        <span className={styles.name}>{category.name}</span>
+      </OverflowTooltip>
     </span>
   );
 
@@ -137,7 +140,9 @@ export const PlanCategoryCard = ({ card, mainCurrency, onAmountChange, onOpen, d
                           aria-label={t("budget.planner.openDetails", { name: line.subcategory.name })}
                           onClick={() => onOpen(line.subcategory.id)}
                         >
-                          <span className={styles.subName}>{line.subcategory.name}</span>
+                          <OverflowTooltip content={line.subcategory.name}>
+                            <span className={styles.subName}>{line.subcategory.name}</span>
+                          </OverflowTooltip>
                         </button>
                         {line.recurring.length > 0 && (
                           <span

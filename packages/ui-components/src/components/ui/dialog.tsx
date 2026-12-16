@@ -160,7 +160,7 @@ function DialogTitle({
       data-slot="dialog-title"
       className={cn(
         // Phone: a title often wraps; its lines get room and stay clear of the corner close button
-        "font-heading text-base leading-none font-medium max-md:pr-6 max-md:leading-snug",
+        "font-heading text-base leading-none font-medium [overflow-wrap:anywhere] max-md:pr-6 max-md:leading-snug",
         className
       )}
       {...props}
@@ -176,7 +176,7 @@ function DialogDescription({
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        "text-sm text-muted-foreground [overflow-wrap:anywhere] *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
         className
       )}
       {...props}

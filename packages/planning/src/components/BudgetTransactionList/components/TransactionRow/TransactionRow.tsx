@@ -86,6 +86,9 @@ export type TransactionRowProps = {
   Footer?: TransactionRowSlot;
 };
 
+const hasSpaceGrouping = (language: string) =>
+  new Intl.NumberFormat(language).formatToParts(1234567).some((part) => part.type === "group" && !part.value.trim());
+
 const parseAmount = (text: string) => Number(text.replace(/\s/g, "").replace(",", "."));
 
 /**
@@ -144,7 +147,8 @@ export const TransactionRow = memo(function TransactionRow({
   const amountText = new Intl.NumberFormat(i18n.language, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-    useGrouping: false,
+    // Only a space groups safely: a comma ("1,234") would read back as a decimal separator
+    useGrouping: hasSpaceGrouping(i18n.language),
   }).format(fromMinorUnits(transaction.amount));
   // Sign and currency around the editable number, laid out as formatMoney lays out the static amount
   // ("-19,97 zł" in PL, "-PLN 19.97" in EN)

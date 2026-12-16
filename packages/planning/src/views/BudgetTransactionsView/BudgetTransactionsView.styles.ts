@@ -4,7 +4,7 @@ export const budgetTransactionsViewStyles = {
   tab: "space-y-4 pt-1 md:pt-2",
   // Phone: the actions stay beside the title, as icons
   header: "max-md:flex-nowrap",
-  headerAction: "max-md:size-9 max-md:px-0",
+  headerAction: "max-md:size-10 max-md:px-0",
   headerActionLabel: "max-md:sr-only",
   tabsList: "w-full md:w-fit",
   // Phone: the last row scrolls clear of the bulk actions bar fixed over the bottom

@@ -7,7 +7,7 @@ export const budgetSummaryViewStyles = {
   rangeBar: "flex items-center gap-3",
   rangeLabel: "shrink-0 text-sm font-semibold tabular-nums",
   // Phone: the rest of the row, so "Ostatnie 12 miesięcy" fits
-  rangeSelect: "min-w-0 flex-1 md:w-48 md:flex-none",
+  rangeSelect: "min-w-0 flex-1 md:w-56 md:flex-none",
   // Desktop: the main block 1.6fr next to a side column; phone: stacked
   // minmax(0, …): a long payee (Recurring) truncates instead of widening its column
   // Two rows on desktop, the spending card's only as tall as its content: the bars follow right under it

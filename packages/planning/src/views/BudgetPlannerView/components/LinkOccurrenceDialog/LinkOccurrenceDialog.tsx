@@ -1,6 +1,7 @@
 import { useMoneyFormatter } from "@flaner/shared/hooks";
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@flaner/ui-components";
 import { parseISO } from "date-fns";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import type { BudgetTransaction } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import type { LinkCandidate } from "../../../../utils/plannerRecurring";
@@ -46,7 +47,9 @@ export const LinkOccurrenceDialog = ({
             {candidates.map(({ transaction, matched }) => (
               <li key={transaction.id} className={styles.item}>
                 <span className={styles.main}>
-                  <span className={styles.payee}>{transaction.payee}</span>
+                  <OverflowTooltip content={transaction.payee}>
+                    <span className={styles.payee}>{transaction.payee}</span>
+                  </OverflowTooltip>
                   <span className={styles.meta}>
                     {[dayFormat.format(parseISO(transaction.date)), matched && t("budget.planner.details.alreadyMatched")]
                       .filter(Boolean)

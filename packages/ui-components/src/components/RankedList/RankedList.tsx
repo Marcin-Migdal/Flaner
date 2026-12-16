@@ -40,7 +40,7 @@ export function RankedList({ label, items, formatValue, onSelect, className }: R
               <span className={rankedListStyles.marker} aria-hidden="true">
                 {item.icon ?? <span className={chartSwatchVariants({ color: item.color })} />}
               </span>
-              <span className={rankedListStyles.label}>{item.label}</span>
+              <span className={rankedListStyles.label} title={item.label}>{item.label}</span>
               <span className={rankedListStyles.value}>{formatValue(item.value)}</span>
               <span className={rankedListStyles.share}>{percent.format(share)}</span>
             </span>

@@ -18,6 +18,7 @@ import {
   type BudgetRule,
   type BudgetRuleChanges,
 } from "../../../../api/budget";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import { CategoryFilterMenu } from "../../../../components/CategoryFilterMenu";
 import {
   useDeleteBudgetRuleMutation,
@@ -261,7 +262,9 @@ export const BudgetRulesSection = () => {
                     >
                       <Icon aria-hidden="true" />
                     </span>
-                    <span className={styles.groupName}>{name}</span>
+                    <OverflowTooltip content={name}>
+                      <span className={styles.groupName}>{name}</span>
+                    </OverflowTooltip>
                     <Badge variant="neutral" size="sm">
                       {grouped.length}
                     </Badge>

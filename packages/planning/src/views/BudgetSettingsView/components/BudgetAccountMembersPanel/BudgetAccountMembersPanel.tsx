@@ -16,6 +16,7 @@ import {
 } from "@flaner/ui-components";
 import { Crown, LogOut, MoreHorizontal, ShieldCheck, UserMinus, UserPlus } from "lucide-react";
 import { useState } from "react";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import { MAX_BUDGET_ACCOUNT_MEMBERS, type BudgetAccount, type BudgetPerson } from "../../../../api/budget";
 import { useCancelBudgetInvitationMutation } from "../../../../hooks/api/mutation";
 import { useGetBudgetAccountMembersQuery } from "../../../../hooks/api/query";
@@ -95,7 +96,9 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
               leading={avatarOf(member)}
               title={
                 <span className={styles.nameLine}>
-                  <span className={styles.name}>{nameOf(member)}</span>
+                  <OverflowTooltip content={nameOf(member)}>
+                    <span className={styles.name}>{nameOf(member)}</span>
+                  </OverflowTooltip>
                   {member.uid === ownerId ? (
                     <Badge variant="brand">{t("budget.members.roles.owner")}</Badge>
                   ) : (
@@ -161,7 +164,9 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
               leading={avatarOf(invitation)}
               title={
                 <span className={styles.nameLine}>
-                  <span className={styles.name}>{invitation.username}</span>
+                  <OverflowTooltip content={invitation.username}>
+                    <span className={styles.name}>{invitation.username}</span>
+                  </OverflowTooltip>
                   <Badge variant="warning">{t("budget.members.roles.invited")}</Badge>
                 </span>
               }

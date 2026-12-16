@@ -20,8 +20,8 @@ export const budgetRecurringSuggestionsStyles = {
   body: "relative z-10 min-w-0 flex-1 md:grid md:grid-cols-[10rem_10rem_minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-3",
   payee: "block truncate text-sm font-medium",
   memo: "block truncate text-sm text-muted-foreground",
-  // Phone: wraps, the account and the rule are never cut off
-  meta: "block text-xs md:truncate text-muted-foreground first-letter:uppercase",
+  // Phone: up to two lines, so the account and the rule are rarely cut off
+  meta: "text-xs max-md:line-clamp-2 md:block md:truncate text-muted-foreground first-letter:uppercase",
   ruleIcon: "mr-1.5 hidden size-3.5 align-text-bottom md:inline-block",
   amounts: "flex shrink-0 flex-col md:w-28 items-end gap-0.5 text-right tabular-nums",
   amount: "text-sm font-semibold",

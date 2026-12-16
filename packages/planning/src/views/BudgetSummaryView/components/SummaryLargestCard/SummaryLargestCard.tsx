@@ -4,6 +4,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@flaner/ui-compone
 import { parseISO } from "date-fns";
 import { ChevronRight, CircleHelp } from "lucide-react";
 import { Link } from "react-router";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import type { BudgetCategoryTree } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import type { OneOffExpense } from "../../../../utils/budgetAnalysis";
@@ -53,7 +54,9 @@ export const SummaryLargestCard = ({ expenses, categories, rangeLabel, mainCurre
                     <Icon aria-hidden="true" />
                   </span>
                   <span className={styles.text}>
-                    <span className={styles.payee}>{transaction.payee}</span>
+                    <OverflowTooltip content={transaction.payee}>
+                      <span className={styles.payee}>{transaction.payee}</span>
+                    </OverflowTooltip>
                     <span className={styles.meta}>
                       {t("budget.summary.analysis.largest.meta", {
                         category: categoryName,

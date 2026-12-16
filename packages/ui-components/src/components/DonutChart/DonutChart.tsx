@@ -132,6 +132,7 @@ export function DonutChart({
 
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const active = shown.find((segment) => segment.id === activeId);
+  const centerText = formatValue(active?.value ?? total);
   const percent = new Intl.NumberFormat(i18n.language, { style: "percent", maximumFractionDigits: 0 });
   const share = (value: number) => percent.format(total ? value / total : 0);
 
@@ -175,7 +176,7 @@ export function DonutChart({
               const interactive = isInteractive(segment);
               const show = () => setActiveId(segment.id);
               const hide = () => setActiveId((current) => (current === segment.id ? null : current));
-              return (
+  return (
                 <path
                   key={segment.id}
                   ref={(node) => {
@@ -215,7 +216,9 @@ export function DonutChart({
           <span className={donutChartStyles.centerLabel}>
             {active?.label ?? drilled?.label ?? totalLabel ?? t("chart.total")}
           </span>
-          <span className={donutChartStyles.centerValue}>{formatValue(active?.value ?? total)}</span>
+          <span className={cn(donutChartStyles.centerValue, centerText.length > 13 && donutChartStyles.centerValueLong)}>
+            {centerText}
+          </span>
           {active ? <span className={donutChartStyles.centerShare}>{share(active.value)}</span> : null}
         </div>
       </div>

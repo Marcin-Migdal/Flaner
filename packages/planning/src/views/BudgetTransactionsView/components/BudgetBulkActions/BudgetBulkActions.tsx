@@ -104,7 +104,7 @@ export const BudgetBulkActions = ({
           <span className={styles.label}>{t("budget.bulkActions.delete")}</span>
         </Button>
       </div>
-      {/* How to select is explained by the "?" next to the filters */}
+      {/* Desktop: how to select is explained by the "?" next to the filters */}
       <Button
         type="button"
         variant="ghost"

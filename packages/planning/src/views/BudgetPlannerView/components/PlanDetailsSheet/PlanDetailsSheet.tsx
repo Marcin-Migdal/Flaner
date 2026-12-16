@@ -21,6 +21,7 @@ import { parseISO } from "date-fns";
 import { Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import type { BudgetAccount, BudgetMonth, BudgetRecurring, BudgetTransaction } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { signedAmount } from "../../../../utils/monthLedger";
@@ -131,7 +132,7 @@ export const PlanDetailsSheet = ({
           <label className={styles.fieldLabel}>
             {targetLabel}
             <PlanAmountField
-                className={styles.fieldInput}
+              className={styles.fieldInput}
               value={target}
               label={t("budget.planner.limitFor", { name })}
               disabled={disabled}
@@ -196,7 +197,9 @@ export const PlanDetailsSheet = ({
                       return (
                         <li key={`${item.id}-${dueDate}`} className={styles.transaction}>
                           <span className={styles.transactionMain}>
-                            <span className={styles.payee}>{item.payee}</span>
+                            <OverflowTooltip content={item.payee}>
+                              <span className={styles.payee}>{item.payee}</span>
+                            </OverflowTooltip>
                             <span className={styles.meta}>
                               {[t("budget.planner.details.due", { date }), accountNames.get(item.accountId)]
                                 .filter(Boolean)
@@ -247,7 +250,9 @@ export const PlanDetailsSheet = ({
                   {transactions.map((transaction) => (
                     <li key={transaction.id} className={styles.transaction}>
                       <span className={styles.transactionMain}>
-                        <span className={styles.payee}>{transaction.payee}</span>
+                        <OverflowTooltip content={transaction.payee}>
+                          <span className={styles.payee}>{transaction.payee}</span>
+                        </OverflowTooltip>
                         <span className={styles.meta}>
                           {[dayFormat.format(parseISO(transaction.date)), accountNames.get(transaction.accountId)]
                             .filter(Boolean)

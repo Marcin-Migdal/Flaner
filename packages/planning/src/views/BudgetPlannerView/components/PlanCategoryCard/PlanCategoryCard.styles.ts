@@ -7,13 +7,15 @@ export const planCategoryCardStyles = {
   toggle: "min-w-0 justify-start gap-2 rounded-md py-0 hover:no-underline after:absolute after:inset-0 after:z-10",
   heading: "flex min-w-0 items-center gap-2",
   tile: "flex size-8 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&_svg]:size-4",
-  name: "truncate text-sm font-semibold text-foreground sm:text-base",
+  // Above the toggle's overlay, so hovering a cut-off name opens its tooltip; a click still reaches the toggle
+  name: "relative z-20 truncate text-sm font-semibold text-foreground sm:text-base",
   details: "relative z-20 shrink-0 max-md:ml-auto text-muted-foreground",
   subName: "block truncate text-sm text-foreground",
-  // Phone: three equal columns (Spent, Limit, Left) and Recurring on a line below them
-  stats: "grid w-full grid-cols-3 gap-x-3 gap-y-1.5 md:flex md:w-auto md:flex-wrap md:items-center md:gap-4",
-  stat: "flex min-w-0 flex-col gap-0.5 whitespace-nowrap md:items-end",
-  recurringStat: "max-md:order-last max-md:col-span-3 max-md:flex-row max-md:items-center max-md:gap-1.5 max-md:text-xs",
+  // Phone: three equal columns (Spent, Limit, Left), wrapping only when an amount is too long for its third; Recurring
+  // on a line below them
+  stats: "flex w-full flex-wrap gap-x-3 gap-y-1.5 md:w-auto md:items-center md:gap-4",
+  stat: "flex flex-col gap-0.5 whitespace-nowrap max-md:flex-1 max-md:basis-24 md:items-end",
+  recurringStat: "max-md:order-last max-md:basis-full max-md:flex-row max-md:items-center max-md:gap-1.5 max-md:text-xs",
   statLabel: "text-xs text-muted-foreground",
   // As tall as the limit field, so the labels line up
   statValue: "flex h-8 items-center text-sm font-semibold tabular-nums text-foreground",

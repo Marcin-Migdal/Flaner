@@ -4,6 +4,7 @@ import { IconTextField, TextField } from "@flaner/ui-components";
 import { parseISO } from "date-fns";
 import { Search } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
+import { OverflowTooltip } from "../../../OverflowTooltip";
 import type { BudgetAccount, BudgetTransaction } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { splitRest } from "../../../../utils/splitOffs";
@@ -106,7 +107,9 @@ export const RefundCandidates = ({ candidates, accounts, limit, name, value, onP
                 onChange={() => onPick(candidate)}
               />
               <span className={styles.body}>
-                <span className={styles.payee}>{candidate.payee}</span>
+                <OverflowTooltip content={candidate.payee}>
+                  <span className={styles.payee}>{candidate.payee}</span>
+                </OverflowTooltip>
                 <span className={styles.meta}>
                   {[dateFormat.format(parseISO(candidate.date)), accountNames.get(candidate.accountId), candidate.description]
                     .filter(Boolean)

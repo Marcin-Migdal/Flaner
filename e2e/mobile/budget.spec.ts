@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { signIn } from "../support/helpers/auth";
 import { expenseCategoryId, seedBudget, seedTransactions } from "../support/helpers/budget";
 import { createUser } from "../support/helpers/emulator";
-import { expectNoHorizontalScroll } from "../support/helpers/viewport";
+import { expectNoHorizontalScroll, expectNothingCutOff } from "../support/helpers/viewport";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetSettingsPage } from "../support/pages/BudgetSettings.page";
 import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page";
@@ -41,21 +41,12 @@ test("every Budget view fits a 375 px wide phone, and the list is filtered from 
     await page.goto(`/planning/budget/${view}`);
     await expect(main.getByText(loaded)).toBeVisible();
     await expectNoHorizontalScroll(page);
-    // The shell clips what sticks out of the page, so the document alone would not show it
-    const cutOff = await main.evaluate((element) =>
-      [...element.querySelectorAll("button, input, a, li, h2, h3, p")]
-        .filter((child) => !child.closest(".sr-only") && child.getBoundingClientRect().right > window.innerWidth)
-        .map((child) => child.getAttribute("aria-label") ?? child.textContent),
-    );
-    expect(cutOff, view).toEqual([]);
+    await expectNothingCutOff(page);
   }
 
   await page.goto("/planning/budget/transactions");
   const transactions = new BudgetTransactionsPage(page);
   await expect(transactions.text(LONG_PAYEE)).toBeVisible();
-  await main.getByRole("button", { name: /^(filters|filtry)/i }).click();
-  const dialog = page.getByRole("dialog", { name: /^(filters|filtry)$/i });
-  await dialog.getByRole("tab", { name: /^(income|wpływy)$/i }).click();
-  await dialog.getByRole("button", { name: /^(show 0 transactions|pokaż 0 transakcji)$/i }).click();
-  await expect(main.getByText(/^(no transactions match these filters|żadna transakcja nie pasuje do filtrów)$/i)).toBeVisible();
+  await transactions.showIncomesOnPhone(0);
+  await expect(transactions.noMatches).toBeVisible();
 });
