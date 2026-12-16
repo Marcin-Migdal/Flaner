@@ -5,7 +5,7 @@ export const transactionRowStyles = {
   // own ring leads)
   open: "relative z-10 rounded-xl ring-1 ring-brand ring-inset has-[li[data-open]]:ring-brand/40",
   excluded: "[&>div:first-child]:opacity-60",
-  footer: "px-3 pb-2 sm:px-4",
+  footer: "empty:hidden px-3 pb-2 sm:px-4",
   staticCursor: "cursor-default",
   checkbox: "shrink-0",
   checkboxKeyboardOnly: "sr-only focus-visible:not-sr-only",
@@ -69,6 +69,7 @@ export const transactionRowStyles = {
   body: "flex min-w-0 flex-1 flex-col gap-0.5",
   mobileRow: "flex min-w-0 items-center gap-2",
   mobilePayee: "min-w-0 flex-1 truncate text-sm font-medium",
+  mobileAmountField: "shrink-0 pr-4 tabular-nums",
   mobileAmount: "shrink-0 text-right tabular-nums",
   meta: "min-w-0 flex-1 truncate text-xs text-muted-foreground",
   mobileSide: "flex max-w-1/2 shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums",

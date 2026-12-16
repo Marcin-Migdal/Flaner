@@ -218,6 +218,25 @@ export const TransactionRow = memo(function TransactionRow({
       {format(signedAmount(type, isSplit ? splitRest(transaction) : transaction.amount), currency)}
     </span>
   );
+  const amountField = update && (
+    <span className={cn(styles.amountEdit, isIncome && styles.income, amountMissing && styles.amountMissing)}>
+      <InlineEdit
+        value={amountMissing ? "" : amountText}
+        placeholder={amountMissing ? amountText : undefined}
+        prefix={amountMissing ? "" : amountPrefix}
+        suffix={amountSuffix}
+        inputMode="decimal"
+        className={styles.amountInput}
+        aria-label={t("budget.transactionList.amount", { payee })}
+        onCommit={(next) => {
+          const amount = toMinorUnits(parseAmount(next));
+          if (!Number.isFinite(amount) || amount <= 0) return false;
+          update(amountPatch(transaction, amount));
+          return true;
+        }}
+      />
+    </span>
+  );
   const parts = isSplit && (
     <ul className={styles.parts} aria-label={t("budget.splitOff.list", { payee })}>
       {splitOffs.map((splitOff) => (
@@ -287,6 +306,8 @@ export const TransactionRow = memo(function TransactionRow({
       if (selectable && selectionMode) onSelect("toggle");
       else onToggleExpanded?.();
     };
+    // No amount in the file: the field to type it in, beside the row button as the checkbox is
+    const mobileAmountField = amountMissing && amountField;
     const summaryContent = (
       <>
         {staticIcon}
@@ -294,7 +315,7 @@ export const TransactionRow = memo(function TransactionRow({
           <span className={styles.mobileRow}>
             <span className={styles.mobilePayee}>{payee}</span>
             {excludedBadge}
-            <span className={styles.mobileAmount}>{amountValue}</span>
+            {!mobileAmountField && <span className={styles.mobileAmount}>{amountValue}</span>}
           </span>
           <span className={styles.mobileRow}>
             <span className={styles.meta}>{[categoryName, transaction.description].filter(Boolean).join(" · ")}</span>
@@ -303,6 +324,7 @@ export const TransactionRow = memo(function TransactionRow({
               {amountMain && showAccount && <span aria-hidden="true">·</span>}
               {showAccount && <span className={styles.mobileAccount}>{accountName}</span>}
               {sharedMarker}
+              {AmountNote && <AmountNote transaction={transaction} />}
             </span>
           </span>
         </span>
@@ -352,6 +374,7 @@ export const TransactionRow = memo(function TransactionRow({
           ) : (
             <div className={styles.mobileSummary}>{summaryContent}</div>
           )}
+          {mobileAmountField && <span className={styles.mobileAmountField}>{mobileAmountField}</span>}
           {end}
         </div>
         {footerLine}
@@ -455,27 +478,7 @@ export const TransactionRow = memo(function TransactionRow({
         <span className={styles.amountCell}>
           <span className={styles.amounts}>
             {/* A split transaction's total is edited in the dialog: in place it shows its rest */}
-            {update && !isSplit ? (
-              <span className={cn(styles.amountEdit, isIncome && styles.income, amountMissing && styles.amountMissing)}>
-                <InlineEdit
-                  value={amountMissing ? "" : amountText}
-                  placeholder={amountMissing ? amountText : undefined}
-                  prefix={amountMissing ? "" : amountPrefix}
-                  suffix={amountSuffix}
-                  inputMode="decimal"
-                  className={styles.amountInput}
-                  aria-label={t("budget.transactionList.amount", { payee })}
-                  onCommit={(next) => {
-                    const amount = toMinorUnits(parseAmount(next));
-                    if (!Number.isFinite(amount) || amount <= 0) return false;
-                    update(amountPatch(transaction, amount));
-                    return true;
-                  }}
-                />
-              </span>
-            ) : (
-              amountValue
-            )}
+            {!isSplit && amountField ? amountField : amountValue}
             {amountMain}
             {AmountNote && <AmountNote transaction={transaction} />}
           </span>

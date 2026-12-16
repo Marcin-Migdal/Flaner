@@ -344,6 +344,21 @@ describe("BudgetTransactionList", () => {
       expect(within(rowOf("Lidl")).getByLabelText("Category of Lidl")).toBeInTheDocument();
     });
 
+    it("takes a missing amount (an import row the file gives none) in a field beside the row", async () => {
+      mockIsMobile = true;
+      const user = userEvent.setup();
+      const onUpdate = vi.fn();
+      renderList({ onUpdate, isAmountMissing: ({ payee }) => payee === "Lidl" });
+
+      const field = screen.getByRole("textbox", { name: "Amount of Lidl" });
+      await user.type(field, "12,50{Enter}");
+
+      expect(onUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ payee: "Lidl" }),
+        expect.objectContaining({ amount: 1250 }),
+      );
+    });
+
     it("selects on a long-press, then toggles rows on tap", () => {
       mockIsMobile = true;
       vi.useFakeTimers();
