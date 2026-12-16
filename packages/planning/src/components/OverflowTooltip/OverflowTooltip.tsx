@@ -1,39 +1,134 @@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@flaner/ui-components";
-import { type ReactElement, type ReactNode, useRef, useState } from "react";
+import {
+  cloneElement,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type HTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+  type RefAttributes,
+} from "react";
+import { createPortal } from "react-dom";
 
 export type OverflowTooltipProps = {
   /** The full text, shown while the child's text is cut off. */
   content: ReactNode;
   /** One element that truncates its text (or holds an input that does). */
-  children: ReactElement;
+  children: ReactElement<HTMLAttributes<HTMLElement> & RefAttributes<HTMLElement>>;
 };
 
-/** A tooltip with the full text, opened only while the child (or the input inside it) is too narrow to show it. */
-export const OverflowTooltip = ({ content, children }: OverflowTooltipProps) => {
-  const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLElement>(null);
+/** Radix's own hover delay before a tooltip opens. */
+const OPEN_DELAY = 300;
+/** Time to move the pointer from the text onto the tooltip. */
+const CLOSE_DELAY = 100;
 
-  const isCutOff = () => {
+const isCutOff = (trigger: HTMLElement | null) => {
+  const input = trigger?.querySelector("input");
+  // Not while editing: the field shows its own text
+  if (input && input === document.activeElement) return false;
+  const field = input ?? trigger;
+  return !!field && field.scrollWidth > field.clientWidth;
+};
+
+const anchorBox = (trigger: HTMLElement): CSSProperties => {
+  const { left, top, width, height } = trigger.getBoundingClientRect();
+  return { position: "fixed", left, top, width, height, pointerEvents: "none" };
+};
+
+/**
+ * A tooltip with the full text, opened only while the child (or the input inside it) is too narrow to show it.
+ * Radix mounts on the first opening only, at an invisible copy of the child's box, so a long list pays for plain
+ * event handlers. The child never moves in the tree: an inline field keeps its text and focus.
+ */
+export const OverflowTooltip = ({ content, children }: OverflowTooltipProps) => {
+  const triggerRef = useRef<HTMLElement>(null);
+  const timer = useRef<number>(undefined);
+  const pointerDown = useRef(false);
+  const [open, setOpen] = useState(false);
+  // Set on the first opening and kept, so a closing tooltip still plays its exit animation
+  const [anchor, setAnchor] = useState<CSSProperties | null>(null);
+
+  const schedule = (action: () => void, delay: number) => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(action, delay);
+  };
+  const show = () => {
     const trigger = triggerRef.current;
-    const field = trigger?.querySelector("input") ?? trigger;
-    // Not while editing: the field shows its own text
-    return !!field && field !== document.activeElement && field.scrollWidth > field.clientWidth;
+    if (!trigger || !isCutOff(trigger)) return;
+    setAnchor(anchorBox(trigger));
+    setOpen(true);
+  };
+  const close = () => {
+    window.clearTimeout(timer.current);
+    setOpen(false);
   };
 
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  // The anchor does not follow the text: close on any scroll, as Radix does
+  useEffect(() => {
+    if (!open) return;
+    const onScroll = () => setOpen(false);
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => window.removeEventListener("scroll", onScroll, { capture: true });
+  }, [open]);
+
+  const { props } = children;
+  const trigger = cloneElement(children, {
+    // The child is a plain element with no ref of its own
+    ref: triggerRef,
+    onPointerEnter: (event) => {
+      props.onPointerEnter?.(event);
+      // Like Radix: no tooltip for a finger
+      if (event.pointerType !== "touch") schedule(show, open ? 0 : OPEN_DELAY);
+    },
+    onPointerLeave: (event) => {
+      props.onPointerLeave?.(event);
+      schedule(close, CLOSE_DELAY);
+    },
+    onPointerDown: (event) => {
+      props.onPointerDown?.(event);
+      pointerDown.current = true;
+      const release = () => (pointerDown.current = false);
+      document.addEventListener("pointerup", release, { once: true });
+      document.addEventListener("pointercancel", release, { once: true });
+      close();
+    },
+    onFocus: (event) => {
+      props.onFocus?.(event);
+      // Keyboard focus only: a press closed it
+      if (!pointerDown.current) show();
+    },
+    onBlur: (event) => {
+      props.onBlur?.(event);
+      // A press released outside the window sends no pointerup: the next focus may be the keyboard's
+      pointerDown.current = false;
+      close();
+    },
+  });
+
   return (
-    <TooltipProvider delayDuration={300}>
-      <Tooltip open={open} onOpenChange={(next) => setOpen(next && isCutOff())}>
-        <TooltipTrigger
-          asChild
-          // The trigger is the child (any element), not the button the type assumes
-          ref={(node: HTMLElement | null) => {
-            triggerRef.current = node;
-          }}
-        >
-          {children}
-        </TooltipTrigger>
-        <TooltipContent>{content}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <>
+      {trigger}
+      {anchor &&
+        createPortal(
+          <TooltipProvider delayDuration={0}>
+            {/* Escape and an outside press close it through Radix; hovering it keeps it open */}
+            <Tooltip open={open} onOpenChange={(next) => !next && close()}>
+              <TooltipTrigger asChild>
+                <span aria-hidden="true" style={anchor} />
+              </TooltipTrigger>
+              <TooltipContent
+                onPointerEnter={() => window.clearTimeout(timer.current)}
+                onPointerLeave={() => schedule(close, CLOSE_DELAY)}
+              >
+                {content}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>,
+          document.body,
+        )}
+    </>
   );
 };

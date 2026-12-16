@@ -22,4 +22,24 @@ export const categoryPickerStyles = {
     "flex min-h-7 cursor-pointer items-center rounded-lg border border-transparent text-sm text-muted-foreground hover:bg-muted focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/50",
   chipValue: "flex min-w-0 items-center px-1.5 whitespace-nowrap",
   chipIndicators: "pr-1 [&_svg]:size-3.5",
+  // The static chip (StaticCategoryChip): react-select's own layout styles (Emotion, unlayered, so they win over these
+  // classes in the real control) written as utilities, then the same classNames the real control gets
+  staticField: "data-[disabled=true]:opacity-60 data-[disabled=true]:cursor-not-allowed",
+  staticBox: "relative w-full",
+  staticContainer: "relative",
+  staticContainerDisabled: "pointer-events-none",
+  staticControl:
+    "relative min-h-[38px] cursor-default flex-wrap justify-between outline-0! transition-all duration-100 ease-[ease]",
+  staticValue: "relative grid flex-1 flex-wrap items-center overflow-hidden",
+  staticSingleValue: "max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-foreground [grid-area:1/1/2/3]",
+  staticPlaceholder: "text-muted-foreground [grid-area:1/1/2/3]",
+  staticInputContainer:
+    "visible m-0 inline-grid flex-auto grid-cols-[0_min-content] p-0 text-foreground [grid-area:1/1/2/3] after:invisible after:m-0 after:min-w-[2px] after:border-0 after:p-0 after:whitespace-pre after:outline-0 after:[font:inherit] after:[grid-area:1/2] after:content-['_']",
+  staticInputHidden: "invisible",
+  staticInput:
+    "m-0 w-full min-w-[2px] border-0 bg-transparent p-0 text-inherit opacity-100 outline-0 [font:inherit] [grid-area:1/2]",
+  staticIndicators: "flex shrink-0 items-center self-stretch",
+  staticSeparator: "w-px self-stretch",
+  staticIndicator: "flex cursor-pointer text-muted-foreground transition-[color] duration-150 ease-[ease] hover:text-foreground",
+  staticSvg: "inline-block fill-current stroke-current stroke-0 leading-none",
 };

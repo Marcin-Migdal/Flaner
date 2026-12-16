@@ -10,7 +10,10 @@ import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page
 const PASSPHRASE = "purple tractor sings loudly";
 const PAYEE = "Corner shop";
 const GROCERIES = /groceries|spożywcze/i;
+// The chips' full names ("Shopping / Groceries"): the focused picker also announces the pick in its live region
+const GROCERIES_CHIP = /\/ (groceries|spożywcze)$/i;
 const TOYS = /toys|zabawki/i;
+const TOYS_CHIP = /\/ (toys|zabawki)$/i;
 
 // Each member needs their own auth session and their own unlocked Budget
 const openBudgetAs = async (browser: Browser, user: E2EUser, accountName: string): Promise<Page> => {
@@ -44,7 +47,7 @@ test.describe("Budget shared account", () => {
     await ownerTransactions.addExpense({ amount: "15", payee: PAYEE });
     await expect(ownerTransactions.addDialog).toBeHidden();
     await ownerTransactions.setRowCategory(PAYEE, "Groceries");
-    await expect(ownerTransactions.row(PAYEE).getByText(GROCERIES)).toBeVisible();
+    await expect(ownerTransactions.row(PAYEE).getByText(GROCERIES_CHIP)).toBeVisible();
 
     // Invite: the friend is listed as invited in the owner's Members sheet
     await ownerSettings.openFromNav();
@@ -62,13 +65,18 @@ test.describe("Budget shared account", () => {
 
     // The friend's own category, while the owner keeps theirs
     await friendTransactions.setRowCategory(PAYEE, "Toys");
-    await expect(friendTransactions.row(PAYEE).getByText(TOYS)).toBeVisible();
+    await expect(friendTransactions.row(PAYEE).getByText(TOYS_CHIP)).toBeVisible();
     await expect(friendTransactions.row(PAYEE).getByText(GROCERIES)).toHaveCount(0);
+    // The pick shows before it is stored: the rule it teaches is listed once the write is done
+    await friendSettings.openFromNav();
+    await friendSettings.openTab(/^(rules|reguły)$/i);
+    await expect(friendSettings.ruleRow("corner shop")).toBeVisible();
+    await friendTransactions.openFromNav();
     // Read back from Firestore: the friend's write kept the owner's entry
     await ownerPage.reload();
     await new BudgetGatePage(ownerPage).unlock(PASSPHRASE);
     await ownerTransactions.openFromNav();
-    await expect(ownerTransactions.row(PAYEE).getByText(GROCERIES)).toBeVisible();
+    await expect(ownerTransactions.row(PAYEE).getByText(GROCERIES_CHIP)).toBeVisible();
     await expect(ownerTransactions.row(PAYEE).getByText(TOYS)).toHaveCount(0);
 
     // Leave: the account and its transaction disappear from the friend's Budget, the owner keeps both
