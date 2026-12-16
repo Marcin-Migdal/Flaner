@@ -1,6 +1,7 @@
 export const summaryCategoryCardStyles = {
   body: "flex flex-col gap-4 pt-1",
-  select: "w-full md:w-60",
+  // Wide enough that the open menu (up to 360 px) hardly grows past it
+  select: "w-full md:w-80",
   // Phone: the current month on its own row, the two changes side by side; desktop: three columns
   stats: "grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4",
   stat: "flex min-w-0 flex-col gap-1 border-t border-border-subtle pt-2.5 md:border-t-0 md:border-l md:pt-0 md:pl-4",

@@ -846,6 +846,7 @@
       "import": "Importuj plik"
     },
     "actions": {
+      "moreAbout": "Więcej o sekcji: {{title}}",
       "cancel": "Anuluj"
     },
     "security": {
@@ -887,7 +888,7 @@
         "description": "Usuwa wszystkie konta, transakcje, kategorie, reguły i transakcje cykliczne, a także hasło i klucz odzyskiwania. Tego nie można cofnąć.",
         "action": "Zresetuj budżet",
         "dialogTitle": "Zresetować budżet?",
-        "dialogDescription": "Wszystkie dane budżetu zostaną trwale usunięte: konta, transakcje, kategorie, reguły i plany. Tego nie można cofnąć.",
+        "dialogDescription": "Wszystkie dane budżetu zostaną trwale usunięte. Tej operacji nie można cofnąć.",
         "sharedAccountsLeft": "Te konta współdzielone opuścisz zamiast je usuwać: pozostali członkowie zachowają je razem z transakcjami, a usunięte zostaną tylko Twoje kategoryzacje.",
         "sharedAccountsLeftCount_one": "Opuścisz {{count}} konto współdzielone zamiast je usuwać: pozostali członkowie zachowają je razem z transakcjami, a usunięte zostaną tylko Twoje kategoryzacje.",
         "sharedAccountsLeftCount_few": "Opuścisz {{count}} konta współdzielone zamiast je usuwać: pozostali członkowie zachowają je razem z transakcjami, a usunięte zostaną tylko Twoje kategoryzacje.",
@@ -997,7 +998,11 @@
       "expand": "Pokaż podkategorie: {{category}}",
       "collapse": "Ukryj podkategorie: {{category}}",
       "selected": "{{category}}, wybrana",
-      "guidance": "Strzałki w górę i w dół zmieniają pozycję. Enter wybiera podkategorię albo rozwija i zwija kategorię. Escape zamyka listę."
+      "guidance": "Strzałki w górę i w dół zmieniają pozycję. Enter wybiera podkategorię albo rozwija i zwija kategorię. Escape zamyka listę.",
+      "types": {
+        "expense": "Wydatki",
+        "income": "Przychody"
+      }
     },
     "monthSwitcher": {
       "previous": "Poprzedni miesiąc",
@@ -1130,7 +1135,6 @@
     },
     "import": {
       "title": "Import wyciągu",
-      "description": "Dodaj transakcje z pliku wyciągu z banku.",
       "back": "Wstecz",
       "steps": {
         "file": "Plik",
@@ -1157,11 +1161,13 @@
         "bankNotDetected": "Nie rozpoznano układu pliku. Przypisz jego kolumny albo wybierz bank, który go wystawił.",
         "account": "Importuj na konto",
         "fallbackCurrency": "Waluta dla wierszy bez waluty",
-        "fallbackCurrencyHint": "Używana tylko wtedy, gdy wiersz nie podaje waluty.",
         "next": "Podgląd",
         "previewError": "Nie udało się przygotować podglądu (brak połączenia lub kursu walut). Spróbuj ponownie.",
         "fileAccounts": "Rachunki w tym pliku",
-        "fileAccountsHint": "Wybierz, dokąd trafią transakcje każdego rachunku, albo go pomiń. Zapamiętamy to przy kolejnym imporcie.",
+        "fileAccountsHelp": {
+          "label": "Dokąd trafią transakcje każdego rachunku",
+          "text": "Wybierz, dokąd trafią transakcje każdego rachunku, albo go pomiń. Zapamiętamy to przy kolejnym imporcie."
+        },
         "fileAccountRows_one": "{{count}} wiersz",
         "fileAccountRows_few": "{{count}} wiersze",
         "fileAccountRows_many": "{{count}} wierszy",
@@ -1237,8 +1243,6 @@
           "willAdd": "Zostanie dodana jako cykliczna: {{rule}}"
         },
         "willImport": "Do importu: {{count}} z {{total}} wierszy",
-        "hint": "Zaznaczone wiersze zostaną zaimportowane.",
-        "keyboardHint": "Tab: następna kategoria, ← →: inne pola wiersza.",
         "fromRecurring": "z cyklicznej",
         "fromRecurringHint": "Oczekiwana kwota transakcji cyklicznej, do której pasuje ten wiersz",
         "confirmCategories_one": "Potwierdź {{count}} kategorię",
@@ -1427,15 +1431,14 @@
       "outsideRecurring": "Cykliczne {{amount}}",
       "start": {
         "title": "Brak planu na {{month}}",
-        "description": "Skopiuj limity z poprzedniego planu ({{month}}) albo zacznij od pustego. W obu przypadkach transakcje cykliczne uzupełnią potrzebne limity.",
         "copy": "Skopiuj plan: {{month}}",
         "empty": "Zacznij od zera",
-        "addsNone": "Transakcje cykliczne nie dodadzą limitów.",
+        "addsNone": "Nic do uzupełnienia: cykliczne mają już swoje limity.",
         "firstTitle": "Zaplanuj pierwszy miesiąc",
         "firstDescription": "Ustaw limit na kategoriach, które chcesz mieć na oku. Transakcje cykliczne same uzupełnią swoje limity.",
         "first": "Zacznij planować",
         "prefillTitle": "Uzupełnione przy starcie z transakcji cyklicznych",
-        "copyGroup": "Kopia planu ({{month}}): tylko podkategorie bez limitu",
+        "copyGroup": "Kopia planu: tylko podkategorie bez limitu",
         "emptyGroup": "Od zera: każda podkategoria z transakcjami cyklicznymi"
       },
       "banner": {
@@ -1758,8 +1761,6 @@
           "title": "Analiza kategorii",
           "description": "{{category}} · {{range}}",
           "label": "Kategoria",
-          "expense": "Wydatki",
-          "income": "Przychody",
           "subcategoryName": "{{category}} / {{subcategory}}",
           "soFar": "{{month}} do tej pory",
           "dayOf": "Dzień {{day}} z {{days}}",
@@ -1801,7 +1802,6 @@
     "categories": {
       "expenseTitle": "Kategorie wydatków",
       "incomeTitle": "Kategorie przychodów",
-      "hint": "Przeciągnij uchwyt, aby zmienić kolejność, albo ustaw na nim fokus i użyj spacji oraz strzałek. Podkategorie mają ikonę i kolor swojej kategorii.",
       "add": "Dodaj kategorię",
       "addSubcategory": "Dodaj podkategorię",
       "empty": "Brak kategorii.",
@@ -1827,7 +1827,7 @@
         "addSubTitle": "Dodaj podkategorię do {{parent}}",
         "editTitle": "Edytuj kategorię",
         "editSubTitle": "Edytuj podkategorię",
-        "description": "Wybierz nazwę, ikonę i kolor. Podkategorie mają tę samą ikonę i kolor.",
+        "description": "Wybierz nazwę, ikonę i kolor. Podkategorie mają ten sam kolor.",
         "subDescription": "Podkategoria ma własną ikonę i kolor swojej kategorii.",
         "name": "Nazwa",
         "namePlaceholder": "np. Spożywcze",

@@ -95,6 +95,16 @@ describe("ImportSettingsStep", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it("explains the choice per bank account in a tooltip", async () => {
+    renderStep([CHECKING, SAVINGS]);
+
+    expect(screen.getByRole("group", { name: "Bank accounts in this file" })).toBeInTheDocument();
+    expect(screen.queryByText(/Remembered for the next import/)).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Where the transactions of each account go" }));
+
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(/Remembered for the next import/);
+  });
+
   it("maps one bank account to a Flaner account and skips the other", async () => {
     const { onSubmit } = renderStep([CHECKING, SAVINGS]);
 

@@ -103,7 +103,9 @@ export const StatementImportSheet = ({ open, onOpenChange, ...props }: Statement
     >
       <SidePanel
         title={t("budget.import.title")}
-        description={fileLabel ?? t("budget.import.description")}
+        description={fileLabel}
+        // Only without a description: Radix warns about a missing one unless told so
+        {...(fileLabel ? {} : { "aria-describedby": undefined })}
         className={styles.panel}
         // Escape or a stray click would throw the whole import away: only × and Close leave it
         onEscapeKeyDown={(event) => event.preventDefault()}

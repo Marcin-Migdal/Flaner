@@ -840,6 +840,7 @@
       "import": "Import file"
     },
     "actions": {
+      "moreAbout": "More about: {{title}}",
       "cancel": "Cancel"
     },
     "security": {
@@ -881,7 +882,7 @@
         "description": "Deletes every account, transaction, category, rule and recurring transaction, plus the passphrase and recovery key. This cannot be undone.",
         "action": "Reset budget",
         "dialogTitle": "Reset the budget?",
-        "dialogDescription": "This permanently deletes all your budget data: accounts, transactions, categories, rules and plans. It cannot be undone.",
+        "dialogDescription": "This permanently deletes all your budget data. It cannot be undone.",
         "sharedAccountsLeft": "You will leave these shared accounts instead: their other members keep them and their transactions, and only your own categorizations on them are erased.",
         "sharedAccountsLeftCount_one": "You will leave {{count}} shared account instead: its other members keep it and its transactions, and only your own categorizations on it are erased.",
         "sharedAccountsLeftCount_other": "You will leave {{count}} shared accounts instead: their other members keep them and their transactions, and only your own categorizations on them are erased.",
@@ -985,7 +986,11 @@
       "expand": "Show the subcategories of {{category}}",
       "collapse": "Hide the subcategories of {{category}}",
       "selected": "{{category}}, selected",
-      "guidance": "Use Up and Down to move. Enter chooses a subcategory or opens and closes a category. Escape closes the list."
+      "guidance": "Use Up and Down to move. Enter chooses a subcategory or opens and closes a category. Escape closes the list.",
+      "types": {
+        "expense": "Expenses",
+        "income": "Income"
+      }
     },
     "monthSwitcher": {
       "previous": "Previous month",
@@ -1112,7 +1117,6 @@
     },
     "import": {
       "title": "Import a statement",
-      "description": "Bring in transactions from your bank's statement file.",
       "back": "Back",
       "steps": {
         "file": "File",
@@ -1139,11 +1143,13 @@
         "bankNotDetected": "This file's layout wasn't recognized. Map its columns, or choose the bank that issued it.",
         "account": "Import to account",
         "fallbackCurrency": "Currency for rows without one",
-        "fallbackCurrencyHint": "Used only when a row doesn't state its currency.",
         "next": "Preview",
         "previewError": "Couldn't prepare the preview (no connection or exchange rate). Try again.",
         "fileAccounts": "Bank accounts in this file",
-        "fileAccountsHint": "Choose where each account's transactions go, or skip it. Remembered for the next import.",
+        "fileAccountsHelp": {
+          "label": "Where the transactions of each account go",
+          "text": "Choose where each account's transactions go, or skip it. Remembered for the next import."
+        },
         "fileAccountRows_one": "{{count}} row",
         "fileAccountRows_other": "{{count}} rows",
         "skipAccount": "Don't import",
@@ -1211,8 +1217,6 @@
           "willAdd": "Will be added as recurring: {{rule}}"
         },
         "willImport": "{{count}} of {{total}} rows will be imported",
-        "hint": "Checked rows are imported.",
-        "keyboardHint": "Tab: next category, ← →: other fields of the row.",
         "fromRecurring": "from recurring",
         "fromRecurringHint": "The expected amount of the recurring transaction this row belongs to",
         "confirmCategories_one": "Confirm {{count}} category",
@@ -1393,15 +1397,14 @@
       "outsideRecurring": "Recurring {{amount}}",
       "start": {
         "title": "No plan for {{month}}",
-        "description": "Copy the limits from {{month}} or start with an empty plan. Either way, recurring transactions fill in the limits they need.",
         "copy": "Copy from {{month}}",
         "empty": "Start empty",
-        "addsNone": "Recurring transactions add no limits.",
+        "addsNone": "Nothing to fill in: your recurring transactions already have limits.",
         "firstTitle": "Plan your first month",
         "firstDescription": "Set a limit on the categories you want to keep an eye on. Your recurring transactions already fill in their limits.",
         "first": "Start planning",
         "prefillTitle": "Filled in on start from recurring transactions",
-        "copyGroup": "Copy from {{month}}: only subcategories without a limit",
+        "copyGroup": "Copied plan: only subcategories without a limit",
         "emptyGroup": "Start empty: every subcategory with recurring"
       },
       "banner": {
@@ -1688,8 +1691,6 @@
           "title": "Category analysis",
           "description": "{{category}} · {{range}}",
           "label": "Category",
-          "expense": "Expenses",
-          "income": "Income",
           "subcategoryName": "{{category}} / {{subcategory}}",
           "soFar": "{{month}} so far",
           "dayOf": "Day {{day}} of {{days}}",
@@ -1729,7 +1730,6 @@
     "categories": {
       "expenseTitle": "Expense categories",
       "incomeTitle": "Income categories",
-      "hint": "Drag the handle to reorder, or focus it and use Space and the arrow keys. Subcategories use their category's icon and colour.",
       "add": "Add category",
       "addSubcategory": "Add subcategory",
       "empty": "No categories yet.",
@@ -1753,7 +1753,7 @@
         "addSubTitle": "Add subcategory to {{parent}}",
         "editTitle": "Edit category",
         "editSubTitle": "Edit subcategory",
-        "description": "Pick a name, an icon and a colour. Its subcategories use the same icon and colour.",
+        "description": "Pick a name, an icon and a colour. Its subcategories use the same colour.",
         "subDescription": "A subcategory has its own icon and its category's colour.",
         "name": "Name",
         "namePlaceholder": "e.g. Groceries",

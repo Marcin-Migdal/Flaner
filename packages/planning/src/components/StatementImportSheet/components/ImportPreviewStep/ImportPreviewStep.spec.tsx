@@ -56,15 +56,18 @@ const row = (id: string, payee: string, rowNumber: number): ImportPreviewRow => 
 
 const Harness = () => {
   const [rows, setRows] = useState([row("a", "Lidl", 1), row("b", "Ikea", 2)]);
+  const [selected, setSelected] = useState(new Set(["a", "b"]));
   return (
     <ImportPreviewStep
       rows={rows}
       errors={[]}
-      selected={new Set(["a", "b"])}
+      selected={selected}
       categories={categories}
       accounts={[]}
       mainCurrency="PLN"
-      onToggle={vi.fn()}
+      onToggle={(id, checked) =>
+        setSelected((ids) => new Set(checked ? [...ids, id] : [...ids].filter((item) => item !== id)))
+      }
       recurringPatterns={new Map()}
       recurringOn={new Set()}
       onToggleRecurring={vi.fn()}
@@ -126,6 +129,27 @@ describe("ImportPreviewStep keyboard", () => {
     await events.tab();
     await events.tab();
     expect(screen.getByRole("textbox", { name: "Amount of Ikea" })).toHaveFocus();
+  });
+});
+
+describe("ImportPreviewStep filters", () => {
+  const filters = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
+
+  it("shows only the filters with rows, and keeps the open one when its last row leaves it", async () => {
+    const events = userEvent.setup();
+    renderWithProviders(<Harness />, { i18nInstance: i18n });
+    expect(filters()).toEqual(["All2", "New2"]);
+
+    await events.click(screen.getByRole("checkbox", { name: "Import Lidl" }));
+    expect(filters()).toEqual(["All2", "New2", "Not selected1"]);
+
+    await events.click(screen.getByRole("tab", { name: /Not selected/ }));
+    await events.click(screen.getByRole("checkbox", { name: "Import Lidl" }));
+    expect(filters()).toEqual(["All2", "New2", "Not selected0"]);
+    expect(screen.getByText("No rows to show.")).toBeInTheDocument();
+
+    await events.click(screen.getByRole("tab", { name: /All/ }));
+    expect(filters()).toEqual(["All2", "New2"]);
   });
 });
 

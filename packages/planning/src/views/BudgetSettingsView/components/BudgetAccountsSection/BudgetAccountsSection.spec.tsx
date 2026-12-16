@@ -185,6 +185,14 @@ describe("BudgetAccountsSection", () => {
     );
   });
 
+  it("explains the section in a tooltip beside its title", async () => {
+    const events = await renderSection();
+
+    await events.click(screen.getByRole("button", { name: "More about: Main currency" }));
+
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Totals, the Planner and the charts use this currency.");
+  });
+
   it("locks an account's currency and the main currency once transactions exist", async () => {
     setUp({ withTransactions: ["cash"] });
     const events = await renderSection();

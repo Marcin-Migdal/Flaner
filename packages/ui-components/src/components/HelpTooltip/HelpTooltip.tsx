@@ -27,7 +27,7 @@ export const HelpTooltip = ({ label, text }: HelpTooltipProps) => {
           }}
         >
           <Button type="button" variant="ghost" size="icon-xs" className={styles.trigger} aria-label={label}>
-            <CircleQuestionMark aria-hidden="true" />
+            <CircleQuestionMark aria-hidden="true" className={styles.icon} />
           </Button>
         </TooltipTrigger>
         <TooltipContent className={styles.content}>{text}</TooltipContent>

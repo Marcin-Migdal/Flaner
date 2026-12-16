@@ -192,8 +192,8 @@ export const ImportPreviewStep = ({
     <div className={styles.root}>
       <Tabs value={filter} onValueChange={(value) => isFilter(value) && setFilter(value)} className={styles.filters}>
         <TabsList aria-label={t("budget.import.preview.filtersLabel")}>
-          {/* Without an amount: only when the file has such rows */}
-          {FILTERS.filter((value) => value !== "noAmount" || counts.noAmount > 0).map((value) => (
+          {/* Only filters with rows; the open one stays when its last row leaves it (e.g. is checked) */}
+          {FILTERS.filter((value) => value === "all" || value === filter || counts[value] > 0).map((value) => (
             <TabsTrigger key={value} value={value}>
               {t(`budget.import.preview.filters.${value}`)}
               <span className={styles.filterCount}>{counts[value]}</span>
@@ -203,20 +203,14 @@ export const ImportPreviewStep = ({
       </Tabs>
 
       <div className={styles.toolbar}>
-        <span>
-          {t("budget.import.preview.hint")}{" "}
-          <span className={styles.keyboardHint}>{t("budget.import.preview.keyboardHint")}</span>
-        </span>
-        <span className={styles.toolbarActions}>
-          <Button variant="outline" size="sm" onClick={onConfirmCategories} disabled={unconfirmedCount === 0}>
-            <CheckCheck aria-hidden="true" />
-            {t("budget.import.preview.confirmCategories", { count: unconfirmedCount })}
-          </Button>
-          <Button variant="outline" size="sm" onClick={onSetCategory} disabled={selectedCount === 0}>
-            <Tags aria-hidden="true" />
-            {t("budget.import.preview.setCategory")}
-          </Button>
-        </span>
+        <Button variant="outline" size="sm" onClick={onConfirmCategories} disabled={unconfirmedCount === 0}>
+          <CheckCheck aria-hidden="true" />
+          {t("budget.import.preview.confirmCategories", { count: unconfirmedCount })}
+        </Button>
+        <Button variant="outline" size="sm" onClick={onSetCategory} disabled={selectedCount === 0}>
+          <Tags aria-hidden="true" />
+          {t("budget.import.preview.setCategory")}
+        </Button>
       </div>
 
       {showErrors && (
@@ -246,17 +240,7 @@ export const ImportPreviewStep = ({
             const monthLabel = monthFormat.format(parseISO(`${month}-01`));
             return (
               <section key={month} className={styles.month} aria-label={monthLabel}>
-                <div className={styles.monthHeader}>
-                  <h3 className={styles.monthHeading}>{monthLabel}</h3>
-                  {/* What the month holds, by status: "New: 5 · Duplicates: 2 · Pending: 3" */}
-                  <span className={styles.monthMeta}>
-                    {(["new", "duplicate", "pending"] as const)
-                      .map((status) => [status, rows.filter((row) => row.status === status && monthOfDate(row.transaction.date) === month).length] as const)
-                      .filter(([, count]) => count > 0)
-                      .map(([status, count]) => `${t(`budget.import.preview.filters.${status}`)}: ${count}`)
-                      .join(" · ")}
-                  </span>
-                </div>
+                <h3 className={styles.monthHeading}>{monthLabel}</h3>
                 <BudgetTransactionList
                   days={
                     buildMonthLedger({

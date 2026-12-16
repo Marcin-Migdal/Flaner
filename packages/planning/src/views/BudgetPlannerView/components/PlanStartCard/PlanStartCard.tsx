@@ -47,7 +47,7 @@ export const PlanStartCard = ({
   // With a month to copy, each start lists what recurring fills in; the first month has one way to start
   const groups = copy
     ? [
-        { label: t("budget.planner.start.copyGroup", { month: copy.monthLabel }), prefill: copy.prefill },
+        { label: t("budget.planner.start.copyGroup"), prefill: copy.prefill },
         { label: t("budget.planner.start.emptyGroup"), prefill: emptyPrefill },
       ]
     : [{ label: null, prefill: emptyPrefill }];
@@ -58,9 +58,7 @@ export const PlanStartCard = ({
         variant="card"
         icon={copy ? <CalendarPlus aria-hidden="true" /> : <PiggyBank aria-hidden="true" />}
         title={title}
-        description={t(copy ? "budget.planner.start.description" : "budget.planner.start.firstDescription", {
-          month: copy?.monthLabel,
-        })}
+        description={copy ? undefined : t("budget.planner.start.firstDescription")}
         action={
           <div className={styles.actions}>
             {copy ? (

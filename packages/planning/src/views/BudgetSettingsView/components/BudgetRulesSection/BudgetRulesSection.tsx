@@ -3,6 +3,7 @@ import {
   Badge,
   Card,
   EmptyState,
+  HelpTooltip,
   LoadingFallback,
   Tabs,
   TabsList,
@@ -179,7 +180,7 @@ export const BudgetRulesSection = () => {
         <h2 id="budget-rules-title" className={styles.title}>
           {t("budget.rules.title")}
         </h2>
-        <p className={styles.hint}>{t("budget.rules.hint")}</p>
+        <HelpTooltip label={t("budget.actions.moreAbout", { title: t("budget.rules.title") })} text={t("budget.rules.hint")} />
       </div>
 
       {sorted.length === 0 ? (

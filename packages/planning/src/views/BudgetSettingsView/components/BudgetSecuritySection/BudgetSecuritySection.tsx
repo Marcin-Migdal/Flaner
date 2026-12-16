@@ -1,5 +1,5 @@
 import { useAuth } from "@flaner/shared/context";
-import { Button, Card, CardDescription, CardHeader } from "@flaner/ui-components";
+import { Button, Card, CardHeader, HelpTooltip } from "@flaner/ui-components";
 import { cn } from "@flaner/shared/utils";
 import { FileJson, KeyRound, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -56,10 +56,15 @@ export const BudgetSecuritySection = () => {
     <div className={styles.root}>
       <Card role="region" aria-labelledby="budget-security-title">
         <CardHeader>
-          <h2 id="budget-security-title" className={styles.title}>
-            {t("budget.security.title")}
-          </h2>
-          <CardDescription>{t("budget.security.description")}</CardDescription>
+          <div className={styles.titleLine}>
+            <h2 id="budget-security-title" className={styles.title}>
+              {t("budget.security.title")}
+            </h2>
+            <HelpTooltip
+              label={t("budget.actions.moreAbout", { title: t("budget.security.title") })}
+              text={t("budget.security.description")}
+            />
+          </div>
         </CardHeader>
         <ul className={styles.list}>
           <Row

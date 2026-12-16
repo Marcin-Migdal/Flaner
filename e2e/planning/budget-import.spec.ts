@@ -66,8 +66,8 @@ test.describe("Budget statement import", () => {
     ]);
     const sheet = transactions.importSheet;
     await expect(transactions.importFilter(/new|nowe/, 30)).toBeVisible();
-    await expect(transactions.importFilter(/duplicates|duplikaty/, 0)).toBeVisible();
-    await expect(transactions.importFilter(/errors|błędy/, 0)).toBeVisible();
+    await expect(transactions.importFilter(/duplicates|duplikaty/)).toBeHidden();
+    await expect(transactions.importFilter(/errors|błędy/)).toBeHidden();
     await expect(sheet.getByRole("heading", { name: /^(october|październik) 2026$/i })).toBeVisible();
     // One request per (currency, date)
     expect(rateRequests).toHaveLength(DISTINCT_DAYS);
@@ -111,7 +111,7 @@ test.describe("Budget statement import", () => {
     // The same file again, its bank accounts preselected from the remembered mapping: every row is already in the account
     await transactions.openImportPreview(FIXTURE);
     await expect(transactions.importFilter(/duplicates|duplikaty/, 30)).toBeVisible();
-    await expect(transactions.importFilter(/new|nowe/, 0)).toBeVisible();
+    await expect(transactions.importFilter(/new|nowe/)).toBeHidden();
     await expect(sheet.getByRole("button", { name: /^(import 0 transactions|importuj 0 transakcji)$/i })).toBeDisabled();
     // Rates are cached: the second preview requests none
     expect(rateRequests).toHaveLength(DISTINCT_DAYS);

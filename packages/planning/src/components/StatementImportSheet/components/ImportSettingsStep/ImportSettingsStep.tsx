@@ -3,6 +3,7 @@ import {
   Button,
   FormSelect,
   FormTextField,
+  HelpTooltip,
   Select,
   Tooltip,
   TooltipContent,
@@ -11,7 +12,7 @@ import {
 } from "@flaner/ui-components";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, Check, ChevronLeft, ChevronRight, FileText, Info } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useId, useMemo } from "react";
 import { FormProvider, useController, useForm, useWatch, type Control } from "react-hook-form";
 import type { BudgetAccount, ImportTemplate } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
@@ -78,6 +79,7 @@ export const ImportSettingsStep = ({
   onSubmit,
 }: ImportSettingsStepProps) => {
   const { t } = usePlanningTranslations();
+  const fileAccountsTitleId = useId();
   const currencyOptions = useCurrencyOptions();
   const header = useMemo(() => file.records[0] ?? [], [file.records]);
   const methods = useForm<ImportSettingsFormData>({
@@ -265,10 +267,15 @@ export const ImportSettingsStep = ({
         {isMapping && <ImportColumnMapping records={file.records} emptyAmounts={emptyAmounts} />}
 
         {isMultiAccount && (
-          <fieldset className={styles.fileAccounts}>
+          <fieldset className={styles.fileAccounts} aria-labelledby={fileAccountsTitleId}>
             <legend className={styles.fileAccountsHeader}>
-              <span className={styles.fileAccountsTitle}>{t("budget.import.settings.fileAccounts")}</span>
-              <span className={styles.hint}>{t("budget.import.settings.fileAccountsHint")}</span>
+              <span id={fileAccountsTitleId} className={styles.fileAccountsTitle}>
+                {t("budget.import.settings.fileAccounts")}
+              </span>
+              <HelpTooltip
+                label={t("budget.import.settings.fileAccountsHelp.label")}
+                text={t("budget.import.settings.fileAccountsHelp.text")}
+              />
             </legend>
             {/* One bordered card: each bank account, an arrow, and where it goes */}
             <ul className={styles.fileAccountRows}>
@@ -302,7 +309,7 @@ export const ImportSettingsStep = ({
             description={
               isMapping && !mapping?.columns.includes("currency")
                 ? t("budget.import.settings.noCurrencyColumn")
-                : t("budget.import.settings.fallbackCurrencyHint")
+                : undefined
             }
             options={currencyOptions}
             isSearchable

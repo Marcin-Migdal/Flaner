@@ -192,17 +192,16 @@ export const BudgetSummaryView = () => {
           />
           <SummaryPlanCard progress={summary.plan} mainCurrency={mainCurrency} plannerHref={plannerHref(month)} />
           <SummaryReviewCard count={summary.toReview} reviewHref={transactionsHref(month, { status: "unconfirmed" })} />
-        </div>
-        <div className={styles.bars}>
-          <SummaryBarsCard months={summary.monthly} month={month} monthLabel={monthLabel} mainCurrency={mainCurrency} />
-        </div>
-        <div className={styles.recurring}>
           <SummaryRecurringCard
             recurring={summary.recurring}
             mainCurrency={mainCurrency}
             recurringHref={transactionsHref(month, {}, "#recurring")}
             syncPendingAccountIds={syncPendingAccountIds}
           />
+        </div>
+        {/* In its own box, so the card keeps its height beside a taller side column */}
+        <div>
+          <SummaryBarsCard months={summary.monthly} month={month} monthLabel={monthLabel} mainCurrency={mainCurrency} />
         </div>
       </div>
     );
