@@ -37,7 +37,7 @@ export const SplitGroupCard = ({ group, isActive, onSelect, onEdit, onDelete }: 
           <Wallet className={styles.icon} />
         </div>
         <div className={styles.body}>
-          <span className={styles.name}>{group.name}</span>
+          <span className={styles.name} title={group.name}>{group.name}</span>
           {isSettled && <span className={splitGroupBalanceVariants({ tone: "neutral" })}>{t("splits.list.settled")}</span>}
           {Object.keys(owedToYou).length > 0 && (
             <span className={splitGroupBalanceVariants({ tone: "positive" })}>

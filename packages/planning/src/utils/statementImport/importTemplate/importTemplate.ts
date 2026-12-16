@@ -1,14 +1,15 @@
-import type {
-  ImportColumnRole,
-  ImportDateFormat,
-  ImportDecimalSeparator,
-  ImportTemplate,
+import {
+  IMPORT_DATE_FORMATS,
+  type ImportColumnRole,
+  type ImportDateFormat,
+  type ImportDecimalSeparator,
+  type ImportTemplate,
 } from "../../../api/budget";
 import { collapseSpaces, parseCurrency, parseDate } from "../statementParser/fields";
 import type { StatementRow } from "../types";
 
-/** Why a column mapping can't read a file: no single date column, no amount (one column or a debit and credit pair), no payee or description, or more than one currency column. */
-export type ImportColumnsError = "date" | "amount" | "text" | "currency";
+/** Why a column mapping can't read a file: no single date column, no amount (one column or a debit and credit pair), no payee or description, or more than one currency, counterparty account or account number column. */
+export type ImportColumnsError = "date" | "amount" | "text" | "currency" | "counterpartyAccount" | "account";
 
 /**
  * A template's identity (names are unique case-insensitively): its option in the import Settings and its rows'
@@ -42,6 +43,8 @@ export const validateImportColumns = (columns: ImportColumnRole[]): ImportColumn
   if (!isSigned && !isPair) return "amount";
   if (count("payee") === 0 && count("description") === 0) return "text";
   if (count("currency") > 1) return "currency";
+  if (count("counterpartyAccount") > 1) return "counterpartyAccount";
+  if (count("account") > 1) return "account";
   return null;
 };
 
@@ -86,20 +89,81 @@ const parseTemplateAmount = (value: string, separator: ImportDecimalSeparator): 
 };
 
 /**
+ * Up to `count` rows that show the most columns filled: the first row, then each next row that fills a column still
+ * empty in those picked (a credit after debits), then the next rows in file order. Returned in file order.
+ */
+export const pickSampleRows = (rows: string[][], count: number): string[][] => {
+  const picked = new Set<number>();
+  const filled = new Set<number>();
+  const take = (index: number) => {
+    picked.add(index);
+    rows[index].forEach((value, column) => value.trim() && filled.add(column));
+  };
+  rows.forEach((row, index) => {
+    if (picked.size === 0 || (picked.size < count && row.some((value, column) => value.trim() && !filled.has(column)))) {
+      take(index);
+    }
+  });
+  for (let index = 0; picked.size < Math.min(count, rows.length); index += 1) picked.add(index);
+  return [...picked].sort((a, b) => a - b).map((index) => rows[index]);
+};
+
+/**
+ * Rows (after the header) whose one signed amount column is empty: such a file keeps expenses and income in separate
+ * columns, so it needs a debit and credit pair. `0` without a single amount column.
+ */
+export const countEmptyAmounts = (columns: ImportColumnRole[], records: string[][]): number => {
+  const amountColumns = columns.flatMap((role, index) => (role === "amount" ? [index] : []));
+  if (amountColumns.length !== 1) return 0;
+  const [column] = amountColumns;
+  return records.slice(1).filter((record) => record.length > column && !record[column].trim()).length;
+};
+/**
+ * The date format that reads every non-empty value (e.g. a column's first rows), or `null` when none or several
+ * formats do (`01.02.2026` fits both DD.MM.YYYY and MM.DD.YYYY: the user picks).
+ */
+export const detectDateFormat = (values: string[]): ImportDateFormat | null => {
+  const filled = values.map((value) => value.trim()).filter(Boolean);
+  if (filled.length === 0) return null;
+  const fits = IMPORT_DATE_FORMATS.filter((format) =>
+    filled.every((value) => parseTemplateDate(value, format) !== null),
+  );
+  return fits.length === 1 ? fits[0] : null;
+};
+
+/**
+ * The decimal separator of amounts like `-35.00` or `1 234,56`: the mark before the last one or two digits; `null`
+ * when no value has one or the values disagree.
+ */
+export const detectDecimalSeparator = (values: string[]): ImportDecimalSeparator | null => {
+  const marks = new Set(
+    values.flatMap((value): ImportDecimalSeparator[] => {
+      const match = /([.,])\d{1,2}\s*\D*$/.exec(value.trim());
+      return match ? [match[1] === "." ? "." : ","] : [];
+    }),
+  );
+  return marks.size === 1 ? [...marks][0] : null;
+};
+/**
  * Reads every record after the header through the template: one signed amount column (negative: expense), or a
- * debit / credit pair where exactly one is filled and non-zero (its sign is ignored). Several payee or description
- * columns are joined; an empty payee falls back to the description. A row that fails is reported and the rest read.
+ * debit / credit pair where at most one is filled and non-zero (its sign is ignored); no amount (or zero) reads the
+ * row as an expense marked `amountMissing`. Several payee or description
+ * columns are joined; an empty payee falls back to the description. A row belongs to the account number in its
+ * account column, else to the template (`importTemplateKey`). A row that fails is reported and the rest read.
  */
 export const parseTemplateRows = (template: ImportTemplate, records: string[][]): StatementRow[] => {
   const { columns, dateFormat, decimalSeparator } = template;
   const fileAccount = importTemplateKey(template.name);
   const indexesOf = (role: ImportColumnRole) =>
     columns.flatMap((column, index) => (column === role ? [index] : []));
-  const [date, amount, debit, credit, currency] = (["date", "amount", "debit", "credit", "currency"] as const).map(
-    (role) => indexesOf(role)[0],
-  );
+  const [date, amount, debit, credit, currency, counterparty, account] = (
+    ["date", "amount", "debit", "credit", "currency", "counterpartyAccount", "account"] as const
+  ).map((role) => indexesOf(role)[0]);
   const payees = indexesOf("payee");
   const descriptions = indexesOf("description");
+  // The transaction type names a row only when it has no payee or description (a fee, a card repayment), as in the
+  // Millennium parser
+  const kinds = indexesOf("kind");
 
   return records.slice(1).map((record, index): StatementRow => {
     // Record i is line i + 1 of the file
@@ -111,16 +175,18 @@ export const parseTemplateRows = (template: ImportTemplate, records: string[][])
     const parsedDate = parseTemplateDate(cell(date), dateFormat);
     if (!parsedDate) return { status: "error", rowNumber, reason: "date" };
 
+    // Empty counts as zero; a row with no amount (or a zero), e.g. a card fee, is read without one, for the user to
+    // type in the preview, as in the Millennium parser
     let signed: number | null;
     if (amount !== undefined) {
-      signed = parseTemplateAmount(cell(amount), decimalSeparator);
+      signed = cell(amount) ? parseTemplateAmount(cell(amount), decimalSeparator) : 0;
     } else {
-      // Empty counts as zero; exactly one side holds the amount
+      // At most one side holds the amount
       const out = cell(debit) ? parseTemplateAmount(cell(debit), decimalSeparator) : 0;
       const into = cell(credit) ? parseTemplateAmount(cell(credit), decimalSeparator) : 0;
-      signed = out === null || into === null || !out === !into ? null : out ? -Math.abs(out) : Math.abs(into);
+      signed = out === null || into === null || (out && into) ? null : out ? -Math.abs(out) : Math.abs(into);
     }
-    if (!signed) return { status: "error", rowNumber, reason: "amount" };
+    if (signed === null) return { status: "error", rowNumber, reason: "amount" };
 
     const parsedCurrency = parseCurrency(cell(currency).toUpperCase());
     if (parsedCurrency === undefined) return { status: "error", rowNumber, reason: "currency" };
@@ -130,14 +196,19 @@ export const parseTemplateRows = (template: ImportTemplate, records: string[][])
     return {
       status: "ok",
       rowNumber,
-      fileAccount,
+      // The row's own account number as written, as the bank parsers keep it; none: the template's one account
+      fileAccount: cell(account) || fileAccount,
       date: parsedDate,
-      type: signed < 0 ? "expense" : "income",
+      type: signed > 0 ? "income" : "expense",
       amount: Math.abs(signed),
+      ...(signed === 0 ? { amountMissing: true as const } : {}),
       currency: parsedCurrency,
-      payee: payee || description,
-      description: payee ? description : "",
-      counterpartyAccount: null,
+      // As in the Millennium parser: the payee, else the description, else the transaction type; the description then
+      // moves up and the type takes its place
+      payee: payee || description || joined(kinds),
+      description: payee ? description : description ? joined(kinds) : "",
+      // As the bank parsers store it: spaces dropped (rules and recurring suggestions match on it)
+      counterpartyAccount: cell(counterparty).replace(/\s/g, "") || null,
       balanceAfter: null,
       pending: false,
       sourceText: [...payees, ...descriptions].map(cell).filter(Boolean).join(" "),

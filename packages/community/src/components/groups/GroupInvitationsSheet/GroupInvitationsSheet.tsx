@@ -97,8 +97,8 @@ export function GroupInvitationsSheet() {
                       fallbackClassName="bg-brand/20 text-brand-text font-bold"
                     />
                     <div className="overflow-hidden">
-                      <div className="font-semibold text-base truncate">{inv.groupName}</div>
-                      <div className="text-xs text-muted-foreground truncate flex items-center gap-1">
+                      <div className="font-semibold text-base truncate" title={inv.groupName}>{inv.groupName}</div>
+                      <div className="text-xs text-muted-foreground truncate" title={invitorName}>
                         {t("groupInvitations.invitedBy")} <span className="font-medium text-foreground">{invitorName}</span>
                       </div>
                     </div>

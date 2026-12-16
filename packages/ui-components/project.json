@@ -3,6 +3,7 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "packages/ui-components/src",
   "projectType": "library",
+  "implicitDependencies": ["!core"],
   "targets": {
     "typecheck": {
       "cache": true,

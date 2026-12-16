@@ -1,9 +1,9 @@
 export const debtCardStyles = {
   root: "flex flex-col wide:flex-row wide:items-center gap-2.5 wide:gap-3 rounded-2xl border border-border-subtle bg-surface-raised shadow-raised p-2.5 wide:p-3 transition-colors",
   participantsRow:
-    "flex-1 min-w-0 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] wide:grid-cols-[minmax(0,1fr)_120px_minmax(0,1fr)] items-center gap-2",
+    "flex-1 min-w-0 grid grid-cols-[fit-content(45%)_auto_minmax(0,1fr)] wide:grid-cols-[minmax(0,1fr)_120px_minmax(0,1fr)] items-center gap-2",
   person: "flex items-center gap-2 min-w-0",
-  personReverse: "flex items-center gap-2 min-w-0 justify-end wide:justify-start",
+  personReverse: "flex items-center gap-2 min-w-0 wide:justify-start",
   avatar: "size-8 shrink-0",
   avatarFallback: "text-xs font-semibold",
   name: "text-sm font-medium truncate cursor-default",

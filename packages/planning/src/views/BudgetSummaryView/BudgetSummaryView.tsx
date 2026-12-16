@@ -10,11 +10,13 @@ import {
   TabsTrigger,
 } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
-import { WifiOff } from "lucide-react";
+import { ChartPie, WifiOff } from "lucide-react";
 import { useMemo } from "react";
 import { useSearchParams } from "react-router";
 import type { BudgetMonth } from "../../api/budget";
 import { BudgetMonthSwitcher } from "../../components/BudgetMonthSwitcher";
+import { BudgetInvitationsBanner } from "../../components/BudgetInvitationsBanner";
+import { LostMainAccountDialog } from "../../components/LostMainAccountDialog";
 import { BudgetOfflineBanner } from "../../components/BudgetOfflineBanner";
 import {
   useGetBudgetAccountsQuery,
@@ -25,6 +27,7 @@ import {
   useGetBudgetTransactionsMonthsQuery,
 } from "../../hooks/api/query";
 import { useIsOnline } from "../../hooks/useIsOnline";
+import { useRecurringSyncPending } from "../../hooks/useRecurringSyncPending";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import {
   buildMonthlyTotals,
@@ -48,7 +51,8 @@ import {
   SummarySpendingCard,
   SummaryTotalsCard,
 } from "./components";
-import { plannerHref, transactionsHref } from "./summaryHrefs";
+import { transactionsHref } from "../../utils/transactionFilters";
+import { plannerHref } from "./summaryHrefs";
 import { budgetSummaryViewStyles as styles } from "./BudgetSummaryView.styles";
 
 const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -89,6 +93,7 @@ export const BudgetSummaryView = () => {
   const categories = useGetBudgetCategoriesQuery();
   const plan = useGetBudgetPlanQuery(month);
   const recurring = useGetBudgetRecurringQuery();
+  const syncPendingAccountIds = useRecurringSyncPending();
   // Analysis loads its own range: Overview's months (around `?month`) are read only on Overview
   const transactions = useGetBudgetTransactionsMonthsQuery(tab === "overview" ? months : []);
 
@@ -127,7 +132,7 @@ export const BudgetSummaryView = () => {
     value: String(value),
     label: t("budget.summary.analysis.lastMonths", { count: value }),
   }));
-  const monthSwitcher = <BudgetMonthSwitcher month={month} onChange={setMonth} />;
+  const monthSwitcher = <BudgetMonthSwitcher month={month} onChange={setMonth} layout={isMobile ? "full" : "inline"} />;
   const rangeSelect = (
     <Select
       aria-label={t("budget.summary.analysis.rangeLabel")}
@@ -187,16 +192,16 @@ export const BudgetSummaryView = () => {
           />
           <SummaryPlanCard progress={summary.plan} mainCurrency={mainCurrency} plannerHref={plannerHref(month)} />
           <SummaryReviewCard count={summary.toReview} reviewHref={transactionsHref(month, { status: "unconfirmed" })} />
-        </div>
-        <div className={styles.bars}>
-          <SummaryBarsCard months={summary.monthly} month={month} monthLabel={monthLabel} mainCurrency={mainCurrency} />
-        </div>
-        <div className={styles.recurring}>
           <SummaryRecurringCard
             recurring={summary.recurring}
             mainCurrency={mainCurrency}
             recurringHref={transactionsHref(month, {}, "#recurring")}
+            syncPendingAccountIds={syncPendingAccountIds}
           />
+        </div>
+        {/* In its own box, so the card keeps its height beside a taller side column */}
+        <div>
+          <SummaryBarsCard months={summary.monthly} month={month} monthLabel={monthLabel} mainCurrency={mainCurrency} />
         </div>
       </div>
     );
@@ -206,9 +211,12 @@ export const BudgetSummaryView = () => {
     <div className={styles.root}>
       <PageHeader
         title={t("nav.budgetSummary")}
+        icon={<ChartPie />}
         actions={isMobile ? undefined : tab === "overview" ? monthSwitcher : rangeSelect}
       />
       {!isOnline && <BudgetOfflineBanner />}
+      <BudgetInvitationsBanner />
+      <LostMainAccountDialog />
       <Tabs
         value={tab}
         onValueChange={(next) => isSummaryTab(next) && setParam("tab", next === "overview" ? null : next)}
@@ -221,7 +229,7 @@ export const BudgetSummaryView = () => {
           ))}
         </TabsList>
         <TabsContent value="overview" className={styles.tab}>
-          {isMobile && <div className={styles.monthBar}>{monthSwitcher}</div>}
+          {isMobile && monthSwitcher}
           {renderContent()}
         </TabsContent>
         <TabsContent value="analysis" className={styles.tab}>

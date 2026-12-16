@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { federation } from '@module-federation/vite';
 import tailwindcss from '@tailwindcss/vite';
-import { sharedFederationConfig, sharedOptimizeDeps } from '../../vite.federation';
+import { federationDts, sharedFederationConfig, sharedOptimizeDeps } from '../../vite.federation';
 import { sentryPlugins } from '../../vite.sentry';
 
 // Port deliberately avoids 5000 (macOS AirTunes binds it on 0.0.0.0, leading
@@ -35,6 +35,7 @@ export default defineConfig({
         './navigation': './src/navigation.ts',
       },
       shared: sharedFederationConfig,
+      dts: federationDts,
     }),
     react(),
     sentryPlugins(),

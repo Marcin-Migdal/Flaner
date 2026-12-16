@@ -1,11 +1,13 @@
-import { useMoneyFormatter } from "@flaner/shared/hooks";
+import { useIsMobile, useMoneyFormatter } from "@flaner/shared/hooks";
 import { Button, EmptyState, LoadingFallback, PageHeader } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
-import { Plus, WifiOff } from "lucide-react";
+import { PiggyBank, Plus, WifiOff } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import type { BudgetCategoryType, BudgetMonth, BudgetPlan, BudgetRecurring, BudgetTransaction } from "../../api/budget";
+import type { BudgetMonth, BudgetPlan, BudgetRecurring, BudgetTransaction } from "../../api/budget";
 import { BudgetMonthSwitcher } from "../../components/BudgetMonthSwitcher";
+import { BudgetInvitationsBanner } from "../../components/BudgetInvitationsBanner";
+import { LostMainAccountDialog } from "../../components/LostMainAccountDialog";
 import { BudgetOfflineBanner } from "../../components/BudgetOfflineBanner";
 import {
   useDismissBudgetPlanRecurringMutation,
@@ -25,6 +27,7 @@ import {
 } from "../../hooks/api/query";
 import { useBudgetWriteErrorToast } from "../../hooks/useBudgetWriteErrorToast";
 import { useIsOnline } from "../../hooks/useIsOnline";
+import { useRecurringSyncPending } from "../../hooks/useRecurringSyncPending";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { buildPlannerMonth, findPlannerRow } from "../../utils/plannerMonth";
 import { missingLimits, prefillLimits, startingPlan, type PrefillLimit } from "../../utils/plannerRecurring";
@@ -42,9 +45,7 @@ import { budgetPlannerViewStyles as styles } from "./BudgetPlannerView.styles";
 
 const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-type Selection = { type: BudgetCategoryType; categoryId: string };
-
-/** `/planning/budget/planner?month=YYYY-MM`: the month's limits against its spending, and planned income. */
+/** `/planning/budget/planner?month=YYYY-MM`: the month's limits against its spending. */
 export const BudgetPlannerView = () => {
   const { t, i18n } = usePlanningTranslations();
   const { format: formatMoney } = useMoneyFormatter();
@@ -54,12 +55,12 @@ export const BudgetPlannerView = () => {
   const monthFormat = new Intl.DateTimeFormat(i18n.language, { month: "long", year: "numeric" });
   const monthLabel = monthFormat.format(parseISO(`${month}-01`));
   const today = format(new Date(), "yyyy-MM-dd");
-  const transactionsHref = `../transactions?month=${month}`;
   const isOnline = useIsOnline();
+  const isMobile = useIsMobile();
   const showWriteError = useBudgetWriteErrorToast();
 
   const [addPreset, setAddPreset] = useState<AddPlanAmountPreset | null>(null);
-  const [selection, setSelection] = useState<Selection | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const { mutateAsync: setPlanAmount, isPending: isSaving } = useSetBudgetPlanAmountMutation();
   const { mutateAsync: startPlan, isPending: isStarting } = useStartBudgetPlanMutation();
   const { mutateAsync: dismissRecurring } = useDismissBudgetPlanRecurringMutation();
@@ -72,6 +73,7 @@ export const BudgetPlannerView = () => {
   const transactions = useGetBudgetTransactionsQuery(month);
   const plan = useGetBudgetPlanQuery(month);
   const recurring = useGetBudgetRecurringQuery();
+  const syncPendingAccountIds = useRecurringSyncPending();
   // An empty month offers Copy from <last planned month>
   const isUnplanned = plan.isSuccess && plan.data === null;
   const lastPlan = useGetLastBudgetPlanBeforeQuery(month, { enabled: isUnplanned });
@@ -118,13 +120,13 @@ export const BudgetPlannerView = () => {
       { preventScrollReset: true },
     );
 
-  const saveAmount = async (type: BudgetCategoryType, categoryId: string, amount: number | null) => {
+  const saveAmount = async (categoryId: string, amount: number | null) => {
     try {
-      await setPlanAmount({ month, type, categoryId, amount });
+      await setPlanAmount({ month, type: "expense", categoryId, amount });
     } catch (error) {
       if (error instanceof Error) {
         showWriteError(error, {
-          retry: () => void saveAmount(type, categoryId, amount),
+          retry: () => void saveAmount(categoryId, amount),
           fallbackKey: "toasts.budget.planSaveError",
         });
       }
@@ -177,9 +179,6 @@ export const BudgetPlannerView = () => {
       throw error;
     }
   };
-  const changeAmount = (type: BudgetCategoryType) => (categoryId: string, amount: number | null) =>
-    saveAmount(type, categoryId, amount);
-  const openDetails = (type: BudgetCategoryType) => (categoryId: string) => setSelection({ type, categoryId });
 
   const isLoading =
     profile.isPending ||
@@ -202,35 +201,36 @@ export const BudgetPlannerView = () => {
       return <EmptyState title={t("errors.fetchError", { ns: "common" })} />;
     }
     const { mainCurrency } = profile.data;
-    const selectedRow = selection && findPlannerRow(planner, categories.data, selection.type, selection.categoryId);
+    // A month without a plan shows only its start (Copy / Start empty), once the last planned month is known
+    if (isUnplanned) {
+      if (!start) return <LoadingFallback />;
+      return (
+        <PlanStartCard
+          monthLabel={monthLabel}
+          mainCurrency={mainCurrency}
+          copy={
+            start.copy && {
+              monthLabel: monthFormat.format(parseISO(`${start.copy.plan.month}-01`)),
+              prefill: start.copy.prefill,
+            }
+          }
+          emptyPrefill={start.emptyPrefill}
+          onCopy={() => start.copy && void startMonth(startingPlan(month, start.copy.plan, start.copy.prefill))}
+          onStartEmpty={() => void startMonth(startingPlan(month, null, start.emptyPrefill))}
+          isBusy={isStarting}
+          disabled={writesDisabled}
+        />
+      );
+    }
+    const selectedRow = selectedId && findPlannerRow(planner, categories.data, selectedId);
 
     return (
       <>
-        <PlannerMonthHeader planner={planner} mainCurrency={mainCurrency} />
-
-        {start && (
-          <PlanStartCard
-            monthLabel={monthLabel}
-            mainCurrency={mainCurrency}
-            copy={
-              start.copy && {
-                monthLabel: monthFormat.format(parseISO(`${start.copy.plan.month}-01`)),
-                prefill: start.copy.prefill,
-              }
-            }
-            emptyPrefill={start.emptyPrefill}
-            onCopy={() => start.copy && void startMonth(startingPlan(month, start.copy.plan, start.copy.prefill))}
-            onStartEmpty={() => void startMonth(startingPlan(month, null, start.emptyPrefill))}
-            isBusy={isStarting}
-            disabled={writesDisabled}
-          />
-        )}
-
         <PlanMissingLimitBanners
           missing={missingLimits(planner, plan.data ?? null)}
           monthLabel={monthLabel}
           mainCurrency={mainCurrency}
-          onCreate={({ categoryId, amount }) => setAddPreset({ type: "expense", categoryId, amount })}
+          onCreate={({ categoryId, amount }) => setAddPreset({ categoryId, amount })}
           onDismiss={({ planRecurring }) => void dismiss(planRecurring.recurring.id)}
           disabled={writesDisabled}
         />
@@ -245,24 +245,24 @@ export const BudgetPlannerView = () => {
               variant="outline"
               size="sm"
               disabled={writesDisabled}
-              onClick={() => setAddPreset({ type: "expense", categoryId: null, amount: null })}
+              onClick={() => setAddPreset({ categoryId: null, amount: null })}
             >
               <Plus aria-hidden="true" />
               {t("budget.planner.addLimit")}
             </Button>
           </div>
-          {planner.expenses.cards.length === 0 ? (
+          {planner.cards.length === 0 ? (
             <p className={styles.empty}>{t("budget.planner.noLimits")}</p>
           ) : (
             <div className={styles.cards}>
-              {planner.expenses.cards.map((card) => (
+              {planner.cards.map((card) => (
                 <PlanCategoryCard
-                  key={card.category.id}
+                  // Another month opens collapsed too
+                  key={`${month}-${card.category.id}`}
                   card={card}
-                  type="expense"
                   mainCurrency={mainCurrency}
-                  onAmountChange={changeAmount("expense")}
-                  onOpen={openDetails("expense")}
+                  onAmountChange={saveAmount}
+                  onOpen={setSelectedId}
                   disabled={writesDisabled}
                 />
               ))}
@@ -270,7 +270,7 @@ export const BudgetPlannerView = () => {
           )}
         </section>
 
-        {planner.expenses.outside.length > 0 && (
+        {planner.outside.length > 0 && (
           <section className={styles.section} aria-labelledby="planner-outside">
             <div className={styles.sectionHeader}>
               <h2 id="planner-outside" className={styles.sectionTitle}>
@@ -278,86 +278,26 @@ export const BudgetPlannerView = () => {
               </h2>
               <span className={styles.sectionHint}>
                 {t("budget.planner.sections.outsideHint", {
-                  amount: formatMoney(planner.expenses.outsideSpent, mainCurrency),
+                  amount: formatMoney(planner.outsideSpent, mainCurrency),
                 })}
               </span>
             </div>
             <PlanOutsideList
-              rows={planner.expenses.outside}
-              type="expense"
+              rows={planner.outside}
               mainCurrency={mainCurrency}
               month={month}
               onAdd={(row) =>
                 setAddPreset({
-                  type: "expense",
                   categoryId: row.id,
                   amount: Math.max(row.spent, row.recurringExpected),
                   spent: row.spent,
                 })
               }
-              onOpen={openDetails("expense")}
+              onOpen={setSelectedId}
               disabled={writesDisabled}
             />
           </section>
         )}
-
-        <section className={styles.section} aria-labelledby="planner-income">
-          <div className={styles.sectionHeader}>
-            <h2 id="planner-income" className={styles.sectionTitle}>
-              {t("budget.planner.sections.income")}
-            </h2>
-            <span className={styles.sectionHint}>
-              {t("budget.planner.sections.incomeHint", {
-                received: formatMoney(planner.income.spent, mainCurrency),
-                planned: formatMoney(planner.income.planned, mainCurrency),
-              })}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={writesDisabled}
-              onClick={() => setAddPreset({ type: "income", categoryId: null, amount: null })}
-            >
-              <Plus aria-hidden="true" />
-              {t("budget.planner.addPlannedIncome")}
-            </Button>
-          </div>
-          {planner.income.cards.length === 0 && planner.income.outside.length === 0 ? (
-            <p className={styles.empty}>{t("budget.planner.noIncome")}</p>
-          ) : (
-            <div className={styles.cards}>
-              {planner.income.cards.map((card) => (
-                <PlanCategoryCard
-                  key={card.category.id}
-                  card={card}
-                  type="income"
-                  mainCurrency={mainCurrency}
-                  onAmountChange={changeAmount("income")}
-                  onOpen={openDetails("income")}
-                  disabled={writesDisabled}
-                />
-              ))}
-              {planner.income.outside.length > 0 && (
-                <PlanOutsideList
-                  rows={planner.income.outside}
-                  type="income"
-                  mainCurrency={mainCurrency}
-                  month={month}
-                  onAdd={(row) =>
-                    setAddPreset({
-                      type: "income",
-                      categoryId: row.id,
-                      amount: Math.max(row.spent, row.recurringExpected),
-                      spent: row.spent,
-                    })
-                  }
-                  onOpen={openDetails("income")}
-                  disabled={writesDisabled}
-                />
-              )}
-            </div>
-          )}
-        </section>
 
         <AddPlanAmountDialog
           preset={addPreset}
@@ -371,18 +311,19 @@ export const BudgetPlannerView = () => {
         />
 
         <PlanDetailsSheet
-          detail={selectedRow && selection && { ...selectedRow, ...selection }}
-          onClose={() => setSelection(null)}
+          detail={selectedRow && selectedId ? { ...selectedRow, categoryId: selectedId } : null}
+          onClose={() => setSelectedId(null)}
           accounts={accounts.data}
           mainCurrency={mainCurrency}
           monthLabel={monthLabel}
-          transactionsHref={transactionsHref}
+          month={month}
           disabled={writesDisabled}
-          onAmountChange={(detail, amount) => changeAmount(detail.type)(detail.categoryId, amount)}
+          onAmountChange={(detail, amount) => saveAmount(detail.categoryId, amount)}
           monthTransactions={transactions.data ?? []}
           allRecurring={recurring.data ?? []}
           onLink={link}
           onUnlink={unlink}
+          syncPendingAccountIds={syncPendingAccountIds}
         />
       </>
     );
@@ -390,11 +331,21 @@ export const BudgetPlannerView = () => {
 
   return (
     <div className={styles.root}>
-      <PageHeader title={t("nav.budgetPlanner")} />
+      <PageHeader
+        title={t("nav.budgetPlanner")}
+        icon={<PiggyBank />}
+        description={
+          !isLoading &&
+          plan.data &&
+          planner &&
+          profile.data && <PlannerMonthHeader planner={planner} mainCurrency={profile.data.mainCurrency} />
+        }
+        actions={!isMobile && <BudgetMonthSwitcher month={month} onChange={setMonth} />}
+      />
+      {isMobile && <BudgetMonthSwitcher month={month} onChange={setMonth} layout="full" />}
       {!isOnline && <BudgetOfflineBanner />}
-      <div className={styles.monthBar}>
-        <BudgetMonthSwitcher month={month} onChange={setMonth} />
-      </div>
+      <BudgetInvitationsBanner />
+      <LostMainAccountDialog />
       {renderContent()}
     </div>
   );

@@ -92,7 +92,8 @@ const recurringOn = (categoryId: string, overrides: Partial<BudgetRecurring> = {
 
 const setUp = ({
   transactions = [],
-  plan = null,
+  // A started month by default; `null`: not planned yet, only its start shows
+  plan = { month: "2026-11", limits: {}, plannedIncome: {} },
   recurring = [],
   lastPlan = null,
 }: {
@@ -101,7 +102,7 @@ const setUp = ({
   recurring?: BudgetRecurring[];
   lastPlan?: BudgetPlan | null;
 } = {}) => {
-  vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue({ recurring: recurring, dismissedKeys: {} });
+  vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue({ recurring: recurring, dismissedKeys: {}, sources: {} });
   vi.mocked(budgetApi.getLastBudgetPlanBefore).mockResolvedValue(lastPlan);
   vi.mocked(budgetApi.startBudgetPlan).mockImplementation(async (_, started) => started);
   vi.mocked(budgetApi.dismissBudgetPlanRecurring).mockImplementation(async (_, { month }) => ({
@@ -113,7 +114,7 @@ const setUp = ({
   vi.mocked(budgetApi.unlinkBudgetRecurringOccurrence).mockResolvedValue();
   vi.mocked(budgetApi.getBudgetProfile).mockResolvedValue({ mainCurrency: "PLN", mainAccountId: "main", fileAccountMappings: {} });
   vi.mocked(budgetApi.getBudgetAccounts).mockResolvedValue([
-    { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, createdAt: 1 },
+    { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, ownerId: "me", members: [], createdAt: 1 },
   ]);
   vi.mocked(budgetApi.getBudgetCategories).mockResolvedValue(categories);
   vi.mocked(budgetApi.getBudgetTransactions).mockResolvedValue(transactions);
@@ -137,6 +138,10 @@ const renderView = () =>
     { i18nInstance: i18n, initialEntries: ["/planning/budget/planner?month=2026-11"], user },
   );
 
+/** Cards open collapsed: shows a category's subcategory rows. */
+const expandCard = async (userEvents: ReturnType<typeof userEvent.setup>, name: string) =>
+  userEvents.click(await screen.findByRole("button", { name, expanded: false }));
+
 const plan = (overrides: Partial<BudgetPlan>): BudgetPlan => ({ month: "2026-11", limits: {}, plannedIncome: {}, ...overrides });
 
 describe("BudgetPlannerView", () => {
@@ -151,6 +156,7 @@ describe("BudgetPlannerView", () => {
       transactions: [tx("groceries", 42000), tx("coffee", 6400), tx(null, 1849)],
       plan: plan({ limits: { food: 150000, groceries: 100000 } }),
     });
+    const userEvents = userEvent.setup();
     renderView();
 
     const card = await screen.findByRole("region", { name: "Food" });
@@ -158,9 +164,10 @@ describe("BudgetPlannerView", () => {
       "aria-valuetext",
       expect.stringMatching(/^PLN\s420\.00 of PLN\s1,500\.00$/),
     );
+    await expandCard(userEvents, "Food");
     expect(within(card).getByRole("spinbutton", { name: "Limit for Groceries" })).toHaveValue(1000);
     const outside = screen.getByRole("list", { name: "Outside the plan" });
-    expect(within(outside).getByText("Coffee")).toBeInTheDocument();
+    expect(within(outside).getByText("/ Coffee")).toBeInTheDocument();
     expect(within(outside).getByText("Uncategorized")).toBeInTheDocument();
     expect(within(outside).getByRole("link", { name: "Review in Transactions" })).toBeInTheDocument();
     expect(budgetApi.getBudgetPlan).toHaveBeenCalledWith(budget, "2026-11");
@@ -171,7 +178,8 @@ describe("BudgetPlannerView", () => {
     const userEvents = userEvent.setup();
     renderView();
 
-    const field = await screen.findByRole("spinbutton", { name: "Limit for Groceries" });
+    await expandCard(userEvents, "Food");
+    const field = screen.getByRole("spinbutton", { name: "Limit for Groceries" });
     await userEvents.clear(field);
     await userEvents.type(field, "1200.5{Enter}");
 
@@ -191,7 +199,8 @@ describe("BudgetPlannerView", () => {
     const userEvents = userEvent.setup();
     renderView();
 
-    const field = await screen.findByRole("spinbutton", { name: "Limit for Groceries" });
+    await expandCard(userEvents, "Food");
+    const field = screen.getByRole("spinbutton", { name: "Limit for Groceries" });
     await userEvents.clear(field);
     await userEvents.type(field, "5{Enter}");
 
@@ -223,7 +232,8 @@ describe("BudgetPlannerView", () => {
     const userEvents = userEvent.setup();
     renderView();
 
-    await userEvents.click(await screen.findByRole("button", { name: "Details of Groceries" }));
+    await expandCard(userEvents, "Food");
+    await userEvents.click(screen.getByRole("button", { name: "Details of Groceries" }));
     const sheet = await screen.findByRole("dialog", { name: "Groceries" });
     await userEvents.click(within(sheet).getByRole("button", { name: "Remove limit" }));
 
@@ -237,15 +247,97 @@ describe("BudgetPlannerView", () => {
     );
   });
 
-  it("mirrors income with a Short of plan tag", async () => {
+  it("opens with every card collapsed; its name shows and hides the subcategory rows, by mouse and keyboard", async () => {
+    setUp({ plan: plan({ limits: { food: 150000, groceries: 100000 } }) });
+    const userEvents = userEvent.setup();
+    renderView();
+
+    const toggle = await screen.findByRole("button", { name: "Food" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    // Collapsed, the category's own limit can still be changed
+    expect(screen.getByRole("spinbutton", { name: "Limit for Food" })).toHaveValue(1500);
+    expect(screen.queryByRole("spinbutton", { name: "Limit for Groceries" })).not.toBeInTheDocument();
+
+    await userEvents.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("spinbutton", { name: "Limit for Groceries" })).toBeInTheDocument();
+
+    await userEvents.keyboard("{Enter}");
+    expect(screen.queryByRole("spinbutton", { name: "Limit for Groceries" })).not.toBeInTheDocument();
+    await userEvents.keyboard(" ");
+    expect(screen.getByRole("spinbutton", { name: "Limit for Groceries" })).toBeInTheDocument();
+  });
+
+  it("has nothing to expand on a card without subcategory rows, its details still a click away", async () => {
+    setUp({ plan: plan({ limits: { food: 150000 } }) });
+    const userEvents = userEvent.setup();
+    renderView();
+
+    const card = await screen.findByRole("region", { name: "Food" });
+    expect(within(card).queryByRole("button", { name: "Food" })).not.toBeInTheDocument();
+    await userEvents.click(within(card).getByRole("button", { name: "Details of Food" }));
+
+    expect(await screen.findByRole("dialog", { name: "Food" })).toBeInTheDocument();
+  });
+
+  it("opens the row's transactions from its details, filtered to its category", async () => {
+    setUp({ transactions: [tx("coffee", 6400)] });
+    const userEvents = userEvent.setup();
+    renderView();
+
+    await userEvents.click(await screen.findByRole("button", { name: "Details of Coffee" }));
+    const sheet = await screen.findByRole("dialog", { name: "Coffee" });
+    await userEvents.click(within(sheet).getByRole("button", { name: "Transactions this month (1)" }));
+
+    expect(within(sheet).getByRole("link", { name: "Open in Transactions" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/\/transactions\?month=2026-11&categories=coffee&direction=expense$/),
+    );
+  });
+
+  it("shows what is left of each limit, an overspend as a negative amount", async () => {
     setUp({
-      transactions: [tx("salary", 500000, { type: "income" })],
-      plan: plan({ plannedIncome: { salary: 845000 } }),
+      transactions: [tx("groceries", 42000), tx("coffee", 6400)],
+      plan: plan({ limits: { food: 150000, groceries: 40000, coffee: 10000 } }),
+    });
+    const userEvents = userEvent.setup();
+    renderView();
+
+    const card = await screen.findByRole("region", { name: "Food" });
+    expect(within(card).getByText("PLN 1,016.00")).toBeInTheDocument();
+    await expandCard(userEvents, "Food");
+    expect(within(card).getByText("PLN 36.00")).not.toHaveClass("text-danger-text");
+    expect(within(card).getByText("-PLN 20.00")).toHaveClass("text-danger-text");
+  });
+
+  it("sums the month in one row: planned, spent in planned, spent overall, left", async () => {
+    setUp({
+      transactions: [tx("groceries", 42000), tx("coffee", 6400), tx(null, 1600), tx("salary", 500000, { type: "income" })],
+      plan: plan({ limits: { groceries: 40000 } }),
     });
     renderView();
 
-    const card = await screen.findByRole("region", { name: "Salary" });
-    expect(within(card).getByText("Short of plan · PLN 3,450.00")).toBeInTheDocument();
+    const totals = await screen.findByRole("group", { name: "Month totals" });
+    expect(totals).toHaveTextContent(
+      /^Planned\s*PLN\s400\.00\s*Spent in planned\s*PLN\s420\.00\s*Spent overall\s*PLN\s500\.00\s*Left\s*-PLN\s20\.00$/,
+    );
+  });
+
+  it("shows no income: neither planned, received nor to add", async () => {
+    setUp({
+      transactions: [tx("salary", 500000, { type: "income" }), tx(null, 1000, { type: "income" })],
+      plan: plan({ limits: { groceries: 40000 }, plannedIncome: { salary: 845000 } }),
+    });
+    const userEvents = userEvent.setup();
+    renderView();
+
+    await screen.findByRole("region", { name: "Food" });
+    expect(screen.queryByText(/income|salary/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Outside the plan" })).not.toBeInTheDocument();
+    await userEvents.click(screen.getByRole("button", { name: "Add limit" }));
+    await userEvents.click(within(await screen.findByRole("dialog")).getByLabelText("Category"));
+    // A whole category can have a limit
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Food"]);
   });
 
   it("shows recurring paid / expected on cards and lines, and recurring without a limit outside the plan", async () => {
@@ -258,15 +350,17 @@ describe("BudgetPlannerView", () => {
         recurringOn("coffee", { id: "r-coffee", payee: "Coffee club" }),
       ],
     });
+    const userEvents = userEvent.setup();
     renderView();
 
     const card = await screen.findByRole("region", { name: "Food" });
     expect(
       within(card).getByRole("group", { name: /^Recurring: PLN\s90\.00 paid of PLN\s90\.00 expected$/ }),
     ).toBeInTheDocument();
+    await expandCard(userEvents, "Food");
     expect(within(card).getByRole("note", { name: /^Recurring: PLN\s90\.00 paid of PLN\s90\.00 expected$/ })).toBeInTheDocument();
     const outside = screen.getByRole("list", { name: "Outside the plan" });
-    expect(within(outside).getByText("Coffee")).toBeInTheDocument();
+    expect(within(outside).getByText("/ Coffee")).toBeInTheDocument();
     expect(within(outside).getByText(/^Recurring PLN\s120\.00$/)).toBeInTheDocument();
   });
 
@@ -287,7 +381,8 @@ describe("BudgetPlannerView", () => {
     const userEvents = userEvent.setup();
     renderView();
 
-    await userEvents.click(await screen.findByRole("button", { name: "Details of Groceries" }));
+    await expandCard(userEvents, "Food");
+    await userEvents.click(screen.getByRole("button", { name: "Details of Groceries" }));
     const sheet = await screen.findByRole("dialog", { name: "Groceries" });
     expect(within(sheet).getByText(/The limit is below this month's recurring \(PLN\s120\.00\)/)).toBeInTheDocument();
     await userEvents.click(within(sheet).getByRole("button", { name: /^Set to PLN\s120\.00$/ }));
@@ -315,7 +410,8 @@ describe("BudgetPlannerView", () => {
     const userEvents = userEvent.setup();
     renderView();
 
-    await userEvents.click(await screen.findByRole("button", { name: "Details of Groceries" }));
+    await expandCard(userEvents, "Food");
+    await userEvents.click(screen.getByRole("button", { name: "Details of Groceries" }));
     const sheet = await screen.findByRole("dialog", { name: "Groceries" });
     await userEvents.click(within(sheet).getByRole("button", { name: "Recurring this month (2)" }));
     await userEvents.click(within(sheet).getByRole("button", { name: /^Link Netflix due/ }));
@@ -342,14 +438,17 @@ describe("BudgetPlannerView", () => {
 
   it("starts an empty month from the last planned month, listing and adding the limits recurring adds", async () => {
     setUp({
+      plan: null,
       recurring: [recurringOn("coffee")],
       lastPlan: plan({ month: "2026-09", limits: { groceries: 100000 }, plannedIncome: { salary: 845000 } }),
     });
     const userEvents = userEvent.setup();
     renderView();
 
-    const start = await screen.findByRole("region", { name: "Start planning November 2026" });
-    expect(within(start).getAllByText(/^Food \/ Coffee · PLN\s120\.00$/)).toHaveLength(2);
+    const start = await screen.findByRole("region", { name: "No plan for November 2026" });
+    // Listed under both starts (Copy and Start empty); the month's sections wait for the start
+    expect(within(start).getAllByText("Food / Coffee")).toHaveLength(2);
+    expect(screen.queryByRole("heading", { name: "Expenses" })).not.toBeInTheDocument();
     await userEvents.click(within(start).getByRole("button", { name: "Copy from September 2026" }));
 
     await waitFor(() =>
@@ -362,14 +461,14 @@ describe("BudgetPlannerView", () => {
     expect(budgetApi.getLastBudgetPlanBefore).toHaveBeenCalledWith(budget, "2026-11");
   });
 
-  it("starts empty with only the prefill limits, and offers no copy without an earlier plan", async () => {
-    setUp({ recurring: [recurringOn("coffee")] });
+  it("starts the first month with only the prefill limits: no earlier plan, no copy", async () => {
+    setUp({ plan: null, recurring: [recurringOn("coffee")] });
     const userEvents = userEvent.setup();
     renderView();
 
-    const start = await screen.findByRole("region", { name: "Start planning November 2026" });
+    const start = await screen.findByRole("region", { name: "Plan your first month" });
     expect(within(start).queryByRole("button", { name: /^Copy from/ })).not.toBeInTheDocument();
-    await userEvents.click(within(start).getByRole("button", { name: "Start empty" }));
+    await userEvents.click(within(start).getByRole("button", { name: "Start planning" }));
 
     await waitFor(() =>
       expect(budgetApi.startBudgetPlan).toHaveBeenCalledWith(budget, {
@@ -386,7 +485,7 @@ describe("BudgetPlannerView", () => {
     renderView();
 
     expect(await screen.findByText("Netflix has no limit in November 2026")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: /^Start planning/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /^(No plan for|Plan your first month)/ })).not.toBeInTheDocument();
     await userEvents.click(screen.getByRole("button", { name: "Create limit for Netflix" }));
     const dialog = await screen.findByRole("dialog", { name: "Add limit" });
     expect(within(dialog).getByRole("spinbutton", { name: "Limit" })).toHaveValue(120);

@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
+import { seedBudget } from "../support/helpers/budget";
+import { AppShellPage } from "../support/pages/AppShell.page";
+import { LoginPage } from "../support/pages/LoginPage.page";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetSettingsPage } from "../support/pages/BudgetSettings.page";
 import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page";
@@ -8,21 +11,31 @@ const PASSPHRASE = "purple tractor sings loudly";
 const NEW_PASSPHRASE = "green kettle hums softly";
 
 test.describe("Budget lock and unlock", () => {
-  // Every onboarding / unlock / passphrase change runs 600,000 PBKDF2 rounds in the browser
+  // Every unlock / passphrase change runs 600,000 PBKDF2 rounds in the browser
   test.slow();
 
+  // #310: remembering is opt-in, so a shared computer never keeps the budget open by accident
+  test("Remember this device is unticked by default, with the passphrase and with the recovery key", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });
+    const gate = new BudgetGatePage(page);
+
+    await page.goto("/planning/budget/transactions");
+    await expect(gate.unlockHeading).toBeVisible();
+    await expect(gate.rememberCheckbox).not.toBeChecked();
+    await gate.openRecoveryKeyForm();
+    await expect(gate.rememberCheckbox).not.toBeChecked();
+  });
+
   test("a remembered device opens without a prompt until the budget is locked", async ({ page }) => {
-    await signInAsNewUser(page);
+    const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });
     const gate = new BudgetGatePage(page);
     const transactions = new BudgetTransactionsPage(page);
     const settings = new BudgetSettingsPage(page);
 
-    await page.goto("/planning/budget/transactions");
-    await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Cash" });
-    await expect(transactions.emptyStateTitle).toBeVisible();
-
     // A new session asks for the passphrase; a wrong one points to the recovery key
-    await page.reload();
+    await page.goto("/planning/budget/transactions");
     await gate.unlock("orange tractor sings loudly");
     await expect(gate.wrongPassphraseError).toBeVisible();
     await gate.unlock(PASSPHRASE);
@@ -47,15 +60,37 @@ test.describe("Budget lock and unlock", () => {
     await expect(gate.unlockHeading).toBeVisible();
   });
 
-  test("the recovery key unlocks and replaces a forgotten passphrase", async ({ page }) => {
-    await signInAsNewUser(page);
+  test("signing out forgets the remembered device", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });
     const gate = new BudgetGatePage(page);
     const transactions = new BudgetTransactionsPage(page);
 
     await page.goto("/planning/budget/transactions");
-    const recoveryKey = await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Cash" });
+    await gate.unlock(PASSPHRASE);
     await expect(transactions.emptyStateTitle).toBeVisible();
+    // Remembered: a reload opens the budget straight away
     await page.reload();
+    await expect(transactions.emptyStateTitle).toBeVisible();
+    await expect(gate.unlockHeading).toBeHidden();
+
+    // Sign back in on the login page the sign-out lands on
+    await new AppShellPage(page, user).signOut();
+    const login = new LoginPage(page);
+    await login.fillCredentials(user.email, user.password);
+    await login.submit();
+    await expect(page).not.toHaveURL(/\/login/);
+    await page.goto("/planning/budget/transactions");
+    await expect(gate.unlockHeading).toBeVisible();
+  });
+
+  test("the recovery key unlocks and replaces a forgotten passphrase", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    const { recoveryKey } = await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });
+    const gate = new BudgetGatePage(page);
+    const transactions = new BudgetTransactionsPage(page);
+
+    await page.goto("/planning/budget/transactions");
 
     // Dashes and capitals are optional
     await gate.unlockWithRecoveryKey(recoveryKey.replace(/-/g, "").toLowerCase(), NEW_PASSPHRASE);

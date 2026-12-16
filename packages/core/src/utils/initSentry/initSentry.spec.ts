@@ -1,4 +1,4 @@
-import type { ErrorEvent, Log } from "@sentry/react";
+import type { ErrorEvent, Log, init as sentryInit } from "@sentry/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initSentry } from "./initSentry";
 
@@ -25,6 +25,7 @@ type InitOptions = {
   tracePropagationTargets: string[];
   beforeSend: (event: ErrorEvent) => ErrorEvent;
   beforeSendLog: (log: Log) => Log | null;
+  beforeSendSpan: NonNullable<NonNullable<Parameters<typeof sentryInit>[0]>["beforeSendSpan"]>;
   integrations: (defaults: { name: string }[]) => { name: string; options?: { levels: string[] } }[];
 };
 
@@ -63,6 +64,7 @@ describe("initSentry", () => {
         tracePropagationTargets: [],
         replaysSessionSampleRate: 0,
         replaysOnErrorSampleRate: 1,
+        tunnel: "/monitoring",
       }),
     );
   });
@@ -84,6 +86,32 @@ describe("initSentry", () => {
     expect(event.message).toBe("Invite for [email] failed");
     expect(event.request?.url).toBe("https://flaner.vercel.app/__/auth/action?mode=verifyEmail&oobCode=[token]&apiKey=[token]");
     expect(event.breadcrumbs?.[0].message).toBe("Bearer [token]");
+  });
+
+  it("tags spans with the MFE and route and scrubs emails and tokens", () => {
+    vi.stubEnv("VITE_SENTRY_DSN", "https://key@o1.ingest.sentry.io/1");
+    initSentry();
+    visit("/settings/profile");
+
+    const span = initOptions().beforeSendSpan({
+      trace_id: "t1",
+      span_id: "s1",
+      start_timestamp: 1,
+      status: "ok",
+      is_segment: false,
+      name: "GET https://flaner.vercel.app/__/auth/action?oobCode=abc123",
+      attributes: { "http.url": "https://x.pl/?email=jan.kowalski@example.com", op: "http.client" },
+    });
+
+    expect(span).toEqual({
+      trace_id: "t1",
+      span_id: "s1",
+      start_timestamp: 1,
+      status: "ok",
+      is_segment: false,
+      name: "GET https://flaner.vercel.app/__/auth/action?oobCode=[token]",
+      attributes: { "http.url": "https://x.pl/?email=[email]", op: "http.client", mfe: "settings", route: "/settings/profile" },
+    });
   });
 
   it("forwards console warnings and errors only to Sentry Logs", () => {

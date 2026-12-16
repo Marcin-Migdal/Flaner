@@ -4,6 +4,7 @@
   "close": "Zamknij",
   "cancel": "Anuluj",
   "select": {
+    "placeholder": "Wybierz…",
     "create": "Utwórz \"{{value}}\""
   },
   "imagePicker": {
@@ -17,7 +18,7 @@
     "networkImageDefaultName": "Obraz sieciowy",
     "cloudImageDesc": "Obraz z chmury",
     "noImageSelectedTitle": "Brak wybranego obrazu",
-    "noImageSelectedDesc": "Przeciągnij plik lub kliknij dropzone",
+    "noImageSelectedDesc": "Wybierz obraz do przesłania.",
     "dropzoneActiveText": "Upuść plik tutaj...",
     "dropzoneIdleText": "Kliknij, aby wybrać lub przeciągnij plik",
     "acceptedFormatsDesc": "JPG, PNG, GIF lub WEBP",
@@ -83,7 +84,17 @@
     }
   },
   "textField": {
+    "showPassword": "Pokaż hasło",
+    "hidePassword": "Ukryj hasło",
     "increment": "Zwiększ",
     "decrement": "Zmniejsz"
+  },
+  "keywordList": {
+    "add": "Dodaj słowo kluczowe",
+    "confirm": "Dodaj",
+    "field": "Słowo kluczowe",
+    "edit": "Edytuj słowo kluczowe {{keyword}}",
+    "remove": "Usuń słowo kluczowe {{keyword}}",
+    "invalid": "Wpisz słowo, a nie same cyfry lub symbole."
   }
 }

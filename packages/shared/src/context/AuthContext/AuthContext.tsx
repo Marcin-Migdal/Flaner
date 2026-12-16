@@ -15,6 +15,7 @@ import { AuthContext } from "./AuthContext.context";
 import { createUserProfile, createUserProfileWithFreeUsername, getUserProfile, getUsernameOwner, usernameTakenError } from "../../api";
 import { fb } from "../../firebase/firebase";
 import { useTheme } from "../../hooks/useTheme";
+import { forgetRememberedBudget } from "../../utils/rememberedBudgets";
 import { LanguageType, UserProfile, UserType } from "../../types";
 
 export { useAuth } from "./AuthContext.context";
@@ -104,7 +105,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // so a full reload re-creates it and also drops the in-memory React Query cache.
   const signOutUser = async () => {
     setIsLoading(true);
+    const uid = fb.auth.auth.currentUser?.uid;
     try {
+      // The next person on this device must enter the passphrase. Best effort, like the cache below.
+      if (uid) await forgetRememberedBudget(uid).catch(reportError);
       await terminate(fb.firestore);
       // Best effort: a failure here must not block the sign-out.
       await clearIndexedDbPersistence(fb.firestore).catch(reportError);

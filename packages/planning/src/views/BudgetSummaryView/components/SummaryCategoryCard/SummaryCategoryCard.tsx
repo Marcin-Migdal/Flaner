@@ -1,10 +1,11 @@
 import { useIsMobile, useMoneyFormatter } from "@flaner/shared/hooks";
 import { cn } from "@flaner/shared/utils";
-import { BarChart, ChartContainer, Select, type BarChartSeries, type ChartColor } from "@flaner/ui-components";
+import { BarChart, ChartContainer, type BarChartSeries, type ChartColor } from "@flaner/ui-components";
 import { getDaysInMonth, parseISO } from "date-fns";
 import { Equal, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
-import type { BudgetCategoryTree, BudgetCategoryType } from "../../../../api/budget";
+import { BUDGET_CATEGORY_TYPES, type BudgetCategoryTree } from "../../../../api/budget";
+import { CategoryPicker, uncategorizedOptionId } from "../../../../components/CategoryPicker";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import {
   categorySeries,
@@ -17,18 +18,16 @@ import { monthOfDate } from "../../../../utils/monthLedger";
 import { UNCATEGORIZED_FILTER } from "../../../../utils/transactionFilters";
 import { summaryCategoryCardStyles as styles } from "./SummaryCategoryCard.styles";
 
-const TYPES: BudgetCategoryType[] = ["expense", "income"];
-
 type Direction = "more" | "less" | "same";
 
 const ARROWS: Record<Direction, LucideIcon> = { more: TrendingUp, less: TrendingDown, same: Equal };
 
 const directionOf = (change: number): Direction => (change > 0 ? "more" : change < 0 ? "less" : "same");
 
-/** One pickable category: its Select value, label and bar colour. */
+/** One pickable category: its `CategoryPicker` value, label and bar colour. */
 type CategoryChoice = { value: string; label: string; name: string; color: ChartColor; category: AnalysisCategory };
 
-const valueOf = ({ type, id }: AnalysisCategory) => `${type}:${id}`;
+const valueOf = ({ type, id }: AnalysisCategory) => (id === UNCATEGORIZED_FILTER ? uncategorizedOptionId(type) : id);
 
 export type SummaryCategoryCardProps = {
   /** The range's month ledgers, oldest first, ending on the current month. */
@@ -50,10 +49,10 @@ export const SummaryCategoryCard = ({ range, categories, rangeLabel, today, main
   const { format } = useMoneyFormatter();
   const isMobile = useIsMobile();
 
-  const groups = useMemo(
+  const choices = useMemo(
     () =>
-      TYPES.map((type) => {
-        const choices: CategoryChoice[] = categories[type].flatMap((category) => [
+      BUDGET_CATEGORY_TYPES.flatMap((type) => {
+        const typeChoices: CategoryChoice[] = categories[type].flatMap((category) => [
           {
             value: valueOf({ type, id: category.id }),
             label: category.name,
@@ -73,18 +72,17 @@ export const SummaryCategoryCard = ({ range, categories, rangeLabel, today, main
           })),
         ]);
         const uncategorized = t("budget.summary.spending.uncategorized");
-        choices.push({
+        typeChoices.push({
           value: valueOf({ type, id: UNCATEGORIZED_FILTER }),
           label: uncategorized,
           name: uncategorized,
           color: "muted",
           category: { type, id: UNCATEGORIZED_FILTER },
         });
-        return { label: t(`budget.summary.analysis.category.${type}`), choices };
+        return typeChoices;
       }),
     [categories, t],
   );
-  const choices = groups.flatMap((group) => group.choices);
   // No expenses in the range: the first category with any amount (e.g. income), else the first one
   const [selectedValue, setSelectedValue] = useState(() => {
     const largest = defaultAnalysisCategory(range, categories);
@@ -100,19 +98,17 @@ export const SummaryCategoryCard = ({ range, categories, rangeLabel, today, main
   const stats = categoryStats(range, series);
   const isExpense = selected.category.type === "expense";
 
-  const options = groups.map((group) => ({
-    label: group.label,
-    options: group.choices.map(({ value, label }) => ({ value, label })),
-  }));
   const select = (
-    <Select
-      aria-label={t("budget.summary.analysis.category.label")}
-      options={options}
-      value={{ value: selected.value, label: selected.label }}
-      onChange={(option) => option && setSelectedValue(option.value)}
-      isSearchable={false}
-      containerClassName={styles.select}
-    />
+    <div className={styles.select}>
+      <CategoryPicker
+        aria-label={t("budget.summary.analysis.category.label")}
+        tree={categories}
+        type="all"
+        value={selected.value}
+        onChange={(value) => value && setSelectedValue(value)}
+        clearable={false}
+      />
+    </div>
   );
 
   const monthName = (month: string, options: Intl.DateTimeFormatOptions) =>

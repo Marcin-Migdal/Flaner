@@ -8,12 +8,19 @@ export const BUDGET_CATEGORY_TYPES = ["expense", "income"] as const;
 
 export type BudgetCategoryType = (typeof BUDGET_CATEGORY_TYPES)[number];
 
-/** Curated Lucide icon names (kebab-case) a main category can carry. */
+/** Curated Lucide icon names (kebab-case) a category or subcategory can carry. */
 export const BUDGET_CATEGORY_ICONS = [
   "shopping-bag", "smile", "house", "user", "landmark", "gift", "receipt", "music", "car", "briefcase",
   "heart-pulse", "piggy-bank", "wallet", "award", "handshake", "tag", "trending-up", "percent", "undo-2", "banknote",
   "circle-ellipsis", "utensils", "plane", "bus", "graduation-cap", "dumbbell", "paw-print", "shirt", "baby", "coffee",
   "book-open", "gamepad-2",
+  // #340: more choice, mostly for subcategories. Append only: stored trees reference these names.
+  "shopping-cart", "newspaper", "spray-can", "palette", "laptop", "wine", "toy-brick", "backpack", "key-round", "sofa",
+  "sprout", "paint-roller", "wrench", "hammer", "sparkles", "car-taxi-front", "scissors", "bath", "hand-coins", "umbrella",
+  "file-text", "shield-check", "shield-plus", "hand-heart", "party-popper", "clapperboard", "zap", "flame", "wifi", "smartphone",
+  "phone", "tv", "droplet", "waves", "credit-card", "mic-vocal", "dices", "popcorn", "ticket", "fuel",
+  "square-parking", "droplets", "receipt-text", "train-front", "bike", "megaphone", "scale", "server", "printer", "package",
+  "test-tube", "pill", "glasses", "stethoscope", "gavel", "repeat", "coins",
 ] as const;
 
 export type BudgetCategoryIcon = (typeof BUDGET_CATEGORY_ICONS)[number];
@@ -27,6 +34,8 @@ export type ChartColorIndex = (typeof CHART_COLOR_INDEXES)[number];
 export type BudgetSubcategory = {
   id: string;
   name: string;
+  /** Its own icon; absent (older trees, a new one left as is): the parent's. The colour is always the parent's. */
+  icon?: BudgetCategoryIcon;
 };
 
 export type BudgetCategory = {
@@ -61,6 +70,13 @@ export type BudgetProfile = {
   fileAccountMappings: Record<string, string | null>;
   /** Column mappings for CSV files of banks not recognized automatically, by name. Absent in profiles saved before #175. */
   importTemplates?: ImportTemplate[];
+  /** The accounts this user hid (per member, #277). Absent until the user first hides an account. */
+  hiddenAccountIds?: string[];
+  /**
+   * Friend uid → fingerprint of the public key pinned at the first share with them (trust on first use, ADR 0003 §3).
+   * Absent until the user first invites a friend.
+   */
+  publicKeyPins?: Record<string, string>;
 };
 
 /** What a CSV column holds when a file is read through an import template; `ignore` drops it. */
@@ -72,7 +88,11 @@ export const IMPORT_COLUMN_ROLES = [
   "credit",
   "payee",
   "description",
+  "kind",
+  "counterpartyAccount",
   "currency",
+  /** The file's own account or card number: a multi-account file is split per account (#334). At most one. */
+  "account",
 ] as const;
 
 export type ImportColumnRole = (typeof IMPORT_COLUMN_ROLES)[number];
@@ -112,7 +132,14 @@ export type BudgetAccount = {
   id: string;
   name: string;
   defaultCurrency: string;
+  /** Per member: read from the user's encrypted profile (`BudgetProfile.hiddenAccountIds`), never from the account. */
   hidden: boolean;
+  /** A Shared account: it has more than one Account member (ADR 0003). */
+  shared: boolean;
+  /** The Account owner, one of `members`. */
+  ownerId: string;
+  /** Account members in join order; profiles (names, avatars) are read only for a shared account, else empty. */
+  members: BudgetPerson[];
   createdAt: number;
 };
 
@@ -122,6 +149,37 @@ export type BudgetAccountInput = Pick<BudgetAccount, "name" | "defaultCurrency">
 /** What Settings can change on an account; omitted fields stay as they are. */
 export type BudgetAccountChanges = Partial<Pick<BudgetAccount, "name" | "defaultCurrency" | "hidden">>;
 
+/** At most this many Account members per account; pending invitations count toward it (ADR 0003). */
+export const MAX_BUDGET_ACCOUNT_MEMBERS = 6;
+
+/** A person on an account's member list: a profile (empty name / avatar when the profile is gone). */
+export type BudgetPerson = { uid: string; username: string; avatarUrl?: string };
+
+/** An account's member list (Members panel): members in join order and the pending invitations, oldest first. */
+export type BudgetAccountMembers = {
+  /** The Account owner, one of `members`. */
+  ownerId: string;
+  members: BudgetPerson[];
+  invitations: (BudgetPerson & { createdAt: number })[];
+};
+
+/** Why a friend cannot be invited to an account; `null`: they can. */
+export type BudgetInviteBlock = "noBudget" | "member" | "invited" | "full" | null;
+
+/** A pending invitation as the invitee sees it (invitation dialog), opened with their private key. */
+export type BudgetReceivedInvitation = Omit<BudgetInvitationPayload, "memberIds"> & {
+  accountId: string;
+  inviter: BudgetPerson;
+  members: BudgetPerson[];
+  createdAt: number;
+};
+
+/** A friend in the invite dialog. */
+export type BudgetInviteCandidate = BudgetPerson & { blocked: BudgetInviteBlock };
+
+/** The Safety code with another member or friend (4 groups of 5 digits) and the fingerprint of their published key. */
+export type BudgetSafetyCode = { groups: string[]; fingerprint: string };
+
 /** A user's stored keys, still locked: pass it to an unlock function. */
 export type LockedBudget = {
   uid: string;
@@ -130,6 +188,8 @@ export type LockedBudget = {
   iterations: number;
   passphraseWrappedKey: Uint8Array;
   recoveryWrappedKey: Uint8Array;
+  /** Missing on keys written before #278, until the first unlock creates the key pair. */
+  wrappedPrivateKey?: Uint8Array;
 };
 
 /** The unlocked user key, held in memory only (Budget context). Every read / write of budget data takes it. */
@@ -138,28 +198,39 @@ export type UnlockedBudget = {
   /** Identifies the user key; changes only when the budget is reset. */
   keyId: string;
   userKey: CryptoKey;
+  /**
+   * The private key of the budget identity (ADR 0003), non-extractable. Missing when this unlock could not unwrap
+   * it or create the key pair (offline, error): the next unlock tries again. A remembered device stores no private key.
+   */
+  privateKey?: CryptoKey;
 };
 
 /** Onboarding's result: the unlocked budget plus the stored keys just written (as `getLockedBudget` reads them). */
 export type CreatedBudget = UnlockedBudget & { locked: LockedBudget };
 
 /**
- * A categorization rule (GLOSSARY → Categorization rule): transactions of one type whose counterparty has this
- * account number, or whose payee (else description) contains this keyword, get this category. Identified by
- * (`kind`, `type`, `key`); learned from the user's category choices, never added by hand.
+ * A categorization rule (GLOSSARY → Categorization rule): transactions of one type from this counterparty — by account
+ * number, or by payee keywords — and, optionally, with these description keywords get this category. Every keyword
+ * must start a word in its field. Identified by type, account and both keyword sets (`ruleId`); learned from the
+ * user's category choices, never added by hand. The rules are stored oldest → newest (the latest wins a full tie).
  */
 export type BudgetRule = {
-  kind: "accountNumber" | "keyword";
-  /** Normalized (`normalizeAccountNumber` / `normalizeKeyword`). */
-  key: string;
   type: BudgetCategoryType;
+  /** Counterparty account number (`normalizeAccountNumber`). When set, `payeeKeywords` is empty and `payee` only a label. */
+  account?: string;
+  /** Each must start a word in the payee. At least one when there is no `account`. */
+  payeeKeywords: string[];
+  /** Each must start a word in the description. 0..n. */
+  descriptionKeywords: string[];
   categoryId: string;
-  /** Account-number rules: the payee of the transaction that taught it last (the Rules tab's label). */
+  /** Rules tab label: the payee of the transaction that taught the rule. */
   payee?: string;
 };
 
-/** Settings → Rules: a rule's new category and / or (keyword rules) its shortened key. */
-export type BudgetRuleChanges = Partial<Pick<BudgetRule, "key" | "categoryId">>;
+/** Settings → Rules: a rule's new category and / or keywords; `account: false` drops its account number. */
+export type BudgetRuleChanges = Partial<Pick<BudgetRule, "categoryId" | "payeeKeywords" | "descriptionKeywords">> & {
+  account?: false;
+};
 
 /** A calendar month, `YYYY-MM`. */
 export type BudgetMonth = string;
@@ -350,6 +421,11 @@ export type BudgetRecurring = {
   occurrences: Record<string, BudgetRecurringMatch>;
   /** Due date → transactions unlinked by hand from that occurrence: automatic matching never picks them for it again. */
   unlinked?: Record<string, string[]>;
+  /**
+   * Excluded (GLOSSARY → Excluded transaction, #264): not counted in the Planner or the Summary; every transaction newly
+   * matched to it is excluded, and excluded transactions still match it. Per member; absent when not excluded.
+   */
+  excluded?: true;
   createdAt: number;
 };
 
@@ -366,7 +442,22 @@ export type BudgetOccurrenceLinkInput = {
 export type BudgetRecurringData = {
   recurring: BudgetRecurring[];
   dismissedKeys: Record<string, string[]>;
+  /** By recurring id, for those the viewer has no entry for yet: their source transaction's match (shared sync, #326). */
+  sources: Record<string, BudgetRecurringMatch>;
 };
+
+/** The shared-account recurring sync (#326): its inputs come from the views' caches, so it adds no read of its own. */
+export type BudgetRecurringSyncInput = {
+  /** The viewer's recurring data as cached (`getBudgetRecurring`). */
+  data: BudgetRecurringData;
+  /** The accounts with more than one member: only their recurring transactions are synced. */
+  sharedAccountIds: string[];
+  /** Every transaction of the user's accounts dated in a month, through the shared per-month cache. */
+  loadMonth: (month: BudgetMonth) => Promise<BudgetTransaction[]>;
+};
+
+/** `null` when nothing was written; else the months whose transactions it excluded (#264), to refetch. */
+export type BudgetRecurringSyncResult = { months: BudgetMonth[] } | null;
 
 /** Not recurring: a Recurring suggestion's grouping key and the account whose document stores it. */
 export type BudgetRecurringDismissInput = { accountId: string; key: string };
@@ -395,8 +486,15 @@ export type BudgetKeysDoc = {
   keyId: string;
   passphraseWrappedKey: Bytes;
   recoveryWrappedKey: Bytes;
+  wrappedPrivateKey?: Bytes;
   createdAt: number;
   updatedAt: number;
+};
+
+/** `budget_public_keys/{uid}`: the raw P-256 public key of the budget identity (ADR 0003). */
+export type BudgetPublicKeyDoc = {
+  publicKey: Bytes;
+  createdAt: number;
 };
 
 /** `budget_profiles/{uid}`. `payload`: `BudgetProfilePayload` (user key). */
@@ -408,7 +506,10 @@ export type BudgetProfileDoc = {
   updatedAt: number;
 };
 
-export type BudgetProfilePayload = Pick<BudgetProfile, "fileAccountMappings" | "importTemplates">;
+export type BudgetProfilePayload = Pick<
+  BudgetProfile,
+  "fileAccountMappings" | "importTemplates" | "hiddenAccountIds" | "publicKeyPins"
+>;
 
 /** `budget_categories/{uid}`. `payload`: `BudgetCategoryTree` (user key). */
 export type BudgetCategoriesDoc = {
@@ -429,14 +530,44 @@ export type BudgetRulesPayload = {
 /** `budget_accounts/{accountId}`. `payload`: `BudgetAccountPayload` (account key, wrapped per member in `wrappedKeys`). */
 export type BudgetAccountDoc = {
   memberIds: string[];
+  /** The Account owner, one of `memberIds`. */
+  ownerId: string;
+  /** Members gone in a locked reset whose per-member entries are not stripped yet (shared accounts, ADR 0003). */
+  departedMemberIds?: string[];
   defaultCurrency: string;
-  hidden: boolean;
   wrappedKeys: Record<string, Bytes>;
   payload: Bytes;
   createdAt: number;
 };
 
+/** An account as it may still be stored: written before #277 it has `hidden` and no `ownerId` (migrated on read). */
+export type StoredBudgetAccountDoc = Omit<BudgetAccountDoc, "ownerId"> & { ownerId?: string; hidden?: boolean };
+
 export type BudgetAccountPayload = Pick<BudgetAccount, "name">;
+
+/**
+ * `budget_invitations/{accountId}_{inviteeId}`: an Account invitation (ADR 0003 §4). `wrappedAccountKey`: the account
+ * key wrapped to the invitee's public key (`wrapForRecipient`); `payload`: `BudgetInvitationPayload` (account key).
+ */
+export type BudgetInvitationDoc = {
+  accountId: string;
+  inviterId: string;
+  inviteeId: string;
+  wrappedAccountKey: Bytes;
+  ephemeralPublicKey: Bytes;
+  payload: Bytes;
+  createdAt: number;
+};
+
+/** What the invitee sees before accepting (invitees never read the account): the account as it was when invited. */
+export type BudgetInvitationPayload = {
+  name: string;
+  defaultCurrency: string;
+  /** The members' main currency (the inviter's): accepting is blocked when the invitee's differs. */
+  mainCurrency: string;
+  /** The members when invited, in join order. */
+  memberIds: string[];
+};
 
 /** `budget_months/{accountId}_{YYYY-MM}`: one per account and month. `payload`: `BudgetMonthPayload` (account key). */
 export type BudgetMonthDoc = {
@@ -446,8 +577,34 @@ export type BudgetMonthDoc = {
   payload: Bytes;
 };
 
+/** A member's own categorization of a transaction (ADR 0003 §6). */
+export type BudgetTransactionMemberEntry = Pick<BudgetTransaction, "categoryId" | "confirmed" | "excluded">;
+
+export type BudgetSplitOffMemberEntry = Pick<BudgetSplitOff, "categoryId" | "excluded">;
+
+/** Each member matches occurrences with their own categories, so the matches are per member too. */
+export type BudgetRecurringMemberEntry = Pick<BudgetRecurring, "categoryId" | "occurrences" | "unlinked" | "excluded">;
+
+/** Member uid → that member's entry; a member without one sees a guess of their own rules (`utils/memberEntries`). */
+export type BudgetMemberEntries<E> = Partial<Record<string, E>>;
+
+/**
+ * An item as stored in an encrypted payload: the per-member fields `E` are kept per member in `members`, on every
+ * account (a private one holds its only member's entry), so sharing or leaving an account never changes the shape.
+ */
+export type PerMember<T, E> = Omit<T, keyof E> & { members: BudgetMemberEntries<E> };
+
+export type StoredBudgetSplitOff = PerMember<BudgetSplitOff, BudgetSplitOffMemberEntry>;
+
+export type StoredBudgetTransaction = PerMember<
+  Omit<BudgetTransaction, "accountId" | "splitOffs">,
+  BudgetTransactionMemberEntry
+> & { splitOffs?: StoredBudgetSplitOff[] };
+
+export type StoredBudgetRecurring = PerMember<Omit<BudgetRecurring, "accountId">, BudgetRecurringMemberEntry>;
+
 export type BudgetMonthPayload = {
-  transactions: Omit<BudgetTransaction, "accountId">[];
+  transactions: StoredBudgetTransaction[];
 };
 
 /**
@@ -461,9 +618,9 @@ export type BudgetRecurringDoc = {
 };
 
 export type BudgetRecurringPayload = {
-  recurring: Omit<BudgetRecurring, "accountId">[];
-  /** Grouping keys of the Recurring suggestions marked Not recurring (#225). */
-  dismissedKeys?: string[];
+  recurring: StoredBudgetRecurring[];
+  /** Each member's grouping keys of the Recurring suggestions they marked Not recurring (#225, ADR 0003 §6). */
+  memberDismissedKeys?: Record<string, string[]>;
 };
 
 /** `budget_plans/{uid}_{YYYY-MM}`: one per planned month. `payload`: `BudgetPlanPayload` (user key). */

@@ -71,6 +71,8 @@ Use these before inventing anything. Names are the real component names.
 | Person | `Avatar` | `name` + `src`: photo, else two-letter initials worked out by the avatar (`??` when empty); people use `variant=brand` — initials on the brand gradient (`brand` → `brand-dark`) in `brand-foreground`; `neutral` (default, `muted`) for placeholders; `children` replace the initials (icon); `singleLetterInitial` for dense avatars (grids, vote stacks) |
 | Search | `SearchBar`, `IconTextField` | leading search icon, clear button |
 | Forms | `TextField`, `TextArea`, `Select`, `DatePicker`, `MoneyInput`, `Switch`, `Checkbox`, `ColorPickerField`, `ImagePicker`, `Field` (+ `Form*` variants bound to react-hook-form) | label above, helper / error below (`Field`, `FieldLabel`, `FieldError`) |
+| List of keywords | `KeywordListField` (+ `FormKeywordListField`) | chips in a bordered box: click one to edit it, × removes it, an outline "+" opens an inline field; `normalize` cleans typed text (an empty result is rejected), `help` adds a `HelpTooltip`, dashed border with `emptyText` while empty |
+| Explain a field | `HelpTooltip` | ghost "?" right after a label; `label` names the button, `text` is the tooltip. For how something works, never for errors or required steps |
 | Multi-step flow | `Stepper` | `steps`, `currentStep` |
 | Chart frame | `ChartContainer` | title + legend in `chart-*` colours; chart inside |
 | Charts | `DonutChart`, `BarChart`, `RankedList` | go inside `ChartContainer`; donut drills down by id, bars highlight one group |

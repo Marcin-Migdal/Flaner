@@ -237,7 +237,10 @@ export const Select = <Option extends SelectOption = SelectOption>({
     indicatorsContainer: () => "px-2 gap-1",
     dropdownIndicator: () => "text-muted-foreground hover:text-foreground cursor-pointer",
     clearIndicator: () => "text-muted-foreground hover:text-foreground cursor-pointer",
-    noOptionsMessage: () => "text-muted-foreground py-3 text-center text-sm",
+    // Wraps inside a narrow menu (e.g. an inline chip's), padded like an option
+      noOptionsMessage: () => "px-3 py-3 text-center text-sm whitespace-normal text-muted-foreground",
+    // Group names read as small captions above their options, not as options
+    groupHeading: () => "px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground",
     ...externalClassNames,
   };
 
@@ -266,7 +269,7 @@ export const Select = <Option extends SelectOption = SelectOption>({
             value={value}
             onChange={onChange}
             isDisabled={disabled}
-            placeholder={placeholder}
+            placeholder={placeholder ?? t("select.placeholder")}
             classNamePrefix="react-select"
             unstyled
             classNames={customClassNames}
@@ -289,7 +292,7 @@ export const Select = <Option extends SelectOption = SelectOption>({
             value={value}
             onChange={onChange}
             isDisabled={disabled}
-            placeholder={placeholder}
+            placeholder={placeholder ?? t("select.placeholder")}
             classNamePrefix="react-select"
             unstyled
             classNames={customClassNames}

@@ -13,18 +13,23 @@ import {
   heroMetricsWidgetStyles as styles,
 } from "./HeroMetricsWidget.styles";
 
+/** Characters of one amount ("+12 345,67 zł") that still fit a card at the normal size. */
+const LONG_AMOUNT = 13;
+
 type MetricTone = "positive" | "negative" | "neutral";
 
 type MetricCardProps = {
   label: string;
   amount: string;
   caption: string;
+  /** One of the cards holds a long amount: all three go smaller, so they stay even. */
+  long: boolean;
   tone: MetricTone;
   icon: LucideIcon;
   className?: string;
 };
 
-const MetricCard = ({ label, amount, caption, tone, icon: Icon, className }: MetricCardProps) => (
+const MetricCard = ({ label, amount, caption, long, tone, icon: Icon, className }: MetricCardProps) => (
   <div className={cn(heroMetricCardVariants({ tone }), className)}>
     <div className={styles.cardHeader}>
       <span className={styles.cardLabel}>{label}</span>
@@ -32,7 +37,7 @@ const MetricCard = ({ label, amount, caption, tone, icon: Icon, className }: Met
         <Icon className={styles.cardIcon} />
       </div>
     </div>
-    <span className={heroMetricAmountVariants({ tone })}>{amount}</span>
+    <span className={heroMetricAmountVariants({ tone, long })}>{amount}</span>
     <span className={styles.cardCaption}>{caption}</span>
   </div>
 );
@@ -107,6 +112,10 @@ export const HeroMetricsWidget = ({ defaultCurrency, netBalances, totalSpent, de
     [formatList, debtSummary.owedToYou, defaultCurrency],
   );
 
+  const long = [signedNet, youOweFormatted, owedToYouFormatted]
+    .flatMap((amounts) => amounts.split(" · "))
+    .some((amount) => amount.length > LONG_AMOUNT);
+
   const netTone = useMemo(() => getNetTone(netBalances), [netBalances]);
 
   return (
@@ -141,6 +150,7 @@ export const HeroMetricsWidget = ({ defaultCurrency, netBalances, totalSpent, de
                 ? t("splits.hero.settledUp")
                 : t("splits.hero.totalSpent", { amount: totalSpentFormatted })
             }
+            long={long}
             tone={netTone}
             icon={Wallet}
             className={cn(
@@ -155,6 +165,7 @@ export const HeroMetricsWidget = ({ defaultCurrency, netBalances, totalSpent, de
             label={t("splits.hero.youOwe")}
             amount={youOweFormatted}
             caption={t("splits.hero.youOwePeople", { count: debtSummary.youOweCount })}
+            long={long}
             tone={debtSummary.youOweCount > 0 ? "negative" : "neutral"}
             icon={ArrowUpRight}
             className={cn(
@@ -169,6 +180,7 @@ export const HeroMetricsWidget = ({ defaultCurrency, netBalances, totalSpent, de
             label={t("splits.hero.owedToYou")}
             amount={owedToYouFormatted}
             caption={t("splits.hero.owedByPeople", { count: debtSummary.owedToYouCount })}
+            long={long}
             tone={debtSummary.owedToYouCount > 0 ? "positive" : "neutral"}
             icon={ArrowDownLeft}
             className={cn(

@@ -30,9 +30,15 @@ export const heroMetricIconVariants = cva("size-6 rounded-md flex items-center j
 });
 
 export const heroMetricAmountVariants = cva(
-  "text-xl sm:text-2xl font-extrabold tracking-tight tabular-nums whitespace-nowrap leading-tight truncate",
+  // Several currencies wrap between the amounts (their own spaces do not break)
+  "font-extrabold tracking-tight tabular-nums leading-tight",
   {
     variants: {
+      // An amount in the hundreds of thousands would not fit its card at the normal size
+      long: {
+        true: "text-base sm:text-lg",
+        false: "text-xl sm:text-2xl",
+      },
       tone: {
         positive: "text-success-text",
         negative: "text-danger-text",
@@ -40,6 +46,7 @@ export const heroMetricAmountVariants = cva(
       },
     },
     defaultVariants: {
+      long: false,
       tone: "neutral",
     },
   },
@@ -57,7 +64,7 @@ export const heroMetricsWidgetStyles = {
   cardHeader: "flex items-center justify-between gap-2",
   cardLabel: "text-2xs font-bold uppercase tracking-widest text-muted-foreground truncate",
   cardIcon: "size-3",
-  cardCaption: "text-xs text-muted-foreground truncate",
+  cardCaption: "text-xs text-muted-foreground",
   cardSideNavPrev:
     "absolute left-0 top-0 bottom-0 w-7 sm:w-7.5 z-10 rounded-l-2xl bg-transparent hover:bg-surface-hover active:bg-surface-strong flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring desktop:hidden",
   cardSideNavNext:

@@ -1,11 +1,23 @@
 // Firestore rules spec: .agents/skills/firestore-rules-manager/docs/budget_*.md (keep their Write flows / Queries in sync).
 // The only code touching `budget_*` collections (ADR 0002): callers get decrypted domain objects and pass the unlocked
 // budget back in; encryption, document ids and transactions stay in here.
+import {
+  createNotification,
+  getNotificationSender,
+  getUnreadNotificationRefs,
+  getUserProfiles,
+  sourceNotificationRef,
+  type NotificationType,
+} from "@flaner/shared/api";
 import { fb } from "@flaner/shared/firebase";
+import { FirebaseError } from "firebase/app";
 import { firestoreConverter } from "@flaner/shared/utils";
 import {
   Bytes,
+  arrayRemove,
+  arrayUnion,
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -18,7 +30,9 @@ import {
   where,
   writeBatch,
   type DocumentReference,
+  type QueryDocumentSnapshot,
   type Transaction,
+  type WriteBatch,
 } from "firebase/firestore";
 import {
   KDF_ITERATIONS,
@@ -26,13 +40,22 @@ import {
   derivePassphraseKey,
   deriveRecoveryKey,
   encryptJson,
+  exportPublicKey,
   generateDataKey,
+  generateKeyPair,
   generateSalt,
   parseRecoveryKey,
+  keyPinStatus,
+  publicKeyFingerprint,
+  safetyCode,
   unwrapDataKey,
+  unwrapFromSender,
+  unwrapPrivateKey,
   wrapDataKey,
+  wrapForRecipient,
+  wrapPrivateKey,
 } from "../../utils/budgetCrypto";
-import { deleteRule, editRule, learnRule, type RuleSubject } from "../../utils/categorizationRules";
+import { deleteRule, editRule, guessCategory, learnRule, type RuleSubject } from "../../utils/categorizationRules";
 import {
   categoryIdsOf,
   isOneOf,
@@ -43,12 +66,30 @@ import {
   usesCategory,
 } from "../../utils/categoryTree";
 import { monthOfDate } from "../../utils/monthLedger";
-import { linkRefOf, refundRoom, splitRest } from "../../utils/splitOffs";
+import {
+  needsGuess,
+  recurringNeedsGuess,
+  recurringSource,
+  resolveRecurring,
+  resolveTransaction,
+  storeRecurring,
+  storeTransaction,
+  withoutMemberMonth,
+  withoutMemberRecurring,
+  type BudgetViewer,
+  type ReadItem,
+} from "../../utils/memberEntries";
+import { linkRefOf, refundFits, refundRoom, splitOffsFit, splitRest } from "../../utils/splitOffs";
 import {
   MATCH_WINDOW_DAYS,
   daysApart,
+  newMatchesToExclude,
   recurringTransactionIds,
   rematchRecurring,
+  sameRecurring,
+  syncMonths,
+  syncRecurringEntries,
+  syncWindow,
   toMatch,
 } from "../../utils/recurringTransactions";
 import { recurringFromGroup } from "../../utils/recurringSuggestions";
@@ -59,6 +100,8 @@ import type {
   BudgetAccountChanges,
   BudgetAccountDoc,
   BudgetAccountInput,
+  BudgetAccountMembers,
+  BudgetSafetyCode,
   BudgetAccountPayload,
   BudgetCategoriesDoc,
   BudgetCategoryDeleteInput,
@@ -76,6 +119,7 @@ import type {
   BudgetProfile,
   BudgetProfileDoc,
   BudgetProfilePayload,
+  BudgetPublicKeyDoc,
   BudgetRefundLinkInput,
   BudgetSplitOff,
   BudgetSplitOffInput,
@@ -89,7 +133,16 @@ import type {
   BudgetRecurringData,
   BudgetRecurringDismissInput,
   BudgetImportRecurringInput,
+  BudgetInvitationDoc,
+  BudgetInvitationPayload,
+  BudgetInviteBlock,
+  BudgetInviteCandidate,
+  BudgetPerson,
+  BudgetReceivedInvitation,
   BudgetRecurringPayload,
+  BudgetRecurringMatch,
+  BudgetRecurringSyncInput,
+  BudgetRecurringSyncResult,
   BudgetRecurringRef,
   BudgetOccurrenceLinkInput,
   BudgetTransaction,
@@ -102,12 +155,17 @@ import type {
   LockedBudget,
   RepeatRule,
   RepeatRuleInput,
+  StoredBudgetAccountDoc,
+  StoredBudgetRecurring,
+  StoredBudgetTransaction,
   UnlockedBudget,
 } from "./types";
+import { MAX_BUDGET_ACCOUNT_MEMBERS } from "./types";
 
 // Associated data of every ciphertext: the document path (ADR 0002 — never the owner or members)
 const paths = {
   keys: (uid: string) => `budget_keys/${uid}`,
+  publicKey: (uid: string) => `budget_public_keys/${uid}`,
   profile: (uid: string) => `budget_profiles/${uid}`,
   categories: (uid: string) => `budget_categories/${uid}`,
   rules: (uid: string) => `budget_rules/${uid}`,
@@ -115,10 +173,13 @@ const paths = {
   month: (accountId: string, month: BudgetMonth) => `budget_months/${accountId}_${month}`,
   plan: (uid: string, month: BudgetMonth) => `budget_plans/${uid}_${month}`,
   recurring: (accountId: string) => `budget_recurring/${accountId}`,
+  invitation: (accountId: string, inviteeId: string) => `budget_invitations/${accountId}_${inviteeId}`,
 };
 
 const refs = {
   keys: (uid: string) => doc(fb.firestore, paths.keys(uid)).withConverter(firestoreConverter<BudgetKeysDoc>()),
+  publicKey: (uid: string) =>
+    doc(fb.firestore, paths.publicKey(uid)).withConverter(firestoreConverter<BudgetPublicKeyDoc>()),
   profile: (uid: string) => doc(fb.firestore, paths.profile(uid)).withConverter(firestoreConverter<BudgetProfileDoc>()),
   categories: (uid: string) =>
     doc(fb.firestore, paths.categories(uid)).withConverter(firestoreConverter<BudgetCategoriesDoc>()),
@@ -126,6 +187,9 @@ const refs = {
   accounts: () => collection(fb.firestore, "budget_accounts").withConverter(firestoreConverter<BudgetAccountDoc>()),
   account: (accountId: string) =>
     doc(fb.firestore, paths.account(accountId)).withConverter(firestoreConverter<BudgetAccountDoc>()),
+  // Accounts as stored: possibly written before #277 (see `migrateLegacyAccounts`)
+  storedAccounts: () =>
+    collection(fb.firestore, "budget_accounts").withConverter(firestoreConverter<StoredBudgetAccountDoc>()),
   months: () => collection(fb.firestore, "budget_months").withConverter(firestoreConverter<BudgetMonthDoc>()),
   month: (accountId: string, month: BudgetMonth) =>
     doc(fb.firestore, paths.month(accountId, month)).withConverter(firestoreConverter<BudgetMonthDoc>()),
@@ -136,6 +200,13 @@ const refs = {
     collection(fb.firestore, "budget_recurring").withConverter(firestoreConverter<BudgetRecurringDoc>()),
   recurring: (accountId: string) =>
     doc(fb.firestore, paths.recurring(accountId)).withConverter(firestoreConverter<BudgetRecurringDoc>()),
+  invitations: () =>
+    collection(fb.firestore, "budget_invitations").withConverter(firestoreConverter<BudgetInvitationDoc>()),
+  invitation: (accountId: string, inviteeId: string) =>
+    doc(fb.firestore, paths.invitation(accountId, inviteeId)).withConverter(firestoreConverter<BudgetInvitationDoc>()),
+  // The user's friend list belongs to community (`users.md`); the invite dialog only needs its ids
+  friendships: (uid: string) => collection(fb.firestore, "users", uid, "friendships"),
+  friendship: (uid: string, friendId: string) => doc(fb.firestore, "users", uid, "friendships", friendId),
 };
 
 /**
@@ -149,7 +220,9 @@ const toBytes = (value: Uint8Array) => Bytes.fromUint8Array(value);
 // Unwrapped account keys of an unlocked budget, kept for as long as that budget object lives (dropped on lock)
 const accountKeyCache = new WeakMap<UnlockedBudget, Map<string, Promise<CryptoKey>>>();
 
-const unwrapAccountKey = ({ uid, userKey }: UnlockedBudget, accountId: string, data: BudgetAccountDoc) => {
+type WrappedKeys = Pick<BudgetAccountDoc, "wrappedKeys">;
+
+const unwrapAccountKey = ({ uid, userKey }: UnlockedBudget, accountId: string, data: WrappedKeys) => {
   const wrappedKey = data.wrappedKeys[uid];
   if (!wrappedKey) return Promise.reject(new Error("planning:errors.budget.accountKeyMissing"));
   return unwrapDataKey(wrappedKey.toUint8Array(), userKey, paths.account(accountId));
@@ -161,7 +234,7 @@ const cachedAccountKeys = (budget: UnlockedBudget) => {
   return keys;
 };
 
-const getAccountKey = (budget: UnlockedBudget, accountId: string, data?: BudgetAccountDoc): Promise<CryptoKey> => {
+const getAccountKey = (budget: UnlockedBudget, accountId: string, data?: WrappedKeys): Promise<CryptoKey> => {
   const keys = cachedAccountKeys(budget);
 
   const cached = keys.get(accountId);
@@ -189,8 +262,8 @@ const sealNewAccount = async (
   const payload: BudgetAccountPayload = { name };
   return {
     memberIds: [uid],
+    ownerId: uid,
     defaultCurrency,
-    hidden: false,
     wrappedKeys: { [uid]: toBytes(await wrapDataKey(accountKey, userKey, paths.account(accountId))) },
     payload: toBytes(await encryptJson(payload, accountKey, paths.account(accountId))),
     createdAt: now,
@@ -214,7 +287,52 @@ export const getLockedBudget = async (uid: string): Promise<LockedBudget | null>
     iterations: data.iterations,
     passphraseWrappedKey: data.passphraseWrappedKey.toUint8Array(),
     recoveryWrappedKey: data.recoveryWrappedKey.toUint8Array(),
+    wrappedPrivateKey: data.wrappedPrivateKey?.toUint8Array(),
   };
+};
+
+/** A new budget identity (ADR 0003): the private key wrapped by the user key and the public key document. */
+const sealKeyPair = async (uid: string, userKey: CryptoKey, now: number) => {
+  const pair = await generateKeyPair();
+  const publicKeyDoc: BudgetPublicKeyDoc = { publicKey: toBytes(await exportPublicKey(pair.publicKey)), createdAt: now };
+  return { wrappedPrivateKey: await wrapPrivateKey(pair.privateKey, userKey, paths.keys(uid)), publicKeyDoc };
+};
+
+/**
+ * The key pair for keys written before #278: `wrappedPrivateKey` and the public key in one transaction. When another
+ * device or tab got there first, its stored pair is used instead. Resolves with the private key, non-extractable.
+ */
+const createKeyPair = async ({ uid, keyId, userKey }: UnlockedBudget): Promise<CryptoKey> => {
+  const now = Date.now();
+  const { wrappedPrivateKey, publicKeyDoc } = await sealKeyPair(uid, userKey, now);
+  const stored = await runTransaction(fb.firestore, async (transaction) => {
+    const keys = (await transaction.get(refs.keys(uid))).data();
+    if (keys?.keyId !== keyId) throw new Error("planning:errors.budget.keyChanged");
+    if (keys.wrappedPrivateKey) return keys.wrappedPrivateKey.toUint8Array();
+    transaction
+      .update(refs.keys(uid), { wrappedPrivateKey: toBytes(wrappedPrivateKey), updatedAt: now })
+      .set(refs.publicKey(uid), publicKeyDoc);
+    return wrappedPrivateKey;
+  });
+  return unwrapPrivateKey(stored, userKey, paths.keys(uid));
+};
+
+/**
+ * Finishes every unlock (passphrase, recovery key, remembered device): adds the private key, creating the key pair
+ * first for keys written before #278. Never fails: without a private key the budget still opens, and the next unlock
+ * tries again.
+ */
+export const openBudget = async (locked: LockedBudget, unlocked: UnlockedBudget): Promise<UnlockedBudget> => {
+  const { uid, keyId, userKey } = unlocked;
+  const privateKey = await (
+    locked.wrappedPrivateKey
+      ? unwrapPrivateKey(locked.wrappedPrivateKey, userKey, paths.keys(uid))
+      : createKeyPair(unlocked)
+  ).catch((error) => {
+    reportError(error);
+    return undefined;
+  });
+  return { uid, keyId, userKey, privateKey };
 };
 
 /**
@@ -232,6 +350,7 @@ export const createBudget = async (uid: string, input: CreateBudgetInput): Promi
   const accountRef = doc(refs.accounts());
   const budget: UnlockedBudget = { uid, keyId: crypto.randomUUID(), userKey };
   const now = Date.now();
+  const { wrappedPrivateKey, publicKeyDoc } = await sealKeyPair(uid, userKey, now);
 
   const locked: LockedBudget = {
     uid,
@@ -244,6 +363,7 @@ export const createBudget = async (uid: string, input: CreateBudgetInput): Promi
       paths.keys(uid),
     ),
     recoveryWrappedKey: await wrapDataKey(userKey, await deriveRecoveryKey(recoveryKey), paths.keys(uid)),
+    wrappedPrivateKey,
   };
   const keysDoc: BudgetKeysDoc = {
     salt: toBytes(locked.salt),
@@ -251,6 +371,7 @@ export const createBudget = async (uid: string, input: CreateBudgetInput): Promi
     keyId: locked.keyId,
     passphraseWrappedKey: toBytes(locked.passphraseWrappedKey),
     recoveryWrappedKey: toBytes(locked.recoveryWrappedKey),
+    wrappedPrivateKey: toBytes(wrappedPrivateKey),
     createdAt: now,
     updatedAt: now,
   };
@@ -280,12 +401,13 @@ export const createBudget = async (uid: string, input: CreateBudgetInput): Promi
     }
     transaction
       .set(refs.keys(uid), keysDoc)
+      .set(refs.publicKey(uid), publicKeyDoc)
       .set(refs.profile(uid), profileDoc)
       .set(refs.categories(uid), categoriesDoc)
       .set(accountRef, accountDoc);
   });
 
-  return { ...budget, locked };
+  return { ...budget, privateKey: await unwrapPrivateKey(wrappedPrivateKey, userKey, paths.keys(uid)), locked };
 };
 
 /** Fails with `errors.budget.wrongPassphrase` when the passphrase does not unwrap the user key. */
@@ -294,7 +416,7 @@ export const unlockWithPassphrase = async (locked: LockedBudget, passphrase: str
   const userKey = await unwrapDataKey(locked.passphraseWrappedKey, passphraseKey, paths.keys(locked.uid)).catch(() => {
     throw new Error("planning:errors.budget.wrongPassphrase");
   });
-  return { uid: locked.uid, keyId: locked.keyId, userKey };
+  return openBudget(locked, { uid: locked.uid, keyId: locked.keyId, userKey });
 };
 
 /**
@@ -312,7 +434,7 @@ export const unlockWithRecoveryKey = async (locked: LockedBudget, input: string)
   ).catch(() => {
     throw new Error("planning:errors.budget.wrongRecoveryKey");
   });
-  return { uid: locked.uid, keyId: locked.keyId, userKey };
+  return openBudget(locked, { uid: locked.uid, keyId: locked.keyId, userKey });
 };
 
 // ---------------------------------------------------------------------------
@@ -359,7 +481,7 @@ export const replaceRecoveryKey = async (budget: UnlockedBudget, input: string):
 /**
  * Every budget collection Reset budget empties, and how a user's documents are found in it: `docId` (one document
  * per user, id == uid), `memberIds` (`array-contains uid`) or `ownerId` (`== uid`). A ticket that adds a budget collection adds it here.
- * `budget_keys` is not listed: it is always deleted last.
+ * `budget_keys` and `budget_public_keys` are not listed: they are always deleted last, together.
  */
 const RESET_COLLECTIONS: { name: string; owner: "docId" | "memberIds" | "ownerId" }[] = [
   { name: "budget_profiles", owner: "docId" },
@@ -374,12 +496,47 @@ const RESET_COLLECTIONS: { name: string; owner: "docId" | "memberIds" | "ownerId
 // Firestore's limit of writes per batch
 const BATCH_LIMIT = 500;
 
+const deleteInBatches = async (toDelete: DocumentReference[]) => {
+  for (let start = 0; start < toDelete.length; start += BATCH_LIMIT) {
+    const batch = writeBatch(fb.firestore);
+    toDelete.slice(start, start + BATCH_LIMIT).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
+};
+
 /**
- * Deletes every budget document of the user (Reset budget), after which the Budget shows onboarding again.
- * The keys go in the last batch, so a reset that fails half-way leaves the budget locked, not half set up, and can
- * be run again.
+ * The user's pending invitations, received and on the accounts they own (sent), with the invitees' unread
+ * notifications of them; nobody is notified (ADR 0003 §8). Runs before any account changes hands.
  */
-export const resetBudget = async (uid: string): Promise<void> => {
+const deleteOwnInvitations = async (uid: string, accounts: QueryDocumentSnapshot<StoredBudgetAccountDoc>[]) => {
+  const [received, ...sent] = await Promise.all([
+    getDocs(query(refs.invitations(), where("inviteeId", "==", uid))),
+    ...accounts.filter((account) => account.data().ownerId === uid).map(({ id }) => getDocs(accountInvitationsQuery(id))),
+  ]);
+  const invitations = [received, ...sent].flatMap(({ docs }) => docs);
+  const unread = await getUnreadNotificationRefs(
+    invitations.map((invitation) => {
+      const { inviteeId, accountId } = invitation.data();
+      return sourceNotificationRef(inviteeId, "budget_invitation", accountId);
+    }),
+  );
+  await deleteInBatches([...invitations.map(({ ref }) => ref), ...unread]);
+};
+
+/**
+ * Reset budget: the user's pending invitations go; the user leaves every shared account (an owner's passes to the
+ * earliest-joined Co-owner, ADR 0003 §8): unlocked (`budget` given) with their entries stripped, locked marked as
+ * departed for the next member to unlock; then every budget document of the user left is deleted, after which the
+ * Budget shows onboarding again. The keys and the public key go in a last batch of their own, so a reset that fails
+ * half-way leaves the budget locked, not half set up, and can be run again.
+ */
+export const resetBudget = async (uid: string, budget: UnlockedBudget | null = null): Promise<void> => {
+  const accounts = (await getDocs(query(refs.storedAccounts(), where("memberIds", "array-contains", uid)))).docs;
+  await deleteOwnInvitations(uid, accounts);
+  for (const account of accounts.filter((shared) => shared.data().memberIds.length > 1)) {
+    await dropMember(uid, budget, account.id, account.data(), uid, "budget_member_left");
+  }
+
   const owned = await Promise.all(
     RESET_COLLECTIONS.map(async ({ name, owner }): Promise<DocumentReference[]> => {
       if (owner === "docId") return [doc(fb.firestore, name, uid)];
@@ -388,14 +545,15 @@ export const resetBudget = async (uid: string): Promise<void> => {
       return snapshot.docs.map((ownedDoc) => ownedDoc.ref);
     }),
   );
-  const toDelete = [...owned.flat(), refs.keys(uid)];
-
-  for (let start = 0; start < toDelete.length; start += BATCH_LIMIT) {
-    const batch = writeBatch(fb.firestore);
-    toDelete.slice(start, start + BATCH_LIMIT).forEach((ref) => batch.delete(ref));
-    await batch.commit();
-  }
+  await deleteInBatches(owned.flat());
+  await writeBatch(fb.firestore).delete(refs.publicKey(uid)).delete(refs.keys(uid)).commit();
 };
+
+/** How many shared accounts a reset would leave; readable while locked (the names are not). */
+export const countSharedBudgetAccounts = async (uid: string): Promise<number> =>
+  (await getDocs(query(refs.storedAccounts(), where("memberIds", "array-contains", uid)))).docs.filter(
+    (account) => account.data().memberIds.length > 1,
+  ).length;
 
 // ---------------------------------------------------------------------------
 // Profile, categories, accounts
@@ -404,19 +562,21 @@ export const resetBudget = async (uid: string): Promise<void> => {
 /** The profile's encrypted payload with `changes` applied: every field not changed is kept as stored. */
 const profilePayloadBytes = async (
   { uid, userKey }: UnlockedBudget,
-  { fileAccountMappings, importTemplates }: BudgetProfile,
+  { mainCurrency: _currency, mainAccountId: _mainAccount, ...stored }: BudgetProfile,
   changes: Partial<BudgetProfilePayload>,
 ) => {
-  const profilePayload: BudgetProfilePayload = { fileAccountMappings, importTemplates, ...changes };
+  const profilePayload: BudgetProfilePayload = { ...stored, ...changes };
   return toBytes(await encryptJson(profilePayload, userKey, paths.profile(uid)));
 };
 
-export const getBudgetProfile = async ({ uid, userKey }: UnlockedBudget): Promise<BudgetProfile | null> => {
-  const data = (await getDoc(refs.profile(uid))).data();
-  if (!data) return null;
-
+const decryptProfile = async ({ uid, userKey }: UnlockedBudget, data: BudgetProfileDoc): Promise<BudgetProfile> => {
   const payload = await decryptJson<BudgetProfilePayload>(data.payload.toUint8Array(), userKey, paths.profile(uid));
   return { mainCurrency: data.mainCurrency, mainAccountId: data.mainAccountId, ...payload };
+};
+
+export const getBudgetProfile = async (budget: UnlockedBudget): Promise<BudgetProfile | null> => {
+  const data = (await getDoc(refs.profile(budget.uid))).data();
+  return data ? decryptProfile(budget, data) : null;
 };
 
 const decryptCategories = ({ uid, userKey }: UnlockedBudget, data: BudgetCategoriesDoc) =>
@@ -427,14 +587,69 @@ export const getBudgetCategories = async (budget: UnlockedBudget): Promise<Budge
   return data ? decryptCategories(budget, data) : null;
 };
 
-/** The user's accounts, oldest first. */
+/**
+ * Moves accounts written before #277 to the shared-accounts envelope in one transaction: `ownerId` set to their single
+ * member, and the account's `hidden` flag moved into the encrypted profile's `hiddenAccountIds` (hiding is per member).
+ * Runs at the first account read after unlock; returns the hidden account ids.
+ */
+const migrateLegacyAccounts = (budget: UnlockedBudget, accountIds: string[]): Promise<string[] | undefined> =>
+  runTransaction(fb.firestore, async (transaction) => {
+    const profileData = (await transaction.get(refs.profile(budget.uid))).data();
+    const accounts = await Promise.all(
+      accountIds.map(async (accountId) => {
+        const ref = doc(refs.storedAccounts(), accountId);
+        return { ref, data: (await transaction.get(ref)).data() };
+      }),
+    );
+    // Without a profile the hidden flags would have nowhere to go: the accounts stay as they are
+    if (!profileData) return undefined;
+    const profile = await decryptProfile(budget, profileData);
+    const hiddenAccountIds = profile.hiddenAccountIds ?? [];
+    const newlyHidden = accounts.flatMap(({ ref, data }) =>
+      data?.hidden && !hiddenAccountIds.includes(ref.id) ? [ref.id] : [],
+    );
+
+    accounts.forEach(({ ref, data }) => {
+      if (data) transaction.update(ref, { ownerId: data.ownerId ?? budget.uid, hidden: deleteField() });
+    });
+    if (newlyHidden.length > 0) {
+      transaction.update(refs.profile(budget.uid), {
+        payload: await profilePayloadBytes(budget, profile, { hiddenAccountIds: [...hiddenAccountIds, ...newlyHidden] }),
+        updatedAt: Date.now(),
+      });
+    }
+    return [...hiddenAccountIds, ...newlyHidden];
+  });
+
+/** The user's accounts, oldest first; `hidden` comes from the user's profile. */
 export const getBudgetAccounts = async (budget: UnlockedBudget): Promise<BudgetAccount[]> => {
   const { uid } = budget;
-  const snapshot = await getDocs(query(refs.accounts(), where("memberIds", "array-contains", uid)));
+  const [snapshot, profile] = await Promise.all([
+    getDocs(query(refs.storedAccounts(), where("memberIds", "array-contains", uid))),
+    getBudgetProfile(budget),
+  ]);
+  const legacyIds = snapshot.docs
+    .filter((accountDoc) => {
+      const { ownerId, hidden } = accountDoc.data();
+      return ownerId === undefined || hidden !== undefined;
+    })
+    .map((accountDoc) => accountDoc.id);
+  const hiddenAccountIds = new Set(
+    legacyIds.length > 0 ? await migrateLegacyAccounts(budget, legacyIds) : profile?.hiddenAccountIds,
+  );
+
+  // One profile query for the members of every shared account; a private account needs none
+  const sharedMemberIds = snapshot.docs
+    .map((accountDoc) => accountDoc.data().memberIds)
+    .filter((memberIds) => memberIds.length > 1)
+    .flat();
+  const profiles =
+    sharedMemberIds.length > 0 ? await profilesOf([...new Set(sharedMemberIds)]) : new Map<string, BudgetPerson>();
 
   const accounts = await Promise.all(
     snapshot.docs.map(async (accountDoc) => {
       const data = accountDoc.data();
+      const shared = data.memberIds.length > 1;
       const path = paths.account(accountDoc.id);
       const accountKey = await getAccountKey(budget, accountDoc.id, data);
       const { name } = await decryptJson<BudgetAccountPayload>(data.payload.toUint8Array(), accountKey, path);
@@ -442,13 +657,49 @@ export const getBudgetAccounts = async (budget: UnlockedBudget): Promise<BudgetA
         id: accountDoc.id,
         name,
         defaultCurrency: data.defaultCurrency,
-        hidden: data.hidden,
+        hidden: hiddenAccountIds.has(accountDoc.id),
+        shared,
+        ownerId: data.ownerId ?? uid,
+        members: shared ? data.memberIds.map((memberId) => personOf(profiles, memberId)) : [],
         createdAt: data.createdAt,
       };
     }),
   );
 
+  // A shared account the user left or was removed from leaves per-member settings behind: cleared once seen, never
+  // from the offline cache (it may not hold every account)
+  if (profile && legacyIds.length === 0 && !snapshot.metadata.fromCache) await forgetLostAccounts(budget, profile, new Set(accounts.map(({ id }) => id)));
+  if (!snapshot.metadata.fromCache) {
+    // Not fatal: the accounts still list, and the next read tries again
+    await Promise.all(
+      snapshot.docs
+        .filter((accountDoc) => accountDoc.data().departedMemberIds?.length)
+        .map((accountDoc) => clearDepartedMembers(budget, accountDoc.id, accountDoc.data()).catch(reportError)),
+    );
+  }
   return accounts.sort((a, b) => a.createdAt - b.createdAt);
+};
+
+/**
+ * Drops accounts the user no longer belongs to (they left, or were removed by the owner) from the hidden accounts and
+ * the remembered file mappings; writes nothing when none is stale. A lost main account stays: the Budget asks for a
+ * new one (ADR 0003 §7).
+ */
+const forgetLostAccounts = async (budget: UnlockedBudget, profile: BudgetProfile, accountIds: Set<string>) => {
+  const hiddenAccountIds = profile.hiddenAccountIds?.filter((id) => accountIds.has(id));
+  const fileAccountMappings = Object.fromEntries(
+    Object.entries(profile.fileAccountMappings).filter(([, mappedId]) => mappedId === null || accountIds.has(mappedId)),
+  );
+  if (
+    hiddenAccountIds?.length === profile.hiddenAccountIds?.length &&
+    Object.keys(fileAccountMappings).length === Object.keys(profile.fileAccountMappings).length
+  ) {
+    return;
+  }
+  await updateDoc(refs.profile(budget.uid), {
+    payload: await profilePayloadBytes(budget, profile, { hiddenAccountIds, fileAccountMappings }),
+    updatedAt: Date.now(),
+  });
 };
 
 // ---------------------------------------------------------------------------
@@ -496,11 +747,11 @@ export const addBudgetAccount = async (budget: UnlockedBudget, input: BudgetAcco
 
   await setDoc(accountRef, await sealNewAccount(budget, accountRef.id, input, accountKey, createdAt));
   cachedAccountKeys(budget).set(accountRef.id, Promise.resolve(accountKey));
-  return { id: accountRef.id, ...input, hidden: false, createdAt };
+  return { id: accountRef.id, ...input, hidden: false, shared: false, ownerId: budget.uid, members: [], createdAt };
 };
 
 /**
- * Renames, re-currencies or hides / shows an account. Fails with `errors.budget.accountHasTransactions` when the
+ * Renames, re-currencies or hides / shows an account (hiding is stored in the user's profile). Fails with `errors.budget.accountHasTransactions` when the
  * currency changes on an account with transactions and with `errors.budget.mainAccountLocked` when hiding the main
  * account.
  */
@@ -523,50 +774,77 @@ export const updateBudgetAccount = async (
         );
 
   await runTransaction(fb.firestore, async (transaction) => {
-    const profile = (await transaction.get(refs.profile(budget.uid))).data();
+    const profileData = (await transaction.get(refs.profile(budget.uid))).data();
     const account = (await transaction.get(refs.account(accountId))).data();
     if (!account) throw new Error("planning:errors.budget.accountNotFound");
-    if (hidden && profile?.mainAccountId === accountId) throw new Error("planning:errors.budget.mainAccountLocked");
+    if (hidden && profileData?.mainAccountId === accountId) throw new Error("planning:errors.budget.mainAccountLocked");
     if (currencyLocked && defaultCurrency !== account.defaultCurrency) {
       throw new Error("planning:errors.budget.accountHasTransactions");
     }
 
-    transaction.update(refs.account(accountId), {
-      ...(defaultCurrency !== undefined && { defaultCurrency }),
-      ...(hidden !== undefined && { hidden }),
-      ...(payload && { payload }),
-    });
+    if (defaultCurrency !== undefined || payload) {
+      transaction.update(refs.account(accountId), {
+        ...(defaultCurrency !== undefined && { defaultCurrency }),
+        ...(payload && { payload }),
+      });
+    }
+    if (hidden !== undefined && profileData) {
+      const profile = await decryptProfile(budget, profileData);
+      const others = (profile.hiddenAccountIds ?? []).filter((id) => id !== accountId);
+      transaction.update(refs.profile(budget.uid), {
+        payload: await profilePayloadBytes(budget, profile, { hiddenAccountIds: hidden ? [...others, accountId] : others }),
+        updatedAt: Date.now(),
+      });
+    }
   });
 };
 
 /** Makes the account the main one (preselected for new and imported transactions). A hidden account cannot be main. */
-export const setMainBudgetAccount = async ({ uid }: UnlockedBudget, accountId: string): Promise<void> => {
+export const setMainBudgetAccount = async (budget: UnlockedBudget, accountId: string): Promise<void> => {
   await runTransaction(fb.firestore, async (transaction) => {
     const account = (await transaction.get(refs.account(accountId))).data();
+    const profileData = (await transaction.get(refs.profile(budget.uid))).data();
     if (!account) throw new Error("planning:errors.budget.accountNotFound");
-    if (account.hidden) throw new Error("planning:errors.budget.hiddenAccountCannotBeMain");
-    transaction.update(refs.profile(uid), { mainAccountId: accountId, updatedAt: Date.now() });
+    const profile = profileData && (await decryptProfile(budget, profileData));
+    if (profile?.hiddenAccountIds?.includes(accountId)) {
+      throw new Error("planning:errors.budget.hiddenAccountCannotBeMain");
+    }
+    transaction.update(refs.profile(budget.uid), { mainAccountId: accountId, updatedAt: Date.now() });
   });
 };
 
-/** Changes the main currency; fails with `errors.budget.mainCurrencyLocked` once any transaction exists. */
+/**
+ * Changes the main currency; fails with `errors.budget.mainCurrencyLocked` once any transaction exists or while the
+ * user shares an account (every member of a shared account uses the same main currency).
+ */
 export const setBudgetMainCurrency = async ({ uid }: UnlockedBudget, mainCurrency: string): Promise<void> => {
-  const anyMonth = await getDocs(query(refs.months(), where("memberIds", "array-contains", uid), limit(1)));
-  if (!anyMonth.empty) throw new Error("planning:errors.budget.mainCurrencyLocked");
+  const [anyMonth, accounts] = await Promise.all([
+    getDocs(query(refs.months(), where("memberIds", "array-contains", uid), limit(1))),
+    getDocs(query(refs.storedAccounts(), where("memberIds", "array-contains", uid))),
+  ]);
+  const sharesAccount = accounts.docs.some((accountDoc) => accountDoc.data().memberIds.length > 1);
+  if (!anyMonth.empty || sharesAccount) throw new Error("planning:errors.budget.mainCurrencyLocked");
   await updateDoc(refs.profile(uid), { mainCurrency, updatedAt: Date.now() });
 };
 
 /**
  * Deletes an account with every document that belongs to it (its months and its recurring transactions) and forgets
- * it in the remembered bank-file mappings. Refunds linked across accounts are unlinked first: the other side, in
+ * it in the remembered bank-file mappings and the hidden accounts. Refunds linked across accounts are unlinked first: the other side, in
  * another account, is restored (its refund split-off removed, or its refund counted again). The main account is never
- * deleted (`errors.budget.mainAccountLocked`). Batches of 500 with the account in the last one, so a cascade that fails
- * half-way leaves the account listed and can be run again.
+ * deleted (`errors.budget.mainAccountLocked`); only the Account owner deletes (`errors.budget.notAccountOwner`), a shared
+ * account for every member, each other member notified (`budget_account_deleted`) in the batch that deletes the account.
+ * Batches of 500 with the account in the last one, so a cascade that fails half-way leaves the account listed and can be
+ * run again.
  */
 export const deleteBudgetAccount = async (budget: UnlockedBudget, accountId: string): Promise<void> => {
   const { uid } = budget;
-  const profile = await getBudgetProfile(budget);
+  const [profile, account, sender] = await Promise.all([
+    getBudgetProfile(budget),
+    readAccount(accountId),
+    getNotificationSender(uid),
+  ]);
   if (!profile || profile.mainAccountId === accountId) throw new Error("planning:errors.budget.mainAccountLocked");
+  if (account.ownerId !== uid) throw new Error("planning:errors.budget.notAccountOwner");
 
   const months = await getDocs(accountMonthsQuery(uid, accountId));
   const accountKey = await getAccountKey(budget, accountId);
@@ -599,17 +877,510 @@ export const deleteBudgetAccount = async (budget: UnlockedBudget, accountId: str
   const fileAccountMappings = Object.fromEntries(
     Object.entries(profile.fileAccountMappings).filter(([, mappedId]) => mappedId !== accountId),
   );
+  const hiddenAccountIds = profile.hiddenAccountIds?.filter((id) => id !== accountId);
+  const invitations = await getDocs(accountInvitationsQuery(accountId));
+  // The invitees' unread invitation notifications go with the invitations; read ones stay
+  const unread = await getUnreadNotificationRefs(
+    invitations.docs.map((invitation) => sourceNotificationRef(invitation.data().inviteeId, "budget_invitation", accountId)),
+  );
   const batch = writeBatch(fb.firestore).delete(refs.account(accountId));
+  invitations.docs.forEach((invitation) => batch.delete(invitation.ref));
+  // The resolver rule reads the account with `get()`, which sees it as before this batch
+  unread.forEach((ref) => batch.delete(ref));
+  // Deleted for every member (ADR 0003): each other member is told in the batch that deletes the account
+  account.memberIds
+    .filter((memberId) => memberId !== uid)
+    .forEach((memberId) => {
+      const notification = createNotification(memberId, sender, { type: "budget_account_deleted", budgetAccountId: accountId });
+      batch.set(notification.ref, notification.data);
+    });
   // Deleting a missing document is denied by the rules: only an existing recurring document goes
   if ((await getDoc(refs.recurring(accountId))).exists()) batch.delete(refs.recurring(accountId));
-  if (Object.keys(fileAccountMappings).length !== Object.keys(profile.fileAccountMappings).length) {
+  if (
+    Object.keys(fileAccountMappings).length !== Object.keys(profile.fileAccountMappings).length ||
+    hiddenAccountIds?.length !== profile.hiddenAccountIds?.length
+  ) {
     batch.update(refs.profile(uid), {
-      payload: await profilePayloadBytes(budget, profile, { fileAccountMappings }),
+      payload: await profilePayloadBytes(budget, profile, { fileAccountMappings, hiddenAccountIds }),
       updatedAt: Date.now(),
     });
   }
   await batch.commit();
   cachedAccountKeys(budget).delete(accountId);
+};
+
+// ---------------------------------------------------------------------------
+// Account invitations (ADR 0003 §4): the owner invites a friend, members see who is pending
+// ---------------------------------------------------------------------------
+
+/** Pending invitations of one account (members may list them, rules I2). */
+const accountInvitationsQuery = (accountId: string) => query(refs.invitations(), where("accountId", "==", accountId));
+
+// Associated data of the account key wrapped for an invitee: the account path + the invitee uid
+const invitationKeyAad = (accountId: string, inviteeId: string) => `${paths.account(accountId)}/${inviteeId}`;
+
+const personOf = (profiles: Map<string, BudgetPerson>, uid: string): BudgetPerson =>
+  profiles.get(uid) ?? { uid, username: "" };
+
+const profilesOf = async (uids: string[]) =>
+  new Map((await getUserProfiles(uids)).map(({ uid, username, avatarUrl }) => [uid, { uid, username, avatarUrl }]));
+
+/** Why `inviteeId` cannot be invited to an account with these members and pending invitees (`null`: they can). */
+const inviteBlock = (
+  inviteeId: string,
+  memberIds: string[],
+  pendingIds: string[],
+  hasPublicKey: boolean,
+): BudgetInviteBlock => {
+  if (memberIds.includes(inviteeId)) return "member";
+  if (pendingIds.includes(inviteeId)) return "invited";
+  if (!hasPublicKey) return "noBudget";
+  if (memberIds.length + pendingIds.length >= MAX_BUDGET_ACCOUNT_MEMBERS) return "full";
+  return null;
+};
+
+const readAccount = async (accountId: string) => {
+  const account = (await getDoc(refs.account(accountId))).data();
+  if (!account) throw new Error("planning:errors.budget.accountNotFound");
+  return account;
+};
+
+const pendingInvitations = async (accountId: string) =>
+  (await getDocs(accountInvitationsQuery(accountId))).docs.map((invitation) => invitation.data());
+
+/** An account's members (join order) and pending invitations (oldest first), with their profiles. */
+export const getBudgetAccountMembers = async (_budget: UnlockedBudget, accountId: string): Promise<BudgetAccountMembers> => {
+  const [account, pending] = await Promise.all([readAccount(accountId), pendingInvitations(accountId)]);
+  pending.sort((a, b) => a.createdAt - b.createdAt);
+  const profiles = await profilesOf([...account.memberIds, ...pending.map(({ inviteeId }) => inviteeId)]);
+  return {
+    ownerId: account.ownerId,
+    members: account.memberIds.map((uid) => personOf(profiles, uid)),
+    invitations: pending.map(({ inviteeId, createdAt }) => ({ ...personOf(profiles, inviteeId), createdAt })),
+  };
+};
+
+/**
+ * The user's friends (with a profile) for the invite dialog, by name, each with why they cannot be invited: already a
+ * member or invited, no budget identity (public key) yet, or the account full (members + pending invitations).
+ */
+export const getBudgetInviteCandidates = async (
+  { uid }: UnlockedBudget,
+  accountId: string,
+): Promise<BudgetInviteCandidate[]> => {
+  const [friendships, account, pending] = await Promise.all([
+    getDocs(refs.friendships(uid)),
+    readAccount(accountId),
+    pendingInvitations(accountId),
+  ]);
+  const friendIds = friendships.docs.map((friendship) => friendship.id);
+  const pendingIds = pending.map(({ inviteeId }) => inviteeId);
+  const [profiles, withKey] = await Promise.all([
+    getUserProfiles(friendIds),
+    // A friend whose key cannot be read (they removed the friendship meanwhile) reads as having none
+    Promise.all(friendIds.map((friendId) => getDoc(refs.publicKey(friendId)).then((key) => key.exists(), () => false))),
+  ]);
+  const hasKey = new Set(friendIds.filter((_, index) => withKey[index]));
+
+  return profiles
+    .map(({ uid: friendId, username, avatarUrl }) => ({
+      uid: friendId,
+      username,
+      avatarUrl,
+      blocked: inviteBlock(friendId, account.memberIds, pendingIds, hasKey.has(friendId)),
+    }))
+    .sort((a, b) => a.username.localeCompare(b.username));
+};
+
+/** Thrown by `inviteToBudgetAccount` when the friend's published key differs from the pin (Key change warning). */
+export const PUBLIC_KEY_CHANGED_ERROR = "planning:errors.budget.publicKeyChanged";
+
+/**
+ * Invites a friend to an account the user owns (ADR 0003 §4): pins the friend's public key on the first share (trust
+ * on first use), wraps the account key to it and creates the invitation with the friend's notification (which never
+ * names the account) in one batch. Fails with `errors.budget.notAccountOwner`, `errors.budget.inviteBlocked.<reason>`
+ * (`notFriend`, `noBudget`, `member`, `invited`, `full`) or `errors.budget.publicKeyChanged` (the published key
+ * differs from the pin: the Key change warning). With `trustedFingerprint` (the user confirmed the warning for the key
+ * whose Safety code they saw) that key replaces the pin in the same batch; a key changed again meanwhile still fails.
+ */
+export const inviteToBudgetAccount = async (
+  budget: UnlockedBudget,
+  accountId: string,
+  inviteeId: string,
+  { trustedFingerprint }: { trustedFingerprint?: string } = {},
+): Promise<void> => {
+  const { uid } = budget;
+  const blocked = (reason: NonNullable<BudgetInviteBlock> | "notFriend") =>
+    new Error(`planning:errors.budget.inviteBlocked.${reason}`);
+
+  const [account, pending, friendship, profile] = await Promise.all([
+    readAccount(accountId),
+    pendingInvitations(accountId),
+    getDoc(refs.friendship(uid, inviteeId)),
+    getBudgetProfile(budget),
+  ]);
+  if (account.ownerId !== uid) throw new Error("planning:errors.budget.notAccountOwner");
+  if (!friendship.exists()) throw blocked("notFriend");
+  if (!profile) throw new Error("planning:errors.budget.profileMissing");
+  const publicKey = (await getDoc(refs.publicKey(inviteeId))).data()?.publicKey.toUint8Array();
+  const block = inviteBlock(
+    inviteeId,
+    account.memberIds,
+    pending.map(({ inviteeId: pendingId }) => pendingId),
+    publicKey !== undefined,
+  );
+  if (block || !publicKey) throw blocked(block ?? "noBudget");
+
+  const fingerprint = await publicKeyFingerprint(publicKey);
+  const pins = profile.publicKeyPins ?? {};
+  const pin = keyPinStatus(pins[inviteeId], fingerprint);
+  if (pin === "changed" && trustedFingerprint !== fingerprint) throw new Error(PUBLIC_KEY_CHANGED_ERROR);
+
+  const accountKey = await getAccountKey(budget, accountId, account);
+  const { name } = await decryptJson<BudgetAccountPayload>(account.payload.toUint8Array(), accountKey, paths.account(accountId));
+  const invitationPayload: BudgetInvitationPayload = {
+    name,
+    defaultCurrency: account.defaultCurrency,
+    mainCurrency: profile.mainCurrency,
+    memberIds: account.memberIds,
+  };
+  const { wrappedKey, ephemeralPublicKey } = await wrapForRecipient(
+    accountKey,
+    publicKey,
+    invitationKeyAad(accountId, inviteeId),
+  );
+  const invitation: BudgetInvitationDoc = {
+    accountId,
+    inviterId: uid,
+    inviteeId,
+    wrappedAccountKey: toBytes(wrappedKey),
+    ephemeralPublicKey: toBytes(ephemeralPublicKey),
+    payload: toBytes(await encryptJson(invitationPayload, accountKey, paths.invitation(accountId, inviteeId))),
+    createdAt: Date.now(),
+  };
+  const notification = createNotification(inviteeId, await getNotificationSender(uid), {
+    type: "budget_invitation",
+    sourceId: accountId,
+    budgetAccountId: accountId,
+  });
+
+  const batch = writeBatch(fb.firestore)
+    .set(refs.invitation(accountId, inviteeId), invitation)
+    .set(notification.ref, notification.data);
+  if (pin !== "match") {
+    batch.update(refs.profile(uid), {
+      payload: await profilePayloadBytes(budget, profile, { publicKeyPins: { ...pins, [inviteeId]: fingerprint } }),
+      updatedAt: Date.now(),
+    });
+  }
+  await batch.commit();
+};
+
+/**
+ * The Safety code of the user and another member or friend (ADR 0003 §3), from both published public keys, with the
+ * fingerprint of the other's key (what trusting it after the Key change warning pins); `null` when either key cannot
+ * be read (no budget identity, or the other side is no longer a friend: PK1).
+ */
+export const getBudgetSafetyCode = async ({ uid }: UnlockedBudget, otherId: string): Promise<BudgetSafetyCode | null> => {
+  const [mine, theirs] = await Promise.all(
+    [uid, otherId].map((id) =>
+      getDoc(refs.publicKey(id)).then(
+        (key) => key.data()?.publicKey.toUint8Array(),
+        (error) => {
+          if (error instanceof FirebaseError && error.code === "permission-denied") return undefined;
+          throw error;
+        },
+      ),
+    ),
+  );
+  if (!mine || !theirs) return null;
+  return { groups: await safetyCode(mine, theirs), fingerprint: await publicKeyFingerprint(theirs) };
+};
+
+/** Cancels a pending invitation (account owner): the invitation and the invitee's notification, while unread, go. */
+export const cancelBudgetInvitation = async (_budget: UnlockedBudget, accountId: string, inviteeId: string): Promise<void> => {
+  // Already answered (the member list was stale): nothing to cancel, and deleting the missing doc is denied (I4 reads it)
+  const pending = await getDocs(
+    query(refs.invitations(), where("accountId", "==", accountId), where("inviteeId", "==", inviteeId)),
+  );
+  if (pending.empty) return;
+  const unread = await getUnreadNotificationRefs([sourceNotificationRef(inviteeId, "budget_invitation", accountId)]);
+  const batch = writeBatch(fb.firestore).delete(refs.invitation(accountId, inviteeId));
+  unread.forEach((ref) => batch.delete(ref));
+  await batch.commit();
+};
+
+// ---------------------------------------------------------------------------
+// Received invitations (ADR 0003 §4): the invitee opens, accepts or rejects them
+// ---------------------------------------------------------------------------
+
+/** The account key (unwrapped with the invitee's private key) and the payload of an invitation to the user. */
+const openInvitation = async ({ uid, privateKey }: UnlockedBudget, invitation: BudgetInvitationDoc) => {
+  if (!privateKey) throw new Error("planning:errors.budget.privateKeyMissing");
+  const { accountId } = invitation;
+  const accountKey = await unwrapFromSender(
+    {
+      wrappedKey: invitation.wrappedAccountKey.toUint8Array(),
+      ephemeralPublicKey: invitation.ephemeralPublicKey.toUint8Array(),
+    },
+    privateKey,
+    invitationKeyAad(accountId, uid),
+  );
+  const payload = await decryptJson<BudgetInvitationPayload>(
+    invitation.payload.toUint8Array(),
+    accountKey,
+    paths.invitation(accountId, uid),
+  );
+  return { accountKey, payload };
+};
+
+/**
+ * The user's pending invitations (Budget banner), oldest first. An invitation that cannot be opened (a malformed one,
+ * accepted risk R2 in `budget_invitations.md`) is left out; without a private key (its creation failed, retried at the next unlock) there are none.
+ */
+export const getBudgetInvitations = async (budget: UnlockedBudget): Promise<BudgetReceivedInvitation[]> => {
+  if (!budget.privateKey) return [];
+  const snapshot = await getDocs(query(refs.invitations(), where("inviteeId", "==", budget.uid)));
+  const opened = (
+    await Promise.all(
+      snapshot.docs.map(async (invitationDoc) => {
+        const invitation = invitationDoc.data();
+        try {
+          return [{ invitation, payload: (await openInvitation(budget, invitation)).payload }];
+        } catch (error) {
+          reportError(error);
+          return [];
+        }
+      }),
+    )
+  ).flat();
+  const profiles = await profilesOf([
+    ...new Set(opened.flatMap(({ invitation, payload }) => [invitation.inviterId, ...payload.memberIds])),
+  ]);
+
+  return opened
+    .map(({ invitation, payload: { memberIds, ...account } }) => ({
+      ...account,
+      accountId: invitation.accountId,
+      inviter: personOf(profiles, invitation.inviterId),
+      members: memberIds.map((uid) => personOf(profiles, uid)),
+      createdAt: invitation.createdAt,
+    }))
+    .sort((a, b) => a.createdAt - b.createdAt);
+};
+
+const readInvitation = async (uid: string, accountId: string) => {
+  const invitation = (await getDoc(refs.invitation(accountId, uid))).data();
+  if (!invitation) throw new Error("planning:errors.budget.invitationNotFound");
+  return invitation;
+};
+
+/**
+ * Commits the invitee's answer with `batch`: the invitation and the invitee's unread notification of it go, and the
+ * inviter is notified (the invitee cannot read the account, so not its current owner; never with the account name).
+ */
+const answerInvitation = async (
+  uid: string,
+  { accountId, inviterId }: BudgetInvitationDoc,
+  type: Extract<NotificationType, "budget_invitation_accepted" | "budget_invitation_rejected">,
+  batch: WriteBatch,
+) => {
+  const [sender, unread] = await Promise.all([
+    getNotificationSender(uid),
+    getUnreadNotificationRefs([sourceNotificationRef(uid, "budget_invitation", accountId)]),
+  ]);
+  const notification = createNotification(inviterId, sender, { type, budgetAccountId: accountId });
+  batch.delete(refs.invitation(accountId, uid)).set(notification.ref, notification.data);
+  unread.forEach((ref) => batch.delete(ref));
+  await batch.commit();
+};
+
+/**
+ * Accepts an invitation in one batch (ADR 0003 §4): the account key, unwrapped with the private key, is re-wrapped with
+ * the user key into the account's `wrappedKeys`, and the user is appended to `memberIds` of the account and of every
+ * month and recurring document of it. The payloads stay as they are: the user's own entries are filled in by their
+ * rules on read (`memberEntries`). Fails with
+ * `errors.budget.invitationNotFound`, `errors.budget.privateKeyMissing` or `errors.budget.invitationCurrencyMismatch`
+ * (the user's main currency differs from the members').
+ */
+export const acceptBudgetInvitation = async (budget: UnlockedBudget, accountId: string): Promise<void> => {
+  const { uid, userKey } = budget;
+  const [invitation, profile] = await Promise.all([readInvitation(uid, accountId), getBudgetProfile(budget)]);
+  const { accountKey, payload } = await openInvitation(budget, invitation);
+  if (payload.mainCurrency !== profile?.mainCurrency) {
+    throw new Error("planning:errors.budget.invitationCurrencyMismatch");
+  }
+
+  // A pending invitee may list the account's documents (rules M1 / R1); each mirrors the account's members (M2 / R2)
+  const [months, recurring] = await Promise.all([
+    getDocs(query(refs.months(), where("accountId", "==", accountId))),
+    getDocs(query(refs.allRecurring(), where("accountId", "==", accountId))),
+  ]);
+  const batch = writeBatch(fb.firestore).update(refs.account(accountId), {
+    memberIds: arrayUnion(uid),
+    [`wrappedKeys.${uid}`]: toBytes(await wrapDataKey(accountKey, userKey, paths.account(accountId))),
+  });
+  [...months.docs, ...recurring.docs].forEach(({ ref }) => batch.update(ref, { memberIds: arrayUnion(uid) }));
+  await answerInvitation(uid, invitation, "budget_invitation_accepted", batch);
+  cachedAccountKeys(budget).set(accountId, Promise.resolve(accountKey));
+};
+
+/** Rejects an invitation: it goes and the inviter is notified. */
+export const rejectBudgetInvitation = async ({ uid }: UnlockedBudget, accountId: string): Promise<void> =>
+  answerInvitation(uid, await readInvitation(uid, accountId), "budget_invitation_rejected", writeBatch(fb.firestore));
+
+// ---------------------------------------------------------------------------
+// Leaving and removal (ADR 0003 §7): no key rotation, the departing member's entries are stripped
+// ---------------------------------------------------------------------------
+
+/**
+ * Adds to `batch` every month and the recurring document of the account, re-encrypted with the same account key without
+ * the per-member entries of `uids` (and with `memberIds`, when given).
+ */
+const stripMemberEntries = async (
+  batch: WriteBatch,
+  budget: UnlockedBudget,
+  accountId: string,
+  account: Pick<StoredBudgetAccountDoc, "memberIds" | "wrappedKeys">,
+  uids: string[],
+  memberIds?: string[],
+) => {
+  const accountKey = await getAccountKey(budget, accountId, account);
+  const [months, recurring] = await Promise.all([
+    getDocs(accountMonthsQuery(budget.uid, accountId)),
+    getDoc(refs.recurring(accountId)),
+  ]);
+  await Promise.all(
+    months.docs.map(async (monthDoc) => {
+      const { month, payload } = monthDoc.data();
+      const path = paths.month(accountId, month);
+      const stored = await decryptJson<BudgetMonthPayload>(payload.toUint8Array(), accountKey, path);
+      const stripped = uids.reduce(withoutMemberMonth, stored);
+      batch.update(monthDoc.ref, { ...(memberIds && { memberIds }), payload: toBytes(await encryptJson(stripped, accountKey, path)) });
+    }),
+  );
+  const recurringData = recurring.data();
+  if (recurringData) {
+    const path = paths.recurring(accountId);
+    const stored = await decryptJson<BudgetRecurringPayload>(recurringData.payload.toUint8Array(), accountKey, path);
+    const stripped = uids.reduce(withoutMemberRecurring, stored);
+    batch.update(refs.recurring(accountId), { ...(memberIds && { memberIds }), payload: toBytes(await encryptJson(stripped, accountKey, path)) });
+  }
+};
+
+/**
+ * Takes `memberId` off a shared account in one batch: out of `memberIds` (the account, every month and the recurring
+ * document) and `wrappedKeys`, and every remaining member but the caller (`uid`) notified. Unlocked (`budget` given),
+ * their per-member entries are stripped from every payload; locked (Reset budget without the keys) the payloads stay
+ * as they are and `memberId` is added to `departedMemberIds` for the next member to unlock (`clearDepartedMembers`).
+ * The account key is not rotated (accepted risk). An owner taking themselves off (Reset budget only) hands the account
+ * to the earliest-joined Co-owner in the same write, who is told so.
+ */
+const dropMember = async (
+  uid: string,
+  budget: UnlockedBudget | null,
+  accountId: string,
+  account: Pick<StoredBudgetAccountDoc, "memberIds" | "ownerId" | "wrappedKeys">,
+  memberId: string,
+  type: Extract<NotificationType, "budget_member_left" | "budget_member_removed">,
+) => {
+  const memberIds = account.memberIds.filter((id) => id !== memberId);
+  const handover = account.ownerId === memberId;
+  const batch = writeBatch(fb.firestore).update(refs.account(accountId), {
+    memberIds,
+    [`wrappedKeys.${memberId}`]: deleteField(),
+    ...(handover && { ownerId: memberIds[0] }),
+    ...(!budget && { departedMemberIds: arrayUnion(memberId) }),
+  });
+  if (budget) {
+    await stripMemberEntries(batch, budget, accountId, account, [memberId], memberIds);
+  } else {
+    const [months, recurring] = await Promise.all([
+      getDocs(accountMonthsQuery(uid, accountId)),
+      getDoc(refs.recurring(accountId)),
+    ]);
+    [...months.docs, ...(recurring.exists() ? [recurring] : [])].forEach(({ ref }) => batch.update(ref, { memberIds }));
+  }
+
+  const sender = await getNotificationSender(uid);
+  memberIds
+    .filter((id) => id !== uid)
+    .forEach((recipient) => {
+      const notification = createNotification(recipient, sender, { type, budgetAccountId: accountId });
+      batch.set(notification.ref, notification.data);
+    });
+  if (handover) {
+    const notification = createNotification(memberIds[0], sender, {
+      type: "budget_ownership_transferred",
+      budgetAccountId: accountId,
+    });
+    batch.set(notification.ref, notification.data);
+  }
+  await batch.commit();
+};
+
+/**
+ * Strips the entries of the members gone in a locked reset (`departedMemberIds`) from every month and the recurring
+ * document of the account and clears the marker, in one batch (A8). Run by the next member to read their accounts.
+ */
+const clearDepartedMembers = async (budget: UnlockedBudget, accountId: string, account: StoredBudgetAccountDoc) => {
+  const departed = account.departedMemberIds ?? [];
+  // Only the uids stripped here: one marked by a reset meanwhile stays for the next read
+  const batch = writeBatch(fb.firestore).update(refs.account(accountId), { departedMemberIds: arrayRemove(...departed) });
+  await stripMemberEntries(batch, budget, accountId, account, departed);
+  await batch.commit();
+};
+
+/**
+ * A Co-owner leaves a shared account (ADR 0003 §7): the account and its transactions disappear from their Budget and
+ * their own categorizations of it are erased. Fails with `errors.budget.ownerCannotLeave` for the Account owner.
+ */
+export const leaveBudgetAccount = async (budget: UnlockedBudget, accountId: string): Promise<void> => {
+  const account = await readAccount(accountId);
+  if (account.ownerId === budget.uid) throw new Error("planning:errors.budget.ownerCannotLeave");
+  await dropMember(budget.uid, budget, accountId, account, budget.uid, "budget_member_left");
+  cachedAccountKeys(budget).delete(accountId);
+};
+
+/**
+ * The Account owner removes a Co-owner, with the same effect as their leaving. Fails with
+ * `errors.budget.notAccountOwner` or `errors.budget.memberNotFound` (not a Co-owner of the account).
+ */
+export const removeBudgetAccountMember = async (
+  budget: UnlockedBudget,
+  accountId: string,
+  memberId: string,
+): Promise<void> => {
+  const account = await readAccount(accountId);
+  if (account.ownerId !== budget.uid) throw new Error("planning:errors.budget.notAccountOwner");
+  if (memberId === budget.uid || !account.memberIds.includes(memberId)) {
+    throw new Error("planning:errors.budget.memberNotFound");
+  }
+  await dropMember(budget.uid, budget, accountId, account, memberId, "budget_member_removed");
+};
+
+/**
+ * The Account owner hands ownership to a Co-owner at once (no acceptance) and becomes a Co-owner; the new owner is
+ * notified in the same batch. Pending invitations stay valid and pass to the new owner. Fails with
+ * `errors.budget.notAccountOwner` or `errors.budget.memberNotFound` (not a Co-owner of the account).
+ */
+export const transferBudgetAccountOwnership = async (
+  { uid }: UnlockedBudget,
+  accountId: string,
+  memberId: string,
+): Promise<void> => {
+  const [account, sender] = await Promise.all([readAccount(accountId), getNotificationSender(uid)]);
+  if (account.ownerId !== uid) throw new Error("planning:errors.budget.notAccountOwner");
+  if (memberId === uid || !account.memberIds.includes(memberId)) throw new Error("planning:errors.budget.memberNotFound");
+
+  const notification = createNotification(memberId, sender, {
+    type: "budget_ownership_transferred",
+    budgetAccountId: accountId,
+  });
+  await writeBatch(fb.firestore)
+    .update(refs.account(accountId), { ownerId: memberId })
+    .set(notification.ref, notification.data)
+    .commit();
 };
 
 /**
@@ -697,7 +1468,7 @@ const changeRules = (budget: UnlockedBudget, change: (rules: BudgetRule[]) => Bu
     return next;
   });
 
-/** Changes a rule's category and / or (keyword rules) its key, e.g. a shortened keyword (`shortenedKeyword`). */
+/** Settings → Rules: changes a rule's category, keywords and / or turns its account off (`editRule`). */
 export const editBudgetRule = (
   budget: UnlockedBudget,
   ruleId: string,
@@ -717,38 +1488,108 @@ const lessonsFromNew = (inputs: BudgetTransactionInput[]): RuleLesson[] =>
 // Transactions: one encrypted month document per account and month
 // ---------------------------------------------------------------------------
 
+/** A transaction as the viewer sees it (`resolveTransaction`), without its account (the month document's). */
+type ResolvedTransaction = Omit<BudgetTransaction, "accountId">;
+
+type TransactionRead = ReadItem<StoredBudgetTransaction, ResolvedTransaction>;
+
+/**
+ * A decrypted month for the viewer: their transactions, what was read (so a write keeps the other members' entries)
+ * and the members it is stored for (its own copy, or the account's for a month that does not exist yet).
+ */
+type OpenedMonth = { transactions: ResolvedTransaction[]; read: TransactionRead[]; memberIds: string[] };
+
+/** Reads one document: with `getDoc`, or inside a transaction (`readerIn`). */
+type DocReader = <T>(ref: DocumentReference<T>) => Promise<T | undefined>;
+
+const readDoc: DocReader = async (ref) => (await getDoc(ref)).data();
+
+/** The viewer's rules and tree, read once on first use (only when an item on a shared account lacks their entry). */
+const viewerSource = (budget: UnlockedBudget, read: DocReader) => {
+  let viewer: Promise<BudgetViewer> | undefined;
+  return () => {
+    viewer ??= (async () => {
+      const [rulesData, treeData] = await Promise.all([read(refs.rules(budget.uid)), read(refs.categories(budget.uid))]);
+      const rules = await decryptRules(budget, rulesData);
+      const tree = treeData ? await decryptCategories(budget, treeData) : { expense: [], income: [] };
+      return { uid: budget.uid, guess: (subject) => guessCategory(rules, tree, subject) };
+    })();
+    return viewer;
+  };
+};
+
+type ViewerSource = ReturnType<typeof viewerSource>;
+
+// One viewer per Firestore transaction (its reads stay inside the transaction)
+const transactionViewers = new WeakMap<Transaction, ViewerSource>();
+
+const viewerIn = (transaction: Transaction, budget: UnlockedBudget): ViewerSource => {
+  const source =
+    transactionViewers.get(transaction) ?? viewerSource(budget, async (ref) => (await transaction.get(ref)).data());
+  transactionViewers.set(transaction, source);
+  return source;
+};
+
+/** A viewer that never guesses: for items that all carry the viewer's own entry. */
+const ownEntriesOnly = (uid: string): BudgetViewer => ({ uid, guess: () => null });
+
+/** Decrypts a month and resolves every transaction for the viewer (ADR 0003 §6). */
+const openMonth = async (budget: UnlockedBudget, data: BudgetMonthDoc, viewer: ViewerSource): Promise<OpenedMonth> => {
+  const { accountId, month, memberIds } = data;
+  const { transactions } = await decryptJson<BudgetMonthPayload>(
+    data.payload.toUint8Array(),
+    await getAccountKey(budget, accountId),
+    paths.month(accountId, month),
+  );
+  const who = needsGuess(transactions, budget.uid) ? await viewer() : ownEntriesOnly(budget.uid);
+  const read = transactions.map((stored) => ({ stored, resolved: resolveTransaction(stored, who) }));
+  return { transactions: read.map(({ resolved }) => resolved), read, memberIds };
+};
+
+/** The account's members, read inside the transaction: a new month or recurring document mirrors them. */
+const accountMemberIds = async (transaction: Transaction, accountId: string) => {
+  const account = (await transaction.get(refs.account(accountId))).data();
+  if (!account) throw new Error("planning:errors.budget.accountNotFound");
+  return account.memberIds;
+};
+
 const readMonth = async (
   transaction: Transaction,
   budget: UnlockedBudget,
   accountId: string,
   month: BudgetMonth,
-): Promise<BudgetMonthPayload> => {
+): Promise<OpenedMonth> => {
   const data = (await transaction.get(refs.month(accountId, month))).data();
-  if (!data) return { transactions: [] };
-
-  const accountKey = await getAccountKey(budget, accountId);
-  return decryptJson<BudgetMonthPayload>(data.payload.toUint8Array(), accountKey, paths.month(accountId, month));
+  if (data) return openMonth(budget, data, viewerIn(transaction, budget));
+  return { transactions: [], read: [], memberIds: await accountMemberIds(transaction, accountId) };
 };
 
-/** Encrypts and writes the month (deletes it once empty); fails with `errors.budget.monthTooLarge` above the size guard. */
+/**
+ * Encrypts and writes the month (deletes it once empty); fails with `errors.budget.monthTooLarge` above the size guard.
+ * Only the viewer's own entries change (`storeTransaction`; `read`: every transaction this write
+ * read, by `accountId/id`, so one moved in from another month of the account keeps its entries too).
+ */
 const writeMonth = async (
   transaction: Transaction,
   budget: UnlockedBudget,
-  accountId: string,
-  month: BudgetMonth,
-  payload: BudgetMonthPayload,
+  { accountId, month }: MonthSlot,
+  { transactions, memberIds }: Pick<OpenedMonth, "transactions" | "memberIds">,
+  read: Map<string, TransactionRead>,
 ) => {
   const ref = refs.month(accountId, month);
-  if (payload.transactions.length === 0) {
+  if (transactions.length === 0) {
     transaction.delete(ref);
     return;
   }
 
+  const payload: BudgetMonthPayload = {
+    transactions: transactions.map((next) => storeTransaction(next, read.get(`${accountId}/${next.id}`), budget.uid)),
+  };
   const accountKey = await getAccountKey(budget, accountId);
   const sealed = await encryptJson(payload, accountKey, paths.month(accountId, month));
   if (sealed.byteLength > MAX_MONTH_PAYLOAD_BYTES) throw new Error("planning:errors.budget.monthTooLarge");
 
-  const monthDoc: BudgetMonthDoc = { accountId, memberIds: [budget.uid], month, payload: toBytes(sealed) };
+  const monthDoc: BudgetMonthDoc = { accountId, memberIds, month, payload: toBytes(sealed) };
   transaction.set(ref, monthDoc);
 };
 
@@ -766,16 +1607,12 @@ export const getBudgetTransactions = async (
     ),
   );
 
+  const viewer = viewerSource(budget, readDoc);
   const months = await Promise.all(
     snapshot.docs.map(async (monthDoc) => {
-      const { accountId, month, payload } = monthDoc.data();
-      const accountKey = await getAccountKey(budget, accountId);
-      const { transactions } = await decryptJson<BudgetMonthPayload>(
-        payload.toUint8Array(),
-        accountKey,
-        paths.month(accountId, month),
-      );
-      return transactions.map((transaction): BudgetTransaction => ({ ...transaction, accountId }));
+      const data = monthDoc.data();
+      const { transactions } = await openMonth(budget, data, viewer);
+      return transactions.map((transaction): BudgetTransaction => ({ ...transaction, accountId: data.accountId }));
     }),
   );
   return months.flat();
@@ -797,16 +1634,12 @@ export const getAccountTransactions = async (
   accountId: string,
   { from, to }: { from: BudgetMonth; to: BudgetMonth },
 ): Promise<BudgetTransaction[]> => {
-  const accountKey = await getAccountKey(budget, accountId);
+  const viewer = viewerSource(budget, readDoc);
   const months = await Promise.all(
     monthsBetween(from, to).map(async (month) => {
       const data = (await getDoc(refs.month(accountId, month))).data();
       if (!data) return [];
-      const { transactions } = await decryptJson<BudgetMonthPayload>(
-        data.payload.toUint8Array(),
-        accountKey,
-        paths.month(accountId, month),
-      );
+      const { transactions } = await openMonth(budget, data, viewer);
       return transactions.map((transaction): BudgetTransaction => ({ ...transaction, accountId }));
     }),
   );
@@ -842,14 +1675,21 @@ export const addBudgetTransaction = async (
  * Adds an import's transactions in one transaction: every affected month is read, then written. An import that
  * would push any month over the size guard fails as a whole with `errors.budget.importTooLarge`. Rows whose category
  * was set or changed in the preview (confirmed) teach rules; guesses left untouched (unconfirmed) do not.
- * `recurring` (Recurring? toggles): each becomes a recurring transaction in the same write, as in Add as recurring
- * (`recurringFromGroup` over its history plus its imported rows).
+ * A transaction split off in the preview keeps its split-offs, checked as Split off checks them
+ * (`errors.budget.splitOffsTooLarge`); their categories teach no rule. An imported refund link fails it
+ * (`errors.budget.linkedLocked`). `recurring` (Recurring? toggles): each becomes a recurring transaction in the
+ * same write, as in Add as recurring (`recurringFromGroup` over its history plus its imported rows).
  */
 export const importBudgetTransactions = async (
   budget: UnlockedBudget,
   inputs: BudgetTransactionInput[],
   recurring: BudgetImportRecurringInput[] = [],
 ): Promise<BudgetTransaction[]> => {
+  // Split off in the preview: the same rules as Split off; a refund is linked only once both sides are stored
+  for (const input of inputs) {
+    if (input.refundOf || input.splitOffs?.some((splitOff) => splitOff.refund)) throw linkedLocked();
+    checkSplitOffs(input);
+  }
   const added = inputs.map((input): BudgetTransaction => ({ id: crypto.randomUUID(), ...input }));
   const createdAt = Date.now();
   const toCreate = recurring.map(({ rule, history, inputIndexes }) => {
@@ -895,33 +1735,33 @@ const slotOf = ({ accountId, date }: Pick<BudgetTransaction, "accountId" | "date
   month: monthOfDate(date),
 });
 
-type LoadedMonth = { slot: MonthSlot; transactions: BudgetMonthPayload["transactions"] };
+type LoadedMonth = OpenedMonth & { slot: MonthSlot };
 type LoadedMonths = Map<string, LoadedMonth>;
 
 /** Reads every slot once (a Firestore transaction needs all reads before its first write). */
 const readMonths = async (transaction: Transaction, budget: UnlockedBudget, slots: MonthSlot[]): Promise<LoadedMonths> => {
   const unique = new Map(slots.map((slot) => [slotId(slot), slot]));
   const loaded = await Promise.all(
-    [...unique.values()].map(async (slot): Promise<LoadedMonth> => {
-      const { transactions } = await readMonth(transaction, budget, slot.accountId, slot.month);
-      return { slot, transactions };
-    }),
+    [...unique.values()].map(
+      async (slot): Promise<LoadedMonth> => ({ slot, ...(await readMonth(transaction, budget, slot.accountId, slot.month)) }),
+    ),
   );
   return new Map(loaded.map((month) => [slotId(month.slot), month]));
 };
 
-const writeMonths = (transaction: Transaction, budget: UnlockedBudget, months: LoadedMonths) =>
-  Promise.all(
-    [...months.values()].map(({ slot, transactions }) =>
-      writeMonth(transaction, budget, slot.accountId, slot.month, { transactions }),
+const writeMonths = (transaction: Transaction, budget: UnlockedBudget, months: LoadedMonths) => {
+  // Keyed by account and id: a transaction moved to another account takes none of the old account's member entries
+  const read = new Map(
+    [...months.values()].flatMap((month) =>
+      month.read.map((item): [string, TransactionRead] => [`${month.slot.accountId}/${item.stored.id}`, item]),
     ),
   );
+  return Promise.all([...months.values()].map((month) => writeMonth(transaction, budget, month.slot, month, read)));
+};
 
 const missingTransaction = () => new Error("planning:errors.budget.transactionMissing");
 const linkedLocked = () => new Error("planning:errors.budget.linkedLocked");
 const splitOffsTooLarge = () => new Error("planning:errors.budget.splitOffsTooLarge");
-
-type StoredTransaction = BudgetMonthPayload["transactions"][number];
 
 const linkSlot = ({ accountId, month }: BudgetLinkRef): MonthSlot => ({ accountId, month });
 
@@ -940,7 +1780,7 @@ const locateOrThrow = (months: LoadedMonths, slot: MonthSlot, id: string) => {
 };
 
 /** Removes a refund split-off; its amount returns to the split-off it was carved out of, or to the rest. */
-const dropRefundSplitOff = (purchase: StoredTransaction, splitOffId: string): StoredTransaction => {
+const dropRefundSplitOff = (purchase: ResolvedTransaction, splitOffId: string): ResolvedTransaction => {
   const splitOffs = purchase.splitOffs ?? [];
   const removed = splitOffs.find((splitOff) => splitOff.id === splitOffId);
   if (!removed) return purchase;
@@ -955,7 +1795,7 @@ const dropRefundSplitOff = (purchase: StoredTransaction, splitOffId: string): St
 };
 
 /** A refund that counts again: no link, not excluded. */
-const releaseRefund = ({ refundOf: _link, ...refund }: StoredTransaction): StoredTransaction => ({
+const releaseRefund = ({ refundOf: _link, ...refund }: ResolvedTransaction): ResolvedTransaction => ({
   ...refund,
   excluded: false,
 });
@@ -969,7 +1809,7 @@ type LinkEnd = { target: BudgetLinkRef; sourceId: string } & (
   | { side: "refund" }
 );
 
-const linksOf = (stored: StoredTransaction): LinkEnd[] => {
+const linksOf = (stored: Pick<BudgetTransaction, "id" | "refundOf"> & { splitOffs?: Pick<BudgetSplitOff, "refund">[] }): LinkEnd[] => {
   const ends: LinkEnd[] = [];
   if (stored.refundOf) {
     ends.push({ target: stored.refundOf, sourceId: stored.id, side: "purchase", splitOffId: stored.refundOf.splitOffId });
@@ -1094,8 +1934,8 @@ export const updateBudgetTransactions = async (
       const changes = (key: "amount" | "amountMain" | "currency" | "excluded" | "date" | "type") =>
         patch[key] !== undefined && patch[key] !== stored[key];
       if (stored.refundOf || stored.splitOffs?.some((splitOff) => splitOff.refund)) {
-        // Both sides of a link keep their place (the link points at their month), date (a refund never predates its
-        // purchase), type and currency (the refund split-off is in the purchase's currency)
+        // Both sides of a link keep their place (the link points at their month), date, type
+        // and currency (the refund split-off is in the purchase's currency)
         const moved = slotId(targetOf(update)) !== slotId(slotOf(ref));
         if (moved || changes("date") || changes("type") || changes("currency")) throw linkedLocked();
       }
@@ -1150,7 +1990,7 @@ export const updateBudgetTransactions = async (
 const changeTransaction = (
   budget: UnlockedBudget,
   ref: BudgetTransactionRef,
-  change: (stored: StoredTransaction) => StoredTransaction,
+  change: (stored: ResolvedTransaction) => ResolvedTransaction,
 ) =>
   runTransaction(fb.firestore, async (transaction) => {
     const months = await readMonths(transaction, budget, [slotOf(ref)]);
@@ -1159,17 +1999,24 @@ const changeTransaction = (
     await writeMonths(transaction, budget, months);
   });
 
-const splitOffOrThrow = (stored: StoredTransaction, splitOffId: string) => {
+const splitOffOrThrow = (stored: ResolvedTransaction, splitOffId: string) => {
   const splitOff = stored.splitOffs?.find((candidate) => candidate.id === splitOffId);
   if (!splitOff) throw new Error("planning:errors.budget.splitOffMissing");
   return splitOff;
 };
 
-/** Every split-off above zero and their sum below the total (`errors.budget.splitOffsTooLarge`). */
-const checkSplitOffs = (stored: StoredTransaction) => {
-  const splitOffs = stored.splitOffs ?? [];
-  if (splitOffs.some((splitOff) => splitOff.amount <= 0) || splitRest(stored) <= 0) throw splitOffsTooLarge();
+/**
+ * Every split-off above zero and their sum below the total, or equal to it once a refund split-off takes the rest
+ * (a purchase refunded in full) (`errors.budget.splitOffsTooLarge`).
+ */
+const checkSplitOffs = <T extends Pick<BudgetTransaction, "amount" | "splitOffs">>(stored: T) => {
+  if (!splitOffsFit(stored)) throw splitOffsTooLarge();
   return stored;
+};
+
+/** While an income's rest is a linked refund, its parts keep their amounts: the purchase holds that rest. */
+const checkRestUnlocked = (stored: Pick<BudgetTransaction, "refundOf">) => {
+  if (stored.refundOf) throw linkedLocked();
 };
 
 /** Splits off part of a transaction (own amount, category and note); the transaction keeps the rest. */
@@ -1179,9 +2026,10 @@ export const addBudgetSplitOff = async (
   input: BudgetSplitOffInput,
 ): Promise<BudgetSplitOff> => {
   const splitOff: BudgetSplitOff = { id: crypto.randomUUID(), ...input, excluded: false };
-  await changeTransaction(budget, ref, (stored) =>
-    checkSplitOffs({ ...stored, splitOffs: [...(stored.splitOffs ?? []), splitOff] }),
-  );
+  await changeTransaction(budget, ref, (stored) => {
+    checkRestUnlocked(stored);
+    return checkSplitOffs({ ...stored, splitOffs: [...(stored.splitOffs ?? []), splitOff] });
+  });
   return splitOff;
 };
 
@@ -1195,6 +2043,7 @@ export const updateBudgetSplitOff = (
   changeTransaction(budget, ref, (stored) => {
     const current = splitOffOrThrow(stored, splitOffId);
     const amountChanges = patch.amount !== undefined && patch.amount !== current.amount;
+    if (amountChanges) checkRestUnlocked(stored);
     if (current.refund && (amountChanges || patch.excluded === false)) throw linkedLocked();
     return checkSplitOffs({
       ...stored,
@@ -1212,6 +2061,7 @@ export const removeBudgetSplitOff = async (
     const months = await readMonths(transaction, budget, [slotOf(ref)]);
     const { month, index, stored } = locateOrThrow(months, slotOf(ref), ref.id);
     const { refund } = splitOffOrThrow(stored, splitOffId);
+    checkRestUnlocked(stored);
     if (refund) await readMoreMonths(transaction, budget, months, [linkSlot(refund)]);
 
     month.transactions[index] = refund
@@ -1227,9 +2077,9 @@ export const removeBudgetSplitOff = async (
 /**
  * Links an incoming refund to a purchase (or one of its split-offs): the refund's amount (`input.amount`, in the
  * purchase's currency) is split off the purchase as an excluded refund split-off under the same category, and the
- * refund is excluded. Fails with `errors.budget.refundNotAllowed` unless the refund is income, relevant, not linked,
- * dated on or after the purchase, and smaller than what is left of the purchase / split-off. Both months (any months
- * and accounts) are written in one transaction.
+ * refund (of an income already split: what is left of it) is excluded. Fails with `errors.budget.refundNotAllowed` unless the refund is income, relevant, not linked,
+ * and at most what is left of the purchase / the split-off (a whole refund zeroes it). Both months (any months and
+ * accounts) are written in one transaction.
  */
 export const linkBudgetRefund = async (
   budget: UnlockedBudget,
@@ -1242,16 +2092,18 @@ export const linkBudgetRefund = async (
     const purchaseTx: BudgetTransaction = { ...bought.stored, accountId: purchase.accountId };
     const parent = splitOffId === undefined ? undefined : splitOffOrThrow(bought.stored, splitOffId);
 
+    // Linked refunds stay within one shared account (its exclusion applies to every member, ADR 0003 §6)
+    const crossesShared =
+      purchase.accountId !== refund.accountId && (bought.month.memberIds.length > 1 || returned.month.memberIds.length > 1);
     const allowed =
+      !crossesShared &&
       purchaseTx.type === "expense" &&
       !purchaseTx.excluded &&
       !parent?.excluded &&
       returned.stored.type === "income" &&
       !returned.stored.excluded &&
       !returned.stored.refundOf &&
-      returned.stored.date >= purchaseTx.date &&
-      amount > 0 &&
-      amount < refundRoom(purchaseTx, splitOffId);
+      refundFits(amount, refundRoom(purchaseTx, splitOffId));
     if (!allowed) throw new Error("planning:errors.budget.refundNotAllowed");
 
     const refundSplitOff: BudgetSplitOff = {
@@ -1312,54 +2164,90 @@ export const unlinkBudgetRefund = async (budget: UnlockedBudget, refund: BudgetL
 // Recurring transactions: one encrypted document per account, its matches kept in step with its months
 // ---------------------------------------------------------------------------
 
-/** An account's `budget_recurring` document, decrypted: its recurring transactions and dismissed suggestion keys. */
-type RecurringState = { list: BudgetRecurring[]; dismissedKeys: string[] };
+type RecurringRead = ReadItem<StoredBudgetRecurring, Omit<BudgetRecurring, "accountId">>;
+
+/**
+ * An account's `budget_recurring` document, decrypted for the viewer: its recurring transactions (resolved per member,
+ * as months are), the viewer's dismissed suggestion keys (the other members' kept as they are), what was read and the
+ * members it is stored for.
+ */
+type RecurringState = {
+  list: BudgetRecurring[];
+  dismissedKeys: string[];
+  otherDismissedKeys: Record<string, string[]>;
+  read: RecurringRead[];
+  memberIds: string[];
+};
 
 const decryptRecurring = async (
   budget: UnlockedBudget,
-  accountId: string,
   data: BudgetRecurringDoc,
+  viewer: ViewerSource,
 ): Promise<RecurringState> => {
+  const { accountId, memberIds } = data;
   const accountKey = await getAccountKey(budget, accountId);
-  const { recurring, dismissedKeys = [] } = await decryptJson<BudgetRecurringPayload>(
+  const { recurring, memberDismissedKeys = {} } = await decryptJson<BudgetRecurringPayload>(
     data.payload.toUint8Array(),
     accountKey,
     paths.recurring(accountId),
   );
-  return { list: recurring.map((stored) => ({ ...stored, accountId })), dismissedKeys };
+  const { [budget.uid]: dismissedKeys = [], ...otherDismissedKeys } = memberDismissedKeys;
+  const who = recurringNeedsGuess(recurring, budget.uid) ? await viewer() : ownEntriesOnly(budget.uid);
+  const read = recurring.map((stored) => ({ stored, resolved: resolveRecurring(stored, who) }));
+  return {
+    list: read.map(({ resolved }) => ({ ...resolved, accountId })),
+    dismissedKeys,
+    otherDismissedKeys,
+    read,
+    memberIds,
+  };
 };
 
-/** The account's state; empty when it has no document yet. */
+/** The account's state; empty (stored for the account's members) when it has no document yet. */
 const readRecurring = async (transaction: Transaction, budget: UnlockedBudget, accountId: string): Promise<RecurringState> => {
   const data = (await transaction.get(refs.recurring(accountId))).data();
-  return data ? decryptRecurring(budget, accountId, data) : { list: [], dismissedKeys: [] };
+  if (data) return decryptRecurring(budget, data, viewerIn(transaction, budget));
+  return {
+    list: [],
+    dismissedKeys: [],
+    otherDismissedKeys: {},
+    read: [],
+    memberIds: await accountMemberIds(transaction, accountId),
+  };
 };
 
 /**
  * Encrypts and writes an account's recurring transactions with its dismissed suggestion keys (deletes the document
- * once it holds neither).
+ * once it holds neither). Only the viewer's own entries change (`storeRecurring`).
  */
 const writeRecurring = async (
   transaction: Transaction,
   budget: UnlockedBudget,
   accountId: string,
-  { list, dismissedKeys }: RecurringState,
+  { list, dismissedKeys, otherDismissedKeys, read, memberIds }: RecurringState,
 ) => {
   const ref = refs.recurring(accountId);
-  if (list.length === 0 && dismissedKeys.length === 0) {
+  // Each member's own keys; a member no longer on the account keeps none
+  const memberDismissedKeys = Object.fromEntries(
+    Object.entries({ ...otherDismissedKeys, [budget.uid]: dismissedKeys }).filter(
+      ([uid, keys]) => memberIds.includes(uid) && keys.length > 0,
+    ),
+  );
+  if (list.length === 0 && Object.keys(memberDismissedKeys).length === 0) {
     transaction.delete(ref);
     return;
   }
 
+  const readById = new Map(read.map((item) => [item.stored.id, item]));
   const payload: BudgetRecurringPayload = {
-    recurring: list.map(({ accountId: _accountId, ...stored }) => stored),
-    ...(dismissedKeys.length > 0 && { dismissedKeys }),
+    recurring: list.map(({ accountId: _accountId, ...next }) => storeRecurring(next, readById.get(next.id), budget.uid)),
+    ...(Object.keys(memberDismissedKeys).length > 0 && { memberDismissedKeys }),
   };
   const sealed = await encryptJson(payload, await getAccountKey(budget, accountId), paths.recurring(accountId));
   // Same 1 MiB document limit as a month
   if (sealed.byteLength > MAX_MONTH_PAYLOAD_BYTES) throw new Error("planning:errors.budget.recurringTooLarge");
 
-  const recurringDoc: BudgetRecurringDoc = { accountId, memberIds: [budget.uid], payload: toBytes(sealed) };
+  const recurringDoc: BudgetRecurringDoc = { accountId, memberIds, payload: toBytes(sealed) };
   transaction.set(ref, recurringDoc);
 };
 
@@ -1396,6 +2284,35 @@ const rematchAccount = async (
 };
 
 /**
+ * Excludes the matched transactions (#264: they are new matches of an excluded recurring transaction) in `months`,
+ * reading the account's months this write does not hold yet into it, so the caller's `writeMonths` stores them. Reads
+ * only; a month is added only when one of its transactions changes, and a match whose transaction is gone is skipped.
+ */
+const excludeMatched = async (
+  transaction: Transaction,
+  budget: UnlockedBudget,
+  months: LoadedMonths,
+  accountId: string,
+  matches: BudgetRecurringMatch[],
+) => {
+  const bySlot = new Map<string, { slot: MonthSlot; ids: Set<string> }>();
+  for (const { transactionId, date } of matches) {
+    const slot = slotOf({ accountId, date });
+    const entry = bySlot.get(slotId(slot)) ?? { slot, ids: new Set<string>() };
+    entry.ids.add(transactionId);
+    bySlot.set(slotId(slot), entry);
+  }
+  await Promise.all(
+    [...bySlot.values()].map(async ({ slot, ids }) => {
+      const month = months.get(slotId(slot)) ?? { slot, ...(await readMonth(transaction, budget, accountId, slot.month)) };
+      if (!month.transactions.some((stored) => ids.has(stored.id) && !stored.excluded)) return;
+      month.transactions = month.transactions.map((stored) => (ids.has(stored.id) ? { ...stored, excluded: true } : stored));
+      months.set(slotId(slot), month);
+    }),
+  );
+};
+
+/**
  * Keeps the matches in step with a write to month documents: for each account with recurring transactions, the
  * occurrences due within 7 days of a touched day (the old and new day of every added, edited, moved or deleted
  * transaction) are re-matched. Reads only, so it runs before the write's first write; returns the changed lists.
@@ -1411,7 +2328,8 @@ const syncRecurring = async (
 
   const lists = await Promise.all(
     [...daysByAccount].map(async ([accountId, days]): Promise<RecurringList | null> => {
-      const { list, dismissedKeys } = await readRecurring(transaction, budget, accountId);
+      const state = await readRecurring(transaction, budget, accountId);
+      const { list } = state;
       if (list.length === 0) return null;
 
       const sorted = [...days].sort();
@@ -1420,7 +2338,8 @@ const syncRecurring = async (
         to: shiftDay(sorted[sorted.length - 1], MATCH_WINDOW_DAYS),
       };
       const next = await rematchAccount(transaction, budget, months, accountId, list, window);
-      return JSON.stringify(next) === JSON.stringify(list) ? null : { accountId, list: next, dismissedKeys };
+      await excludeMatched(transaction, budget, months, accountId, newMatchesToExclude(list, next));
+      return JSON.stringify(next) === JSON.stringify(list) ? null : { ...state, accountId, list: next };
     }),
   );
   return lists.filter((list): list is RecurringList => list !== null);
@@ -1432,10 +2351,11 @@ const syncRecurring = async (
  */
 export const getBudgetRecurring = async (budget: UnlockedBudget): Promise<BudgetRecurringData> => {
   const snapshot = await getDocs(query(refs.allRecurring(), where("memberIds", "array-contains", budget.uid)));
+  const viewer = viewerSource(budget, readDoc);
   const states = await Promise.all(
     snapshot.docs.map(async (recurringDoc) => {
       const data = recurringDoc.data();
-      return { accountId: data.accountId, ...(await decryptRecurring(budget, data.accountId, data)) };
+      return { accountId: data.accountId, ...(await decryptRecurring(budget, data, viewer)) };
     }),
   );
   return {
@@ -1443,7 +2363,63 @@ export const getBudgetRecurring = async (budget: UnlockedBudget): Promise<Budget
     dismissedKeys: Object.fromEntries(
       states.filter(({ dismissedKeys }) => dismissedKeys.length > 0).map(({ accountId, dismissedKeys }) => [accountId, dismissedKeys]),
     ),
+    sources: Object.fromEntries(states.flatMap(({ read }) => Object.entries(sourcesOf(read, budget.uid)))),
   };
+};
+
+/** By recurring id: the source transactions of the recurring transactions the viewer has no entry for (#326). */
+const sourcesOf = (read: RecurringRead[], uid: string): Record<string, BudgetRecurringMatch> =>
+  Object.fromEntries(
+    read.flatMap(({ stored }) => {
+      const source = recurringSource(stored, uid);
+      return source ? [[stored.id, source]] : [];
+    }),
+  );
+
+/**
+ * Shared accounts (#326, ADR 0003 §6): re-matches the viewer's own entries of the recurring transactions on shared
+ * accounts with the viewer's own categories, so other members' transactions get paid for them too. Run once per
+ * Budget page load. Months are read through `loadMonth` only around occurrences the viewer has not got paid
+ * (`syncWindow`); an account is written only when its entries changed: its recurring document (re-read in the write,
+ * so another member's concurrent write is kept, and only the viewer's entries change) and the months whose
+ * transactions an excluded one newly matches (#264). The month inputs are not re-read: the next sync corrects them.
+ * An account that fails is reported and skipped (the next page load syncs it again).
+ */
+export const syncSharedRecurring = async (
+  budget: UnlockedBudget,
+  { data, sharedAccountIds, loadMonth }: BudgetRecurringSyncInput,
+): Promise<BudgetRecurringSyncResult> => {
+  const today = todayDay();
+  const written = await Promise.all(
+    sharedAccountIds.map(async (accountId): Promise<BudgetMonth[] | null> => {
+      const list = data.recurring.filter((recurring) => recurring.accountId === accountId);
+      const window = syncWindow(list, today);
+      if (!window) return null;
+      const pool = (await Promise.all(syncMonths(window).map(loadMonth)))
+        .flat()
+        .filter((transaction) => transaction.accountId === accountId);
+      if (sameRecurring(syncRecurringEntries(list, data.sources, pool, window), list)) return null;
+
+      return runTransaction(fb.firestore, async (transaction) => {
+        const state = await readRecurring(transaction, budget, accountId);
+        const next = syncRecurringEntries(state.list, sourcesOf(state.read, budget.uid), pool, window);
+        if (sameRecurring(next, state.list)) return null;
+        const months: LoadedMonths = new Map();
+        await excludeMatched(transaction, budget, months, accountId, newMatchesToExclude(state.list, next));
+        await writeRecurring(transaction, budget, accountId, { ...state, list: next });
+        await writeMonths(transaction, budget, months);
+        return [...months.values()].map(({ slot }) => slot.month);
+      });
+    }).map((written) =>
+      // One account failing (offline, a conflict) keeps the others' writes, refetched by the caller
+      written.catch((error) => {
+        reportError(error);
+        return null;
+      }),
+    ),
+  );
+  const changed = written.filter((months) => months !== null);
+  return changed.length > 0 ? { months: [...new Set(changed.flat())] } : null;
 };
 
 /**
@@ -1490,7 +2466,7 @@ const addRecurring = (budget: UnlockedBudget, created: BudgetRecurring, transact
   runTransaction(fb.firestore, async (transaction) => {
     const state = await readRecurring(transaction, budget, created.accountId);
     const list = await appendRecurring(transaction, budget, new Map(), state.list, created, transactionIds);
-    await writeRecurring(transaction, budget, created.accountId, { list, dismissedKeys: state.dismissedKeys });
+    await writeRecurring(transaction, budget, created.accountId, { ...state, list });
     return list[list.length - 1];
   });
 
@@ -1565,23 +2541,58 @@ export const dismissBudgetRecurringSuggestion = (
   { accountId, key }: BudgetRecurringDismissInput,
 ): Promise<void> =>
   runTransaction(fb.firestore, async (transaction) => {
-    const { list, dismissedKeys } = await readRecurring(transaction, budget, accountId);
-    if (dismissedKeys.includes(key)) return;
-    await writeRecurring(transaction, budget, accountId, { list, dismissedKeys: [...dismissedKeys, key] });
+    const state = await readRecurring(transaction, budget, accountId);
+    if (state.dismissedKeys.includes(key)) return;
+    await writeRecurring(transaction, budget, accountId, { ...state, dismissedKeys: [...state.dismissedKeys, key] });
   });
 
-/** Reads the account's list, applies `change` to the recurring transaction `ref` and writes the result. */
+/**
+ * Reads the account's list, applies `change` to the recurring transaction `ref` and writes the result, with the
+ * transactions it newly matched to an excluded recurring transaction excluded (#264).
+ */
 const changeRecurring = (
   budget: UnlockedBudget,
   { id, accountId }: BudgetRecurringRef,
   change: (recurring: BudgetRecurring, list: BudgetRecurring[], transaction: Transaction) => Promise<BudgetRecurring[]>,
 ): Promise<void> =>
   runTransaction(fb.firestore, async (transaction) => {
-    const { list, dismissedKeys } = await readRecurring(transaction, budget, accountId);
-    const recurring = list.find((candidate) => candidate.id === id);
+    const state = await readRecurring(transaction, budget, accountId);
+    const recurring = state.list.find((candidate) => candidate.id === id);
     if (!recurring) throw new Error("planning:errors.budget.recurringMissing");
-    await writeRecurring(transaction, budget, accountId, { list: await change(recurring, list, transaction), dismissedKeys });
+    const list = await change(recurring, state.list, transaction);
+    const months: LoadedMonths = new Map();
+    await excludeMatched(transaction, budget, months, accountId, newMatchesToExclude(state.list, list));
+    await writeRecurring(transaction, budget, accountId, { ...state, list });
+    await writeMonths(transaction, budget, months);
   });
+
+/**
+ * Recurring tab → Exclude / Include (#264), for the viewer only. Excluding also excludes every transaction matched to
+ * it (and later ones as they match); including changes no transaction.
+ */
+export const setBudgetRecurringExcluded = (
+  budget: UnlockedBudget,
+  ref: BudgetRecurringRef,
+  excluded: boolean,
+): Promise<void> =>
+  changeRecurring(budget, ref, async (recurring, list) => {
+    const { excluded: _excluded, ...rest } = recurring;
+    const next: BudgetRecurring = excluded ? { ...rest, excluded: true } : rest;
+    return list.map((candidate) => (candidate.id === ref.id ? next : candidate));
+  });
+
+/**
+ * Recurring tab → Category (#232), for the viewer only (each member categorizes in their own tree). The Planner counts
+ * its expected amount under the new category; transactions already matched keep their own category.
+ */
+export const setBudgetRecurringCategory = (
+  budget: UnlockedBudget,
+  ref: BudgetRecurringRef,
+  categoryId: string | null,
+): Promise<void> =>
+  changeRecurring(budget, ref, async (recurring, list) =>
+    list.map((candidate) => (candidate.id === ref.id ? { ...recurring, categoryId } : candidate)),
+  );
 
 /**
  * Edit rule: the new rule applies from today (its `start`). Matches due before its next due date stay as history;
@@ -1802,6 +2813,20 @@ export const updateBudgetCategories = (
     return next;
   });
 
+/**
+ * Settings → Security → Categories and rules backup, Import: replaces the user's category tree and / or rules with
+ * a backup's (`utils/budgetBackup`), whichever it holds, in one transaction. Transactions keep their category ids:
+ * one the new tree lacks shows as Uncategorized.
+ */
+export const restoreBudgetCategoriesAndRules = (
+  budget: UnlockedBudget,
+  { categories, rules }: { categories?: BudgetCategoryTree; rules?: BudgetRule[] },
+): Promise<void> =>
+  runTransaction(fb.firestore, async (transaction) => {
+    if (categories) await writeCategories(transaction, budget, categories);
+    if (rules) await writeRules(transaction, budget, rules);
+  });
+
 /** Every month document of the user's accounts (all months; for a category's usage). */
 const allMonthsQuery = (uid: string) => query(refs.months(), where("memberIds", "array-contains", uid));
 
@@ -1812,14 +2837,10 @@ const allMonthsQuery = (uid: string) => query(refs.months(), where("memberIds", 
 export const countBudgetCategoryTransactions = async (budget: UnlockedBudget, categoryIds: string[]): Promise<number> => {
   const ids = new Set(categoryIds);
   const snapshot = await getDocs(allMonthsQuery(budget.uid));
+  const viewer = viewerSource(budget, readDoc);
   const counts = await Promise.all(
     snapshot.docs.map(async (monthDoc) => {
-      const { accountId, month, payload } = monthDoc.data();
-      const { transactions } = await decryptJson<BudgetMonthPayload>(
-        payload.toUint8Array(),
-        await getAccountKey(budget, accountId),
-        paths.month(accountId, month),
-      );
+      const { transactions } = await openMonth(budget, monthDoc.data(), viewer);
       return transactions.filter((stored) => usesCategory(stored, ids)).length;
     }),
   );
@@ -1843,7 +2864,8 @@ const reassignAccount = (
       budget,
       months.map((month) => ({ accountId, month })),
     );
-    const { list: recurring, dismissedKeys } = await readRecurring(transaction, budget, accountId);
+    const recurringState = await readRecurring(transaction, budget, accountId);
+    const recurring = recurringState.list;
 
     const changed: LoadedMonths = new Map();
     for (const [id, month] of loaded) {
@@ -1860,7 +2882,7 @@ const reassignAccount = (
       const next = recurring.map((item) =>
         isOneOf(deletedIds, item.categoryId) ? { ...item, categoryId: replacementId } : item,
       );
-      await writeRecurring(transaction, budget, accountId, { list: next, dismissedKeys });
+      await writeRecurring(transaction, budget, accountId, { ...recurringState, list: next });
     }
   });
 

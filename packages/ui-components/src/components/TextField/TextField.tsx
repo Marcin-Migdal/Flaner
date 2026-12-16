@@ -1,5 +1,5 @@
-import React, { useId, useRef, useCallback } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import React, { useId, useRef, useCallback, useState } from "react";
+import { ChevronDown, ChevronUp, Eye, EyeOff } from "lucide-react";
 import { Input } from "../ui/input";
 import { Field, FieldLabel, FieldDescription, FieldError } from "../ui/field";
 import { cn } from "@flaner/shared/utils";
@@ -70,6 +70,9 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(
     };
 
     const isNumber = type === "number";
+    const isPassword = type === "password";
+    const [isRevealed, setIsRevealed] = useState(false);
+    const revealLabel = t(isRevealed ? "textField.hidePassword" : "textField.showPassword");
     const stepUpLabel = incrementLabel ?? t("textField.increment");
     const stepDownLabel = decrementLabel ?? t("textField.decrement");
 
@@ -80,10 +83,24 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(
           <Input
             id={inputId}
             ref={setRef}
-            type={type}
-            className={cn(isNumber && "pr-8 font-mono")}
+            type={isPassword && isRevealed ? "text" : type}
+            className={cn(isNumber && "pr-8 font-mono", isPassword && "pr-10")}
+            // Shown as text, a password must not be spell-checked (sent to a service) or capitalised by a phone
+            {...(isPassword && { spellCheck: false, autoCapitalize: "none" })}
             {...props}
           />
+          {isPassword && (
+            <button
+              type="button"
+              disabled={props.disabled}
+              onClick={() => setIsRevealed(!isRevealed)}
+              className="absolute inset-y-0 right-0 flex w-10 cursor-pointer items-center justify-center rounded-r-lg text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+              title={revealLabel}
+              aria-label={revealLabel}
+            >
+              {isRevealed ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+            </button>
+          )}
           {isNumber && (
             <div className="absolute right-1 top-1 bottom-1 w-6 flex flex-col justify-center items-center border-l border-border/50 pl-0.5 select-none">
               <button

@@ -87,7 +87,9 @@ function DialogContent({
           onInteractOutside?.(e);
         }}
         className={cn(
-          "fixed inset-0 m-auto h-fit z-50 grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          // max-h: a dialog taller than the screen scrolls instead of losing its title and its buttons
+          // minmax(0, 1fr): the column shrinks to the dialog, so long text truncates instead of widening it
+          "fixed inset-0 m-auto h-fit max-h-[calc(100dvh-1rem)] overflow-y-auto z-50 grid w-full grid-cols-[minmax(0,1fr)] max-w-[calc(100%-2rem)] gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
@@ -157,7 +159,8 @@ function DialogTitle({
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "font-heading text-base leading-none font-medium",
+        // Phone: a title often wraps; its lines get room and stay clear of the corner close button
+        "font-heading text-base leading-none font-medium [overflow-wrap:anywhere] max-md:pr-6 max-md:leading-snug",
         className
       )}
       {...props}
@@ -173,7 +176,7 @@ function DialogDescription({
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        "text-sm text-muted-foreground [overflow-wrap:anywhere] *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
         className
       )}
       {...props}

@@ -30,3 +30,6 @@ export const sharedOptimizeDeps = {
   // Runtime plugin injected by the federation plugin (dev type hints), invisible to the crawl
   include: ['@module-federation/dts-plugin/dynamic-remote-type-hints-plugin'],
 } satisfies DepOptimizationOptions;
+
+// The MF dts plugin generates / fetches remote types on every dev-server start; E2E (`MF_DTS=false`) needs none (#312).
+export const federationDts = process.env.MF_DTS !== 'false';

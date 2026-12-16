@@ -31,7 +31,7 @@ const getLocationTags = () => {
   return { mfe: getMfe(pathname), route: pathname };
 };
 
-// Scrubs the whole value (message, exception values, request URL, breadcrumbs, span descriptions, log attributes)
+// Scrubs the whole value (message, exception values, request URL, breadcrumbs, span names and attributes, log attributes)
 // in one pass over its JSON form: no email or token leaves the browser.
 const scrub = <T>(value: T): T =>
   JSON.parse(
@@ -41,7 +41,7 @@ const scrub = <T>(value: T): T =>
       .replace(SECRET_PARAM, "$1[token]"),
   );
 
-// Tags every event with where it happened, then scrubs it
+// Tags every error event with where it happened, then scrubs it
 const tagAndScrub = <T extends Event>(event: T): T => scrub({ ...event, tags: { ...event.tags, ...getLocationTags() } });
 
 // Lines printed by logError and the React root error handler: already reported as events, not sent again as logs
@@ -60,6 +60,8 @@ export const initSentry = () => {
 
   init({
     dsn,
+    // Same-origin envelope endpoint, rewritten to the ingest host in vercel.json: ad blockers drop requests to the ingest host
+    tunnel: "/monitoring",
     environment,
     // The commit SHA from the Deploy Vercel workflow, the same release the source maps are uploaded under
     release: import.meta.env.VITE_SENTRY_RELEASE,
@@ -87,7 +89,9 @@ export const initSentry = () => {
     replaysSessionSampleRate: 0,
     replaysOnErrorSampleRate: 1,
     beforeSend: tagAndScrub,
-    beforeSendTransaction: tagAndScrub,
+    // Spans are streamed (SDK v11 default traceLifecycle), so beforeSendTransaction would never run; streamed spans
+    // carry attributes, not tags
+    beforeSendSpan: (span) => scrub({ ...span, attributes: { ...span.attributes, ...getLocationTags() } }),
     beforeSendLog: tagAndScrubLog,
   });
 

@@ -28,7 +28,7 @@ export type BudgetBulkActionsProps = {
   disabled?: boolean;
 };
 
-/** Bulk actions for the selected transactions: set category, confirm, exclude / restore, delete. */
+/** Bulk actions for the selected transactions, above the list: set category, confirm, exclude / restore, delete. */
 export const BudgetBulkActions = ({
   selected,
   categories,
@@ -81,32 +81,41 @@ export const BudgetBulkActions = ({
           }}
         >
           <Tags aria-hidden="true" />
-          {t("budget.bulkActions.setCategory")}
+          <span className={styles.label}>{t("budget.bulkActions.setCategory")}</span>
         </Button>
         <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onConfirm}>
           <CheckCheck aria-hidden="true" />
-          {t("budget.bulkActions.confirm")}
+          <span className={styles.label}>{t("budget.bulkActions.confirm")}</span>
         </Button>
         {canExclude && (
           <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onExclude}>
             <EyeOff aria-hidden="true" />
-            {t("budget.exclusion.exclude")}
+            <span className={styles.label}>{t("budget.exclusion.exclude")}</span>
           </Button>
         )}
         {canRestore && (
           <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onRestore}>
             <Eye aria-hidden="true" />
-            {t("budget.exclusion.restore")}
+            <span className={styles.label}>{t("budget.exclusion.restore")}</span>
           </Button>
         )}
-        <Button type="button" variant="destructive" size="sm" disabled={disabled} onClick={onDelete}>
+        <Button type="button" variant="ghost" size="sm" className={styles.delete} disabled={disabled} onClick={onDelete}>
           <Trash2 aria-hidden="true" />
-          {t("budget.bulkActions.delete")}
-        </Button>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={t("budget.bulkActions.clear")} onClick={onClear}>
-          <X aria-hidden="true" />
+          <span className={styles.label}>{t("budget.bulkActions.delete")}</span>
         </Button>
       </div>
+      {/* Desktop: how to select is explained by the "?" next to the filters */}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className={styles.clear}
+        aria-label={t("budget.bulkActions.clear")}
+        onClick={onClear}
+      >
+        <X aria-hidden="true" className={styles.clearIcon} />
+        <span className={styles.label}>{t("budget.bulkActions.clearShort")}</span>
+      </Button>
 
       {type && (
         <Dialog open={isCategoryOpen} onOpenChange={setIsCategoryOpen}>
@@ -117,6 +126,7 @@ export const BudgetBulkActions = ({
             <CategoryPicker
               label={t("budget.bulkActions.category")}
               tree={categories}
+              subcategoriesOnly
               type={type}
               value={categoryId}
               onChange={setCategoryId}

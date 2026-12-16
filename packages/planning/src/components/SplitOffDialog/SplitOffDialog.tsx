@@ -14,7 +14,7 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
 import { FormProvider, useController, useForm, useWatch } from "react-hook-form";
-import type { BudgetCategoryTree, BudgetSplitOff, BudgetTransaction } from "../../api/budget";
+import type { BudgetCategoryTree, BudgetSplitOff, BudgetSplitOffInput, BudgetTransaction } from "../../api/budget";
 import { useAddBudgetSplitOffMutation, useUpdateBudgetSplitOffMutation } from "../../hooks/api/mutation";
 import { useBudgetWriteErrorToast } from "../../hooks/useBudgetWriteErrorToast";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
@@ -32,11 +32,17 @@ export type SplitOffDialogProps = {
   categories: BudgetCategoryTree;
   /** Disables saving (e.g. offline). */
   saveDisabled?: boolean;
+  /** Takes the split-off instead of storing it (a transaction not stored yet, e.g. an import preview row). */
+  onSave?: (input: BudgetSplitOffInput) => void;
 };
 
-const defaultValues = (splitOff?: BudgetSplitOff | null): Partial<BudgetSplitOffFormData> => ({
+/** A new part starts in the transaction's category; an edited one keeps its own. */
+const defaultValues = (
+  splitOff: BudgetSplitOff | null | undefined,
+  transactionCategoryId: string | null,
+): Partial<BudgetSplitOffFormData> => ({
   amount: splitOff ? fromMinorUnits(splitOff.amount) : undefined,
-  categoryId: splitOff?.categoryId ?? null,
+  categoryId: splitOff ? splitOff.categoryId : transactionCategoryId,
   note: splitOff?.note ?? "",
 });
 
@@ -48,6 +54,7 @@ export const SplitOffDialog = ({
   splitOff,
   categories,
   saveDisabled,
+  onSave,
 }: SplitOffDialogProps) => {
   const { t } = usePlanningTranslations();
   const { format } = useMoneyFormatter();
@@ -55,25 +62,30 @@ export const SplitOffDialog = ({
   const { mutateAsync: addSplitOff, isPending: isAdding } = useAddBudgetSplitOffMutation();
   const { mutateAsync: updateSplitOff, isPending: isUpdating } = useUpdateBudgetSplitOffMutation();
   const isPending = isAdding || isUpdating;
-  const isAmountLocked = !!splitOff?.refund;
+  const isAmountLocked = !!splitOff && (!!splitOff.refund || !!transaction.refundOf);
 
   // What this split-off may take: the rest, plus its own amount when editing
   const room = splitRest(transaction) + (splitOff?.amount ?? 0);
 
   const methods = useForm<BudgetSplitOffFormData>({
     resolver: zodResolver(getBudgetSplitOffSchema(t, room)),
-    defaultValues: defaultValues(splitOff),
+    defaultValues: defaultValues(splitOff, transaction.categoryId),
   });
   const { control, reset, handleSubmit } = methods;
   const { field: categoryField } = useController({ control, name: "categoryId" });
   const amount = useWatch({ control, name: "amount" });
 
   useEffect(() => {
-    if (open) reset(defaultValues(splitOff));
-  }, [open, splitOff, reset]);
+    if (open) reset(defaultValues(splitOff, transaction.categoryId));
+  }, [open, splitOff, transaction.categoryId, reset]);
 
   const onSubmit = async (data: BudgetSplitOffFormData) => {
     const input = { amount: toMinorUnits(data.amount), categoryId: data.categoryId, note: data.note.trim() };
+    if (onSave) {
+      onSave(input);
+      onOpenChange(false);
+      return;
+    }
     try {
       if (splitOff) await updateSplitOff({ ref: transaction, splitOffId: splitOff.id, patch: input });
       else await addSplitOff({ ref: transaction, input });
@@ -126,6 +138,7 @@ export const SplitOffDialog = ({
               <CategoryPicker
                 label={t("budget.splitOff.category")}
                 tree={categories}
+                subcategoriesOnly
                 type={transaction.type}
                 value={categoryField.value}
                 onChange={categoryField.onChange}

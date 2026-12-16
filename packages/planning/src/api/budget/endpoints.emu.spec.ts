@@ -4,10 +4,25 @@ import { resolve } from "node:path";
 import { fb } from "@flaner/shared/firebase";
 import { setupEmulator } from "@flaner/test-utils/emulator";
 import { addMonths, format, setDate } from "date-fns";
-import { Bytes, collection, doc, setDoc } from "firebase/firestore";
-import { encryptJson, generateDataKey, generateRecoveryKey, wrapDataKey } from "../../utils/budgetCrypto";
+import { Bytes, collection, deleteDoc, doc, setDoc } from "firebase/firestore";
+import {
+  decryptJson,
+  encryptJson,
+  exportPublicKey,
+  generateDataKey,
+  generateKeyPair,
+  generateRecoveryKey,
+  importPublicKey,
+  nonExtractableCopy,
+  publicKeyFingerprint,
+  unwrapDataKey,
+  unwrapFromSender,
+  wrapDataKey,
+} from "../../utils/budgetCrypto";
+import { ruleId } from "../../utils/categorizationRules";
 import { addCategory, addSubcategory, reorderCategories } from "../../utils/categoryTree";
 import { monthOfDate } from "../../utils/monthLedger";
+import { countedAmountMain, splitRest } from "../../utils/splitOffs";
 import {
   buildImportPreview,
   decodeStatementFile,
@@ -20,13 +35,16 @@ import {
 } from "../../utils/statementImport";
 import {
   MAX_MONTH_PAYLOAD_BYTES,
+  acceptBudgetInvitation,
   addBudgetAccount,
   addBudgetSplitOff,
   addBudgetTransaction,
+  cancelBudgetInvitation,
   changeBudgetPassphrase,
   countBudgetAccountTransactions,
   countBudgetCategoryTransactions,
   createBudget,
+  PUBLIC_KEY_CHANGED_ERROR,
   deleteBudgetAccount,
   deleteBudgetCategory,
   deleteBudgetRule,
@@ -35,12 +53,17 @@ import {
   deleteBudgetTransactions,
   dismissBudgetPlanRecurring,
   editBudgetRule,
+  getBudgetAccountMembers,
+  getBudgetSafetyCode,
   getBudgetAccounts,
   getBudgetAccountsWithTransactions,
+  getBudgetInviteCandidates,
+  getBudgetInvitations,
   getBudgetCategories,
   getBudgetPlan,
   getBudgetProfile,
   getBudgetRules,
+  restoreBudgetCategoriesAndRules,
   getBudgetRecurring,
   addBudgetRecurringFromSuggestion,
   dismissBudgetRecurringSuggestion,
@@ -49,19 +72,28 @@ import {
   getLastBudgetPlanBefore,
   getLockedBudget,
   importBudgetTransactions,
+  inviteToBudgetAccount,
+  leaveBudgetAccount,
   linkBudgetRecurringOccurrence,
   linkBudgetRefund,
   removeBudgetSplitOff,
   makeBudgetTransactionRecurring,
+  openBudget,
+  rejectBudgetInvitation,
   rememberFileAccountMappings,
   replaceRecoveryKey,
   saveImportTemplate,
   resetBudget,
+  countSharedBudgetAccounts,
   setBudgetPlanAmount,
   setBudgetMainCurrency,
+  removeBudgetAccountMember,
   setMainBudgetAccount,
   startBudgetPlan,
+  setBudgetRecurringExcluded,
   stopBudgetRecurring,
+  syncSharedRecurring,
+  transferBudgetAccountOwnership,
   unlinkBudgetRecurringOccurrence,
   unlinkBudgetRefund,
   unlockWithPassphrase,
@@ -75,7 +107,11 @@ import {
 import type {
   ImportTemplate,
   BudgetAccountDoc,
+  BudgetInvitationPayload,
+  BudgetMonthPayload,
+  BudgetRecurringPayload,
   BudgetCategoryTree,
+  BudgetRule,
   BudgetTransaction,
   BudgetTransactionInput,
   BudgetTransactionPatch,
@@ -85,7 +121,7 @@ import type {
   UnlockedBudget,
 } from "./types";
 
-const { signInAs, read, list } = setupEmulator();
+const { signInAs, read, list, seed } = setupEmulator();
 
 const ME = "budget-user";
 const OTHER = "budget-intruder";
@@ -131,7 +167,38 @@ const input = (overrides: Partial<CreateBudgetInput> = {}): CreateBudgetInput =>
   ...overrides,
 });
 
+// The private key belongs to the public key stored in `budget_public_keys/{uid}`: both sides derive the same secret
+const expectKeyPairOf = async (uid: string, privateKey: CryptoKey | undefined) => {
+  if (!privateKey) throw new Error("private key missing");
+  const stored = await read(`budget_public_keys/${uid}`);
+  if (!(stored?.publicKey instanceof Bytes)) throw new Error("public key missing");
+  const peer = await generateKeyPair();
+  const secret = (own: CryptoKey, other: CryptoKey) => crypto.subtle.deriveBits({ name: "ECDH", public: other }, own, 256);
+
+  expect(stored.publicKey.toUint8Array()).toHaveLength(65);
+  expect(await secret(privateKey, peer.publicKey)).toEqual(
+    await secret(peer.privateKey, await importPublicKey(stored.publicKey.toUint8Array())),
+  );
+};
+
+const lockedBudget = async (uid: string) => {
+  const locked = await getLockedBudget(uid);
+  if (!locked) throw new Error("keys missing");
+  return locked;
+};
+
+// Turns the user's keys back into keys written before #278: no wrappedPrivateKey, no public key
+const dropKeyPair = async (uid: string) => {
+  const { wrappedPrivateKey: _dropped, ...keys } = (await read(`budget_keys/${uid}`)) ?? {};
+  await seed({ [`budget_keys/${uid}`]: keys });
+  await deleteDoc(doc(fb.firestore, `budget_public_keys/${uid}`));
+};
+
 describe("budget endpoints", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("onboarding creates keys, profile, categories and the main account", async () => {
     await signInAs(ME);
     expect(await getLockedBudget(ME)).toBeNull();
@@ -149,6 +216,69 @@ describe("budget endpoints", () => {
     });
     expect(await getBudgetCategories(budget)).toEqual(categories);
     expect(await getLockedBudget(ME)).toEqual(budget.locked);
+  });
+
+  it("onboarding creates the key pair: the private key wrapped in the keys, the public key published", async () => {
+    await signInAs(ME);
+
+    const budget = await createBudget(ME, input());
+
+    expect(budget.locked.wrappedPrivateKey).toBeInstanceOf(Uint8Array);
+    await expectKeyPairOf(ME, budget.privateKey);
+    await expect(crypto.subtle.exportKey("pkcs8", budget.privateKey ?? budget.userKey)).rejects.toThrow();
+  });
+
+  it("the private key is available after unlocking with the passphrase, the recovery key and a remembered key", async () => {
+    await signInAs(ME);
+    const recoveryKey = generateRecoveryKey();
+    const budget = await createBudget(ME, input({ recoveryKey }));
+    const locked = await lockedBudget(ME);
+
+    await expectKeyPairOf(ME, (await unlockWithPassphrase(locked, "purple tractor sings loudly")).privateKey);
+    await expectKeyPairOf(ME, (await unlockWithRecoveryKey(locked, recoveryKey)).privateKey);
+    const remembered = { uid: ME, keyId: budget.keyId, userKey: await nonExtractableCopy(budget.userKey) };
+    await expectKeyPairOf(ME, (await openBudget(locked, remembered)).privateKey);
+  });
+
+  it("the first unlock of keys written before #278 creates the key pair once, in one transaction", async () => {
+    await signInAs(ME);
+    await createBudget(ME, input());
+    await dropKeyPair(ME);
+    const before = await read(`budget_keys/${ME}`);
+
+    const unlocked = await unlockWithPassphrase(await lockedBudget(ME), "purple tractor sings loudly");
+
+    await expectKeyPairOf(ME, unlocked.privateKey);
+    const after = await read(`budget_keys/${ME}`);
+    expect(after).toEqual({ ...before, wrappedPrivateKey: expect.any(Bytes), updatedAt: expect.any(Number) });
+    const stalePublicKey = await read(`budget_public_keys/${ME}`);
+
+    // A stale copy of the old keys (another tab) unwraps the stored pair instead of making a second one
+    const stale = { ...(await lockedBudget(ME)), wrappedPrivateKey: undefined };
+    await expectKeyPairOf(ME, (await unlockWithPassphrase(stale, "purple tractor sings loudly")).privateKey);
+    expect(await read(`budget_keys/${ME}`)).toEqual(after);
+    expect(await read(`budget_public_keys/${ME}`)).toEqual(stalePublicKey);
+  });
+
+  it("a key pair that cannot be created opens the budget without a private key and is retried at the next unlock", async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal("reportError", reportError);
+    await signInAs(ME);
+    const budget = await createBudget(ME, input());
+    await dropKeyPair(ME);
+    const locked = await lockedBudget(ME);
+    const remembered = { uid: ME, keyId: budget.keyId, userKey: await nonExtractableCopy(budget.userKey) };
+
+    // Fails like a lost connection would: the transaction cannot read the keys
+    await signInAs(OTHER);
+    const failed = await openBudget(locked, remembered);
+    expect(failed.privateKey).toBeUndefined();
+    expect(reportError).toHaveBeenCalledOnce();
+    await signInAs(ME);
+    expect((await read(`budget_keys/${ME}`))?.wrappedPrivateKey).toBeUndefined();
+    expect(await read(`budget_public_keys/${ME}`)).toBeUndefined();
+
+    await expectKeyPairOf(ME, (await openBudget(locked, remembered)).privateKey);
   });
 
   it("stores no readable account name, category name or passphrase", async () => {
@@ -203,7 +333,13 @@ describe("budget endpoints", () => {
     await signInAs(ME);
     const recoveryKey = generateRecoveryKey();
     await createBudget(ME, input({ recoveryKey }));
-    const before = [await read(`budget_profiles/${ME}`), await read(`budget_categories/${ME}`), await list("budget_accounts")];
+    const before = [
+      await read(`budget_profiles/${ME}`),
+      await read(`budget_categories/${ME}`),
+      await list("budget_accounts"),
+      (await read(`budget_keys/${ME}`))?.wrappedPrivateKey,
+      await read(`budget_public_keys/${ME}`),
+    ];
     const locked = async () => {
       const keys = await getLockedBudget(ME);
       if (!keys) throw new Error("keys missing");
@@ -219,9 +355,13 @@ describe("budget endpoints", () => {
 
     await changeBudgetPassphrase(await unlockWithRecoveryKey(await locked(), recoveryKey), "blue piano naps daily");
     expect(await getBudgetAccounts(await unlockWithPassphrase(await locked(), "blue piano naps daily"))).toHaveLength(1);
-    expect([await read(`budget_profiles/${ME}`), await read(`budget_categories/${ME}`), await list("budget_accounts")]).toEqual(
-      before,
-    );
+    expect([
+      await read(`budget_profiles/${ME}`),
+      await read(`budget_categories/${ME}`),
+      await list("budget_accounts"),
+      (await read(`budget_keys/${ME}`))?.wrappedPrivateKey,
+      await read(`budget_public_keys/${ME}`),
+    ]).toEqual(before);
   });
 
   it("a new recovery key unlocks and the old one stops working", async () => {
@@ -229,9 +369,11 @@ describe("budget endpoints", () => {
     const oldKey = generateRecoveryKey();
     const budget = await createBudget(ME, input({ recoveryKey: oldKey }));
     const newKey = generateRecoveryKey();
+    const keyPair = [(await read(`budget_keys/${ME}`))?.wrappedPrivateKey, await read(`budget_public_keys/${ME}`)];
 
     await replaceRecoveryKey(budget, newKey);
 
+    expect([(await read(`budget_keys/${ME}`))?.wrappedPrivateKey, await read(`budget_public_keys/${ME}`)]).toEqual(keyPair);
     const locked = await getLockedBudget(ME);
     if (!locked) throw new Error("keys missing");
     await expect(unlockWithRecoveryKey(locked, oldKey)).rejects.toThrow("planning:errors.budget.wrongRecoveryKey");
@@ -264,6 +406,7 @@ describe("budget endpoints", () => {
     expect(months.map((month) => month.memberIds)).toEqual([[OTHER]]);
 
     expect(await read(`budget_keys/${ME}`)).toBeUndefined();
+    expect(await read(`budget_public_keys/${ME}`)).toBeUndefined();
     expect(await read(`budget_profiles/${ME}`)).toBeUndefined();
     expect(await read(`budget_categories/${ME}`)).toBeUndefined();
     expect(await read(`budget_rules/${ME}`)).toBeUndefined();
@@ -406,8 +549,8 @@ describe("budget transactions", () => {
     const path = `budget_accounts/${ref.id}`;
     const accountDoc: BudgetAccountDoc = {
       memberIds: [budget.uid],
+      ownerId: budget.uid,
       defaultCurrency: "PLN",
-      hidden: false,
       wrappedKeys: { [budget.uid]: Bytes.fromUint8Array(await wrapDataKey(accountKey, budget.userKey, path)) },
       payload: Bytes.fromUint8Array(await encryptJson({ name }, accountKey, path)),
       createdAt: Date.now(),
@@ -670,7 +813,10 @@ describe("budget accounts", () => {
     const savings = await addBudgetAccount(budget, { name: "Secret Savings", defaultCurrency: "EUR" });
 
     expect(await getBudgetAccounts(budget)).toContainEqual(savings);
-    expect(JSON.stringify(await read(`budget_accounts/${savings.id}`))).not.toContain("Secret Savings");
+    const stored = await read(`budget_accounts/${savings.id}`);
+    expect(JSON.stringify(stored)).not.toContain("Secret Savings");
+    expect(stored).toMatchObject({ memberIds: [ME], ownerId: ME });
+    expect(stored).not.toHaveProperty("hidden");
   });
 
   it("renames, hides and shows an account; changes its currency only while it has no transactions", async () => {
@@ -681,6 +827,9 @@ describe("budget accounts", () => {
     expect(await getBudgetAccounts(budget)).toContainEqual(
       expect.objectContaining({ id, name: "Wallet", defaultCurrency: "EUR", hidden: true }),
     );
+    // Hiding is per member: stored in the encrypted profile, never on the account
+    expect(await read(`budget_accounts/${id}`)).not.toHaveProperty("hidden");
+    expect(await getBudgetProfile(budget)).toEqual(expect.objectContaining({ hiddenAccountIds: [id] }));
 
     await addBudgetTransaction(budget, monthTransaction(id));
     expect(await getBudgetAccountsWithTransactions(budget, [id])).toEqual([id]);
@@ -689,6 +838,58 @@ describe("budget accounts", () => {
     );
     await updateBudgetAccount(budget, id, { defaultCurrency: "EUR", hidden: false });
     expect(await getBudgetAccounts(budget)).toContainEqual(expect.objectContaining({ id, defaultCurrency: "EUR", hidden: false }));
+    expect(await getBudgetProfile(budget)).toEqual(expect.objectContaining({ hiddenAccountIds: [] }));
+  });
+
+  // An account as written before #277: `hidden` on the account, no `ownerId`
+  const seedLegacyAccount = async (budget: UnlockedBudget, accountId: string, name: string, hidden: boolean) => {
+    const accountKey = await generateDataKey();
+    const path = `budget_accounts/${accountId}`;
+    await seed({
+      [path]: {
+        memberIds: [budget.uid],
+        defaultCurrency: "PLN",
+        hidden,
+        wrappedKeys: { [budget.uid]: Bytes.fromUint8Array(await wrapDataKey(accountKey, budget.userKey, path)) },
+        payload: Bytes.fromUint8Array(await encryptJson({ name }, accountKey, path)),
+        createdAt: Date.now(),
+      },
+    });
+  };
+
+  it("migrates accounts written before #277 at the first read: owner backfilled, hidden moved into the profile", async () => {
+    const { budget, mainId } = await setUp();
+    await seedLegacyAccount(budget, "legacy-cash", "Cash", false);
+    await seedLegacyAccount(budget, "legacy-savings", "Savings", true);
+
+    expect(await getBudgetAccounts(budget)).toEqual([
+      expect.objectContaining({ id: mainId, name: "Main", hidden: false }),
+      expect.objectContaining({ id: "legacy-cash", name: "Cash", hidden: false }),
+      expect.objectContaining({ id: "legacy-savings", name: "Savings", hidden: true }),
+    ]);
+    for (const id of ["legacy-cash", "legacy-savings"]) {
+      const stored = await read(`budget_accounts/${id}`);
+      expect(stored).toMatchObject({ ownerId: ME });
+      expect(stored).not.toHaveProperty("hidden");
+    }
+    expect(await getBudgetProfile(budget)).toEqual(expect.objectContaining({ hiddenAccountIds: ["legacy-savings"] }));
+
+    // Migrated accounts work as before: shown again, renamed, deleted (only the owner may delete)
+    await updateBudgetAccount(budget, "legacy-savings", { name: "Piggy", hidden: false });
+    expect(await getBudgetAccounts(budget)).toContainEqual(
+      expect.objectContaining({ id: "legacy-savings", name: "Piggy", hidden: false }),
+    );
+    await deleteBudgetAccount(budget, "legacy-savings");
+    expect(await read("budget_accounts/legacy-savings")).toBeUndefined();
+  });
+
+  it("a locked reset still deletes accounts written before #277", async () => {
+    const { budget } = await setUp();
+    await seedLegacyAccount(budget, "legacy-savings", "Savings", true);
+
+    await resetBudget(ME);
+
+    expect(await list("budget_accounts")).toEqual({});
   });
 
   it("makes another account main; the main account cannot be hidden or deleted, a hidden one cannot become main", async () => {
@@ -722,6 +923,7 @@ describe("budget accounts", () => {
   it("delete cascades to the account's months and keeps other accounts' data", async () => {
     const { budget, mainId } = await setUp();
     const doomed = await addBudgetAccount(budget, { name: "Old", defaultCurrency: "PLN" });
+    await updateBudgetAccount(budget, doomed.id, { hidden: true });
     const kept = await addBudgetTransaction(budget, monthTransaction(mainId));
     for (const date of ["2026-09-01", "2026-10-01", "2026-10-02", "2026-11-14"]) {
       await addBudgetTransaction(budget, monthTransaction(doomed.id, date));
@@ -734,6 +936,7 @@ describe("budget accounts", () => {
     expect(await read(`budget_accounts/${doomed.id}`)).toBeUndefined();
     expect(Object.keys(await list("budget_months"))).toEqual([`${mainId}_2026-11`]);
     expect(await getBudgetAccounts(budget)).toEqual([expect.objectContaining({ id: mainId })]);
+    expect(await getBudgetProfile(budget)).toEqual(expect.objectContaining({ hiddenAccountIds: [] }));
     expect(await getBudgetTransactions(budget, { from: "2026-01", to: "2026-12" })).toEqual([kept]);
   });
 
@@ -885,6 +1088,25 @@ describe("budget split-offs, exclusion and refunds", () => {
     month: refund.date.slice(0, 7),
   });
 
+  it("imports a transaction already split (import preview); invalid parts fail the import as a whole", async () => {
+    const { budget, mainId } = await setUp();
+    const part = { id: "part-1", amount: 4000, categoryId: "cat-food", note: "Chemicals", excluded: false };
+
+    const [imported] = await importBudgetTransactions(budget, [{ ...purchaseOf(mainId), splitOffs: [part] }]);
+    expect((await byId(budget, imported.id))?.splitOffs).toEqual([part]);
+
+    for (const splitOffs of [[{ ...part, amount: 0 }], [part, { ...part, id: "part-2", amount: 6000 }]]) {
+      await expect(
+        importBudgetTransactions(budget, [purchaseOf(mainId, "2026-11-20"), { ...purchaseOf(mainId), splitOffs }]),
+      ).rejects.toThrow("planning:errors.budget.splitOffsTooLarge");
+    }
+    const refund = { transactionId: "r1", accountId: mainId, month: "2026-11" };
+    await expect(
+      importBudgetTransactions(budget, [{ ...purchaseOf(mainId), splitOffs: [{ ...part, refund }] }]),
+    ).rejects.toThrow("planning:errors.budget.linkedLocked");
+    expect(await all(budget)).toHaveLength(1);
+  });
+
   it("adds, edits, excludes and removes split-offs; their sum stays below the total", async () => {
     const { budget, mainId } = await setUp();
     const purchase = await addBudgetTransaction(budget, purchaseOf(mainId));
@@ -953,7 +1175,7 @@ describe("budget split-offs, exclusion and refunds", () => {
     await expect(
       updateBudgetTransactions(budget, [{ ref: purchase, patch: { date: "2026-09-30" } }]),
     ).rejects.toThrow("planning:errors.budget.linkedLocked");
-    // Not even within the month: a refund never predates its purchase
+    // Not even within the month
     await expect(
       updateBudgetTransactions(budget, [{ ref: linkedRefund, patch: { date: "2026-11-01" } }]),
     ).rejects.toThrow("planning:errors.budget.linkedLocked");
@@ -984,14 +1206,69 @@ describe("budget split-offs, exclusion and refunds", () => {
   it("refuses refunds that do not qualify", async () => {
     const { budget, mainId } = await setUp();
     const purchase = await addBudgetTransaction(budget, purchaseOf(mainId, "2026-11-14"));
-    const before = await addBudgetTransaction(budget, refundOf(mainId, "2026-11-13"));
-    const tooBig = await addBudgetTransaction(budget, refundOf(mainId, "2026-11-15", 10000));
+    const tooBig = await addBudgetTransaction(budget, refundOf(mainId, "2026-11-15", 10001));
     const expense = await addBudgetTransaction(budget, monthTransaction(mainId, "2026-11-15"));
     const refusal = "planning:errors.budget.refundNotAllowed";
 
-    await expect(linkBudgetRefund(budget, { purchase, refund: before, amount: 2000 })).rejects.toThrow(refusal);
-    await expect(linkBudgetRefund(budget, { purchase, refund: tooBig, amount: 10000 })).rejects.toThrow(refusal);
+    await expect(linkBudgetRefund(budget, { purchase, refund: tooBig, amount: 10001 })).rejects.toThrow(refusal);
     await expect(linkBudgetRefund(budget, { purchase, refund: expense, amount: 1000 })).rejects.toThrow(refusal);
+  });
+
+  it("links a refund of the whole price: the purchase counts nothing", async () => {
+    const { budget, mainId } = await setUp();
+    const purchase = await addBudgetTransaction(budget, purchaseOf(mainId, "2026-11-14"));
+    const refund = await addBudgetTransaction(budget, refundOf(mainId, "2026-12-02", 10000));
+
+    await linkBudgetRefund(budget, { purchase, refund, amount: 10000 });
+    const refunded = await byId(budget, purchase.id);
+    expect(refunded?.splitOffs).toEqual([expect.objectContaining({ amount: 10000, excluded: true })]);
+    expect(refunded && splitRest(refunded)).toBe(0);
+  });
+
+  it("links a refund of a whole split-off dated before the purchase; unlinking gives the split-off its amount back", async () => {
+    const { budget, mainId } = await setUp();
+    const purchase = await addBudgetTransaction(budget, purchaseOf(mainId, "2026-11-01"));
+    const lamp = await addBudgetSplitOff(budget, purchase, { amount: 5000, categoryId: "cat-food", note: "Lamp" });
+    const refund = await addBudgetTransaction(budget, refundOf(mainId, "2026-10-31", 5000));
+
+    await linkBudgetRefund(budget, { purchase, splitOffId: lamp.id, refund, amount: 5000 });
+    expect((await byId(budget, purchase.id))?.splitOffs).toEqual([
+      { ...lamp, amount: 0 },
+      expect.objectContaining({ amount: 5000, parentSplitOffId: lamp.id, excluded: true }),
+    ]);
+    // The rest can still be split and the emptied split-off edited
+    await addBudgetSplitOff(budget, purchase, { amount: 1000, categoryId: null, note: "Bulb" });
+    await updateBudgetSplitOff(budget, purchase, lamp.id, { note: "Desk lamp" });
+
+    await unlinkBudgetRefund(budget, linkOf(refund));
+    expect((await byId(budget, purchase.id))?.splitOffs).toEqual([
+      { ...lamp, note: "Desk lamp" },
+      expect.objectContaining({ amount: 1000, note: "Bulb" }),
+    ]);
+    expect(await byId(budget, refund.id)).toMatchObject({ excluded: false });
+  });
+
+  it("links what is left of a split income; its other parts keep counting and the split stays locked until unlinked", async () => {
+    const { budget, mainId } = await setUp();
+    const purchase = await addBudgetTransaction(budget, purchaseOf(mainId));
+    const refund = await addBudgetTransaction(budget, refundOf(mainId, "2026-11-13", 6500));
+    const gift = await addBudgetSplitOff(budget, refund, { amount: 5000, categoryId: "cat-salary", note: "Gift" });
+
+    await linkBudgetRefund(budget, { purchase, refund, amount: 1500 });
+    const linked = await byId(budget, refund.id);
+    expect(linked).toMatchObject({ excluded: true, splitOffs: [gift] });
+    expect(linked && countedAmountMain(linked)).toBe(5000);
+
+    const locked = "planning:errors.budget.linkedLocked";
+    await expect(addBudgetSplitOff(budget, refund, { amount: 100, categoryId: null, note: "" })).rejects.toThrow(locked);
+    await expect(updateBudgetSplitOff(budget, refund, gift.id, { amount: 4000 })).rejects.toThrow(locked);
+    await expect(removeBudgetSplitOff(budget, refund, gift.id)).rejects.toThrow(locked);
+    await updateBudgetSplitOff(budget, refund, gift.id, { amount: 5000, note: "Birthday" });
+
+    await unlinkBudgetRefund(budget, linkOf(refund));
+    const released = await byId(budget, refund.id);
+    expect(released && countedAmountMain(released)).toBe(6500);
+    await removeBudgetSplitOff(budget, refund, gift.id);
   });
 
   it("deleting either side cleans up the other, across months", async () => {
@@ -1152,13 +1429,61 @@ describe("budget recurring transactions", () => {
     expect(await getBudgetTransactions(budget, { from: "2000-01", to: "2100-12" })).toEqual([first]);
   });
 
+  it("excludes a recurring transaction with its matched transactions, now and as new ones match (#264)", async () => {
+    const { budget, accountId } = await setUp();
+    const first = await addBudgetTransaction(budget, rent(accountId, dayIn(-2, 10)));
+    const later = await addBudgetTransaction(budget, rent(accountId, dayIn(-1, 12)));
+    const recurring = await makeBudgetTransactionRecurring(budget, first, monthlyOn10th);
+    const excludedIds = async () =>
+      (await getBudgetTransactions(budget, { from: "2000-01", to: "2100-12" }))
+        .filter(({ excluded }) => excluded)
+        .map(({ id }) => id)
+        .sort();
+
+    await setBudgetRecurringExcluded(budget, recurring, true);
+    expect((await getBudgetRecurring(budget)).recurring[0].excluded).toBe(true);
+    expect(await excludedIds()).toEqual([first.id, later.id].sort());
+    // Excluded transactions stay matched
+    expect(await matchedIds(budget)).toEqual({ [dayIn(-2, 10)]: first.id, [dayIn(-1, 10)]: later.id });
+
+    // A new match is excluded as it matches
+    const next = await addBudgetTransaction(budget, rent(accountId, dayIn(0, 9)));
+    expect(await matchedIds(budget)).toEqual(expect.objectContaining({ [dayIn(0, 10)]: next.id }));
+    expect(await excludedIds()).toEqual([first.id, later.id, next.id].sort());
+
+    // Restored by hand: stays counted and matched
+    await updateBudgetTransactions(budget, [{ ref: later, patch: { excluded: false } }]);
+    expect(await excludedIds()).toEqual([first.id, next.id].sort());
+    expect(await matchedIds(budget)).toEqual(expect.objectContaining({ [dayIn(-1, 10)]: later.id }));
+
+    // Included again: no transaction changes
+    await setBudgetRecurringExcluded(budget, recurring, false);
+    expect((await getBudgetRecurring(budget)).recurring[0].excluded).toBeUndefined();
+    expect(await excludedIds()).toEqual([first.id, next.id].sort());
+  });
+
+  it("excludes a transaction linked by hand to an excluded recurring transaction (#264)", async () => {
+    const { budget, accountId } = await setUp();
+    const first = await addBudgetTransaction(budget, rent(accountId, dayIn(-2, 10)));
+    const recurring = await makeBudgetTransactionRecurring(budget, first, monthlyOn10th);
+    await setBudgetRecurringExcluded(budget, recurring, true);
+    // Another payee: automatic matching skips it
+    const other = await addBudgetTransaction(budget, { ...rent(accountId, dayIn(-1, 20)), payee: "Bank transfer" });
+
+    await linkBudgetRecurringOccurrence(budget, recurring, { dueDate: dayIn(-1, 10), transaction: other });
+
+    const [stored] = (await getBudgetTransactions(budget, { from: "2000-01", to: "2100-12" })).filter(({ id }) => id === other.id);
+    expect(stored.excluded).toBe(true);
+    expect(await matchedIds(budget)).toEqual(expect.objectContaining({ [dayIn(-1, 10)]: other.id }));
+  });
+
   it("dismisses a suggestion without a recurring document and keeps dismissals after the last recurring transaction goes", async () => {
     const { budget, accountId } = await setUp();
     const key = `${accountId}|expense|payee:secret landlord`;
 
     await dismissBudgetRecurringSuggestion(budget, { accountId, key });
     await dismissBudgetRecurringSuggestion(budget, { accountId, key });
-    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: { [accountId]: [key] } });
+    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: { [accountId]: [key] }, sources: {} });
     expect(JSON.stringify(await read(`budget_recurring/${accountId}`))).not.toContain("landlord");
 
     const first = await addBudgetTransaction(budget, rent(accountId, dayIn(-2, 10)));
@@ -1166,7 +1491,7 @@ describe("budget recurring transactions", () => {
     expect((await getBudgetRecurring(budget)).dismissedKeys).toEqual({ [accountId]: [key] });
 
     await deleteBudgetRecurring(budget, recurring);
-    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: { [accountId]: [key] } });
+    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: { [accountId]: [key] }, sources: {} });
   });
 
   it("adds a recurring transaction from a suggestion: oldest starts it, newest gives the category, all are occurrences", async () => {
@@ -1221,7 +1546,7 @@ describe("budget recurring transactions", () => {
     const middle = await addBudgetTransaction(budget, rent(accountId, dayIn(-2, 10)));
 
     await importBudgetTransactions(budget, [rent(accountId, dayIn(-1, 10))]);
-    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: {} });
+    expect(await getBudgetRecurring(budget)).toEqual({ recurring: [], dismissedKeys: {}, sources: {} });
 
     // The recurring transaction and the months are one write: a group already recurring fails the whole import
     await addBudgetRecurringFromSuggestion(budget, [oldest, middle], monthlyOn10th);
@@ -1290,7 +1615,7 @@ describe("budget recurring transactions", () => {
     const recurring = await makeBudgetTransactionRecurring(budget, first, monthlyOn10th);
 
     await signInAs(OTHER);
-    await expect(getBudgetRecurring({ ...budget, uid: OTHER })).resolves.toEqual({ recurring: [], dismissedKeys: {} });
+    await expect(getBudgetRecurring({ ...budget, uid: OTHER })).resolves.toEqual({ recurring: [], dismissedKeys: {}, sources: {} });
     await expect(getBudgetRecurring(budget)).rejects.toMatchObject(DENIED);
     await expect(deleteBudgetRecurring(budget, recurring)).rejects.toMatchObject(DENIED);
   });
@@ -1310,6 +1635,19 @@ describe("budget categorization rules", () => {
     ...overrides,
   });
 
+  it("a backup replaces the category tree and the rules in one write", async () => {
+    const { budget } = await setUp();
+    const categories: BudgetCategoryTree = {
+      expense: [{ id: "fees", name: "Fees", icon: "receipt", color: 4, subcategories: [{ id: "card", name: "Card", icon: "tag" }] }],
+      income: [],
+    };
+    const rules: BudgetRule[] = [{ type: "expense", payeeKeywords: ["opł. za kartę"], descriptionKeywords: ["prowizja"], categoryId: "card" }];
+
+    await restoreBudgetCategoriesAndRules(budget, { categories, rules });
+
+    expect(await getBudgetCategories(budget)).toEqual(categories);
+    expect(await getBudgetRules(budget)).toEqual(rules);
+  });
   it("a manual transaction with a category teaches a keyword rule, stored encrypted", async () => {
     const { budget, account } = await setUp();
     expect(await getBudgetRules(budget)).toEqual([]);
@@ -1317,12 +1655,12 @@ describe("budget categorization rules", () => {
     await addBudgetTransaction(budget, shop(account.id, { categoryId: "sub-groceries", confirmed: true }));
 
     expect(await getBudgetRules(budget)).toEqual([
-      { kind: "keyword", key: "biedronka warszawa", type: "expense", categoryId: "sub-groceries" },
+      { type: "expense", payeeKeywords: ["biedronka warszawa"], descriptionKeywords: [], categoryId: "sub-groceries" },
     ]);
     const stored = await read(`budget_rules/${ME}`);
     expect(stored).toEqual({ payload: expect.anything(), updatedAt: expect.any(Number) });
     const raw = JSON.stringify(stored);
-    for (const secret of ["biedronka", "sub-groceries", "keyword"]) expect(raw).not.toContain(secret);
+    for (const secret of ["biedronka", "sub-groceries", "payeeKeywords"]) expect(raw).not.toContain(secret);
   });
 
   it("an import teaches from rows changed in the preview (confirmed), not from untouched guesses", async () => {
@@ -1334,7 +1672,14 @@ describe("budget categorization rules", () => {
     ]);
 
     expect(await getBudgetRules(budget)).toEqual([
-      { kind: "accountNumber", key: "6110901014", type: "expense", categoryId: "cat-food", payee: "Landlord" },
+      {
+        type: "expense",
+        account: "6110901014",
+        payeeKeywords: [],
+        descriptionKeywords: [],
+        categoryId: "cat-food",
+        payee: "Landlord",
+      },
     ]);
   });
 
@@ -1348,10 +1693,14 @@ describe("budget categorization rules", () => {
     expect(await getBudgetRules(budget)).toEqual([]);
 
     await updateBudgetTransactions(budget, [{ ref: guessed, patch: { categoryId: "sub-groceries", confirmed: true } }]);
-    await updateBudgetTransactions(budget, [{ ref: guessed, patch: { categoryId: "cat-food", confirmed: true } }]);
+    // Disagreeing with the learned rule adds a narrower one (payee + description), leaving the general rule untouched
+    await updateBudgetTransactions(budget, [
+      { ref: guessed, patch: { categoryId: "cat-food", confirmed: true, description: "Catering 12/2026" } },
+    ]);
 
     expect(await getBudgetRules(budget)).toEqual([
-      { kind: "keyword", key: "biedronka warszawa", type: "expense", categoryId: "cat-food" },
+      { type: "expense", payeeKeywords: ["biedronka warszawa"], descriptionKeywords: [], categoryId: "sub-groceries" },
+      { type: "expense", payeeKeywords: ["biedronka warszawa"], descriptionKeywords: ["catering"], categoryId: "cat-food" },
     ]);
   });
 
@@ -1371,12 +1720,11 @@ describe("budget categorization rules", () => {
     await addBudgetTransaction(budget, shop(account.id, { categoryId: "cat-food", confirmed: true }));
     await addBudgetTransaction(budget, shop(account.id, { payee: "Rent", categoryId: "cat-food", confirmed: true }));
 
-    await editBudgetRule(budget, "keyword:expense:biedronka warszawa", { key: "biedronka", categoryId: "sub-groceries" });
-    await deleteBudgetRule(budget, "keyword:expense:rent");
+    const [biedronka, rent] = await getBudgetRules(budget);
+    await editBudgetRule(budget, ruleId(biedronka), { payeeKeywords: ["Biedronka"], categoryId: "sub-groceries" });
+    await deleteBudgetRule(budget, ruleId(rent));
 
-    expect(await getBudgetRules(budget)).toEqual([
-      { kind: "keyword", key: "biedronka", type: "expense", categoryId: "sub-groceries" },
-    ]);
+    expect(await getBudgetRules(budget)).toEqual([{ type: "expense", payeeKeywords: ["biedronka"], descriptionKeywords: [], categoryId: "sub-groceries" }]);
   });
 
   it("denies another user", async () => {
@@ -1385,7 +1733,7 @@ describe("budget categorization rules", () => {
 
     await signInAs(OTHER);
     await expect(getBudgetRules(budget)).rejects.toMatchObject(DENIED);
-    await expect(deleteBudgetRule(budget, "keyword:expense:biedronka warszawa")).rejects.toMatchObject(DENIED);
+    await expect(deleteBudgetRule(budget, "any rule")).rejects.toMatchObject(DENIED);
   });
 });
 
@@ -1472,7 +1820,7 @@ describe("budget category tree", () => {
       recurring: [recurring],
     } = await getBudgetRecurring(budget);
     expect(recurring).toMatchObject({ categoryId: "sub-rent", occurrences: { [today]: { transactionId: monthly.id } } });
-    expect((await getBudgetRules(budget)).map(({ key, categoryId }) => [key, categoryId])).toEqual(
+    expect((await getBudgetRules(budget)).map(({ payeeKeywords, categoryId }) => [payeeKeywords[0], categoryId])).toEqual(
       expect.arrayContaining([
         ["biedronka warszawa", "sub-rent"],
         ["gym", "sub-rent"],
@@ -1495,7 +1843,7 @@ describe("budget category tree", () => {
     // Not on the deleted subcategory: unchanged
     expect(await byId(budget, monthly.id)).toMatchObject({ categoryId: "cat-food", confirmed: true });
     expect((await byId(budget, split.id))?.splitOffs).toEqual([lamp]);
-    expect((await getBudgetRules(budget)).map(({ key }) => key)).toEqual(["ikea", "landlord", "gym"]);
+    expect((await getBudgetRules(budget)).flatMap(({ payeeKeywords }) => payeeKeywords)).toEqual(["ikea", "landlord", "gym"]);
 
     await deleteBudgetCategory(budget, { type: "expense", categoryId: "cat-food", replacementId: null });
     expect((await byId(budget, split.id))?.splitOffs).toEqual([{ ...lamp, categoryId: null }]);
@@ -1530,5 +1878,1162 @@ describe("budget category tree", () => {
     await expect(
       deleteBudgetCategory(budget, { type: "expense", categoryId: "cat-food", replacementId: null }),
     ).rejects.toMatchObject(DENIED);
+  });
+});
+
+describe("budget account invitations", () => {
+  const FRIEND = "budget-friend";
+  const FRIEND_2 = "budget-friend-2";
+  const NO_BUDGET = "budget-friend-without-budget";
+  const profile = (uid: string, username: string) => ({ uid, username, usernameLower: username.toLowerCase(), avatarUrl: "" });
+  const befriend = (a: string, b: string) => ({
+    [`users/${a}/friendships/${b}`]: { createdAt: 1 },
+    [`users/${b}/friendships/${a}`]: { createdAt: 1 },
+  });
+
+  // The owner (ME) with a "Household" account, friends with and without a budget identity, and a stranger
+  const setUp = async (ownerCurrency = "EUR") => {
+    await seed({
+      [`users/${ME}`]: profile(ME, "Owner"),
+      [`users/${FRIEND}`]: profile(FRIEND, "Friend"),
+      [`users/${FRIEND_2}`]: profile(FRIEND_2, "Friend two"),
+      [`users/${NO_BUDGET}`]: profile(NO_BUDGET, "Newcomer"),
+      [`users/${OTHER}`]: profile(OTHER, "Stranger"),
+      ...befriend(ME, FRIEND),
+      ...befriend(ME, FRIEND_2),
+      ...befriend(ME, NO_BUDGET),
+    });
+    await signInAs(FRIEND);
+    const friend = await createBudget(FRIEND, input());
+    await signInAs(FRIEND_2);
+    await createBudget(FRIEND_2, input());
+    await signInAs(ME);
+    const budget = await createBudget(ME, input({ mainCurrency: ownerCurrency }));
+    const household = await addBudgetAccount(budget, { name: "Household", defaultCurrency: "PLN" });
+    return { budget, friend, accountId: household.id };
+  };
+
+  // Members added behind the rules' back (a shortcut for the member-count cases; accepting is tested below)
+  const seedMembers = async (accountId: string, memberIds: string[]) => {
+    const account = await read(`budget_accounts/${accountId}`);
+    const wrappedKey = account?.wrappedKeys[ME];
+    await seed({
+      [`budget_accounts/${accountId}`]: {
+        ...account,
+        memberIds,
+        wrappedKeys: Object.fromEntries(memberIds.map((uid) => [uid, wrappedKey])),
+      },
+    });
+  };
+
+  const blockedOf = async (budget: UnlockedBudget, accountId: string) =>
+    Object.fromEntries((await getBudgetInviteCandidates(budget, accountId)).map(({ uid, blocked }) => [uid, blocked]));
+
+  it("invites a friend: the invitee unwraps the account key and reads the name and currency", async () => {
+    const { budget, friend, accountId } = await setUp();
+
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+
+    const stored = await read(`budget_invitations/${accountId}_${FRIEND}`);
+    expect(stored).toMatchObject({ accountId, inviterId: ME, inviteeId: FRIEND, createdAt: expect.any(Number) });
+    expect(JSON.stringify(stored)).not.toContain("Household");
+    if (!friend.privateKey || !stored) throw new Error("missing");
+    const accountKey = await unwrapFromSender(
+      { wrappedKey: stored.wrappedAccountKey.toUint8Array(), ephemeralPublicKey: stored.ephemeralPublicKey.toUint8Array() },
+      friend.privateKey,
+      `budget_accounts/${accountId}/${FRIEND}`,
+    );
+    expect(
+      await decryptJson<BudgetInvitationPayload>(
+        stored.payload.toUint8Array(),
+        accountKey,
+        `budget_invitations/${accountId}_${FRIEND}`,
+      ),
+    ).toEqual({ name: "Household", defaultCurrency: "PLN", mainCurrency: "EUR", memberIds: [ME] });
+    // The same key as the owner's
+    const account = await read(`budget_accounts/${accountId}`);
+    const ownerKey = await unwrapDataKey(account?.wrappedKeys[ME].toUint8Array(), budget.userKey, `budget_accounts/${accountId}`);
+    expect(await crypto.subtle.exportKey("raw", accountKey)).toEqual(await crypto.subtle.exportKey("raw", ownerKey));
+  });
+
+  it("notifies the invitee without naming the account and pins the friend's key", async () => {
+    const { budget, accountId } = await setUp();
+
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+
+    const notification = await read(`users/${FRIEND}/notifications/budget_invitation_${accountId}`);
+    expect(notification).toMatchObject({
+      type: "budget_invitation",
+      budgetAccountId: accountId,
+      senderUid: ME,
+      senderUsername: "Owner",
+      read: false,
+    });
+    expect(JSON.stringify(notification)).not.toContain("Household");
+    const published = (await read(`budget_public_keys/${FRIEND}`))?.publicKey.toUint8Array();
+    expect((await getBudgetProfile(budget))?.publicKeyPins).toEqual({ [FRIEND]: await publicKeyFingerprint(published) });
+  });
+
+  it("lists the members and the pending invitations", async () => {
+    const { budget, accountId } = await setUp();
+
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+    await inviteToBudgetAccount(budget, accountId, FRIEND_2);
+
+    expect(await getBudgetAccountMembers(budget, accountId)).toEqual({
+      ownerId: ME,
+      members: [{ uid: ME, username: "Owner", avatarUrl: "" }],
+      invitations: [
+        { uid: FRIEND, username: "Friend", avatarUrl: "", createdAt: expect.any(Number) },
+        { uid: FRIEND_2, username: "Friend two", avatarUrl: "", createdAt: expect.any(Number) },
+      ],
+    });
+  });
+
+  it("offers only friends, each with why they cannot be invited", async () => {
+    const { budget, accountId } = await setUp();
+    expect(await blockedOf(budget, accountId)).toEqual({ [FRIEND]: null, [FRIEND_2]: null, [NO_BUDGET]: "noBudget" });
+
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+    expect(await blockedOf(budget, accountId)).toEqual({ [FRIEND]: "invited", [FRIEND_2]: null, [NO_BUDGET]: "noBudget" });
+
+    await seedMembers(accountId, [ME, FRIEND_2, "m3", "m4", "m5"]);
+    expect(await blockedOf(budget, accountId)).toEqual({ [FRIEND]: "invited", [FRIEND_2]: "member", [NO_BUDGET]: "noBudget" });
+  });
+
+  it("blocks inviting a stranger, a friend without a budget, a member or an invited friend", async () => {
+    const { budget, accountId } = await setUp();
+    const invite = (uid: string) => inviteToBudgetAccount(budget, accountId, uid);
+    const blocked = (reason: string) => ({ message: `planning:errors.budget.inviteBlocked.${reason}` });
+
+    await expect(invite(OTHER)).rejects.toMatchObject(blocked("notFriend"));
+    await expect(invite(NO_BUDGET)).rejects.toMatchObject(blocked("noBudget"));
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+    await expect(invite(FRIEND)).rejects.toMatchObject(blocked("invited"));
+    await seedMembers(accountId, [ME, FRIEND_2]);
+    await expect(invite(FRIEND_2)).rejects.toMatchObject(blocked("member"));
+  });
+
+  it("blocks inviting once members and pending invitations reach six", async () => {
+    const { budget, accountId } = await setUp();
+    await seedMembers(accountId, [ME, "m2", "m3", "m4", "m5"]);
+
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+
+    expect(await blockedOf(budget, accountId)).toMatchObject({ [FRIEND_2]: "full" });
+    await expect(inviteToBudgetAccount(budget, accountId, FRIEND_2)).rejects.toMatchObject({
+      message: "planning:errors.budget.inviteBlocked.full",
+    });
+  });
+
+  it("blocks inviting when the friend's published key differs from the pin (Key change warning)", async () => {
+    const { budget, accountId } = await setUp();
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+    const other = await addBudgetAccount(budget, { name: "Holiday", defaultCurrency: "PLN" });
+    const swapped = await exportPublicKey((await generateKeyPair()).publicKey);
+    await seed({ [`budget_public_keys/${FRIEND}`]: { publicKey: Bytes.fromUint8Array(swapped), createdAt: 2 } });
+
+    await expect(inviteToBudgetAccount(budget, other.id, FRIEND)).rejects.toMatchObject({
+      message: "planning:errors.budget.publicKeyChanged",
+    });
+    expect(await read(`budget_invitations/${other.id}_${FRIEND}`)).toBeUndefined();
+
+    // Trusting a key other than the published one (it changed again since the warning) still fails
+    await expect(
+      inviteToBudgetAccount(budget, other.id, FRIEND, { trustedFingerprint: "stale" }),
+    ).rejects.toMatchObject({ message: "planning:errors.budget.publicKeyChanged" });
+    await inviteToBudgetAccount(budget, other.id, FRIEND, { trustedFingerprint: await publicKeyFingerprint(swapped) });
+
+    expect(await read(`budget_invitations/${other.id}_${FRIEND}`)).toBeDefined();
+    expect((await getBudgetProfile(budget))?.publicKeyPins).toEqual({ [FRIEND]: await publicKeyFingerprint(swapped) });
+  });
+
+  it("gives both members the same Safety code, and none without a readable key", async () => {
+    const { budget, friend } = await setUp();
+    const code = await getBudgetSafetyCode(budget, FRIEND);
+    expect(code?.groups.join("")).toMatch(/^\d{20}$/);
+    const published = (await read(`budget_public_keys/${FRIEND}`))?.publicKey.toUint8Array();
+    expect(code?.fingerprint).toBe(await publicKeyFingerprint(published));
+    expect(await getBudgetSafetyCode(budget, NO_BUDGET)).toBeNull();
+    expect(await getBudgetSafetyCode(budget, OTHER)).toBeNull();
+
+    await signInAs(FRIEND);
+    expect((await getBudgetSafetyCode(friend, ME))?.groups).toEqual(code?.groups);
+  });
+
+  it("lets only the account owner invite", async () => {
+    const { accountId } = await setUp();
+    await seedMembers(accountId, [ME, FRIEND]);
+
+    await signInAs(FRIEND);
+    const locked = await lockedBudget(FRIEND);
+    const friend = await unlockWithPassphrase(locked, "purple tractor sings loudly");
+    await seed(befriend(FRIEND, FRIEND_2));
+    await expect(inviteToBudgetAccount(friend, accountId, FRIEND_2)).rejects.toMatchObject({
+      message: "planning:errors.budget.notAccountOwner",
+    });
+
+    await signInAs(OTHER);
+    await expect(getBudgetAccountMembers({ ...friend, uid: OTHER }, accountId)).rejects.toMatchObject(DENIED);
+  });
+
+  it("cancels an invitation: the invitation and the unread notification go", async () => {
+    const { budget, accountId } = await setUp();
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+    await inviteToBudgetAccount(budget, accountId, FRIEND_2);
+    const readNotification = `users/${FRIEND_2}/notifications/budget_invitation_${accountId}`;
+    await seed({ [readNotification]: { ...(await read(readNotification)), read: true } });
+
+    await cancelBudgetInvitation(budget, accountId, FRIEND);
+    await cancelBudgetInvitation(budget, accountId, FRIEND_2);
+
+    expect(await list("budget_invitations")).toEqual({});
+    expect(await read(`users/${FRIEND}/notifications/budget_invitation_${accountId}`)).toBeUndefined();
+    expect(await read(readNotification)).toMatchObject({ read: true });
+    expect((await getBudgetAccountMembers(budget, accountId)).invitations).toEqual([]);
+    // Can be invited again
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+  });
+
+  it("cancelling an invitation the invitee already rejected does nothing", async () => {
+    const { budget, friend, accountId } = await setUp();
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+    await signInAs(FRIEND);
+    await rejectBudgetInvitation(friend, accountId);
+
+    await signInAs(ME);
+    await expect(cancelBudgetInvitation(budget, accountId, FRIEND)).resolves.toBeUndefined();
+    expect(await list("budget_invitations")).toEqual({});
+  });
+
+  it("lists the invitee's invitations with the account, its currency, the inviter and the members", async () => {
+    const { budget, friend, accountId } = await setUp();
+    await seedMembers(accountId, [ME, FRIEND_2]);
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+
+    await signInAs(FRIEND);
+    expect(await getBudgetInvitations(friend)).toEqual([
+      {
+        accountId,
+        name: "Household",
+        defaultCurrency: "PLN",
+        mainCurrency: "EUR",
+        inviter: { uid: ME, username: "Owner", avatarUrl: "" },
+        members: [
+          { uid: ME, username: "Owner", avatarUrl: "" },
+          { uid: FRIEND_2, username: "Friend two", avatarUrl: "" },
+        ],
+        createdAt: expect.any(Number),
+      },
+    ]);
+  });
+
+  it("blocks accepting when the invitee's main currency differs from the members'", async () => {
+    const { budget, friend, accountId } = await setUp("EUR");
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+
+    await signInAs(FRIEND);
+    await expect(acceptBudgetInvitation(friend, accountId)).rejects.toMatchObject({
+      message: "planning:errors.budget.invitationCurrencyMismatch",
+    });
+    expect(await read(`budget_invitations/${accountId}_${FRIEND}`)).toBeDefined();
+  });
+
+  it("accepts: the account and its whole history appear with the invitee's own guesses; the owner is notified", async () => {
+    const { budget, friend, accountId } = await setUp("PLN");
+    // The friend's rules learn "Shop" -> Groceries on their own account
+    await signInAs(FRIEND);
+    const [friendMain] = await getBudgetAccounts(friend);
+    await addBudgetTransaction(friend, { ...monthTransaction(friendMain.id), categoryId: "sub-groceries", confirmed: true });
+    // The owner's history: two months and a recurring transaction, in today's (private) shape
+    await signInAs(ME);
+    const older = await addBudgetTransaction(budget, { ...monthTransaction(accountId, "2026-10-05"), categoryId: "cat-food", confirmed: true });
+    await addBudgetTransaction(budget, { ...monthTransaction(accountId), payee: "Cinema" });
+    await makeBudgetTransactionRecurring(budget, { ...older, categoryId: "cat-food" }, {
+      pattern: { frequency: "monthly", interval: 1, day: 5 },
+      end: { type: "never" },
+    });
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+
+    await signInAs(FRIEND);
+    await acceptBudgetInvitation(friend, accountId);
+
+    expect((await getBudgetAccounts(friend)).find(({ id }) => id === accountId)).toMatchObject({
+      name: "Household",
+      shared: true,
+      hidden: false,
+    });
+    const seen = (await getBudgetTransactions(friend, { from: "2026-10", to: "2026-11" })).filter(
+      (transaction) => transaction.accountId === accountId,
+    );
+    expect(seen.map(({ payee, categoryId, confirmed }) => ({ payee, categoryId, confirmed }))).toEqual([
+      { payee: "Shop", categoryId: "sub-groceries", confirmed: false },
+      { payee: "Cinema", categoryId: null, confirmed: false },
+    ]);
+    expect((await getBudgetRecurring(friend)).recurring).toEqual([
+      expect.objectContaining({ accountId, payee: "Shop", categoryId: "sub-groceries", occurrences: {} }),
+    ]);
+    expect(await read(`budget_accounts/${accountId}`)).toMatchObject({ memberIds: [ME, FRIEND], ownerId: ME });
+    expect(await read(`budget_months/${accountId}_2026-10`)).toMatchObject({ memberIds: [ME, FRIEND] });
+    expect(await read(`budget_recurring/${accountId}`)).toMatchObject({ memberIds: [ME, FRIEND] });
+    expect(await getBudgetInvitations(friend)).toEqual([]);
+    expect(await read(`users/${FRIEND}/notifications/budget_invitation_${accountId}`)).toBeUndefined();
+
+    // The owner keeps their own categories and gets the outcome, without the account name
+    await signInAs(ME);
+    expect(
+      (await getBudgetTransactions(budget, { from: "2026-10", to: "2026-11" }))
+        .filter((transaction) => transaction.accountId === accountId)
+        .map(({ categoryId, confirmed }) => ({ categoryId, confirmed })),
+    ).toEqual([
+      { categoryId: "cat-food", confirmed: true },
+      { categoryId: null, confirmed: false },
+    ]);
+    const outcomes = Object.values(await list(`users/${ME}/notifications`));
+    expect(outcomes).toEqual([
+      expect.objectContaining({ type: "budget_invitation_accepted", budgetAccountId: accountId, senderUid: FRIEND }),
+    ]);
+    expect(JSON.stringify(outcomes)).not.toContain("Household");
+  });
+
+  it("accepts a many-month account in one batch", async () => {
+    const { budget, friend, accountId } = await setUp("PLN");
+    const start = new Date(2016, 11, 15);
+    await importBudgetTransactions(
+      budget,
+      Array.from({ length: 120 }, (_, index) => monthTransaction(accountId, format(addMonths(start, index), "yyyy-MM-dd"))),
+    );
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+
+    await signInAs(FRIEND);
+    await acceptBudgetInvitation(friend, accountId);
+
+    const seen = await getBudgetTransactions(friend, { from: "2016-12", to: "2026-11" });
+    expect(seen.filter((transaction) => transaction.accountId === accountId)).toHaveLength(120);
+  });
+
+  it("rejects: the invitation goes, the owner is notified and nothing is shared", async () => {
+    const { budget, friend, accountId } = await setUp();
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+
+    await signInAs(FRIEND);
+    await rejectBudgetInvitation(friend, accountId);
+
+    expect(await getBudgetInvitations(friend)).toEqual([]);
+    expect((await getBudgetAccounts(friend)).map(({ id }) => id)).not.toContain(accountId);
+    expect(await read(`users/${FRIEND}/notifications/budget_invitation_${accountId}`)).toBeUndefined();
+    await signInAs(ME);
+    expect(await read(`budget_accounts/${accountId}`)).toMatchObject({ memberIds: [ME] });
+    expect(Object.values(await list(`users/${ME}/notifications`))).toEqual([
+      expect.objectContaining({ type: "budget_invitation_rejected", budgetAccountId: accountId, senderUid: FRIEND }),
+    ]);
+  });
+
+  describe("leaving and removal (ADR 0003 §7)", () => {
+    // ME owns "Household" with history written while it was private; FRIEND (and FRIEND_2) join by accepting
+    const shared = async (joiners = [FRIEND]) => {
+      const { budget, friend, accountId } = await setUp("PLN");
+      const purchase = await addBudgetTransaction(budget, {
+        ...monthTransaction(accountId, "2026-10-05"),
+        categoryId: "cat-food",
+        confirmed: true,
+      });
+      await addBudgetSplitOff(budget, purchase, { amount: 100, categoryId: "cat-food", note: "" });
+      await makeBudgetTransactionRecurring(budget, { ...purchase, categoryId: "cat-food" }, {
+        pattern: { frequency: "monthly", interval: 1, day: 5 },
+        end: { type: "never" },
+      });
+      const budgets: Record<string, UnlockedBudget> = { [ME]: budget, [FRIEND]: friend };
+      for (const uid of joiners) {
+        await signInAs(ME);
+        await inviteToBudgetAccount(budget, accountId, uid);
+        await signInAs(uid);
+        budgets[uid] ??= await unlockWithPassphrase(await lockedBudget(uid), "purple tractor sings loudly");
+        await acceptBudgetInvitation(budgets[uid], accountId);
+      }
+      const accountKey = await unwrapDataKey(
+        (await read(`budget_accounts/${accountId}`))?.wrappedKeys[ME].toUint8Array(),
+        budget.userKey,
+        `budget_accounts/${accountId}`,
+      );
+      // The payloads as stored, as any remaining member decrypts them
+      const stored = async () => {
+        const month = await read(`budget_months/${accountId}_2026-10`);
+        const recurring = await read(`budget_recurring/${accountId}`);
+        if (!month || !recurring) throw new Error("documents missing");
+        return {
+          month: await decryptJson<BudgetMonthPayload>(month.payload.toUint8Array(), accountKey, `budget_months/${accountId}_2026-10`),
+          recurring: await decryptJson<BudgetRecurringPayload>(recurring.payload.toUint8Array(), accountKey, `budget_recurring/${accountId}`),
+          memberIds: [month.memberIds, recurring.memberIds],
+        };
+      };
+      return { budget, budgets, accountId, purchase, stored };
+    };
+
+    // The member categorizes the shared purchase, its split-off and the recurring transaction for themselves
+    const categorize = async (member: UnlockedBudget, purchase: BudgetTransactionRef) => {
+      await signInAs(member.uid);
+      await updateBudgetTransactions(member, [{ ref: purchase, patch: { categoryId: "sub-groceries", confirmed: true } }]);
+      const [splitOff] = (await getBudgetTransactions(member, { from: "2026-10", to: "2026-10" }))[0].splitOffs ?? [];
+      await updateBudgetSplitOff(member, purchase, splitOff.id, { categoryId: "sub-groceries" });
+      await dismissBudgetRecurringSuggestion(member, { accountId: purchase.accountId, key: "member-key" });
+    };
+
+    it("a Co-owner leaves: the account is gone for them, their entries are stripped and the owner is notified", async () => {
+      const { budget, budgets, accountId, purchase, stored } = await shared();
+      const friend = budgets[FRIEND];
+      await categorize(friend, purchase);
+      await updateBudgetAccount(friend, accountId, { hidden: true });
+
+      await leaveBudgetAccount(friend, accountId);
+
+      expect((await getBudgetAccounts(friend)).map(({ id }) => id)).not.toContain(accountId);
+      expect((await getBudgetProfile(friend))?.hiddenAccountIds).toEqual([]);
+      expect(await getBudgetTransactions(friend, { from: "2026-10", to: "2026-10" })).toEqual([]);
+      const { month, recurring, memberIds } = await stored();
+      expect(memberIds).toEqual([[ME], [ME]]);
+      expect(JSON.stringify({ month, recurring })).not.toContain(FRIEND);
+      expect(await read(`budget_accounts/${accountId}`)).toMatchObject({ memberIds: [ME], ownerId: ME });
+      expect(Object.keys((await read(`budget_accounts/${accountId}`))?.wrappedKeys ?? {})).toEqual([ME]);
+
+      // The owner keeps their own categorizations, and the account is ordinary again
+      await signInAs(ME);
+      const [seen] = await getBudgetTransactions(budget, { from: "2026-10", to: "2026-10" });
+      expect(seen).toMatchObject({ categoryId: "cat-food", confirmed: true, splitOffs: [expect.objectContaining({ categoryId: "cat-food" })] });
+      expect((await getBudgetRecurring(budget)).recurring).toEqual([expect.objectContaining({ categoryId: "cat-food" })]);
+      expect((await getBudgetAccounts(budget)).find(({ id }) => id === accountId)).toMatchObject({ shared: false, members: [] });
+      const outcomes = Object.values(await list(`users/${ME}/notifications`)).filter(({ type }) => type === "budget_member_left");
+      expect(outcomes).toEqual([expect.objectContaining({ budgetAccountId: accountId, senderUid: FRIEND })]);
+    });
+
+    it("the owner removes a Co-owner: the others stay and are notified", async () => {
+      const { budget, budgets, accountId, purchase, stored } = await shared([FRIEND, FRIEND_2]);
+      await categorize(budgets[FRIEND], purchase);
+      await categorize(budgets[FRIEND_2], purchase);
+
+      await signInAs(ME);
+      await removeBudgetAccountMember(budget, accountId, FRIEND);
+
+      const { month, recurring, memberIds } = await stored();
+      expect(memberIds).toEqual([[ME, FRIEND_2], [ME, FRIEND_2]]);
+      expect(JSON.stringify({ month, recurring })).not.toContain(`"${FRIEND}"`);
+      expect(recurring.memberDismissedKeys).toEqual({ [FRIEND_2]: ["member-key"] });
+      await signInAs(FRIEND_2);
+      const [seen] = await getBudgetTransactions(budgets[FRIEND_2], { from: "2026-10", to: "2026-10" });
+      expect(seen).toMatchObject({ categoryId: "sub-groceries", confirmed: true });
+      expect(Object.values(await list(`users/${FRIEND_2}/notifications`))).toContainEqual(
+        expect.objectContaining({ type: "budget_member_removed", budgetAccountId: accountId, senderUid: ME }),
+      );
+      await signInAs(FRIEND);
+      expect((await getBudgetAccounts(budgets[FRIEND])).map(({ id }) => id)).not.toContain(accountId);
+    });
+
+    it("the owner cannot leave, a Co-owner cannot remove, the owner cannot remove themselves", async () => {
+      const { budget, budgets, accountId } = await shared([FRIEND, FRIEND_2]);
+
+      await signInAs(ME);
+      await expect(leaveBudgetAccount(budget, accountId)).rejects.toThrow("planning:errors.budget.ownerCannotLeave");
+      await expect(removeBudgetAccountMember(budget, accountId, ME)).rejects.toThrow("planning:errors.budget.memberNotFound");
+      await signInAs(FRIEND);
+      await expect(removeBudgetAccountMember(budgets[FRIEND], accountId, FRIEND_2)).rejects.toThrow(
+        "planning:errors.budget.notAccountOwner",
+      );
+    });
+
+    it("leaves a many-month account in one batch", async () => {
+      const { budget, accountId } = await setUp("PLN");
+      const start = new Date(2016, 11, 15);
+      await importBudgetTransactions(
+        budget,
+        Array.from({ length: 120 }, (_, index) => monthTransaction(accountId, format(addMonths(start, index), "yyyy-MM-dd"))),
+      );
+      await inviteToBudgetAccount(budget, accountId, FRIEND);
+      await signInAs(FRIEND);
+      const friend = await unlockWithPassphrase(await lockedBudget(FRIEND), "purple tractor sings loudly");
+      await acceptBudgetInvitation(friend, accountId);
+
+      await leaveBudgetAccount(friend, accountId);
+
+      const months = Object.values(await list("budget_months")).filter((month) => month.accountId === accountId);
+      expect(months).toHaveLength(120);
+      expect(months.every(({ memberIds }) => JSON.stringify(memberIds) === JSON.stringify([ME]))).toBe(true);
+    });
+  });
+
+  describe("managing a shared account (#285)", () => {
+    // ME owns "Household" (no month yet), shared with FRIEND
+    const shared = async () => {
+      const { budget, friend, accountId } = await setUp("PLN");
+      await inviteToBudgetAccount(budget, accountId, FRIEND);
+      await signInAs(FRIEND);
+      await acceptBudgetInvitation(friend, accountId);
+      await signInAs(ME);
+      return { budget, friend, accountId };
+    };
+    const accountOf = async (member: UnlockedBudget, accountId: string) => {
+      await signInAs(member.uid);
+      return (await getBudgetAccounts(member)).find(({ id }) => id === accountId);
+    };
+
+    it("the owner renames it and changes its currency for every member, the currency only while it has no month", async () => {
+      const { budget, friend, accountId } = await shared();
+
+      await updateBudgetAccount(budget, accountId, { name: "Home", defaultCurrency: "EUR" });
+
+      expect(await accountOf(friend, accountId)).toMatchObject({ name: "Home", defaultCurrency: "EUR", shared: true });
+      await expect(updateBudgetAccount(friend, accountId, { name: "Mine" })).rejects.toMatchObject(DENIED);
+      await signInAs(ME);
+      await addBudgetTransaction(budget, monthTransaction(accountId));
+      await expect(updateBudgetAccount(budget, accountId, { defaultCurrency: "PLN" })).rejects.toThrow(
+        "planning:errors.budget.accountHasTransactions",
+      );
+    });
+
+    it("hands ownership to a Co-owner: roles swap, the new owner is notified and manages the previous owner's invitations", async () => {
+      const { budget, friend, accountId } = await shared();
+      await inviteToBudgetAccount(budget, accountId, FRIEND_2);
+
+      await transferBudgetAccountOwnership(budget, accountId, FRIEND);
+
+      expect(await accountOf(budget, accountId)).toMatchObject({ ownerId: FRIEND });
+      const outcomes = Object.values(await list(`users/${FRIEND}/notifications`)).filter(
+        ({ type }) => type === "budget_ownership_transferred",
+      );
+      expect(outcomes).toEqual([expect.objectContaining({ budgetAccountId: accountId, senderUid: ME, read: false })]);
+      // The new owner cancels the invitation the previous owner sent
+      await signInAs(FRIEND);
+      await cancelBudgetInvitation(friend, accountId, FRIEND_2);
+      expect(await read(`budget_invitations/${accountId}_${FRIEND_2}`)).toBeUndefined();
+      expect(await read(`users/${FRIEND_2}/notifications/budget_invitation_${accountId}`)).toBeUndefined();
+      // The former owner is a Co-owner now: no more owner actions, and may leave
+      await signInAs(ME);
+      await expect(transferBudgetAccountOwnership(budget, accountId, ME)).rejects.toThrow(
+        "planning:errors.budget.notAccountOwner",
+      );
+      await leaveBudgetAccount(budget, accountId);
+      expect(await read(`budget_accounts/${accountId}`)).toMatchObject({ memberIds: [FRIEND], ownerId: FRIEND });
+    });
+
+    it("hands ownership only to another member", async () => {
+      const { budget, accountId } = await shared();
+
+      await expect(transferBudgetAccountOwnership(budget, accountId, ME)).rejects.toThrow(
+        "planning:errors.budget.memberNotFound",
+      );
+      await expect(transferBudgetAccountOwnership(budget, accountId, FRIEND_2)).rejects.toThrow(
+        "planning:errors.budget.memberNotFound",
+      );
+    });
+  });
+
+  describe("deleting a shared account (#286)", () => {
+    // ME owns "Household" with a month and a recurring transaction, shared with FRIEND; FRIEND_2 is still invited
+    const shared = async () => {
+      const { budget, friend, accountId } = await setUp("PLN");
+      const purchase = await addBudgetTransaction(budget, monthTransaction(accountId, "2026-10-05"));
+      await makeBudgetTransactionRecurring(budget, purchase, {
+        pattern: { frequency: "monthly", interval: 1, day: 5 },
+        end: { type: "never" },
+      });
+      await inviteToBudgetAccount(budget, accountId, FRIEND);
+      await signInAs(FRIEND);
+      await acceptBudgetInvitation(friend, accountId);
+      await signInAs(ME);
+      await inviteToBudgetAccount(budget, accountId, FRIEND_2);
+      return { budget, friend, accountId };
+    };
+
+    it("the owner deletes it for every member: months, recurring, invitations and the account go, every member is notified", async () => {
+      const { budget, friend, accountId } = await shared();
+
+      await deleteBudgetAccount(budget, accountId);
+
+      expect(await read(`budget_accounts/${accountId}`)).toBeUndefined();
+      expect(await read(`budget_months/${accountId}_2026-10`)).toBeUndefined();
+      expect(await read(`budget_recurring/${accountId}`)).toBeUndefined();
+      expect(await list("budget_invitations")).toEqual({});
+      // The pending invitee's unread invitation notification goes with the invitation (#325)
+      expect(await read(`users/${FRIEND_2}/notifications/budget_invitation_${accountId}`)).toBeUndefined();
+      const outcomes = Object.values(await list(`users/${FRIEND}/notifications`)).filter(
+        ({ type }) => type === "budget_account_deleted",
+      );
+      expect(outcomes).toEqual([expect.objectContaining({ budgetAccountId: accountId, senderUid: ME, read: false })]);
+      // The owner is not notified of their own delete
+      expect(Object.values(await list(`users/${ME}/notifications`))).not.toContainEqual(
+        expect.objectContaining({ type: "budget_account_deleted" }),
+      );
+      await signInAs(FRIEND);
+      expect((await getBudgetAccounts(friend)).map(({ id }) => id)).not.toContain(accountId);
+    });
+
+    it("keeps a pending invitee's invitation notification they already read", async () => {
+      const { budget, accountId } = await shared();
+      const readNotification = `users/${FRIEND_2}/notifications/budget_invitation_${accountId}`;
+      await seed({ [readNotification]: { ...(await read(readNotification)), read: true } });
+
+      await deleteBudgetAccount(budget, accountId);
+
+      expect(await read(readNotification)).toMatchObject({ read: true });
+    });
+
+    it("a Co-owner cannot delete it", async () => {
+      const { friend, accountId } = await shared();
+
+      await signInAs(FRIEND);
+      await expect(deleteBudgetAccount(friend, accountId)).rejects.toThrow("planning:errors.budget.notAccountOwner");
+      expect(await read(`budget_accounts/${accountId}`)).toBeDefined();
+      expect(await read(`budget_months/${accountId}_2026-10`)).toBeDefined();
+    });
+  });
+
+  describe("unlocked Reset budget (#287)", () => {
+    // ME owns "Household" with history, shared with FRIEND then FRIEND_2; ME has invited FRIEND to the private
+    // "Savings" and FRIEND_2 has invited ME to their "Trip"
+    const household = async () => {
+      const { budget, friend, accountId } = await setUp("PLN");
+      const purchase = await addBudgetTransaction(budget, {
+        ...monthTransaction(accountId, "2026-10-05"),
+        categoryId: "cat-food",
+        confirmed: true,
+      });
+      await makeBudgetTransactionRecurring(budget, { ...purchase, categoryId: "cat-food" }, {
+        pattern: { frequency: "monthly", interval: 1, day: 5 },
+        end: { type: "never" },
+      });
+      const budgets: Record<string, UnlockedBudget> = { [ME]: budget, [FRIEND]: friend };
+      for (const uid of [FRIEND, FRIEND_2]) {
+        await signInAs(ME);
+        await inviteToBudgetAccount(budget, accountId, uid);
+        await signInAs(uid);
+        budgets[uid] ??= await unlockWithPassphrase(await lockedBudget(uid), "purple tractor sings loudly");
+        await acceptBudgetInvitation(budgets[uid], accountId);
+      }
+      const trip = await addBudgetAccount(budgets[FRIEND_2], { name: "Trip", defaultCurrency: "PLN" });
+      await inviteToBudgetAccount(budgets[FRIEND_2], trip.id, ME);
+      await signInAs(ME);
+      const savings = await addBudgetAccount(budget, { name: "Savings", defaultCurrency: "PLN" });
+      await inviteToBudgetAccount(budget, savings.id, FRIEND);
+      return { budgets, accountId, savingsId: savings.id, tripId: trip.id, purchase };
+    };
+    const typesIn = async (uid: string) => Object.values(await list(`users/${uid}/notifications`)).map(({ type }) => type);
+    const membership = async (accountId: string) => {
+      const [account, month, recurring] = await Promise.all([
+        read(`budget_accounts/${accountId}`),
+        read(`budget_months/${accountId}_2026-10`),
+        read(`budget_recurring/${accountId}`),
+      ]);
+      return {
+        memberIds: account?.memberIds,
+        ownerId: account?.ownerId,
+        keyHolders: Object.keys(account?.wrappedKeys ?? {}),
+        mirrored: [month?.memberIds, recurring?.memberIds],
+        departed: account?.departedMemberIds,
+      };
+    };
+
+    it("an owner's shared account passes to the earliest-joined Co-owner; the rest of the budget and the invitations go", async () => {
+      const { budgets, accountId, savingsId, tripId } = await household();
+      const publicKey = (await read(`budget_public_keys/${ME}`))?.publicKey;
+
+      await resetBudget(ME, budgets[ME]);
+
+      expect(await membership(accountId)).toEqual({
+        memberIds: [FRIEND, FRIEND_2],
+        ownerId: FRIEND,
+        keyHolders: [FRIEND, FRIEND_2],
+        mirrored: [[FRIEND, FRIEND_2], [FRIEND, FRIEND_2]],
+      });
+      expect(await read(`budget_accounts/${savingsId}`)).toBeUndefined();
+      expect(await read(`budget_accounts/${tripId}`)).toBeDefined();
+      expect(await list("budget_invitations")).toEqual({});
+      expect(await read(`budget_public_keys/${ME}`)).toBeUndefined();
+      expect(await read(`budget_keys/${ME}`)).toBeUndefined();
+      // Nobody hears of the reset; the members only hear that ME left, the new owner that the account is theirs
+      expect(await typesIn(FRIEND)).toEqual(
+        expect.arrayContaining(["budget_member_left", "budget_ownership_transferred"]),
+      );
+      expect(await typesIn(FRIEND)).not.toContain("budget_invitation");
+      expect(await typesIn(FRIEND_2)).toEqual(["budget_member_left"]);
+      expect(await typesIn(ME)).not.toContain("budget_invitation");
+
+      // The household keeps the data without ME's entries; the new owner manages it
+      await signInAs(FRIEND);
+      const [seen] = await getBudgetTransactions(budgets[FRIEND], { from: "2026-10", to: "2026-10" });
+      expect(seen).toMatchObject({ payee: "Shop", categoryId: null, confirmed: false });
+      expect((await getBudgetRecurring(budgets[FRIEND])).recurring).toHaveLength(1);
+      await updateBudgetAccount(budgets[FRIEND], accountId, { name: "Home" });
+
+      // The next onboarding makes a new key pair
+      await signInAs(ME);
+      await createBudget(ME, input());
+      expect((await read(`budget_public_keys/${ME}`))?.publicKey.isEqual(publicKey)).toBe(false);
+    });
+
+    it("a Co-owner's reset leaves the account to the others, and the owner sees the Key change warning on re-inviting", async () => {
+      const { budgets, accountId, tripId } = await household();
+
+      await signInAs(FRIEND);
+      await resetBudget(FRIEND, budgets[FRIEND]);
+
+      expect(await membership(accountId)).toEqual({
+        memberIds: [ME, FRIEND_2],
+        ownerId: ME,
+        keyHolders: [ME, FRIEND_2],
+        mirrored: [[ME, FRIEND_2], [ME, FRIEND_2]],
+      });
+      // Only FRIEND's received invitation (to "Savings") goes
+      expect(Object.keys(await list("budget_invitations"))).toEqual([`${tripId}_${ME}`]);
+      expect(await typesIn(FRIEND)).not.toContain("budget_invitation");
+      expect(await typesIn(ME)).toContain("budget_member_left");
+      expect(await typesIn(ME)).not.toContain("budget_invitation_rejected");
+
+      const friend = await createBudget(FRIEND, input());
+      expect((await getBudgetAccounts(friend)).map(({ name }) => name)).toEqual(["Secret Bank Account"]);
+      await signInAs(ME);
+      await expect(inviteToBudgetAccount(budgets[ME], accountId, FRIEND)).rejects.toThrow(PUBLIC_KEY_CHANGED_ERROR);
+    });
+
+    describe("locked (#288)", () => {
+      // The cleanup at the next account read reports a failure instead of failing the read
+      const reportError = vi.fn();
+      beforeEach(() => {
+        reportError.mockClear();
+        vi.stubGlobal("reportError", reportError);
+      });
+      // The month as stored: its bytes, and whether any per-member entry of `uid` is left in it
+      const storedMonth = async (member: UnlockedBudget, accountId: string, uid: string) => {
+        const path = `budget_months/${accountId}_2026-10`;
+        const [account, month] = await Promise.all([read(`budget_accounts/${accountId}`), read(path)]);
+        const accountKey = await unwrapDataKey(account?.wrappedKeys[member.uid].toUint8Array(), member.userKey, `budget_accounts/${accountId}`);
+        const payload = await decryptJson<BudgetMonthPayload>(month?.payload.toUint8Array(), accountKey, path);
+        return { bytes: month?.payload, holds: JSON.stringify(payload).includes(`"${uid}"`) };
+      };
+
+      it("counts the shared accounts a locked user would leave", async () => {
+        const { budgets } = await household();
+
+        await signInAs(FRIEND);
+        expect(await countSharedBudgetAccounts(FRIEND)).toBe(1);
+        // A private account does not count
+        await addBudgetAccount(budgets[FRIEND], { name: "Cash", defaultCurrency: "PLN" });
+        expect(await countSharedBudgetAccounts(FRIEND)).toBe(1);
+      });
+
+      it("drops a Co-owner and marks them departed; the next member to unlock strips their entries and clears the marker", async () => {
+        const { budgets, accountId, purchase } = await household();
+        await signInAs(FRIEND);
+        await updateBudgetTransactions(budgets[FRIEND], [{ ref: purchase, patch: { categoryId: "sub-groceries", confirmed: true } }]);
+        const before = await storedMonth(budgets[FRIEND], accountId, FRIEND);
+
+        await resetBudget(FRIEND);
+
+        expect(await membership(accountId)).toEqual({
+          memberIds: [ME, FRIEND_2],
+          ownerId: ME,
+          keyHolders: [ME, FRIEND_2],
+          mirrored: [[ME, FRIEND_2], [ME, FRIEND_2]],
+          departed: [FRIEND],
+        });
+        expect(await read(`budget_keys/${FRIEND}`)).toBeUndefined();
+        expect(await typesIn(ME)).toContain("budget_member_left");
+        // Without the account key the payload stays as it was
+        await signInAs(ME);
+        expect(await storedMonth(budgets[ME], accountId, FRIEND)).toEqual(before);
+
+        // The next member to unlock (here the owner, at their first account read) cleans up
+        await getBudgetAccounts(budgets[ME]);
+
+        expect((await membership(accountId)).departed).toEqual([]);
+        expect(reportError).not.toHaveBeenCalled();
+        expect((await storedMonth(budgets[ME], accountId, FRIEND)).holds).toBe(false);
+        const [seen] = await getBudgetTransactions(budgets[ME], { from: "2026-10", to: "2026-10" });
+        expect(seen).toMatchObject({ categoryId: "cat-food", confirmed: true });
+      });
+
+      it("passes an owner's shared account to the earliest-joined Co-owner and marks the owner departed", async () => {
+        const { budgets, accountId, savingsId } = await household();
+
+        await resetBudget(ME);
+
+        expect(await membership(accountId)).toEqual({
+          memberIds: [FRIEND, FRIEND_2],
+          ownerId: FRIEND,
+          keyHolders: [FRIEND, FRIEND_2],
+          mirrored: [[FRIEND, FRIEND_2], [FRIEND, FRIEND_2]],
+          departed: [ME],
+        });
+        expect(await read(`budget_accounts/${savingsId}`)).toBeUndefined();
+        expect(await list("budget_invitations")).toEqual({});
+        expect(await typesIn(FRIEND)).toEqual(expect.arrayContaining(["budget_member_left", "budget_ownership_transferred"]));
+
+        await signInAs(FRIEND_2);
+        await getBudgetAccounts(budgets[FRIEND_2]);
+        expect(reportError).not.toHaveBeenCalled();
+        expect((await membership(accountId)).departed).toEqual([]);
+        // The new first member never sees the former owner's categorization
+        await signInAs(FRIEND);
+        const [seen] = await getBudgetTransactions(budgets[FRIEND], { from: "2026-10", to: "2026-10" });
+        expect(seen).toMatchObject({ payee: "Shop", categoryId: null, confirmed: false });
+        await updateBudgetAccount(budgets[FRIEND], accountId, { name: "Home" });
+      });
+    });
+  });
+
+  it("deleting an account deletes its pending invitations", async () => {
+    const { budget, accountId } = await setUp();
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+
+    await deleteBudgetAccount(budget, accountId);
+
+    expect(await list("budget_invitations")).toEqual({});
+  });
+});
+
+describe("budget shared accounts: per-member categories (ADR 0003 §6)", () => {
+  const PARTNER = "budget-partner";
+
+  // ME owns a "Household" account that PARTNER joined behind the rules' back (accepting is tested with the invitations)
+  const setUp = async () => {
+    await signInAs(PARTNER);
+    const partner = await createBudget(PARTNER, input());
+    await signInAs(ME);
+    const owner = await createBudget(ME, input());
+    // A new account of ME's, shared with PARTNER; returns its id and key
+    const sharedAccount = async (name: string) => {
+      const { id } = await addBudgetAccount(owner, { name, defaultCurrency: "PLN" });
+      const path = `budget_accounts/${id}`;
+      const account = await read(path);
+      if (!account) throw new Error("account missing");
+      const key = await unwrapDataKey(account.wrappedKeys[ME].toUint8Array(), owner.userKey, path);
+      await seed({
+        [path]: {
+          ...account,
+          memberIds: [ME, PARTNER],
+          wrappedKeys: { ...account.wrappedKeys, [PARTNER]: Bytes.fromUint8Array(await wrapDataKey(key, partner.userKey, path)) },
+        },
+      });
+      return { id, key };
+    };
+    const { id: accountId, key: accountKey } = await sharedAccount("Household");
+    const as = async (budget: UnlockedBudget) => {
+      await signInAs(budget.uid);
+      return budget;
+    };
+    // The month's payload as stored (what the other member could decrypt)
+    const storedMonth = async (month = "2026-11") => {
+      const data = await read(`budget_months/${accountId}_${month}`);
+      if (!data) throw new Error("month missing");
+      return {
+        memberIds: data.memberIds,
+        payload: await decryptJson<BudgetMonthPayload>(data.payload.toUint8Array(), accountKey, `budget_months/${accountId}_${month}`),
+      };
+    };
+    const transactionsOf = async (budget: UnlockedBudget) =>
+      (await getBudgetTransactions(await as(budget), { from: "2026-11", to: "2026-12" })).filter(
+        (transaction) => transaction.accountId === accountId,
+      );
+    return { owner, partner, accountId, accountKey, as, storedMonth, transactionsOf, sharedAccount };
+  };
+
+  const categorization = ({ categoryId, confirmed, excluded }: BudgetTransaction) => ({ categoryId, confirmed, excluded });
+
+  it("stores a private account's categorization per member too, so sharing never changes the shape", async () => {
+    await signInAs(ME);
+    const budget = await createBudget(ME, input());
+    const [main] = await getBudgetAccounts(budget);
+    await addBudgetTransaction(budget, { ...monthTransaction(main.id), categoryId: "cat-food", confirmed: true });
+
+    const data = await read(`budget_months/${main.id}_2026-11`);
+    if (!data) throw new Error("month missing");
+    const { transactions } = await decryptJson<BudgetMonthPayload>(
+      data.payload.toUint8Array(),
+      await unwrapDataKey((await read(`budget_accounts/${main.id}`))?.wrappedKeys[ME].toUint8Array(), budget.userKey, `budget_accounts/${main.id}`),
+      `budget_months/${main.id}_2026-11`,
+    );
+    expect(data.memberIds).toEqual([ME]);
+    expect(transactions[0]).toMatchObject({ members: { [ME]: { categoryId: "cat-food", confirmed: true, excluded: false } } });
+    expect(transactions[0]).not.toHaveProperty("categoryId");
+    expect(main.shared).toBe(false);
+  });
+
+  it("a member makes a shared account main, hides it only for themselves and imports into it", async () => {
+    const { owner, partner, accountId, as, transactionsOf } = await setUp();
+    const household = async (budget: UnlockedBudget) =>
+      (await getBudgetAccounts(await as(budget))).find(({ id }) => id === accountId);
+
+    expect(await household(partner)).toMatchObject({
+      shared: true,
+      ownerId: ME,
+      members: [expect.objectContaining({ uid: ME }), expect.objectContaining({ uid: PARTNER })],
+    });
+    await setMainBudgetAccount(await as(partner), accountId);
+    expect((await getBudgetProfile(partner))?.mainAccountId).toBe(accountId);
+    await updateBudgetAccount(await as(owner), accountId, { hidden: true });
+    expect(await household(owner)).toMatchObject({ hidden: true });
+    expect(await household(partner)).toMatchObject({ hidden: false });
+
+    await importBudgetTransactions(await as(partner), [monthTransaction(accountId)]);
+    expect(await transactionsOf(owner)).toEqual([expect.objectContaining({ payee: "Shop" })]);
+    // Every member of a shared account keeps the same main currency
+    await expect(setBudgetMainCurrency(await as(partner), "EUR")).rejects.toThrow("planning:errors.budget.mainCurrencyLocked");
+  });
+
+  it("keeps dismissed recurring suggestions per member", async () => {
+    const { owner, partner, accountId, as } = await setUp();
+    const dismissed = async (budget: UnlockedBudget) => (await getBudgetRecurring(await as(budget))).dismissedKeys;
+
+    await dismissBudgetRecurringSuggestion(await as(owner), { accountId, key: "owner-key" });
+    await dismissBudgetRecurringSuggestion(await as(partner), { accountId, key: "partner-key" });
+
+    expect(await dismissed(owner)).toEqual({ [accountId]: ["owner-key"] });
+    expect(await dismissed(partner)).toEqual({ [accountId]: ["partner-key"] });
+  });
+
+  it("each member reads their own category, confirmation and exclusion and writes only their own entry", async () => {
+    const { owner, partner, accountId, as, storedMonth, transactionsOf } = await setUp();
+    expect((await getBudgetAccounts(await as(partner))).find(({ id }) => id === accountId)).toMatchObject({ shared: true });
+
+    const added = await addBudgetTransaction(await as(owner), {
+      ...monthTransaction(accountId),
+      categoryId: "cat-food",
+      confirmed: true,
+    });
+    // No rule of the partner's matches: uncategorized, unconfirmed, counted
+    expect((await transactionsOf(partner)).map(categorization)).toEqual([{ categoryId: null, confirmed: false, excluded: false }]);
+
+    await updateBudgetTransactions(await as(partner), [
+      { ref: added, patch: { categoryId: "sub-groceries", confirmed: true, excluded: true, payee: "Grocer" } },
+    ]);
+
+    expect(await transactionsOf(owner)).toEqual([
+      expect.objectContaining({ payee: "Grocer", categoryId: "cat-food", confirmed: true, excluded: false }),
+    ]);
+    expect((await transactionsOf(partner)).map(categorization)).toEqual([
+      { categoryId: "sub-groceries", confirmed: true, excluded: true },
+    ]);
+    const { memberIds, payload } = await storedMonth();
+    expect(memberIds).toEqual([ME, PARTNER]);
+    expect(payload.transactions[0]).not.toHaveProperty("categoryId");
+    expect(payload.transactions[0]).toMatchObject({
+      members: {
+        [ME]: { categoryId: "cat-food", confirmed: true, excluded: false },
+        [PARTNER]: { categoryId: "sub-groceries", confirmed: true, excluded: true },
+      },
+    });
+  });
+
+  it("a transaction moved to another shared account takes no member entries of the old account", async () => {
+    const { owner, partner, accountId, as, sharedAccount } = await setUp();
+    await as(owner);
+    const { id: flatId, key: flatKey } = await sharedAccount("Flat");
+    const added = await addBudgetTransaction(owner, { ...monthTransaction(accountId), categoryId: "cat-food", confirmed: true });
+
+    await updateBudgetTransactions(await as(partner), [{ ref: added, patch: { accountId: flatId, categoryId: "sub-groceries" } }]);
+
+    const data = await read(`budget_months/${flatId}_2026-11`);
+    if (!data) throw new Error("month missing");
+    const { transactions } = await decryptJson<BudgetMonthPayload>(data.payload.toUint8Array(), flatKey, `budget_months/${flatId}_2026-11`);
+    expect(transactions[0]).toMatchObject({ members: { [PARTNER]: { categoryId: "sub-groceries" } } });
+    expect(transactions[0]).not.toHaveProperty(`members.${ME}`);
+  });
+
+  it("fills a missing entry with the viewer's own rule guess, unconfirmed, without storing it", async () => {
+    const { owner, partner, accountId, as, storedMonth, transactionsOf } = await setUp();
+    // The partner's rules learn "Shop" → Groceries from a transaction on their own account
+    const [partnerMain] = await getBudgetAccounts(await as(partner));
+    await addBudgetTransaction(partner, { ...monthTransaction(partnerMain.id), categoryId: "sub-groceries", confirmed: true });
+
+    await addBudgetTransaction(await as(owner), { ...monthTransaction(accountId), categoryId: "cat-food", confirmed: true });
+    const other = await addBudgetTransaction(owner, { ...monthTransaction(accountId, "2026-11-20"), payee: "Cinema" });
+
+    expect((await transactionsOf(partner)).map(({ payee, categoryId, confirmed }) => ({ payee, categoryId, confirmed }))).toEqual([
+      { payee: "Shop", categoryId: "sub-groceries", confirmed: false },
+      { payee: "Cinema", categoryId: null, confirmed: false },
+    ]);
+    // A write to the same month by the partner keeps the guess in memory only
+    await updateBudgetTransactions(partner, [{ ref: other, patch: { confirmed: true } }]);
+    const [shop] = (await storedMonth()).payload.transactions;
+    expect(shop).toMatchObject({ members: { [ME]: { categoryId: "cat-food" } } });
+    expect(shop).not.toHaveProperty(`members.${PARTNER}`);
+  });
+
+  it("applies a linked refund's exclusion to every member and keeps links within the shared account", async () => {
+    const { owner, partner, accountId, as, transactionsOf } = await setUp();
+    await as(owner);
+    const [main] = (await getBudgetAccounts(owner)).filter(({ id }) => id !== accountId);
+    const purchase = await addBudgetTransaction(owner, { ...monthTransaction(accountId), amount: 5000, amountMain: 5000, categoryId: "cat-food" });
+    const refund = await addBudgetTransaction(owner, {
+      ...monthTransaction(accountId, "2026-11-20"),
+      type: "income",
+      payee: "Shop refund",
+    });
+    const privateRefund = await addBudgetTransaction(owner, { ...monthTransaction(main.id, "2026-11-21"), type: "income" });
+    const privatePurchase = await addBudgetTransaction(owner, { ...monthTransaction(main.id, "2026-11-01"), amount: 5000, amountMain: 5000 });
+
+    const notAllowed = { message: "planning:errors.budget.refundNotAllowed" };
+    await expect(linkBudgetRefund(owner, { purchase, refund: privateRefund, amount: 1000 })).rejects.toMatchObject(notAllowed);
+    await expect(linkBudgetRefund(owner, { purchase: privatePurchase, refund, amount: 1000 })).rejects.toMatchObject(notAllowed);
+
+    await linkBudgetRefund(owner, { purchase, refund, amount: 1000 });
+
+    const seen = await transactionsOf(partner);
+    expect(seen.find(({ id }) => id === refund.id)).toMatchObject({ excluded: true });
+    expect(seen.find(({ id }) => id === purchase.id)?.splitOffs).toEqual([
+      expect.objectContaining({ amount: 1000, excluded: true, refund: expect.objectContaining({ transactionId: refund.id }) }),
+    ]);
+  });
+
+  it("resolves split-offs and recurring transactions per member", async () => {
+    const { owner, partner, accountId, as, storedMonth, transactionsOf } = await setUp();
+    await as(owner);
+    const added = await addBudgetTransaction(owner, {
+      ...monthTransaction(accountId, "2026-11-10"),
+      amount: 5000,
+      amountMain: 5000,
+      payee: "Landlord",
+      categoryId: "cat-food",
+      confirmed: true,
+    });
+    const splitOff = await addBudgetSplitOff(owner, added, { amount: 1000, categoryId: "cat-food", note: "Snacks" });
+    await makeBudgetTransactionRecurring(owner, { ...added, categoryId: "cat-food" }, {
+      pattern: { frequency: "monthly", interval: 1, day: 10 },
+      end: { type: "never" },
+    });
+
+    expect((await transactionsOf(partner))[0].splitOffs).toEqual([expect.objectContaining({ id: splitOff.id, categoryId: null })]);
+    await updateBudgetSplitOff(partner, added, splitOff.id, { categoryId: "sub-groceries", excluded: true });
+
+    expect((await transactionsOf(owner))[0].splitOffs).toEqual([
+      expect.objectContaining({ categoryId: "cat-food", excluded: false, note: "Snacks" }),
+    ]);
+    expect((await transactionsOf(partner))[0].splitOffs).toEqual([
+      expect.objectContaining({ categoryId: "sub-groceries", excluded: true }),
+    ]);
+    expect((await storedMonth()).payload.transactions[0].splitOffs?.[0]).toMatchObject({
+      members: { [ME]: { categoryId: "cat-food", excluded: false }, [PARTNER]: { categoryId: "sub-groceries", excluded: true } },
+    });
+
+    // Matches are per member: the partner has none (no category of theirs), and their writes never touch the owner's
+    const { recurring: partnerRecurring } = await getBudgetRecurring(await as(partner));
+    expect(partnerRecurring).toEqual([expect.objectContaining({ accountId, payee: "Landlord", categoryId: null, occurrences: {} })]);
+    await updateBudgetTransactions(partner, [{ ref: added, patch: { categoryId: "sub-groceries" } }]);
+    await stopBudgetRecurring(partner, partnerRecurring[0]);
+    const { recurring: ownerRecurring } = await getBudgetRecurring(await as(owner));
+    expect(ownerRecurring).toEqual([
+      expect.objectContaining({
+        categoryId: "cat-food",
+        occurrences: { "2026-11-10": expect.objectContaining({ transactionId: added.id }) },
+        rule: expect.objectContaining({ end: expect.objectContaining({ type: "until" }) }),
+      }),
+    ]);
+
+    const stored = await read(`budget_recurring/${accountId}`);
+    expect(stored?.memberIds).toEqual([ME, PARTNER]);
+  });
+
+  describe("recurring sync (#326)", () => {
+    // Relative to the real today: the sync looks back from it
+    const dayIn = (monthsFromNow: number, day: number) => format(setDate(addMonths(new Date(), monthsFromNow), day), "yyyy-MM-dd");
+    const landlord = (accountId: string, date: string): BudgetTransactionInput => ({
+      ...monthTransaction(accountId, date),
+      payee: "Landlord",
+      categoryId: "cat-food",
+      confirmed: true,
+    });
+    const monthly = { pattern: { frequency: "monthly", interval: 1, day: 10 }, end: { type: "never" } } as const;
+
+    // The member's sync with what their views would have cached
+    const sync = async (budget: UnlockedBudget, sharedAccountIds: string[]) => {
+      const loaded: string[] = [];
+      const result = await syncSharedRecurring(budget, {
+        data: await getBudgetRecurring(budget),
+        sharedAccountIds,
+        loadMonth: (month) => {
+          loaded.push(month);
+          return getBudgetTransactions(budget, { from: month, to: month });
+        },
+      });
+      return { result, loaded };
+    };
+    const paidIds = async (budget: UnlockedBudget) =>
+      (await getBudgetRecurring(budget)).recurring.map(({ occurrences }) =>
+        Object.fromEntries(Object.entries(occurrences).map(([dueDate, match]) => [dueDate, match.transactionId])),
+      );
+
+    it("matches another member's transactions for a member without an entry, and writes only their own entry", async () => {
+      const { owner, partner, accountId, accountKey, as } = await setUp();
+      const storedEntries = async () => {
+        const data = await read(`budget_recurring/${accountId}`);
+        if (!data) throw new Error("recurring missing");
+        const path = `budget_recurring/${accountId}`;
+        return { data, ...(await decryptJson<BudgetRecurringPayload>(data.payload.toUint8Array(), accountKey, path)).recurring[0] };
+      };
+      await as(owner);
+      const first = await addBudgetTransaction(owner, landlord(accountId, dayIn(-2, 10)));
+      await makeBudgetTransactionRecurring(owner, first, monthly);
+      const later = await addBudgetTransaction(owner, landlord(accountId, dayIn(-1, 10)));
+      const ownerBefore = (await storedEntries()).members[ME];
+
+      expect(await paidIds(await as(partner))).toEqual([{}]);
+      expect((await sync(partner, [accountId])).result).toEqual({ months: [] });
+
+      expect(await paidIds(partner)).toEqual([{ [dayIn(-2, 10)]: first.id, [dayIn(-1, 10)]: later.id }]);
+      const { members, data } = await storedEntries();
+      expect(members[ME]).toEqual(ownerBefore);
+      expect(members[PARTNER]).toMatchObject({ categoryId: null });
+
+      // Nothing new: nothing is written
+      expect((await sync(partner, [accountId])).result).toBeNull();
+      expect((await read(`budget_recurring/${accountId}`))?.payload.isEqual(data.payload)).toBe(true);
+      // Only shared accounts are synced: none given, no month is read
+      expect((await sync(partner, [])).loaded).toEqual([]);
+    });
+
+    it("gives a member without an entry their own category of the source transaction, not a guess", async () => {
+      const { owner, partner, accountId, as } = await setUp();
+      await as(owner);
+      const first = await addBudgetTransaction(owner, landlord(accountId, dayIn(-2, 10)));
+      await makeBudgetTransactionRecurring(owner, first, monthly);
+      const later = await addBudgetTransaction(owner, landlord(accountId, dayIn(-1, 10)));
+      // The partner files them under two categories of theirs
+      await updateBudgetTransactions(await as(partner), [
+        { ref: first, patch: { categoryId: "cat-food" } },
+        { ref: later, patch: { categoryId: "sub-groceries" } },
+      ]);
+
+      await sync(partner, [accountId]);
+
+      const [recurring] = (await getBudgetRecurring(partner)).recurring;
+      expect(recurring.categoryId).toBe("cat-food");
+      // The later one is in another category of the partner's: unpaid for them, paid for the owner
+      expect(await paidIds(partner)).toEqual([{ [dayIn(-2, 10)]: first.id }]);
+      expect(await paidIds(await as(owner))).toEqual([{ [dayIn(-2, 10)]: first.id, [dayIn(-1, 10)]: later.id }]);
+    });
+
+    it("excludes new matches of an excluded one for the member only and never re-matches a hand unlink", async () => {
+      const { owner, partner, accountId, as } = await setUp();
+      await as(owner);
+      const first = await addBudgetTransaction(owner, landlord(accountId, dayIn(-3, 10)));
+      await makeBudgetTransactionRecurring(owner, first, monthly);
+      await sync(await as(partner), [accountId]);
+      await setBudgetRecurringExcluded(partner, (await getBudgetRecurring(partner)).recurring[0], true);
+
+      await as(owner);
+      const second = await addBudgetTransaction(owner, landlord(accountId, dayIn(-2, 10)));
+      const third = await addBudgetTransaction(owner, landlord(accountId, dayIn(-1, 10)));
+      const { result } = await sync(await as(partner), [accountId]);
+
+      expect(result?.months.sort()).toEqual([monthOfDate(second.date), monthOfDate(third.date)]);
+      expect(await paidIds(partner)).toEqual([
+        { [dayIn(-3, 10)]: first.id, [dayIn(-2, 10)]: second.id, [dayIn(-1, 10)]: third.id },
+      ]);
+      const range = { from: monthOfDate(first.date), to: monthOfDate(third.date) };
+      expect((await getBudgetTransactions(partner, range)).map(({ excluded }) => excluded)).toEqual([true, true, true]);
+      expect((await getBudgetTransactions(await as(owner), range)).map(({ excluded }) => excluded)).toEqual([false, false, false]);
+
+      await unlinkBudgetRecurringOccurrence(await as(partner), (await getBudgetRecurring(partner)).recurring[0], dayIn(-2, 10));
+      expect((await sync(partner, [accountId])).result).toBeNull();
+      expect(await paidIds(partner)).toEqual([{ [dayIn(-3, 10)]: first.id, [dayIn(-1, 10)]: third.id }]);
+    });
   });
 });

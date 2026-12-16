@@ -33,7 +33,7 @@ The mutual link between two friends; it exists for both of them or for neither.
 
 **Friend request**:
 An offer of friendship from one user to another, waiting to be accepted or rejected. From your side it is either **outgoing** (you sent it) or **incoming** (you received it).
-_Avoid_: invitation (that word is reserved for groups)
+_Avoid_: invitation (that word is reserved for groups and shared accounts)
 
 **Relationship status**:
 How you relate to another user: none, friend, outgoing request, incoming request, or yourself.
@@ -69,7 +69,7 @@ A user's request to join a group that requires approval, waiting for a member wi
 _Avoid_: group request, request (alone)
 
 **Accept / Reject**:
-The two answers to a friend request, a group invitation or a join request.
+The two answers to a friend request, a group invitation, a join request or an account invitation.
 _Avoid_: decline, answer, resolve
 
 **Ownership transfer**:
@@ -219,20 +219,40 @@ _Avoid_: recurring payment, recurring expense, subscription (as the general term
 A place a user's money sits (a bank account, a cash wallet); every transaction belongs to exactly one account. All accounts feed one shared transaction list. An account has a default currency, but may hold transactions in several currencies.
 _Avoid_: wallet, bank account (as the general term)
 
+**Shared account**:
+An account its Account owner has opened to friends by inviting them; up to six account members see and edit all of its transactions and recurring transactions, while each member keeps their own categories, confirmations, exclusions and hidden setting for it. Any account, the main one included, can become shared; once every Co-owner has left, it is an ordinary account again.
+_Avoid_: joint account, household account, shared budget
+
+**Account member**:
+A user with access to a shared account: its Account owner or a Co-owner. An account has at most six. Every member sees the account's whole history, including what happened before they joined. A member who leaves or is removed keeps nothing: the account and its transactions disappear from their Budget, and their own categorizations of its transactions are erased.
+_Avoid_: member (that word is for groups), participant (that word is for events and split groups)
+
+**Account owner**:
+The one account member who manages a shared account: invites and removes others, renames it, changes its currency, deletes it and can hand ownership to a Co-owner, becoming a Co-owner. It is the account's creator until ownership is handed over.
+_Avoid_: admin, creator (once ownership can move)
+
+**Co-owner**:
+An account member who is not the Account owner (PL: współwłaściciel). Has full access to the account's transactions, but does not manage the account itself; can leave it at any time.
+_Avoid_: member, guest, viewer
+
+**Account invitation**:
+An offer from an Account owner to a friend to become a Co-owner of a shared account, waiting to be accepted or rejected (PL: zaproszenie do konta).
+_Avoid_: share request, group invitation
+
 **Hidden account**:
-An account whose transactions are left out of the transaction list, summaries, the budget and charts. It is not offered in the Accounts filter either; to see its transactions again, the user unhides it. The main account cannot be hidden.
+An account whose transactions are left out of the transaction list, summaries, the budget and charts. It is not offered in the Accounts filter either; to see its transactions again, the user unhides it. The main account cannot be hidden. Hiding a shared account hides it only for the account member who hid it.
 _Avoid_: archived account, inactive account
 
 **Main account**:
-The account preselected for every new or imported transaction; a user creates it before anything else.
+The account preselected for every new or imported transaction; a user creates it before anything else. Each user picks their own, and it may be a shared account.
 _Avoid_: default account, primary account
 
 **Category / Subcategory**:
-The two-level tree a transaction is classified by, e.g. Food / Groceries. Expenses and income have separate trees; each user owns and edits their own copy, seeded from the default list.
+The two-level tree a transaction is classified by, e.g. Food / Groceries. Expenses and income have separate trees; each user owns and edits their own copy, seeded from the default list. A shared account has no tree of its own: each account member classifies its transactions in their own tree, so the same transaction can sit in different categories for different members.
 _Avoid_: tag (a separate, unrelated concept), type
 
 **Main currency**:
-The one currency a user's budget and reports are shown in; a transaction in another currency keeps its original amount and also carries the amount converted at the rate of its date.
+The one currency a user's budget and reports are shown in; a transaction in another currency keeps its original amount and also carries the amount converted at the rate of its date. All account members of a shared account have the same main currency.
 _Avoid_: base currency, default currency
 
 **Split-off**:
@@ -240,23 +260,23 @@ A sub-transaction carved out of a transaction: it takes part of the amount and h
 _Avoid_: transaction part, part, split (that word is for split groups), share, line
 
 **Excluded transaction**:
-A transaction left out of summaries, the budget and charts. It is hidden from the transaction list unless the user asks to see excluded transactions, so the exclusion can be undone. A single split-off can be excluded too; it stays visible, greyed out, under its transaction.
+A transaction left out of summaries, the budget and charts. It is hidden from the transaction list unless the user asks to see excluded transactions, so the exclusion can be undone. A single split-off can be excluded too; it stays visible, greyed out, under its transaction. On a shared account each account member excludes for themselves, except for the exclusions a linked refund makes, which apply to everyone. A recurring transaction can be excluded too (e.g. a monthly transfer to savings): its occurrences no longer count in the Planner, and every transaction matched to it, before or after, becomes excluded. Including it again leaves those transactions excluded.
 _Avoid_: irrelevant, hidden, ignored
 
 **Unconfirmed transaction**:
-A transaction whose category was guessed by a categorization rule, or that has no category (none yet, or its category was deleted). It becomes confirmed once the user sets or approves its category.
+A transaction whose category was guessed by a categorization rule, or that has no category (none yet, or its category was deleted). It becomes confirmed once the user sets or approves its category. On a shared account each account member confirms it separately.
 _Avoid_: pending, unverified
 
 **Categorization rule**:
-A user's learned link from a counterparty to a category or subcategory, created or replaced whenever the user sets or changes a transaction's category. It recognizes the counterparty by their bank account number when the transaction has one, otherwise by a keyword found in the payee or description. It guesses categories only for new transactions, which stay unconfirmed.
+A user's learned link from a counterparty to a category or subcategory, learned whenever the user sets or changes a transaction's category. It recognizes the counterparty by their bank account number, or else by one or more keywords that must all start a word in the payee; it may also require keywords that must all start a word in the description (what the transaction was for). When several rules match, the most specific wins: one with the account number first, then one with more keywords, then one with longer keywords, then the most recently learned or edited. A category change that disagrees with the matching rule adds a more specific rule instead of overwriting it. It guesses categories only for new transactions, which stay unconfirmed.
 _Avoid_: auto-category, filter, mapping
 
 **Linked refund**:
-An incoming transaction tied to the expense it refunds. The refund's amount is split off from the expense as an excluded split-off and the refund itself becomes excluded, so the expense costs less and the refund never counts as income.
+An incoming transaction tied to the expense it refunds. The refund's amount is split off from the expense as an excluded split-off and the refund itself becomes excluded, so the expense costs less and the refund never counts as income. A refund may cover the whole expense (or the whole split-off it is linked to), and may be dated before it, e.g. when someone pays their share in advance. Of an income already split, only what is left of it is the refund; its other parts still count. On a shared account, the expense and its refund must both be on that account.
 _Avoid_: return, chargeback, reimbursement
 
 **Import template**:
-A user's saved description of a bank statement file Flaner does not recognize by itself: which column holds the date, amount, payee and description, and how dates and amounts are written. Once saved, the same kind of file is recognized automatically on the next import.
+A user's saved description of a bank statement file Flaner does not recognize by itself: which column holds the date, amount, payee and description (and, in a file with several accounts, the account number), and how dates and amounts are written. Once saved, the same kind of file is recognized automatically on the next import.
 _Avoid_: preset, mapping profile, bank format
 
 **Planner**:
@@ -272,11 +292,11 @@ The Planner group of every expense category or subcategory that has spending (or
 _Avoid_: unplanned, unbudgeted, other
 
 **Planned income**:
-The income a user expects in one income category or subcategory in one calendar month.
+The income a user expects in one income category or subcategory in one calendar month. Only stored: plans saved before the Planner became about spending keep it, and the Planner neither shows nor sets it.
 _Avoid_: income limit, income target
 
 **Recurring occurrence**:
-One expected appearance of a recurring transaction in a given month, derived from its repeat rule. It is paid once a real transaction is matched to it; until then it is upcoming, and overdue after its due date.
+One expected appearance of a recurring transaction in a given month, derived from its repeat rule. It is paid once a real transaction is matched to it; until then it is upcoming, and overdue after its due date. On a shared account each account member's matches follow their own categories: a transaction another member adds is matched for them the next time their Budget opens.
 _Avoid_: instalment, scheduled transaction, planned payment
 
 **Recurring suggestion**:
@@ -292,13 +312,21 @@ A long random code shown once when the budget passphrase is set, kept by the use
 _Avoid_: backup code, recovery phrase
 
 **Remembered device**:
-A browser where the user ticked "Remember this device" while unlocking: it keeps a copy of the key that cannot be read out, so the Budget opens there without the passphrase. It stops being remembered when the user locks the budget, or when the budget was reset elsewhere.
+A browser where the user ticked "Remember this device" while unlocking (it is off by default): it keeps a copy of the key that cannot be read out, so the Budget opens there without the passphrase. It stops being remembered when the user locks the budget, signs out, or when the budget was reset elsewhere.
 _Avoid_: trusted device, saved login
 
 **Lock budget**:
 Making this device forget its remembered key, so the Budget asks for the passphrase again. Nothing is deleted.
 _Avoid_: log out, sign out
 
+**Safety code**:
+A 20-digit code that two friends can compare (in person or on a call) to be sure the Budget shares an account with the real friend and not someone posing as them. It is the same on both sides and belongs to the pair; comparing it is optional.
+_Avoid_: fingerprint, safety number, verification code
+
+**Key change warning**:
+The warning a user sees when sharing an account with a friend whose budget identity changed since the user last shared with them (normally because the friend reset their budget). Sharing is blocked until the user confirms the change, ideally after comparing the safety code.
+_Avoid_: key mismatch, identity alert
+
 **Reset budget**:
-Deleting every budget document of the user, confirmed by typing RESET / RESETUJ, after which the Budget starts with onboarding again. The only way out when both the passphrase and the recovery key are lost.
+Deleting every budget document of the user, confirmed by typing RESET / RESETUJ, after which the Budget starts with onboarding again. The only way out when both the passphrase and the recovery key are lost. Shared accounts survive it: the user leaves each one, an Account owner first handing ownership to the Co-owner who joined earliest, and their pending account invitations are dropped.
 _Avoid_: delete budget, wipe, clear data

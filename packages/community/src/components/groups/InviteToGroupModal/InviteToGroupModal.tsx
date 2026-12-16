@@ -100,7 +100,7 @@ export function InviteToGroupModal({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-3 space-y-2 border-t border-border/40 scrollbar-none">
+        <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-3 space-y-2 border-t border-border/40 scrollbar-none">
           {isLoading ? (
             <div className="flex justify-center items-center py-12 text-muted-foreground text-sm gap-2.5 font-medium">
               <Loader2 className="size-5 animate-spin text-brand-text" />
@@ -113,15 +113,15 @@ export function InviteToGroupModal({
               const isCurrentlyInviting = invitingId === targetUser.uid;
 
               return (
-                <div key={targetUser.uid} className="flex items-center justify-between p-3 rounded-2xl hover:bg-muted/40 transition-all duration-200 border border-transparent hover:border-border/50 group">
-                  <div className="flex items-center gap-3">
+                <div key={targetUser.uid} className="flex items-center justify-between gap-3 p-3 rounded-2xl hover:bg-muted/40 transition-all duration-200 border border-transparent hover:border-border/50 group">
+                  <div className="flex min-w-0 items-center gap-3">
                     <Avatar
                       variant="brand"
                       name={targetUser.username ?? ""}
-                      className="size-10 border border-border/60 shadow-sm text-sm"
+                      className="size-10 shrink-0 border border-border/60 shadow-sm text-sm"
                     />
-                    <div className="flex flex-col">
-                      <span className="font-semibold text-sm text-foreground group-hover:text-brand-text transition-colors">
+                    <div className="flex min-w-0 flex-col">
+                      <span title={targetUser.username} className="truncate font-semibold text-sm text-foreground group-hover:text-brand-text transition-colors">
                         {targetUser.username}
                       </span>
                     </div>
@@ -132,7 +132,7 @@ export function InviteToGroupModal({
                     variant={isMember || isInvited ? "secondary" : "brand"}
                     disabled={isMember || isInvited || !!invitingId}
                     onClick={() => handleInvite(targetUser.uid)}
-                    className="rounded-full px-4 h-8 text-xs font-semibold shadow-sm"
+                    className="shrink-0 rounded-full px-4 h-8 text-xs font-semibold shadow-sm"
                   >
                     {isCurrentlyInviting ? (
                       <>

@@ -14,7 +14,7 @@
     "networkImageDefaultName": "Network image",
     "cloudImageDesc": "Cloud image",
     "noImageSelectedTitle": "No image selected",
-    "noImageSelectedDesc": "Drag and drop or click dropzone",
+    "noImageSelectedDesc": "Choose an image to upload.",
     "dropzoneActiveText": "Drop file here...",
     "dropzoneIdleText": "Click to select or drag and drop a file",
     "acceptedFormatsDesc": "JPG, PNG, GIF or WEBP",
@@ -69,5 +69,13 @@
     "selectDate": "Select date"
   },
   "clear": "Clear",
-  "collapse": "Collapse"
+  "collapse": "Collapse",
+  "keywordList": {
+    "add": "Add keyword",
+    "confirm": "Add",
+    "field": "Keyword",
+    "edit": "Edit keyword {{keyword}}",
+    "remove": "Remove keyword {{keyword}}",
+    "invalid": "Enter a word, not only numbers or symbols."
+  }
 }

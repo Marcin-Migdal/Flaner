@@ -208,8 +208,8 @@ export const ParticipantSelect = ({
                   >
                     {p.type === "group" ? <Users className={styles.chipIcon} /> : undefined}
                   </Avatar>
-                  <div className={styles.chipLabel}>
-                    <span>{p.name}</span>
+                  <div className={styles.chipLabel} title={p.name}>
+                    <span className={styles.chipName}>{p.name}</span>
                     {isCreator && <span className={styles.chipMeta}>({t("roles.creator")})</span>}
                     {p.type === "user" && p.groupName && !isCreator && (
                       <span className={styles.chipMeta}>({p.groupName})</span>

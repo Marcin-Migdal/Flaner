@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from "./AuthContext";
 import * as firebaseAuth from "firebase/auth";
 import * as firestore from "firebase/firestore";
 import * as profiles from "../../api";
+import * as rememberedBudgets from "../../utils/rememberedBudgets";
 import type { UserProfile } from "../../types";
 
 const storedProfile = (overrides: Partial<UserProfile> = {}): UserProfile => ({
@@ -51,6 +52,8 @@ vi.mock("../../api", async (importOriginal) => {
     createUserProfileWithFreeUsername: vi.fn(),
   };
 });
+
+vi.mock("../../utils/rememberedBudgets", () => ({ forgetRememberedBudget: vi.fn().mockResolvedValue(undefined) }));
 
 vi.mock("../../firebase/firebase", () => ({
   fb: {
@@ -209,6 +212,33 @@ describe("AuthContext", () => {
     expect(firebaseAuth.signOut).toHaveBeenCalled();
     expect(assignMock).toHaveBeenCalledWith("/login");
     consoleSpy.mockRestore();
+  });
+
+  it("forgets the remembered budget of the signed-in user before signing out", async () => {
+    mockAuth.currentUser = { uid: "user-123" };
+    const { result } = renderHook(() => useAuth(), { wrapper });
+
+    await act(async () => {
+      await result.current.signOutUser();
+    });
+
+    expect(rememberedBudgets.forgetRememberedBudget).toHaveBeenCalledWith("user-123");
+    const forgetOrder = vi.mocked(rememberedBudgets.forgetRememberedBudget).mock.invocationCallOrder[0];
+    expect(forgetOrder).toBeLessThan(vi.mocked(firebaseAuth.signOut).mock.invocationCallOrder[0]);
+  });
+
+  it("still signs out when forgetting the remembered budget fails", async () => {
+    mockAuth.currentUser = { uid: "user-123" };
+    vi.mocked(rememberedBudgets.forgetRememberedBudget).mockRejectedValueOnce(new Error("blocked"));
+    const { result } = renderHook(() => useAuth(), { wrapper });
+
+    await act(async () => {
+      await result.current.signOutUser();
+    });
+
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error));
+    expect(firebaseAuth.signOut).toHaveBeenCalled();
+    expect(assignMock).toHaveBeenCalledWith("/login");
   });
 
   it("signs in user with email and loads firestore user profile", async () => {

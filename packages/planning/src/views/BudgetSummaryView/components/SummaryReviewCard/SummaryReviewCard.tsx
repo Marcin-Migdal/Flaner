@@ -1,3 +1,4 @@
+import { cn } from "@flaner/shared/utils";
 import { buttonVariants, Card, CardFooter, CardHeader, CardTitle } from "@flaner/ui-components";
 import { Link } from "react-router";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
@@ -31,7 +32,7 @@ export const SummaryReviewCard = ({ count, reviewHref }: SummaryReviewCardProps)
       )}
       {count.total > 0 && (
         <CardFooter>
-          <Link to={reviewHref} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Link to={reviewHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
             {t("budget.summary.review.open")}
           </Link>
         </CardFooter>

@@ -93,6 +93,13 @@
     "eventReopened": "Wznowił(a) głosowanie w wydarzeniu.",
     "splitGroupInvitation": "Dodał(a) Cię do rozliczenia.",
     "splitSettlementPending": "Zgłosił(a) spłatę w rozliczeniu.",
+    "budgetInvitation": "Zaprosił(a) Cię do wspólnego konta w budżecie.",
+    "budgetInvitationAccepted": "Przyjął(-ęła) Twoje zaproszenie do wspólnego konta w budżecie.",
+    "budgetInvitationRejected": "Odrzucił(a) Twoje zaproszenie do wspólnego konta w budżecie.",
+    "budgetMemberLeft": "Opuścił(a) wspólne konto w budżecie.",
+    "budgetMemberRemoved": "Usunął(-ęła) członka ze wspólnego konta w budżecie.",
+    "budgetOwnershipTransferred": "Przekazał(a) Ci własność wspólnego konta w budżecie.",
+    "budgetAccountDeleted": "Usunął(-ęła) wspólne konto w budżecie, którego byłeś(-aś) członkiem.",
     "system": "Masz nowe powiadomienie.",
     "toast": {
       "dismiss": "Zamknij"

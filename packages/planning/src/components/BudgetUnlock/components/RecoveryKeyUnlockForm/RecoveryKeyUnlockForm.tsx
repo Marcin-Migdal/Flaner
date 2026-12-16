@@ -18,7 +18,7 @@ export const RecoveryKeyUnlockForm = ({ locked, onUnlock, onUsePassphrase, onRes
   const { t } = usePlanningTranslations();
   const methods = useForm<BudgetRecoveryUnlockFormData>({
     resolver: zodResolver(getBudgetRecoveryUnlockSchema(t)),
-    defaultValues: { recoveryKey: "", remember: true },
+    defaultValues: { recoveryKey: "", remember: false },
   });
 
   const submit = async ({ recoveryKey, remember }: BudgetRecoveryUnlockFormData) => {

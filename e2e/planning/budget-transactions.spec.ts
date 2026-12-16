@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
+import { seedBudget } from "../support/helpers/budget";
 import { readDocument } from "../support/helpers/emulator";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page";
@@ -12,14 +13,15 @@ test.describe("Budget manual transactions", () => {
   test("a transaction added by hand is listed, stored encrypted, kept after unlock and deleted after confirmation", async ({
     page,
   }) => {
-    // Onboarding and unlock each run 600,000 PBKDF2 rounds in the browser
+    // Each unlock runs 600,000 PBKDF2 rounds in the browser
     test.slow();
     const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Wallet" });
     const gate = new BudgetGatePage(page);
     const transactions = new BudgetTransactionsPage(page);
 
     await page.goto("/planning/budget/transactions");
-    await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Wallet" });
+    await gate.unlock(PASSPHRASE, { remember: false });
     await expect(transactions.emptyStateTitle).toBeVisible();
 
     // Main account currency == main currency, so no exchange rate is fetched
@@ -51,12 +53,13 @@ test.describe("Budget manual transactions", () => {
 
   test("a row is edited in place, filtered by the Type filter and deleted in bulk with another row", async ({ page }) => {
     test.slow();
-    await signInAsNewUser(page);
+    const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Wallet" });
     const gate = new BudgetGatePage(page);
     const transactions = new BudgetTransactionsPage(page);
 
     await page.goto("/planning/budget/transactions");
-    await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Wallet" });
+    await gate.unlock(PASSPHRASE, { remember: false });
     await transactions.addExpense({ amount: "10", payee: "Kiosk" });
     await expect(transactions.addDialog).toBeHidden();
     await transactions.addExpense({ amount: "20", payee: "Bakery" });
@@ -77,7 +80,7 @@ test.describe("Budget manual transactions", () => {
     await page.setViewportSize({ width: 1280, height: 720 });
 
     // Both were added without a category, so both are unconfirmed; Confirmed hides them
-    await page.getByRole("button", { name: /^(type|typ)$/i }).click();
+    await page.getByRole("button", { name: /^(type|typ): /i }).click();
     await page.getByRole("menuitemradio", { name: /^(confirmed|potwierdzone)$/i }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("heading", { name: /^(no transactions match these filters|żadna transakcja nie pasuje do filtrów)$/i })).toBeVisible();
@@ -100,5 +103,40 @@ test.describe("Budget manual transactions", () => {
     await transactions.selectRow("Bakery");
     await transactions.bulkDelete();
     await expect(transactions.emptyStateTitle).toBeVisible();
+  });
+
+  test("what is left of a split income is found by its amount and refunds a whole split-off", async ({ page }) => {
+    test.slow();
+    const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Wallet" });
+    const gate = new BudgetGatePage(page);
+    const transactions = new BudgetTransactionsPage(page);
+
+    await page.goto("/planning/budget/transactions");
+    await gate.unlock(PASSPHRASE, { remember: false });
+    await transactions.addExpense({ amount: "1899.98", payee: "Electro" });
+    await expect(transactions.addDialog).toBeHidden();
+    await transactions.splitOffRow(transactions.row("Electro"), "Electro", "1500");
+    await transactions.addIncome({ amount: "10", payee: "Friend" });
+    await expect(transactions.addDialog).toBeHidden();
+    await transactions.addIncome({ amount: "6500", payee: "Own transfer" });
+    await expect(transactions.addDialog).toBeHidden();
+    await transactions.splitOffRow(transactions.row("Own transfer"), "Own transfer", "5000");
+
+    const dialog = await transactions.openRefundOfPart("Electro");
+    await expect(dialog.getByRole("radio")).toHaveCount(2);
+    // The exact amount comes first
+    await expect(dialog.getByRole("radio").first()).toHaveAccessibleName(/^Own transfer.*1[.,\s]?500[.,]00/);
+    await dialog.getByLabel(/^(amount from|kwota od)$/i).fill("1500");
+    await expect(dialog.getByRole("radio")).toHaveCount(1);
+    await dialog.getByRole("radio").check();
+    await dialog.getByRole("button", { name: /^(link refund|powiąż zwrot)$/i }).click();
+    await expect(dialog).toBeHidden();
+
+    // The income stays listed for its other part, which still counts: 5000 + 10 in, 399.98 out
+    await expect(transactions.row("Own transfer").getByText(/^(refund|zwrot)$/i)).toBeVisible();
+    await expect(page.getByRole("group", { name: /^(month totals|sumy miesiąca)$/i })).toContainText(
+      /5[.,\s]?010[.,]00.*399[.,]98/,
+    );
   });
 });

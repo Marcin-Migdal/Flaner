@@ -9,6 +9,7 @@ import {
   budgetCategories,
   budgetKeys,
   budgetProfile,
+  budgetPublicKey,
   bytes,
 } from "./fixtures";
 
@@ -31,6 +32,51 @@ describe("budget_keys", () => {
           .set(doc(db, `budget_accounts/${ACCOUNT_ID}`), budgetAccount(ME));
       }),
     );
+  });
+
+  it("allows onboarding with the key pair: keys with wrappedPrivateKey and the public key in one transaction", async () => {
+    const db = as(ME);
+
+    await assertSucceeds(
+      runTransaction(db, async (transaction) => {
+        await transaction.get(doc(db, KEYS));
+        transaction
+          .set(doc(db, KEYS), budgetKeys({ wrappedPrivateKey: bytes(166) }))
+          .set(doc(db, `budget_public_keys/${ME}`), budgetPublicKey());
+      }),
+    );
+  });
+
+  it("lets the first unlock after release add wrappedPrivateKey once (K3)", async () => {
+    await seed({ [KEYS]: budgetKeys() });
+    const db = as(ME);
+
+    await assertSucceeds(
+      runTransaction(db, async (transaction) => {
+        await transaction.get(doc(db, KEYS));
+        transaction
+          .update(doc(db, KEYS), { wrappedPrivateKey: bytes(166), updatedAt: 2 })
+          .set(doc(db, `budget_public_keys/${ME}`), budgetPublicKey());
+      }),
+    );
+  });
+
+  it("keeps wrappedPrivateKey immutable: re-wrapping keeps it, replacing or removing it is denied (K3)", async () => {
+    await seed({ [KEYS]: budgetKeys({ wrappedPrivateKey: bytes(166) }) });
+    const db = as(ME);
+
+    await assertSucceeds(
+      setDoc(doc(db, KEYS), budgetKeys({ wrappedPrivateKey: bytes(166), passphraseWrappedKey: bytes(61), updatedAt: 2 })),
+    );
+    await assertFails(setDoc(doc(db, KEYS), budgetKeys({ wrappedPrivateKey: bytes(170) })));
+    await assertFails(setDoc(doc(db, KEYS), budgetKeys()));
+  });
+
+  it("denies an invalid wrappedPrivateKey", async () => {
+    const db = as(ME);
+
+    await assertFails(setDoc(doc(db, KEYS), budgetKeys({ wrappedPrivateKey: bytes(300) })));
+    await assertFails(setDoc(doc(db, KEYS), budgetKeys({ wrappedPrivateKey: "not bytes" })));
   });
 
   it("lets only the owner read the keys", async () => {

@@ -70,7 +70,7 @@ export function GroupsListView() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto py-6 space-y-8 px-4 md:px-0">
+    <div className="max-w-5xl mx-auto py-6 space-y-8">
       <PageHeader
         icon={<Users />}
         title={t("groupsView.title")}

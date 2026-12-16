@@ -1,0 +1,863 @@
+diff --git a/packages/planning/src/components/BudgetTransactionList/BudgetTransactionList.tsx b/packages/planning/src/components/BudgetTransactionList/BudgetTransactionList.tsx
+index 75d968a..e9a1a1b 100644
+--- a/packages/planning/src/components/BudgetTransactionList/BudgetTransactionList.tsx
++++ b/packages/planning/src/components/BudgetTransactionList/BudgetTransactionList.tsx
+@@ -1,6 +1,10 @@
+ import { useMoneyFormatter } from "@flaner/shared/hooks";
+ import { parseISO } from "date-fns";
+-import { useRef, useState, type ReactNode } from "react";
++import { memo, useDeferredValue, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
++import { defaultRangeExtractor, useVirtualizer, useWindowVirtualizer } from "@tanstack/react-virtual";
++import { TooltipProvider } from "@flaner/ui-components";
++import { on } from "../../perfFlags";
++import { useIsMobile } from "@flaner/shared/hooks";
+ import type { BudgetAccount, BudgetCategoryTree, BudgetTransaction, BudgetTransactionPatch } from "../../api/budget";
+ import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
+ import type { LedgerDay } from "../../utils/monthLedger";
+@@ -56,13 +60,100 @@ export type BudgetTransactionListProps = {
+   renderAmountNote?: (transaction: BudgetTransaction) => ReactNode;
+   /** Ids of transactions matched to a recurring transaction: their rows show the recurring marker. */
+   recurringIds?: ReadonlySet<string>;
++  /** Prototype (`memo`): everything outside `transaction` the row slots render, as one string. */
++  rowVersion?: (transaction: BudgetTransaction) => string;
+   /** Make recurring action in the expanded row (not offered on a row that already belongs to one). */
+   onMakeRecurring?: (transaction: BudgetTransaction) => void;
+ };
+ 
++type RowHandlers = {
++  toggle: (id: string) => void;
++  select: (id: string, mode: SelectMode) => void;
++  selectionMode: () => boolean;
++  props: () => BudgetTransactionListProps;
++};
++type MemoRowProps = Pick<ComponentProps<typeof TransactionRow>, "transaction" | "categories" | "account" | "showAccount" | "mainCurrency" | "expanded" | "selectable" | "selected" | "selectionMode" | "actionsDisabled" | "compact" | "recurring"> & {
++  version?: string;
++  suggestionsVersion?: string | null;
++  expandable: boolean;
++  canMakeRecurring: boolean;
++  handlers: RowHandlers;
++};
++
++/** Primitive / query-cached props only: a list render re-renders just the rows whose own data changed. */
++const MemoRow = memo(({ handlers, version: _version, suggestionsVersion, expandable, canMakeRecurring, ...row }: MemoRowProps) => {
++  const { transaction } = row;
++  const p = handlers.props();
++  return (
++    <TransactionRow
++      {...row}
++      suggestedCategoryId={suggestionsVersion}
++      getSelectionMode={handlers.selectionMode}
++      onToggleExpanded={expandable ? () => handlers.toggle(transaction.id) : undefined}
++      onSelect={(mode) => handlers.select(transaction.id, mode)}
++      onUpdate={p.onUpdate && ((patch) => handlers.props().onUpdate?.(transaction, patch))}
++      onEdit={p.onEdit && (() => handlers.props().onEdit?.(transaction))}
++      onDelete={p.onDelete && (() => handlers.props().onDelete?.(transaction))}
++      splitActions={p.splitActions}
++      onMakeRecurring={canMakeRecurring ? () => handlers.props().onMakeRecurring?.(transaction) : undefined}
++      muted={!!p.isRowMuted?.(transaction)}
++      amountMissing={!!p.isAmountMissing?.(transaction)}
++      amountNote={p.renderAmountNote?.(transaction)}
++      start={p.renderRowStart?.(transaction)}
++      end={p.renderRowEnd?.(transaction)}
++      footer={p.renderRowFooter?.(transaction)}
++    />
++  );
++});
++
++const ROW_PX = 51;
++const DAY_HEAD_PX = 42;
++
++const VirtualDays = ({ days, children, scroller }: { days: LedgerDay[]; children: (day: LedgerDay) => ReactNode; scroller: HTMLElement | null }) => {
++  const root = useRef<HTMLDivElement>(null);
++  const [margin, setMargin] = useState(0);
++  useLayoutEffect(() => {
++    const node = root.current;
++    if (node) setMargin(node.getBoundingClientRect().top - (scroller ? scroller.getBoundingClientRect().top - scroller.scrollTop : -window.scrollY));
++  }, [scroller]);
++  const common = {
++    count: days.length,
++    estimateSize: (index: number) => days[index].transactions.length * ROW_PX + DAY_HEAD_PX,
++    getItemKey: (index: number) => days[index].date,
++    overscan: 1,
++    scrollMargin: margin,
++    rangeExtractor: defaultRangeExtractor,
++  };
++  const win = useWindowVirtualizer({ ...common, enabled: !scroller });
++  const element = useVirtualizer({ ...common, enabled: !!scroller, getScrollElement: () => scroller });
++  const virtualizer = scroller ? element : win;
++  return (
++    <div ref={root} style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
++      {virtualizer.getVirtualItems().map((item) => (
++        <div key={item.key} data-index={item.index} ref={virtualizer.measureElement} style={{ position: "absolute", top: 0, left: 0, right: 0, paddingBottom: 16, transform: `translateY(${item.start - margin}px)` }}>
++          {children(days[item.index])}
++        </div>
++      ))}
++    </div>
++  );
++};
++
++/** The first rows at once, the rest in a deferred (interruptible) render right after. */
++const FIRST_ROWS = 20;
++const firstRows = (days: LedgerDay[]) => {
++  let left = FIRST_ROWS;
++  return days.flatMap((day) => {
++    if (left <= 0) return [];
++    const transactions = day.transactions.slice(0, left);
++    left -= transactions.length;
++    return [{ ...day, transactions }];
++  });
++};
++
+ /** The Budget's transaction rows grouped by day, each day with its net. Shared by Transactions and the import preview. */
+-export const BudgetTransactionList = ({
+-  days,
++export const BudgetTransactionList = (props: BudgetTransactionListProps) => {
++  const {
++  days: allDays,
+   categories,
+   accounts,
+   mainCurrency,
+@@ -85,7 +176,11 @@ export const BudgetTransactionList = ({
+   suggestCategory,
+   recurringIds,
+   onMakeRecurring,
+-}: BudgetTransactionListProps) => {
++  rowVersion,
++} = props;
++  const isMobile = useIsMobile();
++  const ready = on("defer") ? useDeferredValue(true, false) : true;
++  const days = ready ? allDays : firstRows(allDays);
+   const { i18n } = usePlanningTranslations();
+   const { format } = useMoneyFormatter();
+   const [expandedId, setExpandedId] = useState<string | null>(null);
+@@ -114,17 +209,61 @@ export const BudgetTransactionList = ({
+     onSelectionChange(next);
+   };
+ 
+-  return (
+-    <div className={styles.root}>
+-      {days.map((day) => (
+-        <section key={day.date} className={styles.day} aria-label={dayFormat.format(parseISO(day.date))}>
++  const latest = useRef({ props, select, selectionMode });
++  useLayoutEffect(() => {
++    latest.current = { props, select, selectionMode };
++  });
++  const handlers = useMemo<RowHandlers>(
++    () => ({
++      toggle: (id) => setExpandedId((current) => (current === id ? null : id)),
++      select: (id, mode) => latest.current.select(id, mode),
++      selectionMode: () => latest.current.selectionMode,
++      props: () => latest.current.props,
++    }),
++    [],
++  );
++  // The first render reads the handlers before the effect above has run
++  if (on("memo")) latest.current = { props, select, selectionMode };
++  const scroller = on("virt") && compact ? document.querySelector<HTMLElement>('[data-slot="side-panel-body"]') : null;
++
++  const memoRow = (transaction: BudgetTransaction) => (
++    <MemoRow
++      key={transaction.id}
++      transaction={transaction}
++      categories={categories}
++      suggestionsVersion={on("picker") ? null : suggestCategory?.(transaction)}
++      account={accountsById.get(transaction.accountId)}
++      showAccount={showAccount}
++      mainCurrency={mainCurrency}
++      expanded={expandable && expandedId === transaction.id}
++      selectable={selectable}
++      selected={!!selectedIds?.has(transaction.id)}
++      // Desktop rows only read it on a Shift + click
++      selectionMode={isMobile && selectionMode}
++      actionsDisabled={actionsDisabled}
++      compact={compact}
++      recurring={!!recurringIds?.has(transaction.id)}
++      expandable={expandable}
++      canMakeRecurring={!!onMakeRecurring && !recurringIds?.has(transaction.id)}
++      version={rowVersion?.(transaction)}
++      handlers={handlers}
++    />
++  );
++
++  const renderDay = (day: LedgerDay) => (
++        <section
++          key={day.date}
++          className={styles.day}
++          aria-label={dayFormat.format(parseISO(day.date))}
++          style={on("cv") ? { contentVisibility: "auto", containIntrinsicBlockSize: `auto ${day.transactions.length * ROW_PX + 26}px` } : undefined}
++        >
+           <header className={styles.dayHeader}>
+             <h3 className={styles.dayDate}>{dayFormat.format(parseISO(day.date))}</h3>
+             {showDayNet && <span className={styles.dayNet}>{format(day.net, mainCurrency)}</span>}
+           </header>
+ 
+           <ul className={styles.rows}>
+-            {day.transactions.map((transaction) => (
++            {day.transactions.map((transaction) => on("memo") ? memoRow(transaction) : (
+               <TransactionRow
+                 key={transaction.id}
+                 transaction={transaction}
+@@ -163,7 +302,11 @@ export const BudgetTransactionList = ({
+             ))}
+           </ul>
+         </section>
+-      ))}
++  );
++  const list = (
++    <div className={styles.root}>
++      {on("virt") ? <VirtualDays days={days} scroller={scroller}>{renderDay}</VirtualDays> : days.map(renderDay)}
+     </div>
+   );
++  return on("tipshared") ? <TooltipProvider delayDuration={300}>{list}</TooltipProvider> : list;
+ };
+diff --git a/packages/planning/src/components/BudgetTransactionList/components/TransactionRow/TransactionRow.tsx b/packages/planning/src/components/BudgetTransactionList/components/TransactionRow/TransactionRow.tsx
+index 59a2e16..5fe1447 100644
+--- a/packages/planning/src/components/BudgetTransactionList/components/TransactionRow/TransactionRow.tsx
++++ b/packages/planning/src/components/BudgetTransactionList/components/TransactionRow/TransactionRow.tsx
+@@ -2,6 +2,7 @@ import { useIsMobile, useMoneyFormatter } from "@flaner/shared/hooks";
+ import { cn, fromMinorUnits, toMinorUnits } from "@flaner/shared/utils";
+ import { Badge, Button, ShadcnCheckbox } from "@flaner/ui-components";
+ import { ChevronDown, CircleHelp, Repeat, Split } from "lucide-react";
++import { on } from "../../../../perfFlags";
+ import { useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+ import type { BudgetAccount, BudgetCategoryTree, BudgetTransaction, BudgetTransactionPatch } from "../../../../api/budget";
+ import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
+@@ -20,6 +21,16 @@ import { transactionRowStyles as styles } from "./TransactionRow.styles";
+ 
+ const LONG_PRESS_MS = 500;
+ 
++const formatters = new Map<string, Intl.NumberFormat>();
++const numberFormat = (locale: string, options: Intl.NumberFormatOptions) => {
++  if (!on("fmt")) return new Intl.NumberFormat(locale, options);
++  const key = locale + (options.currency ?? "");
++  let formatter = formatters.get(key);
++  if (!formatter) formatters.set(key, (formatter = new Intl.NumberFormat(locale, options)));
++  return formatter;
++};
++
++
+ export type SelectMode = "toggle" | "range";
+ 
+ export type TransactionRowProps = {
+@@ -39,6 +50,8 @@ export type TransactionRowProps = {
+   selected: boolean;
+   /** Some row is selected: on the phone rows show a checkbox and a tap selects instead of expanding. */
+   selectionMode: boolean;
++  /** Prototype (`memo`): read at the click, so starting a selection does not re-render every row. */
++  getSelectionMode?: () => boolean;
+   onSelect: (mode: SelectMode) => void;
+   /** Saves an inline edit (payee, title, amount, category, confirm). */
+   onUpdate?: (patch: BudgetTransactionPatch) => void;
+@@ -83,6 +96,7 @@ export const TransactionRow = ({
+   selectable,
+   selected,
+   selectionMode,
++  getSelectionMode,
+   onSelect,
+   onUpdate,
+   onEdit,
+@@ -116,14 +130,14 @@ export const TransactionRow = ({
+   const isIncome = type === "income";
+   // Inline fields only while writes are possible (not offline)
+   const update = actionsDisabled ? undefined : onUpdate;
+-  const amountText = new Intl.NumberFormat(i18n.language, {
++  const amountText = numberFormat(i18n.language, {
+     minimumFractionDigits: 2,
+     maximumFractionDigits: 2,
+     useGrouping: false,
+   }).format(fromMinorUnits(transaction.amount));
+   // Sign and currency around the editable number, laid out as formatMoney lays out the static amount
+   // ("-19,97 zł" in PL, "-PLN 19.97" in EN)
+-  const amountParts = new Intl.NumberFormat(i18n.language, { style: "currency", currency }).formatToParts(
++  const amountParts = numberFormat(i18n.language, { style: "currency", currency }).formatToParts(
+     fromMinorUnits(signedAmount(type, transaction.amount)),
+   );
+   const numberStart = amountParts.findIndex((part) => part.type === "integer");
+@@ -334,7 +348,7 @@ export const TransactionRow = ({
+     if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
+     // Ctrl / ⌘ + click starts or changes a selection; Shift + click extends one, so it does nothing to selection (a plain
+     // click) until something is selected
+-    const extendsSelection = event.shiftKey && selectionMode;
++    const extendsSelection = event.shiftKey && (getSelectionMode?.() ?? selectionMode);
+     if (selectable && (event.ctrlKey || event.metaKey || extendsSelection)) {
+       event.preventDefault();
+       onSelect(extendsSelection ? "range" : "toggle");
+diff --git a/packages/planning/src/components/CategoryPicker/CategoryPicker.tsx b/packages/planning/src/components/CategoryPicker/CategoryPicker.tsx
+index a01622a..7c7c13d 100644
+--- a/packages/planning/src/components/CategoryPicker/CategoryPicker.tsx
++++ b/packages/planning/src/components/CategoryPicker/CategoryPicker.tsx
+@@ -9,6 +9,8 @@ import type { BudgetCategoryIcon, BudgetCategoryTree, BudgetCategoryType, ChartC
+ import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
+ import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../utils/budgetCategoryIcons";
+ import { categoryPickerStyles as styles } from "./CategoryPicker.styles";
++import { on } from "../../perfFlags";
++import { resolveTransactionCategory } from "../../utils/monthLedger";
+ 
+ type CategoryOption = SelectOption & {
+   icon: BudgetCategoryIcon;
+@@ -103,7 +105,98 @@ export type CategoryPickerProps = {
+ };
+ 
+ /** Searchable list of one type's categories and subcategories, each with its category's icon and colour. */
+-export const CategoryPicker = ({
++export const CategoryPicker = (props: CategoryPickerProps) => {
++  const [active, setActive] = useState<null | "focus" | "menu">(null);
++  if (!on("picker") || props.label) return <FullCategoryPicker {...props} />;
++  return active ? <FullCategoryPicker {...props} startOpen={active === "menu"} autoFocus /> : <StaticCategoryPicker {...props} onActivate={setActive} />;
++};
++
++/** The closed picker as plain markup (react-select's own structure and box): the first focus or press mounts the real one in its place. */
++const StaticCategoryPicker = ({
++  tree, type, value, disabled, variant = "field", confirmed = true, onConfirm, iconMark, placeholder, selectClassName,
++  "aria-label": ariaLabel, onActivate,
++}: CategoryPickerProps & { onActivate: (how: "focus" | "menu") => void }) => {
++  const { t } = usePlanningTranslations();
++  const isInline = variant === "inline";
++  const resolved = resolveTransactionCategory(tree, { type, categoryId: value });
++  const name = resolved && (resolved.subcategory ? `${resolved.category.name} / ${resolved.subcategory.name}` : resolved.category.name);
++  const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(resolved.category, resolved.subcategory)] : CircleHelp;
++  const color = resolved && BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color];
++  const chip = (
++    <div
++      role="group"
++      className={cn("flex flex-col *:w-full", isInline ? cn(styles.inlineSelect, selectClassName) : "w-full gap-2", disabled && "opacity-60 cursor-not-allowed")}
++    >
++      <div className="relative">
++        <div
++          data-lazy-chip
++          className={cn(
++            "relative flex items-center justify-between",
++            isInline ? cn(styles.chipControl, "min-h-[38px]") : "min-h-[38px] cursor-pointer rounded-lg border border-input-border bg-transparent text-sm hover:border-accent dark:bg-input/30",
++          )}
++          onMouseDown={(event) => {
++            if (disabled || event.button !== 0) return;
++            event.preventDefault();
++            onActivate("menu");
++          }}
++        >
++          <div className={cn("min-w-0 flex-1 overflow-hidden", isInline ? styles.chipValue : "flex items-center gap-1 px-3 py-1.5")}>
++            <div className={cn("max-w-full min-w-0 truncate py-0.5", resolved ? "text-foreground" : "text-muted-foreground")}>
++              {name ? (
++                <span className={styles.option}>
++                  {!isInline && <Icon aria-hidden="true" className={cn(styles.icon, color)} />}
++                  <OverflowTooltip content={name}><span className={styles.valueLabel}>{name}</span></OverflowTooltip>
++                </span>
++              ) : (placeholder ?? t("budget.categoryPicker.placeholder"))}
++            </div>
++            <input
++              role="combobox"
++              aria-autocomplete="list"
++              aria-expanded={false}
++              aria-haspopup="true"
++              aria-label={ariaLabel}
++              autoComplete="off"
++              disabled={disabled}
++              className="absolute inset-0 size-full cursor-pointer opacity-0"
++              defaultValue=""
++              onFocus={() => onActivate("focus")}
++            />
++          </div>
++          <div className={cn("flex shrink-0 text-muted-foreground", isInline ? styles.chipIndicators : "gap-1 px-2")}>
++            {!isInline && <span className="w-px" />}
++            <svg height="20" width="20" viewBox="0 0 20 20" aria-hidden="true" className="inline-block fill-current">
++              <path d="M4.516 7.548c0.436-0.446 1.043-0.481 1.576 0l3.908 3.747 3.908-3.747c0.533-0.481 1.141-0.446 1.574 0 0.436 0.445 0.408 1.197 0 1.615-0.406 0.418-4.695 4.502-4.695 4.502-0.217 0.223-0.502 0.335-0.787 0.335s-0.57-0.112-0.789-0.335c0 0-4.287-4.084-4.695-4.502s-0.436-1.17 0-1.615z" />
++            </svg>
++          </div>
++        </div>
++      </div>
++    </div>
++  );
++  if (!isInline) return chip;
++  const tileClass = cn(styles.inlineIcon, color ?? styles.uncategorizedIcon);
++  const confirmLabel = resolved && !confirmed ? t("budget.categoryPicker.confirm", { category: resolved.subcategory?.name ?? resolved.category.name }) : null;
++  return (
++    <span className={styles.inline}>
++      {confirmLabel ? (
++        <button type="button" className={tileClass} disabled={disabled} onClick={onConfirm} aria-label={confirmLabel} title={confirmLabel}>
++          <Icon aria-hidden="true" className={styles.icon} />
++          <span aria-hidden="true" className={styles.unconfirmedMark}>?</span>
++          {iconMark}
++        </button>
++      ) : (
++        <span className={tileClass}>
++          <Icon aria-hidden="true" className={styles.icon} />
++          {iconMark}
++        </span>
++      )}
++      {chip}
++    </span>
++  );
++};
++
++const FullCategoryPicker = ({
++  startOpen,
++  autoFocus,
+   tree,
+   type,
+   value,
+@@ -122,7 +215,7 @@ export const CategoryPicker = ({
+   iconMark,
+   "aria-label": ariaLabel,
+   selectClassName,
+-}: CategoryPickerProps) => {
++}: CategoryPickerProps & { startOpen?: boolean; autoFocus?: boolean }) => {
+   const { t } = usePlanningTranslations();
+   const isMobile = useIsMobile();
+ 
+@@ -182,6 +275,8 @@ export const CategoryPicker = ({
+     <CategoryGroupsContext value={{ expanded, toggle, toggleLabel, setFocusedGroup }}>
+       <Select<CategoryOption>
+         id={id}
++        autoFocus={autoFocus}
++        defaultMenuIsOpen={startOpen}
+         aria-label={ariaLabel}
+         containerClassName={isInline ? cn(styles.inlineSelect, selectClassName) : undefined}
+         // Inline it reads as a quiet chip (name + chevron), a field only in forms
+diff --git a/packages/planning/src/components/FilterMenu/FilterMenu.tsx b/packages/planning/src/components/FilterMenu/FilterMenu.tsx
+index 33c027c..de6e482 100644
+--- a/packages/planning/src/components/FilterMenu/FilterMenu.tsx
++++ b/packages/planning/src/components/FilterMenu/FilterMenu.tsx
+@@ -1,3 +1,4 @@
++import { on } from "../../perfFlags";
+ import { cn } from "@flaner/shared/utils";
+ import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@flaner/ui-components";
+ import { ChevronDown } from "lucide-react";
+@@ -8,7 +9,7 @@ export type FilterMenuProps = { icon: ReactNode; label: string; count: number; c
+ 
+ /** A filter button showing its icon and current value ("All accounts", "Type: Relevant"); `count` = active choices. */
+ export const FilterMenu = ({ icon, label, count, children }: FilterMenuProps) => (
+-  <DropdownMenu>
++  <DropdownMenu modal={!on("filtermenu")}>
+     <DropdownMenuTrigger asChild>
+       <Button type="button" variant="outline" size="lg" className={cn(count > 0 && styles.activeTrigger)}>
+         {icon}
+diff --git a/packages/planning/src/components/OverflowTooltip/OverflowTooltip.tsx b/packages/planning/src/components/OverflowTooltip/OverflowTooltip.tsx
+index 0adb80d..50563f7 100644
+--- a/packages/planning/src/components/OverflowTooltip/OverflowTooltip.tsx
++++ b/packages/planning/src/components/OverflowTooltip/OverflowTooltip.tsx
+@@ -1,5 +1,7 @@
+ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@flaner/ui-components";
+-import { type ReactElement, type ReactNode, useRef, useState } from "react";
++import type * as React from "react";
++import { cloneElement, type ReactElement, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
++import { on } from "../../perfFlags";
+ 
+ export type OverflowTooltipProps = {
+   /** The full text, shown while the child's text is cut off. */
+@@ -9,7 +11,54 @@ export type OverflowTooltipProps = {
+ };
+ 
+ /** A tooltip with the full text, opened only while the child (or the input inside it) is too narrow to show it. */
+-export const OverflowTooltip = ({ content, children }: OverflowTooltipProps) => {
++export const OverflowTooltip = (props: OverflowTooltipProps) =>
++  on("tipnone") ? props.children : on("tiplazy") ? <LazyOverflowTooltip {...props} /> : on("tipshared") ? <RadixOverflowTooltip {...props} /> : (
++    <TooltipProvider delayDuration={300}><RadixOverflowTooltip {...props} /></TooltipProvider>
++  );
++
++const cutOff = (node: HTMLElement | null) => {
++  const field = node?.querySelector("input") ?? node;
++  return !!field && field !== document.activeElement && field.scrollWidth > field.clientWidth;
++};
++
++/** Radix mounts only while a cut-off text is hovered; the child never moves in the tree, so an input keeps its state. */
++const LazyOverflowTooltip = ({ content, children }: OverflowTooltipProps) => {
++  const ref = useRef<HTMLElement>(null);
++  const timer = useRef(0);
++  const [open, setOpen] = useState(false);
++  const close = () => { window.clearTimeout(timer.current); setOpen(false); };
++  useEffect(() => () => window.clearTimeout(timer.current), []);
++  return (
++    <>
++      {cloneElement(children as ReactElement<Record<string, unknown>>, {
++        ref,
++        onPointerEnter: (event: React.PointerEvent) => {
++          if (event.pointerType !== "touch") timer.current = window.setTimeout(() => cutOff(ref.current) && setOpen(true), 300);
++        },
++        onPointerLeave: close,
++        onPointerDown: close,
++      })}
++      {open && <AnchoredTooltip anchor={ref} content={content} onClose={close} />}
++    </>
++  );
++};
++
++const AnchoredTooltip = ({ anchor, content, onClose }: { anchor: RefObject<HTMLElement | null>; content: ReactNode; onClose: () => void }) => {
++  const rect = anchor.current?.getBoundingClientRect();
++  if (!rect) return null;
++  return (
++    <TooltipProvider>
++      <Tooltip open onOpenChange={(next) => !next && onClose()}>
++        <TooltipTrigger asChild>
++          <span aria-hidden="true" style={{ position: "fixed", left: rect.left, top: rect.top, width: rect.width, height: rect.height, pointerEvents: "none" }} />
++        </TooltipTrigger>
++        <TooltipContent>{content}</TooltipContent>
++      </Tooltip>
++    </TooltipProvider>
++  );
++};
++
++const RadixOverflowTooltip = ({ content, children }: OverflowTooltipProps) => {
+   const [open, setOpen] = useState(false);
+   const triggerRef = useRef<HTMLElement>(null);
+ 
+@@ -21,7 +70,6 @@ export const OverflowTooltip = ({ content, children }: OverflowTooltipProps) =>
+   };
+ 
+   return (
+-    <TooltipProvider delayDuration={300}>
+       <Tooltip open={open} onOpenChange={(next) => setOpen(next && isCutOff())}>
+         <TooltipTrigger
+           asChild
+@@ -34,6 +82,5 @@ export const OverflowTooltip = ({ content, children }: OverflowTooltipProps) =>
+         </TooltipTrigger>
+         <TooltipContent>{content}</TooltipContent>
+       </Tooltip>
+-    </TooltipProvider>
+   );
+ };
+diff --git a/packages/planning/src/components/StatementImportSheet/components/ImportPreviewStep/ImportPreviewStep.tsx b/packages/planning/src/components/StatementImportSheet/components/ImportPreviewStep/ImportPreviewStep.tsx
+index 55b964f..5e169cf 100644
+--- a/packages/planning/src/components/StatementImportSheet/components/ImportPreviewStep/ImportPreviewStep.tsx
++++ b/packages/planning/src/components/StatementImportSheet/components/ImportPreviewStep/ImportPreviewStep.tsx
+@@ -269,6 +269,10 @@ export const ImportPreviewStep = ({
+                 // A row opens to show its split-off parts
+                 expandable
+                 suggestCategory={suggestCategory}
++                rowVersion={({ id }) => {
++                  const row = rowsById.get(id);
++                  return row ? `${row.status}|${isSelectable(row) && selected.has(id)}|${needsAmount(row)}|${!!row.amountFromRecurring}|${JSON.stringify(recurringPatterns.get(id) ?? "")}|${recurringOn.has(id)}` : "";
++                }}
+                 compact
+                 isAmountMissing={(transaction) => needsAmount(rowsById.get(transaction.id))}
+                 renderAmountNote={(transaction) =>
+diff --git a/packages/planning/src/hooks/useRecurringSuggestions/useRecurringSuggestions.ts b/packages/planning/src/hooks/useRecurringSuggestions/useRecurringSuggestions.ts
+index 59d2c6e..03793b6 100644
+--- a/packages/planning/src/hooks/useRecurringSuggestions/useRecurringSuggestions.ts
++++ b/packages/planning/src/hooks/useRecurringSuggestions/useRecurringSuggestions.ts
+@@ -1,5 +1,6 @@
+ import { format } from "date-fns";
+-import { useMemo } from "react";
++import { useDeferredValue, useMemo } from "react";
++import { on } from "../../perfFlags";
+ import type { BudgetAccount } from "../../api/budget";
+ import { monthsEndingOn } from "../../utils/budgetSummary";
+ import {
+@@ -28,7 +29,9 @@ export type UseRecurringSuggestionsOptions = {
+  * The current Recurring suggestions over the last 12 months (through Summary's per-month cache), `null` while loading.
+  * `isUnavailable`: the history failed or waits offline. Use behind the Budget gate.
+  */
+-export const useRecurringSuggestions = ({ accounts, fileRows, enabled = true }: UseRecurringSuggestionsOptions) => {
++export const useRecurringSuggestions = ({ accounts, fileRows: currentRows, enabled = true }: UseRecurringSuggestionsOptions) => {
++  // Prototype flags never change while the page lives, so the hook order is stable
++  const fileRows = on("recur") ? useDeferredValue(currentRows) : currentRows;
+   const recurring = useGetBudgetRecurringQuery();
+   const dismissedKeys = useGetBudgetRecurringDismissedKeysQuery();
+   const months = useMemo(
+diff --git a/packages/planning/src/perfFlags.ts b/packages/planning/src/perfFlags.ts
+new file mode 100644
+index 0000000..14121f6
+--- /dev/null
++++ b/packages/planning/src/perfFlags.ts
+@@ -0,0 +1,4 @@
++declare global { interface Window { __V?: Set<string> } }
++// PERF_FLAGS: the same switch for the unit tests
++const fromEnv = typeof process !== "undefined" && process.env?.PERF_FLAGS ? new Set(process.env.PERF_FLAGS.split(",")) : null;
++export const on = (flag: string) => !!(window.__V ?? fromEnv)?.has(flag);
+diff --git a/packages/planning/src/views/BudgetSettingsView/components/BudgetRulesSection/BudgetRulesSection.tsx b/packages/planning/src/views/BudgetSettingsView/components/BudgetRulesSection/BudgetRulesSection.tsx
+index e378e87..41466f9 100644
+--- a/packages/planning/src/views/BudgetSettingsView/components/BudgetRulesSection/BudgetRulesSection.tsx
++++ b/packages/planning/src/views/BudgetSettingsView/components/BudgetRulesSection/BudgetRulesSection.tsx
+@@ -11,7 +11,8 @@ import {
+   TextField,
+ } from "@flaner/ui-components";
+ import { CircleHelp, Hash, Pencil, TextSearch, Trash2, Wand2 } from "lucide-react";
+-import { useState } from "react";
++import { memo, useDeferredValue, useRef, useState } from "react";
++import { on } from "../../../../perfFlags";
+ import {
+   BUDGET_CATEGORY_TYPES,
+   type BudgetCategoryTree,
+@@ -93,11 +94,77 @@ const categoryNameOf = (tree: BudgetCategoryTree, rule: BudgetRule) => {
+   return resolved ? (resolved.subcategory?.name ?? resolved.category.name) : "";
+ };
+ 
++type RuleHandlers = {
++  edit: (rule: BudgetRule, changes: BudgetRuleChanges) => void;
++  remove: (rule: BudgetRule) => void;
++  open: (rule: BudgetRule) => void;
++};
++
++const RuleRow = memo(({ rule, tree, isOnline, handlers }: { rule: BudgetRule; tree: BudgetCategoryTree; isOnline: boolean; handlers: RuleHandlers }) => {
++  const { t } = usePlanningTranslations();
++  const label = labelOf(rule);
++  const nameOf = (keyword: string) => t("budget.rules.keyword", { keyword, counterparty: label });
++  return (
++    <li className={cn(styles.row, on("cv") && "[content-visibility:auto] [contain-intrinsic-block-size:auto_65px]")}>
++      <div className={styles.counterparty}>
++        {rule.account ? (
++          rule.payee && <p className={styles.label}>{rule.payee}</p>
++        ) : (
++          <Keywords keywords={rule.payeeKeywords} nameOf={nameOf} disabled={!isOnline} onEdit={(payeeKeywords) => handlers.edit(rule, { payeeKeywords })} />
++        )}
++        <div className={styles.meta}>
++          {rule.account ? <Hash aria-hidden="true" /> : <TextSearch aria-hidden="true" />}
++          <span>
++            {[
++              rule.account ? t("budget.rules.account", { number: maskAccountNumber(rule.account) }) : t("budget.rules.payeeKeywords"),
++              t(`budget.transactionForm.types.${rule.type}`),
++            ].join(" · ")}
++          </span>
++        </div>
++      </div>
++      <div className={styles.description}>
++        <span className={styles.descriptionLabel}>{t("budget.rules.descriptionContains")}</span>
++        {rule.descriptionKeywords.length > 0 ? (
++          <Keywords keywords={rule.descriptionKeywords} nameOf={nameOf} disabled={!isOnline} onEdit={(descriptionKeywords) => handlers.edit(rule, { descriptionKeywords })} />
++        ) : (
++          <span>{t("budget.rules.anyDescription")}</span>
++        )}
++      </div>
++      <div className={styles.category}>
++        <CategoryPicker
++          tree={tree}
++          subcategoriesOnly
++          type={rule.type}
++          value={rule.categoryId}
++          clearable={false}
++          disabled={!isOnline}
++          aria-label={t("budget.rules.category", { counterparty: label })}
++          onChange={(categoryId) => {
++            if (categoryId && categoryId !== rule.categoryId) handlers.edit(rule, { categoryId });
++          }}
++        />
++      </div>
++      <div className={styles.actions}>
++        <Button variant="ghost" size="icon-sm" disabled={!isOnline} aria-label={t("budget.rules.edit.open", { counterparty: label })} onClick={() => handlers.open(rule)}>
++          <Pencil aria-hidden="true" />
++        </Button>
++        <Button variant="ghost" size="icon-sm" disabled={!isOnline} aria-label={t("budget.rules.delete", { counterparty: label })} onClick={() => handlers.remove(rule)}>
++          <Trash2 aria-hidden="true" />
++        </Button>
++      </div>
++    </li>
++  );
++});
++
++const FIRST_RULES = 20;
+ const RULES_VIEWS = ["list", "grouped"] as const;
+ type RulesView = (typeof RULES_VIEWS)[number];
+ const isRulesView = (value: string): value is RulesView =>
+   RULES_VIEWS.some((view) => view === value);
+ 
++/** `false` in the first render of each view, `true` in the deferred one after it. */
++const useShown = (view: RulesView) => useDeferredValue(view, null as RulesView | null) === view;
++
+ /**
+  * The rules grouped by their category or subcategory, in the tree's order (expenses, then income); rules whose
+  * category is gone come last, in one Uncategorized group.
+@@ -138,6 +205,10 @@ export const BudgetRulesSection = () => {
+   // As the Transactions filter: empty = every category; a main category also matches its subcategories
+   const [categoryIds, setCategoryIds] = useState<string[]>([]);
+   const [edited, setEdited] = useState<BudgetRule | null>(null);
++  const handlersRef = useRef<RuleHandlers | null>(null);
++  const deferredSearch = on("rsearch") ? useDeferredValue(search) : search;
++  const shownView = on("defer") ? useShown(view) : true;
++  const latest = useRef<{ editInRow: RuleHandlers["edit"]; remove: RuleHandlers["remove"] }>({ editInRow: () => {}, remove: () => {} });
+ 
+   const rules = useGetBudgetRulesQuery();
+   const categories = useGetBudgetCategoriesQuery();
+@@ -175,7 +246,7 @@ export const BudgetRulesSection = () => {
+   }
+   const tree = categories.data;
+ 
+-  const query = search.trim().toLowerCase();
++  const query = (on("rsearch") ? deferredSearch : search).trim().toLowerCase();
+   const picked = new Set(categoryIds);
+   const inPickedCategory = (rule: BudgetRule) => {
+     if (picked.size === 0) return true;
+@@ -184,7 +255,7 @@ export const BudgetRulesSection = () => {
+       ? picked.has(resolved.category.id) || (!!resolved.subcategory && picked.has(resolved.subcategory.id))
+       : picked.has(UNCATEGORIZED_FILTER);
+   };
+-  const visible = sorted.filter(
++  const matching = sorted.filter(
+     (rule) =>
+       inPickedCategory(rule) &&
+       (!query ||
+@@ -192,13 +263,23 @@ export const BudgetRulesSection = () => {
+           text.toLowerCase().includes(query),
+         )),
+   );
++  // Keyed by the view: a switch shows its first rows at once, the rest in a deferred render right after
++  const visible = !on("defer") || shownView ? matching : matching.slice(0, FIRST_RULES);
++
++  latest.current = { editInRow, remove: (rule) => void writeWithRetry(() => deleteRule(ruleId(rule))) };
++  const handlers = handlersRef.current ?? (handlersRef.current = {
++    edit: (rule, changes) => latest.current.editInRow(rule, changes),
++    remove: (rule) => latest.current.remove(rule),
++    open: setEdited,
++  });
+ 
+   const renderRule = (rule: BudgetRule) => {
++    if (on("memo")) return <RuleRow key={rowOf(rule).key} rule={rule} tree={tree} isOnline={isOnline} handlers={handlers} />;
+     const id = ruleId(rule);
+     const label = labelOf(rule);
+     const nameOf = (keyword: string) => t("budget.rules.keyword", { keyword, counterparty: label });
+     return (
+-      <li key={rowOf(rule).key} className={styles.row}>
++      <li key={rowOf(rule).key} className={cn(styles.row, on("cv") && "[content-visibility:auto] [contain-intrinsic-block-size:auto_65px]")}>
+         <div className={styles.counterparty}>
+           {rule.account ? (
+             rule.payee && <p className={styles.label}>{rule.payee}</p>
+diff --git a/packages/planning/src/views/BudgetSettingsView/components/CategoryTreeCard/CategoryTreeCard.tsx b/packages/planning/src/views/BudgetSettingsView/components/CategoryTreeCard/CategoryTreeCard.tsx
+index 7997493..ba23b78 100644
+--- a/packages/planning/src/views/BudgetSettingsView/components/CategoryTreeCard/CategoryTreeCard.tsx
++++ b/packages/planning/src/views/BudgetSettingsView/components/CategoryTreeCard/CategoryTreeCard.tsx
+@@ -8,7 +8,8 @@ import {
+   DropdownMenuTrigger,
+ } from "@flaner/ui-components";
+ import { ChevronDown, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+-import { useState } from "react";
++import { memo, useRef, useState, type ReactNode } from "react";
++import { on } from "../../../../perfFlags";
+ import type { BudgetCategory, BudgetCategoryType, BudgetSubcategory } from "../../../../api/budget";
+ import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
+ import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../../../utils/budgetCategoryIcons";
+@@ -40,7 +41,7 @@ const RowActions = ({ name, onEdit, onDelete, disabled }: RowActionsProps) => {
+   const { t } = usePlanningTranslations();
+ 
+   return (
+-    <DropdownMenu>
++    <DropdownMenu modal={!on("catmenu")}>
+       <DropdownMenuTrigger asChild>
+         <Button variant="ghost" size="icon" aria-label={t("budget.categories.actions", { name })} disabled={disabled}>
+           <MoreHorizontal aria-hidden="true" />
+@@ -60,6 +61,74 @@ const RowActions = ({ name, onEdit, onDelete, disabled }: RowActionsProps) => {
+   );
+ };
+ 
++type Handlers = Pick<CategoryTreeCardProps, "onAdd" | "onEdit" | "onDelete" | "onMove"> & { toggle: (id: string) => void };
++
++/** Everything of a main row but its drag handle: a drag re-renders only the handles and the moved rows' transforms. */
++const MainRowBody = memo(({ category, isOpen, subListId, disabled, handlers }: { category: BudgetCategory; isOpen: boolean; subListId: string; disabled: boolean; handlers: Handlers }) => {
++  const { t } = usePlanningTranslations();
++  const Icon = BUDGET_CATEGORY_ICON_COMPONENTS[category.icon];
++  return (
++    <>
++      <span className={cn(styles.tile, BUDGET_CATEGORY_COLOR_CLASSES[category.color])}>
++        <Icon aria-hidden="true" />
++      </span>
++      <span className={styles.text}>
++        <span className={styles.name}>{category.name}</span>
++        <span className={styles.meta}>{t("budget.categories.subcategoryCount", { count: category.subcategories.length })}</span>
++      </span>
++      <RowActions name={category.name} onEdit={() => handlers.onEdit(category, null)} onDelete={() => handlers.onDelete(category.id)} disabled={disabled} />
++      <Button
++        variant="ghost"
++        size="icon"
++        aria-expanded={isOpen}
++        aria-controls={subListId}
++        aria-label={t(isOpen ? "budget.categories.collapse" : "budget.categories.expand", { name: category.name })}
++        onClick={() => handlers.toggle(category.id)}
++      >
++        <ChevronDown aria-hidden="true" className={cn(styles.chevron, isOpen && styles.chevronOpen)} />
++      </Button>
++    </>
++  );
++});
++
++const SubRowBody = memo(({ category, subcategory, disabled, handlers }: { category: BudgetCategory; subcategory: BudgetSubcategory; disabled: boolean; handlers: Handlers }) => {
++  const SubIcon = BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(category, subcategory)];
++  return (
++    <>
++      <span className={cn(styles.subTile, BUDGET_CATEGORY_COLOR_CLASSES[category.color])}>
++        <SubIcon aria-hidden="true" />
++      </span>
++      <span className={styles.subName}>{subcategory.name}</span>
++      <RowActions name={subcategory.name} onEdit={() => handlers.onEdit(subcategory, category)} onDelete={() => handlers.onDelete(subcategory.id)} disabled={disabled} />
++    </>
++  );
++});
++
++const SubList = memo(({ category, subListId, disabled, handlers }: { category: BudgetCategory; subListId: string; disabled: boolean; handlers: Handlers }) => {
++  const { t } = usePlanningTranslations();
++  return (
++    <div id={subListId} className={styles.subcategories}>
++      <SortableList
++        items={category.subcategories}
++        onMove={(activeId, overId) => handlers.onMove(category.id, activeId, overId)}
++        disabled={disabled}
++        className={styles.list}
++        itemClassName={styles.item}
++        renderItem={(subcategory, subHandle: ReactNode) => (
++          <div className={styles.subRow}>
++            {subHandle}
++            <SubRowBody category={category} subcategory={subcategory} disabled={disabled} handlers={handlers} />
++          </div>
++        )}
++      />
++      <Button variant="ghost" size="sm" className={styles.addSub} onClick={() => handlers.onAdd(category)} disabled={disabled}>
++        <Plus aria-hidden="true" />
++        {t("budget.categories.addSubcategory")}
++      </Button>
++    </div>
++  );
++});
++
+ /**
+  * One type's category tree (Settings → Categories): rows with a drag handle, the icon tile in the category's colour,
+  * name, subcategory count, actions and an expand chevron; expanded, its subcategories (reordered within it) and
+@@ -85,6 +154,16 @@ export const CategoryTreeCard = ({
+       return next;
+     });
+ 
++  const latest = useRef<Handlers>({ onAdd, onEdit, onDelete, onMove, toggle });
++  latest.current = { onAdd, onEdit, onDelete, onMove, toggle };
++  const handlers = useRef<Handlers>({
++    onAdd: (...a) => latest.current.onAdd(...a),
++    onEdit: (...a) => latest.current.onEdit(...a),
++    onDelete: (...a) => latest.current.onDelete(...a),
++    onMove: (...a) => latest.current.onMove(...a),
++    toggle: (id) => latest.current.toggle(id),
++  }).current;
++
+   return (
+     // The header sits in the card; its padding keeps the rows inside the rounded corners
+     <Card role="region" aria-labelledby={titleId} className={styles.root}>
+@@ -114,6 +193,16 @@ export const CategoryTreeCard = ({
+               const colorClass = BUDGET_CATEGORY_COLOR_CLASSES[category.color];
+               const isOpen = expanded.has(category.id);
+               const subListId = `budget-category-${category.id}-subcategories`;
++              if (on("catmemo"))
++                return (
++                  <>
++                    <div className={styles.row}>
++                      {handle}
++                      <MainRowBody category={category} isOpen={isOpen} subListId={subListId} disabled={disabled} handlers={handlers} />
++                    </div>
++                    {isOpen && <SubList category={category} subListId={subListId} disabled={disabled} handlers={handlers} />}
++                  </>
++                );
+               return (
+                 <>
+                   <div className={styles.row}>
+diff --git a/packages/shared/src/utils/money/money.ts b/packages/shared/src/utils/money/money.ts
+index 64d9be8..512a8d5 100644
+--- a/packages/shared/src/utils/money/money.ts
++++ b/packages/shared/src/utils/money/money.ts
+@@ -7,8 +7,13 @@ export const fromMinorUnits = (amount: number): number => amount / 100;
+ export const hasAtMostTwoDecimals = (amount: number): boolean =>
+   Math.abs(amount * 100 - toMinorUnits(amount)) < 1e-6;
+ 
+-export const formatMoney = (amountInMinorUnits: number, currency: string, locale: string): string =>
+-  new Intl.NumberFormat(locale, { style: "currency", currency }).format(fromMinorUnits(amountInMinorUnits));
++const formatters = new Map<string, Intl.NumberFormat>();
++export const formatMoney = (amountInMinorUnits: number, currency: string, locale: string): string => {
++  const cached = !!(window as { __V?: Set<string> }).__V?.has("fmt");
++  let formatter = cached ? formatters.get(locale + currency) : undefined;
++  if (!formatter) formatters.set(locale + currency, (formatter = new Intl.NumberFormat(locale, { style: "currency", currency })));
++  return formatter.format(fromMinorUnits(amountInMinorUnits));
++};
+ 
+ /**
+  * Formats amounts in several currencies as one string (e.g. "45,00 zł · 20,00 €"),

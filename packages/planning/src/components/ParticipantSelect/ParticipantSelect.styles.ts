@@ -14,8 +14,10 @@ export const participantSelectStyles = {
   chipAvatar: "size-6 shrink-0",
   chipAvatarFallback: "text-3xs font-semibold",
   chipIcon: "size-3 text-muted-foreground",
-  chipLabel: "truncate flex-1 min-w-0",
-  chipMeta: "text-muted-foreground ml-1",
+  // The role or group stays whole, the name gives way
+  chipLabel: "flex flex-1 min-w-0",
+  chipName: "truncate",
+  chipMeta: "shrink-0 max-w-1/2 truncate text-muted-foreground ml-1",
   chipRemove:
     "hover:bg-accent shrink-0 rounded-full p-0.5 text-muted-foreground hover:text-foreground transition-colors",
   chipRemoveIcon: "h-3.5 w-3.5",

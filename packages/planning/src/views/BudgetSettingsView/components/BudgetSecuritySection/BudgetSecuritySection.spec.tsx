@@ -10,7 +10,11 @@ import { budgetKeys } from "../../../../hooks/api/queryKeys";
 import * as budgetDevice from "../../../../utils/budgetDevice";
 import { BudgetSecuritySection } from "./BudgetSecuritySection";
 
-vi.mock("../../../../api/budget", () => ({
+vi.mock("../../../../api/budget", async (importOriginal) => ({
+  // The constants the categories and rules backup row reads
+  ...(await importOriginal<typeof import("../../../../api/budget")>()),
+  getBudgetCategories: vi.fn().mockResolvedValue(null),
+  getBudgetRules: vi.fn().mockResolvedValue([]),
   getLockedBudget: vi.fn(),
   unlockWithPassphrase: vi.fn(),
   unlockWithRecoveryKey: vi.fn(),

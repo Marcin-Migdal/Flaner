@@ -130,7 +130,20 @@
       "planStarted": "Plan started",
       "categorySaveError": "Couldn't save the category. Try again.",
       "categoryDeleteError": "Couldn't delete the category. Try again.",
-      "categoryDeleted": "Category deleted"
+      "categoryDeleted": "Category deleted",
+      "invitationSent": "Invitation sent",
+      "invitationError": "Couldn't send the invitation",
+      "invitationCancelled": "Invitation cancelled",
+      "invitationCancelError": "Couldn't cancel the invitation",
+      "invitationAccepted": "Invitation accepted: the shared account is in your Budget",
+      "invitationRejected": "Invitation rejected",
+      "invitationAnswerError": "Couldn't answer the invitation",
+      "accountLeft": "You left the shared account",
+      "memberRemoved": "Member removed",
+      "leaveError": "Couldn't leave the account",
+      "removeMemberError": "Couldn't remove the member",
+      "ownershipTransferred": "Ownership handed over",
+      "ownershipTransferError": "Couldn't hand ownership over"
     }
   },
   "errors": {
@@ -168,13 +181,28 @@
       "linkedLocked": "This transaction is part of a linked refund: its amount, type, date and account are locked. Unlink the refund first.",
       "splitOffsTooLarge": "Split-offs must stay below the transaction's amount.",
       "splitOffMissing": "This split-off no longer exists. Reload the page.",
-      "refundNotAllowed": "This refund can't be linked: it must be relevant income, not linked yet, dated on or after the purchase and smaller than what's left of it.",
+      "refundNotAllowed": "This refund can't be linked: it must be relevant income, not linked yet and no more than what is left of the purchase.",
       "splitTypeLocked": "A split transaction can't change between expense and income. Remove its split-offs first.",
       "occurrenceAlreadyPaid": "This occurrence is already paid. Unlink it first.",
       "alreadyMatched": "This transaction is already matched to a recurring transaction.",
       "planAlreadyStarted": "This month already has a plan. It has been reloaded.",
       "planMissing": "This month has no plan.",
-      "categoryMissing": "This category no longer exists. Reload the page."
+      "categoryMissing": "This category no longer exists. Reload the page.",
+      "notAccountOwner": "Only the Account owner can do this.",
+      "publicKeyChanged": "Your friend's key has changed since you last shared with them, so the invitation was not sent.",
+      "inviteBlocked": {
+        "notFriend": "Only friends can be invited.",
+        "noBudget": "Your friend has to set up or unlock the Budget first.",
+        "member": "Your friend is already a member of this account.",
+        "invited": "Your friend is already invited to this account.",
+        "full": "The account is full: invited friends count toward its places."
+      },
+      "profileMissing": "Your budget profile is missing. Unlock the Budget again.",
+      "invitationNotFound": "This invitation no longer exists. Reload the page.",
+      "invitationCurrencyMismatch": "Your main currency differs from the account members', so you can't accept this invitation.",
+      "privateKeyMissing": "Your budget identity isn't ready yet. Lock and unlock the Budget, then try again.",
+      "ownerCannotLeave": "The Account owner can't leave a shared account.",
+      "memberNotFound": "This person is no longer a Co-owner of the account."
     }
   },
   "splits": {
@@ -539,14 +567,15 @@
         "recurring": "Recurring"
       },
       "add": "Add transaction",
-      "import": "Import"
+      "import": "Import file"
     },
     "settings": {
       "tabs": {
         "accounts": "Accounts & security",
         "categories": "Categories",
         "rules": "Rules"
-      }
+      },
+      "description": "Accounts, categories, rules and security of your budget."
     },
     "defaultCategories": {
       "expense": {
@@ -753,7 +782,7 @@
       "label": "Budget passphrase",
       "submit": "Unlock",
       "remember": "Remember this device",
-      "rememberHint": "The budget opens here without the passphrase until you lock it in Settings.",
+      "rememberHint": "The budget opens here without the passphrase until you lock it or sign out. Don't tick this on a shared computer.",
       "useRecoveryKey": "Forgot the passphrase? Use your recovery key",
       "recovery": {
         "title": "Unlock with your recovery key",
@@ -799,17 +828,21 @@
       "splitOffTooLarge": "Split-offs must stay below the transaction's amount",
       "splitOffNoteMax": "The note can have at most 200 characters",
       "refundRequired": "Pick the refund",
-      "refundTooLarge": "The refund must be smaller than what's left of the purchase",
+      "refundTooLarge": "A refund can't be more than what is left of the purchase",
       "categoryNameRequired": "Enter a name.",
-      "categoryNameMax": "Use at most 40 characters."
+      "categoryNameMax": "Use at most 40 characters.",
+      "ruleCounterpartyRequired": "Add a payee keyword. A rule needs an account number or at least one payee keyword."
     },
     "transactionsEmpty": {
-      "title": "No transactions yet",
+      "title": "No transactions in {{month}}",
       "description": "Import a bank statement file or add a transaction to get started.",
+      "monthDescription": "Add a transaction or import a bank statement file covering this month.",
       "import": "Import file"
     },
     "actions": {
-      "cancel": "Cancel"
+      "moreAbout": "More about: {{title}}",
+      "cancel": "Cancel",
+      "delete": "Delete"
     },
     "security": {
       "title": "Security",
@@ -835,6 +868,7 @@
         "title": "Recovery key",
         "description": "Generate a new recovery key. The old one stops working.",
         "action": "New recovery key",
+        "actionShort": "Generate",
         "dialogTitle": "New recovery key",
         "dialogDescription": "Save this key somewhere safe. Once you confirm, your old recovery key stops working.",
         "passphraseLabel": "Budget passphrase",
@@ -843,17 +877,43 @@
       "lock": {
         "title": "Lock budget",
         "description": "This device forgets the remembered key and asks for the passphrase next time.",
-        "action": "Lock budget"
+        "action": "Lock budget",
+        "actionShort": "Lock"
       },
       "reset": {
         "title": "Reset budget",
-        "description": "Delete all budget data and start over. Use it only if you lost both the passphrase and the recovery key.",
+        "description": "Deletes every account, transaction, category, rule and recurring transaction, plus the passphrase and recovery key. This cannot be undone.",
         "action": "Reset budget",
         "dialogTitle": "Reset the budget?",
-        "dialogDescription": "This permanently deletes all your budget data: accounts, transactions, categories, rules and plans. It cannot be undone.",
+        "dialogDescription": "This permanently deletes all your budget data. It cannot be undone.",
+        "sharedAccountsLeft": "You will leave these shared accounts instead: their other members keep them and their transactions, and only your own categorizations on them are erased.",
+        "sharedAccountsLeftCount_one": "You will leave {{count}} shared account instead: its other members keep it and its transactions, and only your own categorizations on it are erased.",
+        "sharedAccountsLeftCount_other": "You will leave {{count}} shared accounts instead: their other members keep them and their transactions, and only your own categorizations on them are erased.",
         "confirmationWord": "RESET",
         "confirmationLabel": "Type {{word}} to confirm",
         "submit": "Delete all budget data"
+      },
+      "description": "Your budget is encrypted on this device before it is saved. Nobody else can read it, not even Flaner.",
+      "dangerZone": "Danger zone",
+      "backup": {
+        "title": "Categories and rules backup",
+        "description": "Save your categories and rules to a file, or load them from one, e.g. after a reset. Loading replaces both. The file is not encrypted: it holds payee names and account numbers.",
+        "export": "Export",
+        "import": "Import",
+        "file": "Categories and rules backup file",
+        "invalid": "This file is not a Flaner categories and rules backup.",
+        "confirmTitle": "Replace with the file's contents?",
+        "confirmDescription": "The file holds {{contents}}. They replace yours; what the file does not hold stays as it is. Transactions in a category the file does not have show as Uncategorized.",
+        "confirm": "Replace",
+        "restored": "Categories and rules loaded from the file",
+        "exportTitle": "Export categories and rules",
+        "exportDescription": "Choose what goes into the file.",
+        "categories": "Categories (with subcategories, icons and colours)",
+        "rules": "Categorization rules",
+        "holdsCategories_one": "{{count}} category or subcategory",
+        "holdsCategories_other": "{{count}} categories and subcategories",
+        "holdsRules_one": "{{count}} rule",
+        "holdsRules_other": "{{count}} rules"
       }
     },
     "transactionList": {
@@ -874,24 +934,67 @@
       "hint": "Learned from the categories you set. They categorize new transactions only, never the ones you already have.",
       "search": "Search rules",
       "noMatches": "No matching rules",
-      "keyword": "Keyword {{keyword}}",
+      "descriptionContains": "Description contains",
+      "keyword": "Keyword {{keyword}} of the rule for {{counterparty}}",
+      "anyDescription": "Any description",
+      "andDescription": "and description:",
+      "account": "Account {{number}}",
+      "payeeKeywords": "Payee keywords",
+      "priority": "When rules overlap, the most specific wins: an account number first, then more keywords, then longer ones. Edit a rule to widen it, e.g. “czynsz grudzien” → “czynsz”.",
+      "columns": {
+        "counterparty": "Counterparty",
+        "category": "Category"
+      },
+      "edit": {
+        "open": "Edit the rule for {{counterparty}}",
+        "title": "Edit rule",
+        "types": {
+          "expense": "Expense rule",
+          "income": "Income rule"
+        },
+        "learnedFrom": "{{type}} · learned from {{payee}}",
+        "matchByAccount": "Match by account number",
+        "accountHelp": {
+          "label": "How matching by account number works",
+          "on": "Every transaction from this account matches. Turn it off to match the payee name instead, e.g. when they also pay from another account.",
+          "off": "Off: the payee keywords below decide. Turn it back on to restore the account number, until you save."
+        },
+        "noPayeeKeywords": "No payee keywords",
+        "payeeHelp": {
+          "label": "How payee keywords match",
+          "text": "Each keyword must start a word in the payee name, e.g. “uber” matches “Uber Eats” but not “Huberta”."
+        },
+        "descriptionHelp": {
+          "label": "How description keywords match",
+          "text": "Each keyword must start a word in the transaction description. Empty: any description."
+        },
+        "save": "Save"
+      },
       "category": "Category for {{counterparty}}",
       "delete": "Delete the rule for {{counterparty}}",
-      "shortenHint": "Shorten a keyword to match more transactions, e.g. \"biedronka warszawa\" → \"biedronka\".",
-      "kinds": {
-        "keyword": "Keyword",
-        "accountNumber": "Account number"
-      },
       "empty": {
         "title": "No rules yet",
         "description": "Set a category on a transaction and Flaner will remember it for that payee."
+      },
+      "view": {
+        "label": "Rules view",
+        "list": "List",
+        "grouped": "By category"
       }
     },
     "categoryPicker": {
       "placeholder": "Choose a category",
       "noResults": "No matching categories",
       "confirm": "Confirm category {{category}}",
-      "suggested": "Rule suggestion"
+      "suggested": "Rule suggestion",
+      "expand": "Show the subcategories of {{category}}",
+      "collapse": "Hide the subcategories of {{category}}",
+      "selected": "{{category}}, selected",
+      "guidance": "Use Up and Down to move. Enter chooses a subcategory or opens and closes a category. Escape closes the list.",
+      "types": {
+        "expense": "Expenses",
+        "income": "Income"
+      }
     },
     "monthSwitcher": {
       "previous": "Previous month",
@@ -901,6 +1004,7 @@
       "nextYear": "Next year"
     },
     "monthTotals": {
+      "label": "Month totals",
       "income": "Income",
       "expenses": "Expenses",
       "balance": "Balance"
@@ -940,12 +1044,8 @@
     },
     "deleteTransaction": {
       "title": "Delete this transaction?",
-      "description": "\"{{payee}}\" will be removed from your budget. This cannot be undone.",
-      "confirm": "Delete",
-      "imported": "It was imported, so importing the same file again brings it back: to leave it out for good, exclude it instead.",
-      "splitOffs_one": "Its split-off is deleted with it.",
-      "splitOffs_other": "Its {{count}} split-offs are deleted with it.",
-      "linked": "Its linked refund is unlinked."
+      "description": "This transaction will be removed from the budget. This cannot be undone.",
+      "confirm": "Delete"
     },
     "transactionDetails": {
       "date": "Date",
@@ -960,7 +1060,9 @@
       "makeRecurring": "Make recurring",
       "rest": "Counted on the transaction",
       "refund": "Refund",
-      "refundLinked": "Linked to a purchase, not counted as income"
+      "refundLinked": "Linked to a purchase, not counted as income",
+      "importedFrom": "imported from {{file}}",
+      "manualLower": "added by hand"
     },
     "transactionFilters": {
       "label": "Filters",
@@ -971,6 +1073,7 @@
       "allCategories": "All categories",
       "uncategorized": "Uncategorized",
       "type": "Type",
+      "typeValue": "Type: {{value}}",
       "direction": "Direction",
       "status": "Status",
       "relevance": "Relevance",
@@ -990,7 +1093,13 @@
         "all": "All"
       },
       "clear": "Clear filters",
-      "noMatches": "No transactions match these filters"
+      "show_one": "Show {{count}} transaction",
+      "show_other": "Show {{count}} transactions",
+      "noMatches": "No transactions match these filters",
+      "selectionHelpLabel": "How to select several transactions",
+      "selectionClick": "click",
+      "selectionToggle": "selects a transaction",
+      "selectionRange": "selects a range, once a transaction is selected"
     },
     "bulkActions": {
       "label": "Bulk actions",
@@ -1009,11 +1118,11 @@
       "deleteTitle_one": "Delete {{count}} transaction?",
       "deleteTitle_other": "Delete {{count}} transactions?",
       "deleteDescription": "They will be removed from the budget. This cannot be undone.",
-      "deleteConfirm": "Delete"
+      "deleteConfirm": "Delete",
+      "clearShort": "Clear"
     },
     "import": {
       "title": "Import a statement",
-      "description": "Bring in transactions from your bank's statement file.",
       "back": "Back",
       "steps": {
         "file": "File",
@@ -1040,11 +1149,13 @@
         "bankNotDetected": "This file's layout wasn't recognized. Map its columns, or choose the bank that issued it.",
         "account": "Import to account",
         "fallbackCurrency": "Currency for rows without one",
-        "fallbackCurrencyHint": "Used only when a row doesn't state its currency.",
         "next": "Preview",
         "previewError": "Couldn't prepare the preview (no connection or exchange rate). Try again.",
         "fileAccounts": "Bank accounts in this file",
-        "fileAccountsHint": "Choose where each account's transactions go, or skip it. Remembered for the next import.",
+        "fileAccountsHelp": {
+          "label": "Where the transactions of each account go",
+          "text": "Choose where each account's transactions go, or skip it. Remembered for the next import."
+        },
         "fileAccountRows_one": "{{count}} row",
         "fileAccountRows_other": "{{count}} rows",
         "skipAccount": "Don't import",
@@ -1052,7 +1163,19 @@
         "templatesGroup": "Your import templates",
         "otherGroup": "Other",
         "customMapping": "Other bank: map columns",
-        "templateSaveError": "Couldn't save the import template (no connection?). Try again."
+        "templateSaveError": "Couldn't save the import template (no connection?). Try again.",
+        "nextCount_one": "Preview {{count}} row",
+        "nextCount_other": "Preview {{count}} rows",
+        "changeFile": "Change file",
+        "fileAccountsCount_one": "{{count}} account",
+        "fileAccountsCount_other": "{{count}} accounts",
+        "selectPlaceholder": "Choose…",
+        "categoriesInfo": "Categories come from your rules and stay unconfirmed until you check them. You can change them in the next step.",
+        "unrecognizedText": "Point at its columns once. They are saved as an import template, so the same file is recognized next time.",
+        "saveAndPreview": "Save template and preview",
+        "noCurrencyColumn": "No currency column mapped: every row uses this one.",
+        "mainAccountPreselected": "Your main account is preselected.",
+        "noFileAccount": "No account number"
       },
       "validation": {
         "bankRequired": "Choose a bank.",
@@ -1062,7 +1185,9 @@
           "date": "Choose exactly one date column.",
           "amount": "Choose one amount column, or one debit and one credit column.",
           "text": "Choose a payee or description column.",
-          "currency": "Choose at most one currency column."
+          "currency": "Choose at most one currency column.",
+          "counterpartyAccount": "Choose at most one counterparty account number column.",
+          "account": "Choose at most one account / card number column."
         }
       },
       "preview": {
@@ -1070,13 +1195,12 @@
         "filters": {
           "all": "All",
           "new": "New",
+          "noAmount": "Without amount",
           "duplicate": "Duplicates",
           "error": "Errors",
           "pending": "Pending",
           "unselected": "Not selected"
         },
-        "selectedCount_one": "{{count}} row selected",
-        "selectedCount_other": "{{count}} rows selected",
         "setCategory": "Set category",
         "errorsHeading": "Rows that couldn't be read",
         "errorRow": "Row {{row}}: {{reason}}",
@@ -1084,10 +1208,10 @@
           "new": "New",
           "duplicate": "Duplicate",
           "error": "Error",
-          "pending": "Pending card hold"
+          "pending": "Pending card hold",
+          "noAmount": "Enter amount"
         },
         "select": "Import {{payee}}",
-        "edit": "Edit {{payee}}",
         "empty": "No rows to show.",
         "import_one": "Import {{count}} transaction",
         "import_other": "Import {{count}} transactions",
@@ -1097,17 +1221,18 @@
           "onWithRule": "Recurring · {{rule}}",
           "add": "Add as recurring: {{rule}}",
           "willAdd": "Will be added as recurring: {{rule}}"
-        }
+        },
+        "willImport": "{{count}} of {{total}} rows will be imported",
+        "fromRecurring": "from recurring",
+        "fromRecurringHint": "The expected amount of the recurring transaction this row belongs to",
+        "confirmCategories_one": "Confirm {{count}} category",
+        "confirmCategories_other": "Confirm {{count}} categories"
       },
       "rowErrors": {
         "columns": "wrong number of columns",
         "date": "unreadable date",
         "amount": "unreadable amount",
         "currency": "unreadable currency"
-      },
-      "rowDialog": {
-        "title": "Edit row",
-        "save": "Save"
       },
       "categoryDialog": {
         "title": "Set category",
@@ -1129,13 +1254,12 @@
         "errors": "Rows with errors",
         "unconfirmed": "Unconfirmed categories",
         "close": "Close",
-        "openMonth": "Show imported transactions",
         "skippedAccounts": "Rows of skipped bank accounts",
         "recurringAdded": "Recurring transactions added"
       },
       "mapping": {
         "title": "Column mapping",
-        "hint": "Say what each column holds; the values come from the first rows of the file. Saved as a template, it recognizes the next file of this kind by itself.",
+        "hint": "Required: date, amount (or debit and credit) and a payee or description. The first 3 rows of the file are below.",
         "name": "Template name",
         "nameHint": "For example the bank's name. Saving under an existing name replaces that template.",
         "dateFormat": "Date format",
@@ -1150,8 +1274,6 @@
           "day": "DD"
         },
         "column": "Column {{number}}",
-        "readRows_one": "{{count}} of {{total}} rows read with this mapping",
-        "readRows_other": "{{count}} of {{total}} rows read with this mapping",
         "roles": {
           "ignore": "Ignore",
           "date": "Date",
@@ -1160,9 +1282,15 @@
           "credit": "Credit (income)",
           "payee": "Payee",
           "description": "Description",
-          "currency": "Currency"
-        }
-      }
+          "kind": "Transaction type (when no payee or description)",
+          "counterpartyAccount": "Counterparty account number",
+          "currency": "Currency",
+          "account": "Account / card number"
+        },
+        "amountGaps_one": "The amount column is empty in {{count}} row: map debit and credit instead.",
+        "amountGaps_other": "The amount column is empty in {{count}} rows: map debit and credit instead."
+      },
+      "subtitle": "{{file}} · {{bank}}"
     },
     "accounts": {
       "title": "Accounts",
@@ -1174,7 +1302,6 @@
       "makeMain": "Make main",
       "hide": "Hide",
       "show": "Show",
-      "hiddenHint": "A hidden account's transactions are left out of the Transactions list, totals, Planner and charts. Show the account to see them again. You can still import into it and add transactions to it.",
       "form": {
         "addTitle": "Add account",
         "addDescription": "Track another bank account, card or cash.",
@@ -1193,69 +1320,63 @@
         "countUnavailable": "Couldn't count the account's transactions.",
         "description_one": "{{name}} and its {{count}} transaction will be deleted. This can't be undone.",
         "description_other": "{{name}} and its {{count}} transactions will be deleted. This can't be undone.",
+        "sharedNote": "It is deleted for every member of this shared account, and each of them is notified.",
         "hideHint": "To keep its history but leave it out of totals, hide the account instead.",
         "hideInstead": "Hide instead",
-        "confirm": "Delete account"
+        "confirm": "Delete account",
+        "descriptionEmpty": "{{name}} will be deleted. This can't be undone."
       },
       "mainCurrency": {
         "label": "Main currency",
-        "editable": "All totals are shown in this currency. You can change it until the first transaction.",
-        "locked": "All totals are shown in this currency. It is locked because transactions exist."
-      }
+        "editable": "You can change it until your first transaction.",
+        "locked": "Locked: your budget already has transactions.",
+        "lockedShared": "Locked: every member of a shared account uses the same main currency.",
+        "description": "Totals, the Planner and the charts use this currency."
+      },
+      "shared": "Shared",
+      "ownerYou": "{{currency}} · you are the Account owner",
+      "ownerName": "{{currency}} · owner: {{name}}",
+      "hideForYou": "Hide account for you",
+      "showForYou": "Show account for you",
+      "ownerOnly": "Only the Account owner can do this",
+      "description": "New and imported transactions go to the main account unless you pick another. Hidden accounts and their transactions stay out of lists and totals; hiding a shared account hides it only for you. Any account can be shared: invite a friend from its member list."
     },
     "planner": {
       "monthHeader": {
-        "expenses": "Expenses",
-        "income": "Income",
-        "balance": "Balance",
-        "spentOfLimit": "{{spent}} of {{limit}}",
-        "receivedOfPlanned": "{{received}} of {{planned}}",
-        "actual": "Actual",
-        "planned": "Planned"
+        "planned": "Planned",
+        "spentInPlanned": "Spent in planned",
+        "spentOverall": "Spent overall"
       },
       "sections": {
         "expenses": "Expenses",
         "outside": "Outside the plan",
-        "outsideHint": "Spending with no limit · {{amount}}",
-        "income": "Income",
-        "incomeHint": "Received {{received}} of {{planned}} planned"
+        "outsideHint": "Spending with no limit · {{amount}}"
       },
       "stats": {
         "spent": "Spent",
         "limit": "Limit",
-        "received": "Received",
-        "plannedIncome": "Planned income",
+        "left": "Left",
         "recurring": "Recurring"
       },
       "addLimit": "Add limit",
       "addLimitFor": "Add limit: {{name}}",
-      "addPlannedIncome": "Add planned income",
-      "addPlannedIncomeFor": "Add planned income: {{name}}",
       "reviewInTransactions": "Review in Transactions",
       "uncategorized": "Uncategorized",
-      "shortOfPlan": "Short of plan · {{amount}}",
-      "outsideTag": "Outside the plan",
       "noLimits": "No limits this month yet. Add one to a category or subcategory.",
-      "noIncome": "No income planned or received this month.",
       "limitFor": "Limit for {{name}}",
-      "plannedIncomeFor": "Planned income for {{name}}",
       "openDetails": "Details of {{name}}",
       "valueText": "{{value}} of {{max}}",
       "dialog": {
         "limitTitle": "Add limit",
-        "incomeTitle": "Add planned income",
         "description": "{{month}} · a category or a single subcategory",
         "category": "Category",
         "limit": "Limit",
-        "plannedIncome": "Planned income",
         "spentHint": "Already spent this month: {{amount}}",
-        "receivedHint": "Already received this month: {{amount}}",
         "cancel": "Cancel",
         "save": "Save"
       },
       "details": {
         "removeLimit": "Remove limit",
-        "removePlannedIncome": "Remove planned income",
         "left": "{{amount}} left",
         "over": "{{amount}} over the limit",
         "transactions": "Transactions this month ({{count}})",
@@ -1279,16 +1400,18 @@
       },
       "recurringValue": "{{paid}} / {{expected}}",
       "recurringPaidOf": "Recurring: {{paid}} paid of {{expected}} expected",
-      "recurringReceivedOf": "Recurring: {{paid}} received of {{expected}} expected",
       "outsideRecurring": "Recurring {{amount}}",
       "start": {
-        "title": "Start planning {{month}}",
-        "description": "This month has no plan yet. Nothing is planned until you choose.",
+        "title": "No plan for {{month}}",
         "copy": "Copy from {{month}}",
         "empty": "Start empty",
-        "adds": "Recurring transactions add:",
-        "addsNone": "Recurring transactions add no limits.",
-        "addsItem": "{{name}} · {{amount}}"
+        "addsNone": "Nothing to fill in: your recurring transactions already have limits.",
+        "firstTitle": "Plan your first month",
+        "firstDescription": "Set a limit on the categories you want to keep an eye on. Your recurring transactions already fill in their limits.",
+        "first": "Start planning",
+        "prefillTitle": "Filled in on start from recurring transactions",
+        "copyGroup": "Copied plan: only subcategories without a limit",
+        "emptyGroup": "Start empty: every subcategory with recurring"
       },
       "banner": {
         "title": "{{payee}} has no limit in {{month}}",
@@ -1350,23 +1473,36 @@
       "noDates": "No dates left with this end.",
       "cancel": "Cancel",
       "save": "Make recurring",
-      "saveEdit": "Save rule"
+      "saveEdit": "Save rule",
+      "mode": "New or existing",
+      "modes": {
+        "new": "New recurring",
+        "existing": "Add to existing"
+      },
+      "existing": {
+        "description": "\"{{payee}}\" pays one unpaid occurrence of a recurring transaction.",
+        "candidates": "Recurring transactions",
+        "hint": "Same account, type and category, with an unpaid occurrence in the transaction's month. The payee may differ.",
+        "occurrence": "Occurrence",
+        "occurrenceHint": "Nearest to the transaction's date first; only unpaid ones.",
+        "excludedWarning": "This recurring transaction is excluded. The transaction is excluded too, so it stops counting in your totals.",
+        "save": "Add to recurring"
+      }
     },
     "recurring": {
       "groups": {
         "expense": "Expenses",
         "income": "Income"
       },
-      "monthlySum": "This month: {{amount}}",
+      "monthlySum": "{{amount}} / month",
       "status": {
         "paid": "Paid",
         "upcoming": "Upcoming",
-        "overdue": "Overdue"
+        "overdue": "Overdue",
+        "pending": "Syncing…"
       },
       "next": "Next: {{date}}",
       "ended": "Ended",
-      "occurrences": "Occurrences",
-      "matched": "{{amount}} on {{date}}",
       "editRule": "Edit rule",
       "stop": "Stop",
       "delete": "Delete",
@@ -1405,9 +1541,36 @@
         "late_other": "{{count}} days late",
         "early_one": "{{count}} day early",
         "early_other": "{{count}} days early",
-        "add": "Add as recurring",
-        "dismiss": "Not recurring"
-      }
+        "add": "Add",
+        "dismiss": "Remove",
+        "addFor": "Add as recurring: {{payee}}",
+        "dismissFor": "Remove the suggestion: {{payee}}"
+      },
+      "excluded": "Excluded",
+      "notCounted": "Not counted",
+      "excludedDetails": "Excluded for you: not counted in the Planner or Summary, and every transaction matched to it is excluded. Including it again leaves those transactions excluded.",
+      "exclude": "Exclude",
+      "include": "Include",
+      "excludeConfirm": {
+        "title": "Exclude this recurring transaction?",
+        "description": "{{payee}} stops counting in the Planner and Summary, and every transaction matched to it later is excluded.",
+        "descriptionMatched_one": "{{payee}} stops counting in the Planner and Summary. Its {{count}} matched transaction is excluded too, and so is every one matched later.",
+        "descriptionMatched_other": "{{payee}} stops counting in the Planner and Summary. All {{count}} of its matched transactions are excluded too, and so is every one matched later.",
+        "confirm": "Exclude"
+      },
+      "columns": {
+        "payee": "Payee",
+        "category": "Category",
+        "repeats": "Repeats",
+        "next": "Next due",
+        "expected": "Expected",
+        "thisMonth": "This month"
+      },
+      "detailsSince": "since {{date}}",
+      "detailsExpected": "the expected amount follows the last paid occurrence",
+      "detailsMatch": "matched by account, payee and category within ±{{days}} days",
+      "matchedOn": "paid on {{date}}",
+      "categoryFor": "Category for {{payee}}"
     },
     "splitOff": {
       "title": "Split off",
@@ -1425,20 +1588,30 @@
       "remove": "Remove",
       "details": "Details of split-off {{name}}",
       "label": "Split-off",
-      "of": "of {{amount}}",
-      "list": "Split-offs of {{payee}}"
+      "list": "Split-offs of {{payee}}",
+      "breakdown": "bank amount {{amount}} − {{splitOff}} split off = {{rest}} stays here",
+      "count_one": "{{count}} split off",
+      "count_other": "{{count}} split off",
+      "meta": "Split off from {{payee}} · counted in {{category}} · removing it returns {{amount}} to {{payee}}",
+      "metaExcluded": "Split off from {{payee}} · excluded, not counted · removing it returns {{amount}} to {{payee}}",
+      "removePart": "Remove part",
+      "actionFor": "Split off part of {{payee}}"
     },
     "refundLink": {
       "title": "Link a refund",
       "description": "Pick the incoming refund of \"{{payee}}\". It is split off the purchase (up to {{amount}}) and no longer counted as income.",
       "candidates": "Incoming transactions",
-      "noCandidates": "No incoming transaction fits: it must not be excluded or linked, be dated on or after the purchase and be smaller than what's left of it.",
+      "noCandidates": "No income fits: it can't be excluded or linked, and must be no more than what is left of the purchase.",
       "amount": "Refunded amount ({{currency}})",
       "converted": "Converted from {{amount}} through the main-currency amounts. You can change it.",
       "save": "Link refund",
       "action": "Link a refund",
       "unlink": "Unlink refund",
-      "refundBadge": "Refund"
+      "refundBadge": "Refund",
+      "search": "Search payee or description",
+      "amountFrom": "Amount from",
+      "amountTo": "Amount to",
+      "noMatches": "No income matches. One above {{amount}} has to be split in Transactions first."
     },
     "exclusion": {
       "exclude": "Exclude",
@@ -1523,8 +1696,6 @@
           "title": "Category analysis",
           "description": "{{category}} · {{range}}",
           "label": "Category",
-          "expense": "Expenses",
-          "income": "Income",
           "subcategoryName": "{{category}} / {{subcategory}}",
           "soFar": "{{month}} so far",
           "dayOf": "Day {{day}} of {{days}}",
@@ -1564,7 +1735,6 @@
     "categories": {
       "expenseTitle": "Expense categories",
       "incomeTitle": "Income categories",
-      "hint": "Drag the handle to reorder, or focus it and use Space and the arrow keys. Subcategories use their category's icon and colour.",
       "add": "Add category",
       "addSubcategory": "Add subcategory",
       "empty": "No categories yet.",
@@ -1588,8 +1758,8 @@
         "addSubTitle": "Add subcategory to {{parent}}",
         "editTitle": "Edit category",
         "editSubTitle": "Edit subcategory",
-        "description": "Pick a name, an icon and a colour. Its subcategories use the same icon and colour.",
-        "subDescription": "A subcategory uses its category's icon and colour.",
+        "description": "Pick a name, an icon and a colour. Its subcategories use the same colour.",
+        "subDescription": "A subcategory has its own icon and its category's colour.",
         "name": "Name",
         "namePlaceholder": "e.g. Groceries",
         "icon": "Icon",
@@ -1644,8 +1814,172 @@
         "baby": "Baby",
         "coffee": "Coffee",
         "book-open": "Book",
-        "gamepad-2": "Gamepad"
+        "gamepad-2": "Gamepad",
+        "shopping-cart": "Shopping cart",
+        "newspaper": "Newspaper",
+        "spray-can": "Spray can",
+        "palette": "Palette",
+        "laptop": "Laptop",
+        "wine": "Wine",
+        "toy-brick": "Toy brick",
+        "backpack": "Backpack",
+        "key-round": "Key",
+        "sofa": "Sofa",
+        "sprout": "Sprout",
+        "paint-roller": "Paint roller",
+        "wrench": "Wrench",
+        "hammer": "Hammer",
+        "sparkles": "Sparkles",
+        "car-taxi-front": "Taxi",
+        "scissors": "Scissors",
+        "bath": "Bath",
+        "hand-coins": "Hand with coins",
+        "umbrella": "Umbrella",
+        "file-text": "Document",
+        "shield-check": "Shield",
+        "shield-plus": "Shield with a cross",
+        "hand-heart": "Hand with a heart",
+        "party-popper": "Party popper",
+        "clapperboard": "Clapperboard",
+        "zap": "Lightning",
+        "flame": "Flame",
+        "wifi": "Wi-Fi",
+        "smartphone": "Smartphone",
+        "phone": "Phone",
+        "tv": "TV",
+        "droplet": "Drop",
+        "waves": "Waves",
+        "credit-card": "Credit card",
+        "mic-vocal": "Microphone",
+        "dices": "Dice",
+        "popcorn": "Popcorn",
+        "ticket": "Ticket",
+        "fuel": "Fuel pump",
+        "square-parking": "Parking",
+        "droplets": "Drops",
+        "receipt-text": "Bill",
+        "train-front": "Train",
+        "bike": "Bike",
+        "megaphone": "Megaphone",
+        "scale": "Scales",
+        "server": "Server",
+        "printer": "Printer",
+        "package": "Package",
+        "test-tube": "Test tube",
+        "pill": "Pill",
+        "glasses": "Glasses",
+        "stethoscope": "Stethoscope",
+        "gavel": "Gavel",
+        "repeat": "Repeat",
+        "coins": "Coins"
       }
+    },
+    "members": {
+      "button": "Members",
+      "open": "Members of {{name}}",
+      "sharedNote": "Every member sees and edits all transactions and recurring transactions of a shared account. Categories, confirmations and exclusions stay each member's own.",
+      "listLabel": "Members and invitations",
+      "you": "{{name}} (you)",
+      "roles": {
+        "owner": "Account owner",
+        "coOwner": "Co-owner",
+        "invited": "Invited"
+      },
+      "invitedOn": "Invited {{date}} · no answer yet",
+      "cancelInvitation": "Cancel invitation",
+      "cancelInvitationFor": "Cancel the invitation of {{name}}",
+      "places": "{{count}} of {{max}} places taken · invited friends count",
+      "invite": {
+        "action": "Invite a friend",
+        "title": "Invite a friend to {{name}}",
+        "description": "Only your friends can be invited. They will see the account's whole history.",
+        "send": "Send invitation",
+        "noFriends": "You have no friends to invite yet. Add friends in Community first.",
+        "currencyNote": "A friend whose main currency differs from yours finds out when accepting.",
+        "blocked": {
+          "member": "Already a member",
+          "invited": "Already invited",
+          "noBudget": "Has to set up or unlock the Budget first",
+          "full": "{{name}} is full ({{max}} of {{max}})"
+        }
+      },
+      "placesFull": "{{count}} of {{max}} places taken · full",
+      "ownerManages": "Only the Account owner, {{name}}, invites and removes members.",
+      "compareCodes": "Compare codes",
+      "compareCodesShort": "Code",
+      "compareCodesWith": "Compare the Safety code with {{name}}",
+      "remove": "Remove",
+      "removeFor": "Remove {{name}} from the account",
+      "leave": "Leave account",
+      "makeOwner": "Make owner",
+      "makeOwnerFor": "Make {{name}} the Account owner",
+      "leaveAfterHandover": "To leave the account, make a Co-owner the owner first.",
+      "handover": {
+        "title": "Make {{member}} the owner of {{name}}?",
+        "description": "{{member}} becomes the Account owner at once and you become a Co-owner. Only the owner renames the account, invites and removes members and deletes it; pending invitations stay valid and {{member}} can cancel them. You can leave the account afterwards.",
+        "confirm": "Make owner"
+      },
+      "exit": {
+        "leaveTitle": "Leave {{name}}?",
+        "leaveDescription": "The account and all its transactions disappear from your Budget. Your categories, confirmations and exclusions on it are erased: you keep nothing. The other members keep the account and are notified.",
+        "leaveConfirm": "Leave account",
+        "removeTitle": "Remove {{member}} from {{name}}?",
+        "removeDescription": "{{member}} loses the account and all its transactions. Their categories, confirmations and exclusions on it are erased: they keep nothing. The other members are notified.",
+        "removeConfirm": "Remove"
+      },
+      "actionsFor": "More actions for {{name}}",
+      "sharedSubtitle": "Shared account · {{currency}}"
+    },
+    "invitation": {
+      "banner": "{{inviter}} invites you to the shared account {{name}}",
+      "review": "Review invitation",
+      "title": "Invitation to a shared account",
+      "meta": "{{inviter}} invites you to join {{name}} · received {{date}}",
+      "account": "Account",
+      "currency": "Default currency",
+      "currencyValue": "{{code}} · {{name}}",
+      "invitedBy": "Invited by",
+      "membersNow": "Members now · {{count}} of {{max}}",
+      "historyTitle": "Every member sees and edits all of this account's transactions,",
+      "historyNote": "including its whole history. Your categories, confirmations and hidden accounts stay your own.",
+      "mismatchTitle": "You can't accept this invitation.",
+      "mismatch": "Members of {{name}} use {{currency}} as their main currency and yours is {{own}}. Everyone in a shared account needs the same main currency. You can still reject it.",
+      "accept": "Accept",
+      "reject": "Reject"
+    },
+    "sharedAccount": {
+      "otherMembers": "Other members",
+      "tips": {
+        "account_one": "Shared account. {{names}} sees and edits its transactions; your category, confirmation and exclusions are yours alone.",
+        "account_other": "Shared account. {{names}} see and edit its transactions; your category, confirmation and exclusions are yours alone.",
+        "refund": "Shared account. Only refunds on the same shared account can be linked; the link and its exclusions apply to every member.",
+        "recurring": "Shared account. Every member sees the recurring transaction and can edit or stop it; your category stays yours.",
+        "delete": "Shared account. Deleting removes it for every member; Exclude hides it only for you."
+      }
+    },
+    "safetyCode": {
+      "title": "Safety code with {{name}}",
+      "description": "Compare it with {{name}} in person or on a call. It is the same on both screens. Comparing is optional.",
+      "label": "Safety code",
+      "unavailable": "The Safety code cannot be shown: one of you has no Budget key yet, or you are no longer friends.",
+      "match": "The same digits: you share the account with the real {{name}}.",
+      "mismatch": "Different digits: don’t add transactions to this account, and have the Account owner remove this member.",
+      "close": "Close"
+    },
+    "keyChange": {
+      "title": "{{name}}’s key has changed",
+      "description": "{{name}} has a new Budget key since you last shared with them. Usually this means they reset their Budget, but it could also be someone posing as them.",
+      "compareFirst": "Before you continue, compare the Safety code below with {{name}} in person or on a call.",
+      "trustNote": "Trusting the new key replaces the one you remembered for {{name}} and sends the invitation.",
+      "confirm": "Trust the new key and invite"
+    },
+    "lostMain": {
+      "title": "Choose a new main account",
+      "description": "Your main account was a shared account you left or were removed from. Pick another one for new and imported transactions.",
+      "makeMain": "Make main",
+      "makeMainFor": "Make {{name}} the main account",
+      "createDescription": "Your main account was a shared account you left or were removed from, and you have no other account. Create a new main account.",
+      "create": "Create account"
     }
   }
 }

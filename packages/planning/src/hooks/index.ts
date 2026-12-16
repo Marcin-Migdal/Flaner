@@ -9,3 +9,4 @@ export * from "./useIsOnline";
 export * from "./useImportPreview";
 export * from "./useRepeatRuleText";
 export * from "./useRecurringSuggestions";
+export * from "./useRecurringSyncPending";

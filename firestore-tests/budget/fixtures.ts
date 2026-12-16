@@ -17,6 +17,12 @@ export const budgetKeys = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+export const budgetPublicKey = (overrides: Record<string, unknown> = {}) => ({
+  publicKey: bytes(65),
+  createdAt: 1,
+  ...overrides,
+});
+
 export const budgetProfile = (overrides: Record<string, unknown> = {}) => ({
   mainCurrency: "PLN",
   mainAccountId: ACCOUNT_ID,
@@ -34,8 +40,8 @@ export const budgetCategories = (overrides: Record<string, unknown> = {}) => ({
 
 export const budgetAccount = (uid: string, overrides: Record<string, unknown> = {}) => ({
   memberIds: [uid],
+  ownerId: uid,
   defaultCurrency: "PLN",
-  hidden: false,
   wrappedKeys: { [uid]: bytes(60) },
   payload: bytes(48),
   createdAt: 1,
@@ -75,5 +81,19 @@ export const budgetRecurring = (uid: string, overrides: Record<string, unknown> 
 export const budgetRules = (overrides: Record<string, unknown> = {}) => ({
   payload: bytes(1024),
   updatedAt: 1,
+  ...overrides,
+});
+
+export const FRIEND = "budget-friend";
+export const INVITATION_PATH = `budget_invitations/${ACCOUNT_ID}_${FRIEND}`;
+
+export const budgetInvitation = (overrides: Record<string, unknown> = {}) => ({
+  accountId: ACCOUNT_ID,
+  inviterId: ME,
+  inviteeId: FRIEND,
+  wrappedAccountKey: bytes(60),
+  ephemeralPublicKey: bytes(65),
+  payload: bytes(64),
+  createdAt: 1,
   ...overrides,
 });

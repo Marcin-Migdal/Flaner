@@ -28,13 +28,14 @@ export const parseMillenniumRow = (record: string[], rowNumber: number): Stateme
   const parsedDate = parseDate(date);
   if (!parsedDate) return { status: "error", rowNumber, reason: "date" };
 
-  // Exactly one of the debit (negative) and credit columns holds the amount
+  // At most one of the debit (negative) and credit columns holds the amount; a row with neither (or a zero), e.g. a
+  // card fee, is read without one, for the user to type in the preview
   const debitAmount = debit ? parseAmount(debit) : null;
   const creditAmount = credit ? parseAmount(credit) : null;
-  if (!!debit === !!credit || (debitAmount ?? creditAmount ?? 0) === 0) {
+  if ((debit && debitAmount === null) || (credit && creditAmount === null) || (debitAmount && creditAmount)) {
     return { status: "error", rowNumber, reason: "amount" };
   }
-  const signed = debitAmount ?? creditAmount ?? 0;
+  const signed = debitAmount || creditAmount || 0;
 
   const parsedCurrency = parseCurrency(currency);
   if (parsedCurrency === undefined) return { status: "error", rowNumber, reason: "currency" };
@@ -50,8 +51,9 @@ export const parseMillenniumRow = (record: string[], rowNumber: number): Stateme
     rowNumber,
     fileAccount,
     date: parsedDate,
-    type: debit ? "expense" : "income",
+    type: !debit && credit ? "income" : "expense",
     amount: Math.abs(signed),
+    ...(signed === 0 ? { amountMissing: true as const } : {}),
     currency: parsedCurrency,
     payee,
     description: name ? details : details ? type : "",

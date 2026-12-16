@@ -1,29 +1,32 @@
 import { useMoneyFormatter } from "@flaner/shared/hooks";
-import { cn } from "@flaner/shared/utils";
+import { MonthTotalsRow } from "../../../../components/MonthTotalsRow";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { signedAmount, type MonthTotals } from "../../../../utils/monthLedger";
-import { budgetMonthTotalsStyles as styles } from "./BudgetMonthTotals.styles";
 
 export type BudgetMonthTotalsProps = { totals: MonthTotals; mainCurrency: string };
 
-/** The month's income, expenses and balance (month ledger totals). */
+/** The month's income, expenses and balance under the page title ("+8 950,00 zł −3 860,38 zł balance …"). */
 export const BudgetMonthTotals = ({ totals, mainCurrency }: BudgetMonthTotalsProps) => {
   const { t } = usePlanningTranslations();
   const { format } = useMoneyFormatter();
-  const items = [
-    { key: "income", value: totals.income, className: styles.income },
-    { key: "expenses", value: signedAmount("expense", totals.expenses), className: undefined },
-    { key: "balance", value: totals.balance, className: undefined },
-  ] as const;
 
   return (
-    <dl className={styles.root}>
-      {items.map((item) => (
-        <div key={item.key} className={styles.item}>
-          <dt className={styles.label}>{t(`budget.monthTotals.${item.key}`)}</dt>
-          <dd className={cn(styles.value, item.className)}>{format(item.value, mainCurrency)}</dd>
-        </div>
-      ))}
-    </dl>
+    <MonthTotalsRow
+      totals={[
+        // Income always carries its sign, so in and out read without their labels
+        {
+          label: t("budget.monthTotals.income"),
+          value: `+${format(totals.income, mainCurrency)}`,
+          tone: "success",
+          labelHidden: true,
+        },
+        {
+          label: t("budget.monthTotals.expenses"),
+          value: format(signedAmount("expense", totals.expenses), mainCurrency),
+          labelHidden: true,
+        },
+        { label: t("budget.monthTotals.balance"), value: format(totals.balance, mainCurrency) },
+      ]}
+    />
   );
 };

@@ -80,7 +80,7 @@ const setUp = ({
 }: { transactions?: BudgetTransaction[]; plan?: BudgetPlan | null; recurring?: BudgetRecurring[] } = {}) => {
   vi.mocked(budgetApi.getBudgetProfile).mockResolvedValue({ mainCurrency: "PLN", mainAccountId: "main", fileAccountMappings: {} });
   vi.mocked(budgetApi.getBudgetAccounts).mockResolvedValue([
-    { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, createdAt: 1 },
+    { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, ownerId: "me", members: [], createdAt: 1 },
   ]);
   vi.mocked(budgetApi.getBudgetCategories).mockResolvedValue(categories);
   // One query per month: each gets its own month's rows
@@ -88,7 +88,7 @@ const setUp = ({
     transactions.filter((transaction) => transaction.date.startsWith(from)),
   );
   vi.mocked(budgetApi.getBudgetPlan).mockResolvedValue(plan);
-  vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue({ recurring: recurring, dismissedKeys: {} });
+  vi.mocked(budgetApi.getBudgetRecurring).mockResolvedValue({ recurring: recurring, dismissedKeys: {}, sources: {} });
 };
 
 const Unlocked = ({ children }: { children: ReactNode }) => {
@@ -160,6 +160,15 @@ describe("BudgetSummaryView", () => {
     expect(screen.getByRole("status", { name: "location" })).toHaveTextContent(
       "/planning/budget/transactions?month=2026-11&categories=coffee&direction=expense",
     );
+  });
+
+  it("keeps the category drilled into in the hash, so coming back reopens it", async () => {
+    setUp({ transactions: [tx({ categoryId: "groceries", amountMain: 30000 }), tx({ categoryId: "coffee", amountMain: 5000 })] });
+    renderView("/planning/budget/summary?month=2026-11#food");
+
+    expect(await screen.findByRole("list", { name: "Food" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "All categories" }));
+    expect(await screen.findByRole("list", { name: "Categories by spending" })).toBeInTheDocument();
   });
 
   it("shows month totals with the change against the previous month", async () => {
@@ -388,12 +397,29 @@ describe("BudgetSummaryView", () => {
 
         const element = await card();
         fireEvent.keyDown(within(element).getByRole("combobox", { name: "Category" }), { key: "ArrowDown" });
-        expect(await screen.findByText("Food / Coffee")).toBeInTheDocument();
-        await userEvent.click(screen.getByText("Salary"));
+        await userEvent.click(await screen.findByRole("option", { name: "Salary" }));
 
         expect(within(element).getByText("Salary · Jun – Nov 2026")).toBeInTheDocument();
         expect(within(element).getByText("November so far").parentElement).toHaveTextContent(/PLN\s6,000\.00/);
         expect(within(element).getByText("+20% · more than October")).toHaveClass("text-success-text");
+      });
+
+      it("tells an income without a category from an expense without one", async () => {
+        setUp({
+          transactions: [
+            tx({ date: "2026-11-05", categoryId: null, amountMain: 1000 }),
+            tx({ date: "2026-11-06", type: "income", categoryId: null, amountMain: 70000 }),
+          ],
+        });
+        renderView("/planning/budget/summary?tab=analysis&range=3");
+
+        const element = await card();
+        const soFar = () => within(element).getByText("November so far").parentElement;
+        expect(soFar()).toHaveTextContent(/PLN\s10\.00/);
+        await userEvent.click(within(element).getByRole("combobox", { name: "Category" }));
+        await userEvent.click(screen.getAllByRole("option", { name: "Uncategorized" })[1]);
+
+        expect(soFar()).toHaveTextContent(/PLN\s700\.00/);
       });
 
       it("opens on a category with amounts when the range has only income", async () => {
@@ -409,7 +435,8 @@ describe("BudgetSummaryView", () => {
 
         const element = await card();
         fireEvent.keyDown(within(element).getByRole("combobox", { name: "Category" }), { key: "ArrowDown" });
-        await userEvent.click(await screen.findByText("Food / Groceries"));
+        await userEvent.click(await screen.findByRole("button", { name: "Show the subcategories of Food" }));
+        await userEvent.click(screen.getByRole("option", { name: "Groceries" }));
 
         expect(within(element).getByText("No amounts in Food / Groceries in this range.")).toBeInTheDocument();
         expect(within(element).queryByRole("graphics-document")).not.toBeInTheDocument();

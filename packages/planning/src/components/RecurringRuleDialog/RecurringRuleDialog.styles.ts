@@ -1,9 +1,12 @@
 export const recurringRuleDialogStyles = {
   content: "w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] sm:max-w-lg p-0 gap-0 overflow-hidden",
   header: "px-4 py-4 md:px-6 md:pt-6 md:pb-4 border-b",
-  body: "flex flex-col gap-5 px-4 py-4 md:px-6 md:py-5 max-h-[70dvh] overflow-y-auto",
+  titleLine: "flex items-center gap-2",
+  body: "flex flex-col gap-5 px-4 py-4 md:px-6 md:py-5 max-h-[calc(100dvh-14rem)] md:max-h-[70dvh] overflow-y-auto",
+  modeTabs: "w-full",
   frequencyTabs: "w-full",
   frequencyTabsList: "grid w-full grid-cols-3",
+  modeTabsList: "grid w-full grid-cols-2",
   grid: "grid grid-cols-1 sm:grid-cols-2 gap-4",
   weekdays: "space-y-1.5",
   weekdaysLabel: "text-sm font-medium",

@@ -19,7 +19,7 @@ export class LoginPage {
     this.page = page;
     this.heading = page.getByRole("heading", { name: "FLANER" });
     this.emailInput = page.getByLabel(/email/i);
-    this.passwordInput = page.getByLabel(/password/i);
+    this.passwordInput = page.getByLabel(/^(password|hasło)$/i);
     this.usernameInput = page.getByLabel(/username/i);
     this.googleButton = page.getByRole("button", { name: /continue with google/i });
     this.emailFieldError = page.getByRole("group").filter({ has: this.emailInput }).getByRole("alert");

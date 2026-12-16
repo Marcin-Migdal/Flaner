@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
+import { seedBudget } from "../support/helpers/budget";
 import { readDocument } from "../support/helpers/emulator";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetPlannerPage } from "../support/pages/BudgetPlanner.page";
@@ -13,22 +14,24 @@ test.describe("Budget Planner", () => {
   test("a limit set in the Add limit dialog shows on its category card, is edited in place and stored encrypted", async ({
     page,
   }) => {
-    // Onboarding and unlock each run 600,000 PBKDF2 rounds in the browser
+    // Each unlock runs 600,000 PBKDF2 rounds in the browser
     test.slow();
     const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Wallet" });
     const gate = new BudgetGatePage(page);
     const planner = new BudgetPlannerPage(page);
 
     await page.goto("/planning/budget/planner");
-    await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Wallet" });
-    // Onboarding lands in Transactions; the sidebar link keeps the unlocked budget in memory
-    await expect(new BudgetTransactionsPage(page).heading).toBeVisible();
-    await page.getByRole("link", { name: /^(planner|planer)$/i }).click();
+    await gate.unlock(PASSPHRASE, { remember: false });
     await expect(planner.heading).toBeVisible();
+    // A month without a plan shows only its start
+    await planner.startWithoutCopy();
+    await expect(planner.startCard).toBeHidden();
 
     await planner.addLimit({ category: GROCERIES, amount: "500" });
     await expect(planner.addLimitDialog).toBeHidden();
-    await expect(planner.card(SHOPPING)).toBeVisible();
+    await expect(planner.limitField(GROCERIES)).toHaveCount(0);
+    await planner.expandCard(SHOPPING);
     await expect(planner.limitField(GROCERIES)).toHaveValue("500");
     // The Planner opens on the current month
     const today = new Date();
@@ -48,6 +51,7 @@ test.describe("Budget Planner", () => {
 
     await page.reload();
     await gate.unlock(PASSPHRASE);
+    await planner.expandCard(SHOPPING);
     await expect(planner.limitField(GROCERIES)).toHaveValue("650.5");
   });
 
@@ -56,12 +60,13 @@ test.describe("Budget Planner", () => {
   }) => {
     test.slow();
     const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Wallet" });
     const gate = new BudgetGatePage(page);
     const transactions = new BudgetTransactionsPage(page);
     const planner = new BudgetPlannerPage(page);
 
     await page.goto("/planning/budget/transactions");
-    await gate.completeOnboarding({ passphrase: PASSPHRASE, accountName: "Wallet" });
+    await gate.unlock(PASSPHRASE, { remember: false });
     await expect(transactions.heading).toBeVisible();
     await transactions.addExpense({ amount: "43", payee: "Streamly", category: GROCERIES });
     await expect(transactions.row("Streamly")).toBeVisible();
@@ -74,10 +79,11 @@ test.describe("Budget Planner", () => {
     await planner.nextMonth();
     await expect(planner.startCard).toBeVisible();
     await expect(planner.startCard.getByText(GROCERIES)).toBeVisible();
-    await planner.startCard.getByRole("button", { name: /^(start empty|zacznij od zera)$/i }).click();
+    await planner.startWithoutCopy();
 
     await expect(planner.startCard).toBeHidden();
-    await expect(planner.card(SHOPPING)).toBeVisible();
+    await expect(planner.limitField(GROCERIES)).toHaveCount(0);
+    await planner.expandCard(SHOPPING);
     await expect(planner.limitField(GROCERIES)).toHaveValue("43");
     const next = new Date();
     next.setDate(1);

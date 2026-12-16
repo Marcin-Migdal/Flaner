@@ -4,6 +4,7 @@
  * - The user key encrypts the per-user documents and wraps the per-account data keys.
  * - Every ciphertext is "sealed": a random 12-byte IV followed by the AES-GCM output, bound to its
  *   document path as associated data (never the owner / members, so a shared account still decrypts).
+ * - The budget identity (ADR 0003) is an ECDH P-256 key pair: the private key is stored `pkcs8`, wrapped by the user key.
  */
 
 export const KDF_ITERATIONS = 600_000;
@@ -95,6 +96,122 @@ export const wrapDataKey = async (key: CryptoKey, wrappingKey: CryptoKey, aad: s
 export const unwrapDataKey = (sealed: Uint8Array, wrappingKey: CryptoKey, aad: string): Promise<CryptoKey> => {
   const { iv, ciphertext } = unseal(sealed);
   return crypto.subtle.unwrapKey("raw", ciphertext, wrappingKey, gcm(iv, aad), DATA_KEY, true, DATA_KEY_USAGES);
+};
+
+const KEY_PAIR: EcKeyGenParams = { name: "ECDH", namedCurve: "P-256" };
+const PRIVATE_KEY_USAGES: KeyUsage[] = ["deriveKey", "deriveBits"];
+
+/** A new budget identity. The private key is extractable only so it can be wrapped once. */
+export const generateKeyPair = () => crypto.subtle.generateKey(KEY_PAIR, true, PRIVATE_KEY_USAGES);
+
+/** The raw (uncompressed, 65-byte) public key, as stored in `budget_public_keys`. */
+export const exportPublicKey = async (publicKey: CryptoKey): Promise<Uint8Array<ArrayBuffer>> =>
+  new Uint8Array(await crypto.subtle.exportKey("raw", publicKey));
+
+/** Rejects when the bytes are not a P-256 point. */
+export const importPublicKey = (raw: Uint8Array): Promise<CryptoKey> =>
+  crypto.subtle.importKey("raw", new Uint8Array(raw), KEY_PAIR, true, []);
+
+export const wrapPrivateKey = async (privateKey: CryptoKey, userKey: CryptoKey, aad: string): Promise<Sealed> => {
+  const iv = randomBytes(IV_BYTES);
+  return seal(iv, await crypto.subtle.wrapKey("pkcs8", privateKey, userKey, gcm(iv, aad)));
+};
+
+/** Unwraps non-extractable. Rejects when the user key or the document path is wrong. */
+export const unwrapPrivateKey = (sealed: Uint8Array, userKey: CryptoKey, aad: string): Promise<CryptoKey> => {
+  const { iv, ciphertext } = unseal(sealed);
+  return crypto.subtle.unwrapKey("pkcs8", ciphertext, userKey, gcm(iv, aad), KEY_PAIR, false, PRIVATE_KEY_USAGES);
+};
+
+const RECIPIENT_INFO = "flaner-budget-account-invitation";
+
+/** An account key wrapped to a recipient's public key (Account invitation, ADR 0003 §4). */
+export type RecipientEnvelope = {
+  /** 12-byte IV ‖ AES-GCM of the raw account key, under the ECDH-derived key. */
+  wrappedKey: Sealed;
+  /** The sender's one-time public key, raw (65 bytes). */
+  ephemeralPublicKey: Uint8Array<ArrayBuffer>;
+};
+
+// ECDH shared secret → HKDF-SHA256 → AES-GCM wrapping key
+const deriveRecipientKey = async (privateKey: CryptoKey, publicKey: CryptoKey) => {
+  const secret = await crypto.subtle.deriveBits({ name: "ECDH", public: publicKey }, privateKey, 256);
+  const material = await crypto.subtle.importKey("raw", secret, "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: encoder.encode(RECIPIENT_INFO) },
+    material,
+    DATA_KEY,
+    false,
+    WRAPPING_KEY_USAGES,
+  );
+};
+
+/** Ephemeral-static ECDH: wraps an (extractable) account key so only the holder of the recipient's private key unwraps it. */
+export const wrapForRecipient = async (
+  key: CryptoKey,
+  recipientPublicKey: Uint8Array,
+  aad: string,
+): Promise<RecipientEnvelope> => {
+  const ephemeral = await generateKeyPair();
+  const wrappingKey = await deriveRecipientKey(ephemeral.privateKey, await importPublicKey(recipientPublicKey));
+  return {
+    wrappedKey: await wrapDataKey(key, wrappingKey, aad),
+    ephemeralPublicKey: await exportPublicKey(ephemeral.publicKey),
+  };
+};
+
+/** Rejects when the private key or the associated data is wrong. */
+export const unwrapFromSender = async (
+  { wrappedKey, ephemeralPublicKey }: { wrappedKey: Uint8Array; ephemeralPublicKey: Uint8Array },
+  privateKey: CryptoKey,
+  aad: string,
+): Promise<CryptoKey> =>
+  unwrapDataKey(wrappedKey, await deriveRecipientKey(privateKey, await importPublicKey(ephemeralPublicKey)), aad);
+
+/** SHA-256 of the raw public key, in hex: what a pin stores. */
+export const publicKeyFingerprint = async (raw: Uint8Array): Promise<string> =>
+  Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(raw))), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+
+/** A friend's published key against the user's pin: `changed` raises the Key change warning (ADR 0003 §3). */
+export const keyPinStatus = (pin: string | undefined, fingerprint: string): "unpinned" | "match" | "changed" => {
+  if (pin === undefined) return "unpinned";
+  return pin === fingerprint ? "match" : "changed";
+};
+
+const SAFETY_CODE_INFO = "flaner-budget-safety-code";
+const SAFETY_CODE_GROUPS = 4;
+const SAFETY_CODE_GROUP_BYTES = 5;
+const SAFETY_CODE_GROUP_DIGITS = 5;
+
+const compareBytes = (a: Uint8Array, b: Uint8Array) => {
+  const index = a.findIndex((byte, i) => byte !== b[i]);
+  return index === -1 ? a.length - b.length : a[index] - (b[index] ?? -1);
+};
+
+/**
+ * The Safety code of two members (ADR 0003 §3): 20 digits in 4 groups of 5, from SHA-256 over both raw public keys,
+ * sorted so both sides get the same code. Each 5-byte slice of the digest gives one group.
+ */
+export const safetyCode = async (first: Uint8Array, second: Uint8Array): Promise<string[]> => {
+  const [low, high] = [first, second].sort(compareBytes);
+  const label = encoder.encode(SAFETY_CODE_INFO);
+  const input = new Uint8Array(label.length + low.length + high.length);
+  input.set(label);
+  input.set(low, label.length);
+  input.set(high, label.length + low.length);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", input));
+
+  return Array.from({ length: SAFETY_CODE_GROUPS }, (_, group) =>
+    (
+      digest
+        .slice(group * SAFETY_CODE_GROUP_BYTES, (group + 1) * SAFETY_CODE_GROUP_BYTES)
+        .reduce((value, byte) => value * 256 + byte, 0) % 10 ** SAFETY_CODE_GROUP_DIGITS
+    )
+      .toString()
+      .padStart(SAFETY_CODE_GROUP_DIGITS, "0"),
+  );
 };
 
 export const encryptJson = async <T>(value: T, key: CryptoKey, aad: string): Promise<Sealed> => {

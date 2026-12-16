@@ -92,6 +92,8 @@ export default defineConfig({
         VITE_PROJECT_ID: E2E_PROJECT_ID,
         VITE_API_KEY: E2E_API_KEY,
         VITE_AUTH_DOMAIN: `${E2E_PROJECT_ID}.firebaseapp.com`,
+        // No Module Federation type generation / download: tests never read remote types (vite.federation.ts)
+        MF_DTS: "false",
       },
     },
   ],

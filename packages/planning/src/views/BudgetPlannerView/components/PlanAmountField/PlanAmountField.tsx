@@ -17,7 +17,7 @@ export type PlanAmountFieldProps = Omit<ComponentProps<"input">, "value" | "onCh
 const toDraft = (value: number | null) => (value === null ? "" : String(fromMinorUnits(value)));
 
 /**
- * Inline limit / planned income field: reads as text, saves on blur or Enter, Escape reverts. An empty field removes
+ * Inline limit field: reads as text, saves on blur or Enter, Escape reverts. An empty field removes
  * the amount; anything that is not a positive amount of at most two decimals (as in the Add limit dialog) reverts.
  */
 export const PlanAmountField = ({ value, onCommit, label, className, ...props }: PlanAmountFieldProps) => {

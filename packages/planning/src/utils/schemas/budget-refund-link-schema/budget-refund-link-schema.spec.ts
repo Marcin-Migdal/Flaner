@@ -7,9 +7,10 @@ const messages = (value: unknown) => {
 };
 
 describe("getBudgetRefundLinkSchema", () => {
-  it("needs a picked refund and an amount below the room", () => {
+  it("needs a picked refund and an amount up to the room", () => {
     expect(messages({ refundId: "r", amount: 49.99 })).toEqual([]);
     expect(messages({ refundId: "", amount: 10 })).toEqual(["budget.validation.refundRequired"]);
-    expect(messages({ refundId: "r", amount: 50 })).toEqual(["budget.validation.refundTooLarge"]);
+    expect(messages({ refundId: "r", amount: 50 })).toEqual([]);
+    expect(messages({ refundId: "r", amount: 50.01 })).toEqual(["budget.validation.refundTooLarge"]);
   });
 });

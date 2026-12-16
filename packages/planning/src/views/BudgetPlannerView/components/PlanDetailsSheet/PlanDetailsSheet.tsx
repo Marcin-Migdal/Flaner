@@ -7,7 +7,6 @@ import {
   AccordionTrigger,
   Alert,
   AlertDescription,
-  Badge,
   Button,
   buttonVariants,
   PlanProgressBar,
@@ -22,18 +21,21 @@ import { parseISO } from "date-fns";
 import { Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import type { BudgetAccount, BudgetCategoryType, BudgetRecurring, BudgetTransaction } from "../../../../api/budget";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
+import type { BudgetAccount, BudgetMonth, BudgetRecurring, BudgetTransaction } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { signedAmount } from "../../../../utils/monthLedger";
 import type { PlannerRow } from "../../../../utils/plannerMonth";
 import { linkCandidates } from "../../../../utils/plannerRecurring";
-import { expectedAmount, type OccurrenceStatus } from "../../../../utils/recurringTransactions";
+import { expectedAmount } from "../../../../utils/recurringTransactions";
+import { transactionsHref } from "../../../../utils/transactionFilters";
+import { RecurringStatusBadge } from "../../../../components/RecurringStatusBadge";
 import { LinkOccurrenceDialog } from "../LinkOccurrenceDialog";
 import { PlanAmountField } from "../PlanAmountField";
 import { planDetailsSheetStyles as styles } from "./PlanDetailsSheet.styles";
 
 /** One category or subcategory of the month, as the details sheet shows it. */
-export type PlanDetail = PlannerRow & { type: BudgetCategoryType; categoryId: string };
+export type PlanDetail = PlannerRow & { categoryId: string };
 
 export type PlanDetailsSheetProps = {
   /** `null`: closed. */
@@ -42,8 +44,8 @@ export type PlanDetailsSheetProps = {
   accounts: BudgetAccount[];
   mainCurrency: string;
   monthLabel: string;
-  /** The month in Transactions. */
-  transactionsHref: string;
+  /** Open in Transactions: this month, filtered to the row's category. */
+  month: BudgetMonth;
   onAmountChange: (detail: PlanDetail, amount: number | null) => Promise<void>;
   /** Every transaction of the month (link candidates). */
   monthTransactions: BudgetTransaction[];
@@ -53,13 +55,8 @@ export type PlanDetailsSheetProps = {
   onLink: (recurring: BudgetRecurring, dueDate: string, transaction: BudgetTransaction) => Promise<void>;
   onUnlink: (recurring: BudgetRecurring, dueDate: string) => Promise<void>;
   disabled?: boolean;
-};
-
-// As on the Recurring tab
-const STATUS_BADGES: Record<OccurrenceStatus, "success" | "info" | "warning"> = {
-  paid: "success",
-  upcoming: "info",
-  overdue: "warning",
+  /** Accounts whose statuses the running recurring sync may change (#326): a spinner instead. */
+  syncPendingAccountIds?: ReadonlySet<string>;
 };
 
 type LinkTarget = { recurring: BudgetRecurring; dueDate: string };
@@ -74,13 +71,14 @@ export const PlanDetailsSheet = ({
   accounts,
   mainCurrency,
   monthLabel,
-  transactionsHref,
+  month,
   onAmountChange,
   monthTransactions,
   allRecurring,
   onLink,
   onUnlink,
   disabled,
+  syncPendingAccountIds,
 }: PlanDetailsSheetProps) => {
   const { t, i18n } = usePlanningTranslations();
   const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null);
@@ -90,21 +88,18 @@ export const PlanDetailsSheet = ({
   const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
 
   const renderBody = (detail: PlanDetail) => {
-    const { type, spent, target, transactions, recurring, recurringExpected } = detail;
+    const { spent, target, transactions, recurring, recurringExpected } = detail;
     const name = (detail.subcategory ?? detail.category).name;
     const { color } = detail.category;
-    const isExpense = type === "expense";
-    const isOver = isExpense && target !== null && spent > target;
-    const targetLabel = t(isExpense ? "budget.planner.stats.limit" : "budget.planner.stats.plannedIncome");
-    const removeLabel = t(isExpense ? "budget.planner.details.removeLimit" : "budget.planner.details.removePlannedIncome");
+    const isOver = target !== null && spent > target;
+    const targetLabel = t("budget.planner.stats.limit");
+    const removeLabel = t("budget.planner.details.removeLimit");
 
     return (
       <>
         <dl className={styles.stats}>
           <div className={styles.stat}>
-            <dt className={styles.statLabel}>
-              {t(isExpense ? "budget.planner.stats.spent" : "budget.planner.stats.received")}
-            </dt>
+            <dt className={styles.statLabel}>{t("budget.planner.stats.spent")}</dt>
             <dd className={cn(styles.statValue, isOver && styles.over)}>{format(spent, mainCurrency)}</dd>
           </div>
           <div className={styles.stat}>
@@ -119,20 +114,17 @@ export const PlanDetailsSheet = ({
               value={spent}
               max={target}
               color={color}
-              overTone={isExpense ? "danger" : "none"}
               label={name}
               valueText={t("budget.planner.valueText", {
                 value: format(spent, mainCurrency),
                 max: format(target, mainCurrency),
               })}
             />
-            {isExpense && (
-              <span className={styles.progressText}>
-                {isOver
-                  ? t("budget.planner.details.over", { amount: format(spent - target, mainCurrency) })
-                  : t("budget.planner.details.left", { amount: format(target - spent, mainCurrency) })}
-              </span>
-            )}
+            <span className={styles.progressText}>
+              {isOver
+                ? t("budget.planner.details.over", { amount: format(spent - target, mainCurrency) })
+                : t("budget.planner.details.left", { amount: format(target - spent, mainCurrency) })}
+            </span>
           </div>
         )}
 
@@ -140,8 +132,9 @@ export const PlanDetailsSheet = ({
           <label className={styles.fieldLabel}>
             {targetLabel}
             <PlanAmountField
+              className={styles.fieldInput}
               value={target}
-              label={t(isExpense ? "budget.planner.limitFor" : "budget.planner.plannedIncomeFor", { name })}
+              label={t("budget.planner.limitFor", { name })}
               disabled={disabled}
               onCommit={(amount) => onAmountChange(detail, amount)}
             />
@@ -167,7 +160,7 @@ export const PlanDetailsSheet = ({
           )}
         </div>
 
-        {isExpense && target !== null && recurringExpected > target && (
+        {target !== null && recurringExpected > target && (
           <Alert className={styles.warning}>
             <TriangleAlert aria-hidden="true" />
             <AlertDescription className={styles.warningBody}>
@@ -204,16 +197,16 @@ export const PlanDetailsSheet = ({
                       return (
                         <li key={`${item.id}-${dueDate}`} className={styles.transaction}>
                           <span className={styles.transactionMain}>
-                            <span className={styles.payee}>{item.payee}</span>
+                            <OverflowTooltip content={item.payee}>
+                              <span className={styles.payee}>{item.payee}</span>
+                            </OverflowTooltip>
                             <span className={styles.meta}>
                               {[t("budget.planner.details.due", { date }), accountNames.get(item.accountId)]
                                 .filter(Boolean)
                                 .join(" · ")}
                             </span>
                           </span>
-                          <Badge variant={STATUS_BADGES[status]} size="sm">
-                            {t(`budget.recurring.status.${status}`)}
-                          </Badge>
+                          <RecurringStatusBadge status={status} pending={syncPendingAccountIds?.has(item.accountId)} />
                           <span className={styles.amount}>
                             {format(match?.amountMain ?? expectedAmount(item).amountMain, mainCurrency)}
                           </span>
@@ -257,7 +250,9 @@ export const PlanDetailsSheet = ({
                   {transactions.map((transaction) => (
                     <li key={transaction.id} className={styles.transaction}>
                       <span className={styles.transactionMain}>
-                        <span className={styles.payee}>{transaction.payee}</span>
+                        <OverflowTooltip content={transaction.payee}>
+                          <span className={styles.payee}>{transaction.payee}</span>
+                        </OverflowTooltip>
                         <span className={styles.meta}>
                           {[dayFormat.format(parseISO(transaction.date)), accountNames.get(transaction.accountId)]
                             .filter(Boolean)
@@ -271,7 +266,10 @@ export const PlanDetailsSheet = ({
                   ))}
                 </ul>
               )}
-              <Link to={transactionsHref} className={buttonVariants({ variant: "link", size: "sm", className: styles.footerLink })}>
+              <Link
+                to={transactionsHref(month, { categoryIds: [detail.categoryId], direction: "expense" })}
+                className={buttonVariants({ variant: "link", size: "sm", className: styles.footerLink })}
+              >
                 {t("budget.planner.details.openInTransactions")}
               </Link>
             </AccordionContent>

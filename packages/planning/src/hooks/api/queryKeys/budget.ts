@@ -8,11 +8,18 @@ import { monthOfDate } from "../../../utils/monthLedger";
 //   Onboarding and Reset budget write it with `setQueryData` instead of invalidating it, so a cached `null` always
 //   means "no stored keys" (never the stale read from before onboarding).
 // - `profile` / `categories` / `accounts`: decrypted per-user documents, read behind the gate.
+// - `sharedAccountCount`: how many shared accounts a reset would leave, read while locked (Reset budget at unlock).
 // - `transactions`: the decrypted transactions of all the user's accounts in one month (one month-range query).
 // - `rules`: the decrypted categorization rules (`budget_rules/{uid}`); every write that sets a category can teach one.
 // - `plan`: the decrypted plan of one month (`budget_plans/{uid}_{month}`), `null` while the month has none.
 // - `lastPlanBefore`: the latest plan before a month (Copy from <last planned month>); every plan write makes it stale.
 // - `recurring`: every recurring transaction of the user's accounts with its matches (`budget_recurring`).
+// - `recurringSync`: the shared-account recurring sync (#326), run once per page load; never invalidated.
+// - `accountMembers` / `inviteCandidates`: one account's members and pending invitations (Members panel) and the
+//   friends offered by the invite dialog (`budget_invitations`, profiles, public keys).
+// - `invitations`: the invitations the user received, opened with their private key (Budget banner).
+// - `safetyCode`: the user's Safety code with another member or friend, from both published public keys. Nothing here
+//   writes a key, so it is never invalidated; the query keeps no cache (a friend's reset changes it).
 export const budgetKeys = {
   all: ["budget"],
   locked: (uid: string) => ["budget", "locked", uid],
@@ -20,6 +27,7 @@ export const budgetKeys = {
   categories: (uid: string) => ["budget", "categories", uid],
   rules: (uid: string) => ["budget", "rules", uid],
   accounts: (uid: string) => ["budget", "accounts", uid],
+  sharedAccountCount: (uid: string) => ["budget", "sharedAccountCount", uid],
   /** Prefix of every month's transactions. */
   allTransactions: (uid: string) => ["budget", "transactions", uid],
   transactions: (uid: string, month: BudgetMonth) => [...budgetKeys.allTransactions(uid), month],
@@ -46,6 +54,12 @@ export const budgetKeys = {
     categoryIds.join(","),
   ],
   recurring: (uid: string) => ["budget", "recurring", uid],
+  recurringSync: (uid: string) => ["budget", "recurringSync", uid],
+  accountMembers: (uid: string, accountId: string) => ["budget", "accountMembers", uid, accountId],
+  inviteCandidates: (uid: string, accountId: string) => ["budget", "inviteCandidates", uid, accountId],
+  safetyCode: (uid: string, otherId: string) => ["budget", "safetyCode", uid, otherId],
+  /** The user's received invitations (Budget banner). */
+  invitations: (uid: string) => ["budget", "invitations", uid],
   /** A published rate (`getExchangeRate`); never changes, so it is never invalidated. */
   exchangeRate: (from: string, to: string, date: string) => ["budget", "exchangeRate", from, to, date],
 };
@@ -95,6 +109,39 @@ export const budgetInvalidation = {
   rulesChanged: ({ uid }: UserType) => [budgetKeys.rules(uid)],
   /** Add, rename, re-currency, hide / show. Hiding is applied by the month ledger from the accounts list. */
   accountsChanged: ({ uid }: UserType) => [budgetKeys.accounts(uid)],
+  /** Invite (pins the friend's key in the profile) or cancel: the account's member list and invite dialog. */
+  invitationsChanged: ({ uid }: UserType, { accountId }: { accountId: string }) => [
+    budgetKeys.accountMembers(uid, accountId),
+    budgetKeys.inviteCandidates(uid, accountId),
+    budgetKeys.profile(uid),
+  ],
+  /** Rejecting removes the invitation only. */
+  invitationRejected: ({ uid }: UserType) => [budgetKeys.invitations(uid)],
+  /** Accepting adds the account with its whole history and recurring transactions. */
+  invitationAccepted: ({ uid }: UserType) => [
+    budgetKeys.invitations(uid),
+    budgetKeys.accounts(uid),
+    budgetKeys.allTransactions(uid),
+    budgetKeys.recurring(uid),
+  ],
+  /** Leaving takes the account with its transactions and recurring transactions out of the Budget. */
+  accountLeft: ({ uid }: UserType) => [
+    budgetKeys.accounts(uid),
+    budgetKeys.profile(uid),
+    budgetKeys.allTransactions(uid),
+    budgetKeys.recurring(uid),
+  ],
+  /** A removed member leaves the account's member list (and the members shown on the account). */
+  memberRemoved: ({ uid }: UserType, { accountId }: { accountId: string }) => [
+    budgetKeys.accountMembers(uid, accountId),
+    budgetKeys.inviteCandidates(uid, accountId),
+    budgetKeys.accounts(uid),
+  ],
+  /** Roles swap: the member list and the owner-only actions on the account. */
+  ownershipTransferred: ({ uid }: UserType, { accountId }: { accountId: string }) => [
+    budgetKeys.accountMembers(uid, accountId),
+    budgetKeys.accounts(uid),
+  ],
   /** Main account or main currency. */
   profileChanged: ({ uid }: UserType) => [budgetKeys.profile(uid)],
   /** The account's transactions go with it. */
@@ -114,8 +161,18 @@ export const budgetInvalidation = {
     budgetKeys.allTransactions(uid),
     budgetKeys.recurring(uid),
   ],
-  /** Make recurring, add from / dismiss a suggestion, edit rule, stop, delete: only the recurring data changes. */
+  /** Make recurring, add from / dismiss a suggestion, stop, delete: only the recurring data changes. */
   recurringChanged: ({ uid }: UserType) => [budgetKeys.recurring(uid)],
+  /** The shared-account sync (#326) wrote the viewer's matches and excluded new matches in `months`. */
+  recurringSynced: ({ uid }: Pick<UserType, "uid">, months: BudgetMonth[]) => [
+    budgetKeys.recurring(uid),
+    ...months.map((month) => budgetKeys.transactions(uid, month)),
+  ],
+  /**
+   * Exclude / include a recurring transaction, edit its rule or link an occurrence by hand: a new match of an excluded
+   * recurring transaction excludes its transaction, which may sit in any month (#264).
+   */
+  recurringMatchesChanged: ({ uid }: UserType) => [budgetKeys.recurring(uid), budgetKeys.allTransactions(uid)],
   /** A limit or planned income changes its month's plan only. */
   planChanged: ({ uid }: UserType, { month }: { month: BudgetMonth }) => [
     budgetKeys.plan(uid, month),

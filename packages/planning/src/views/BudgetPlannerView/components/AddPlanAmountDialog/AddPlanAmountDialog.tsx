@@ -12,7 +12,7 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
 import { FormProvider, useController, useForm, type DefaultValues } from "react-hook-form";
-import type { BudgetCategoryTree, BudgetCategoryType } from "../../../../api/budget";
+import type { BudgetCategoryTree } from "../../../../api/budget";
 import { CategoryPicker } from "../../../../components/CategoryPicker";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { getBudgetPlanAmountSchema, type BudgetPlanAmountFormData } from "../../../../utils/schemas";
@@ -20,11 +20,10 @@ import { addPlanAmountDialogStyles as styles } from "./AddPlanAmountDialog.style
 
 /** What the dialog opens with: empty from the section header, preset from Outside the plan. */
 export type AddPlanAmountPreset = {
-  type: BudgetCategoryType;
   categoryId: string | null;
   /** The amount's default, in minor units: from Outside the plan, the higher of spent and expected recurring. */
   amount: number | null;
-  /** Spent (or received) so far, in minor units, shown under the amount; none when left out. */
+  /** Spent so far, in minor units, shown under the amount; none when left out. */
   spent?: number;
 };
 
@@ -36,8 +35,8 @@ export type AddPlanAmountDialogProps = {
   mainCurrency: string;
   /** The month's label (e.g. "November 2026"). */
   monthLabel: string;
-  /** Saves the amount (minor units) of the preset's type; rejects to keep the dialog open. */
-  onSave: (type: BudgetCategoryType, categoryId: string, amount: number) => Promise<void>;
+  /** Saves the amount (minor units); rejects to keep the dialog open. */
+  onSave: (categoryId: string, amount: number) => Promise<void>;
   isSaving?: boolean;
   saveDisabled?: boolean;
 };
@@ -47,7 +46,7 @@ const defaultValues = (preset: AddPlanAmountPreset | null): DefaultValues<Budget
   amount: preset?.amount ? fromMinorUnits(preset.amount) : undefined,
 });
 
-/** Add limit (expenses) / Add planned income: a category or subcategory and an amount in the main currency. */
+/** Add limit: an expense category or subcategory and an amount in the main currency. */
 export const AddPlanAmountDialog = ({
   preset,
   onClose,
@@ -60,11 +59,8 @@ export const AddPlanAmountDialog = ({
 }: AddPlanAmountDialogProps) => {
   const { t } = usePlanningTranslations();
   const { format } = useMoneyFormatter();
-  const isExpense = preset?.type !== "income";
   const soFar = preset?.spent
-    ? t(isExpense ? "budget.planner.dialog.spentHint" : "budget.planner.dialog.receivedHint", {
-        amount: format(preset.spent, mainCurrency),
-      })
+    ? t("budget.planner.dialog.spentHint", { amount: format(preset.spent, mainCurrency) })
     : undefined;
 
   const methods = useForm<BudgetPlanAmountFormData>({
@@ -78,9 +74,8 @@ export const AddPlanAmountDialog = ({
   const { field: categoryField, fieldState: categoryState } = useController({ control, name: "categoryId" });
 
   const onSubmit = async ({ categoryId, amount }: BudgetPlanAmountFormData) => {
-    if (!preset) return;
     try {
-      await onSave(preset.type, categoryId, toMinorUnits(amount));
+      await onSave(categoryId, toMinorUnits(amount));
       onClose();
     } catch {
       // The caller shows the error toast; the dialog stays open for another try
@@ -91,7 +86,7 @@ export const AddPlanAmountDialog = ({
     <Dialog open={preset !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className={styles.content}>
         <DialogHeader className={styles.header}>
-          <DialogTitle>{t(isExpense ? "budget.planner.dialog.limitTitle" : "budget.planner.dialog.incomeTitle")}</DialogTitle>
+          <DialogTitle>{t("budget.planner.dialog.limitTitle")}</DialogTitle>
           <DialogDescription>{t("budget.planner.dialog.description", { month: monthLabel })}</DialogDescription>
         </DialogHeader>
 
@@ -101,14 +96,14 @@ export const AddPlanAmountDialog = ({
               <CategoryPicker
                 label={t("budget.planner.dialog.category")}
                 tree={categories}
-                type={preset?.type ?? "expense"}
+                type="expense"
                 value={categoryField.value ?? null}
                 onChange={(categoryId) => categoryField.onChange(categoryId ?? "")}
                 error={categoryState.error?.message}
               />
               <FormMoneyInput
                 name="amount"
-                label={t(isExpense ? "budget.planner.dialog.limit" : "budget.planner.dialog.plannedIncome")}
+                label={t("budget.planner.dialog.limit")}
                 description={soFar}
                 currency={mainCurrency}
                 currencyDisabled

@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { federation } from '@module-federation/vite';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
-import { sharedFederationConfig, sharedOptimizeDeps } from '../../vite.federation';
+import { federationDts, sharedFederationConfig, sharedOptimizeDeps } from '../../vite.federation';
 import { sentryPlugins } from '../../vite.sentry';
 
 const PORT = 4205;
@@ -35,6 +35,7 @@ export default defineConfig({
         './navigation': './src/navigation.ts',
       },
       shared: sharedFederationConfig,
+      dts: federationDts,
     }),
     react(),
     sentryPlugins(),

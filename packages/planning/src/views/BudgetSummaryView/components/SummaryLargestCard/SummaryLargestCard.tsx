@@ -4,12 +4,13 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@flaner/ui-compone
 import { parseISO } from "date-fns";
 import { ChevronRight, CircleHelp } from "lucide-react";
 import { Link } from "react-router";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import type { BudgetCategoryTree } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import type { OneOffExpense } from "../../../../utils/budgetAnalysis";
-import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
+import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../../../utils/budgetCategoryIcons";
 import { monthOfDate, resolveTransactionCategory } from "../../../../utils/monthLedger";
-import { transactionsHref } from "../../summaryHrefs";
+import { transactionsHref } from "../../../../utils/transactionFilters";
 import { summaryLargestCardStyles as styles } from "./SummaryLargestCard.styles";
 
 export type SummaryLargestCardProps = {
@@ -37,7 +38,7 @@ export const SummaryLargestCard = ({ expenses, categories, rangeLabel, mainCurre
         <ol className={styles.list}>
           {expenses.map(({ transaction, amount }, index) => {
             const resolved = resolveTransactionCategory(categories, transaction);
-            const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[resolved.category.icon] : CircleHelp;
+            const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(resolved.category, resolved.subcategory)] : CircleHelp;
             const categoryName =
               (resolved?.subcategory ?? resolved?.category)?.name ?? t("budget.summary.spending.uncategorized");
             return (
@@ -53,7 +54,9 @@ export const SummaryLargestCard = ({ expenses, categories, rangeLabel, mainCurre
                     <Icon aria-hidden="true" />
                   </span>
                   <span className={styles.text}>
-                    <span className={styles.payee}>{transaction.payee}</span>
+                    <OverflowTooltip content={transaction.payee}>
+                      <span className={styles.payee}>{transaction.payee}</span>
+                    </OverflowTooltip>
                     <span className={styles.meta}>
                       {t("budget.summary.analysis.largest.meta", {
                         category: categoryName,

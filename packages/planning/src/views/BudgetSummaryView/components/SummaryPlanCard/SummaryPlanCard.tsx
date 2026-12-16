@@ -1,9 +1,20 @@
 import { useMoneyFormatter } from "@flaner/shared/hooks";
-import { buttonVariants, Card, CardFooter, CardHeader, CardTitle, PlanProgressBar } from "@flaner/ui-components";
+import { cn } from "@flaner/shared/utils";
+import {
+  buttonVariants,
+  Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  PlanProgressBar,
+} from "@flaner/ui-components";
 import { TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
+import { CategoryPath } from "../../../../components/CategoryPath";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import type { LimitProgress, PlanProgress } from "../../../../utils/budgetSummary";
+import { SummaryScrollList } from "../SummaryScrollList";
 import { summaryPlanCardStyles as styles } from "./SummaryPlanCard.styles";
 
 export type SummaryPlanCardProps = {
@@ -14,7 +25,8 @@ export type SummaryPlanCardProps = {
 
 /**
  * The month's expenses against the sum of limits (as the Planner header), then each limit's spent of its limit with
- * exceeded ones flagged by an icon and "Over by …" (never colour alone); days left and Open Planner.
+ * exceeded ones flagged by an icon and "Over by …" (never colour alone); days left and Open Planner. On desktop a long
+ * list of limits scrolls inside the card.
  */
 export const SummaryPlanCard = ({ progress, mainCurrency, plannerHref }: SummaryPlanCardProps) => {
   const { t, i18n } = usePlanningTranslations();
@@ -32,6 +44,16 @@ export const SummaryPlanCard = ({ progress, mainCurrency, plannerHref }: Summary
     <Card>
       <CardHeader>
         <CardTitle>{t("budget.summary.plan.title")}</CardTitle>
+        <CardDescription>
+          {progress.daysLeft > 0
+            ? t("budget.summary.plan.daysLeft", { count: progress.daysLeft })
+            : t("budget.summary.plan.monthEnded")}
+        </CardDescription>
+        <CardAction>
+          <Link to={plannerHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            {t("budget.summary.plan.openPlanner")}
+          </Link>
+        </CardAction>
       </CardHeader>
       {progress.limit > 0 ? (
         <>
@@ -50,20 +72,19 @@ export const SummaryPlanCard = ({ progress, mainCurrency, plannerHref }: Summary
       ) : (
         <p className={styles.empty}>{t("budget.summary.plan.noLimits")}</p>
       )}
-      <p className={styles.days}>
-        {progress.daysLeft > 0
-          ? t("budget.summary.plan.daysLeft", { count: progress.daysLeft })
-          : t("budget.summary.plan.monthEnded")}
-      </p>
       {progress.limits.length > 0 && (
-        <ul className={styles.limits} aria-label={t("budget.summary.plan.limitsLabel")}>
+        <SummaryScrollList className={styles.limits} aria-label={t("budget.summary.plan.limitsLabel")}>
           {progress.limits.map((limit) => {
             const name = nameOf(limit);
             const value = spentOf(limit.spent, limit.limit);
             return (
               <li key={limit.id} className={styles.limit}>
                 <div className={styles.limitHeader}>
-                  <span className={styles.limitName}>{name}</span>
+                  <CategoryPath
+                    className={styles.limitName}
+                    category={limit.category.name}
+                    subcategory={limit.subcategory?.name}
+                  />
                   <span className={styles.limitValue}>{value}</span>
                 </div>
                 <PlanProgressBar
@@ -83,13 +104,8 @@ export const SummaryPlanCard = ({ progress, mainCurrency, plannerHref }: Summary
               </li>
             );
           })}
-        </ul>
+        </SummaryScrollList>
       )}
-      <CardFooter>
-        <Link to={plannerHref} className={buttonVariants({ variant: "outline", size: "sm" })}>
-          {t("budget.summary.plan.openPlanner")}
-        </Link>
-      </CardFooter>
     </Card>
   );
 };

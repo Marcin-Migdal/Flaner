@@ -124,7 +124,7 @@ Always prefer accessible queries that mirror how real users or screen readers in
 
 ### A2. Endpoint specs: the Firestore emulator (`*.emu.spec.ts`)
 - **Rule 0:** `endpoints.ts` itself is tested against the real Firestore with the real security rules, never with `vi.mock("firebase/firestore")` / `vi.mock("@flaner/shared/firebase")` or a hand-made transaction / batch fake (#83). Such fakes only prove that Firestore was *called*; a broken transaction or a write the rules reject still passes.
-- Name the spec `endpoints.emu.spec.ts`. `vitest.base.ts` excludes `**/*.emu.spec.*`, so `npm test` stays fast and needs no Java; run them with `npm run test:emulator` (JDK 21, free ports 8080 / 9099, like `npm run test:rules`). CI runs them in the `rules` job.
+- Name the spec `endpoints.emu.spec.ts`. `vitest.base.ts` excludes `**/*.emu.spec.*`, so `npm test` stays fast and needs no Java; run them with `npm run test:emulator` (JDK 21, free ports 8080 / 9099, like `npm run test:rules`). CI runs them in the "Emulator endpoint tests" job (`emulator`, parallel to "Firestore rules tests").
 - `setupEmulator()` from `@flaner/test-utils/emulator` (not the barrel: it loads Firebase) registers the lifecycle hooks and clears the data and signs out after every test:
   ```typescript
   import { setupEmulator } from "@flaner/test-utils/emulator";

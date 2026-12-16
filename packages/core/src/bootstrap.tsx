@@ -6,6 +6,11 @@ import { App } from './App';
 import './index.css';
 import i18n from './i18n/i18n';
 import { LOG_ERROR_PREFIX, logError, toast } from '@flaner/shared/utils';
+import { z } from 'zod';
+
+// Zod's JIT probes `new Function("")`, which the CSP reports as an unsafe-eval violation on every load. The config sits
+// on globalThis, so it also covers the remotes' own Zod copies.
+z.config({ jitless: true });
 
 const toError = (value: Error | string) => (value instanceof Error ? value : new Error(String(value)));
 

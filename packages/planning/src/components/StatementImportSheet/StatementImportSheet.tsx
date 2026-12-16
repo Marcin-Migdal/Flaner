@@ -7,11 +7,13 @@ import type {
   BudgetImportRecurringInput,
   BudgetMonth,
   BudgetProfile,
+  BudgetSplitOff,
   BudgetTransaction,
   BudgetTransactionInput,
+  BudgetTransactionPatch,
   RepeatPattern,
 } from "../../api/budget";
-import { useGetBudgetRulesQuery } from "../../hooks/api/query";
+import { useGetBudgetRecurringQuery, useGetBudgetRulesQuery } from "../../hooks/api/query";
 import {
   useImportBudgetTransactionsMutation,
   useRememberFileAccountMappingsMutation,
@@ -22,10 +24,11 @@ import { useImportPreview } from "../../hooks/useImportPreview";
 import { useIsOnline } from "../../hooks/useIsOnline";
 import { useRecurringSuggestions } from "../../hooks/useRecurringSuggestions";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
-import { guessCategory } from "../../utils/categorizationRules";
+import { cachedGuessCategory, guessCategory } from "../../utils/categorizationRules";
 import { hasUnconfirmedCategory } from "../../utils/transactionEdits";
 import { monthOfDate } from "../../utils/monthLedger";
 import type { RecurringSuggestion } from "../../utils/recurringSuggestions";
+import { expectedAmount, recurringForMissingAmount } from "../../utils/recurringTransactions";
 import { CUSTOM_MAPPING, SKIP_FILE_ACCOUNT, type ImportSettingsFormData } from "../../utils/schemas";
 import {
   findImportTemplate,
@@ -39,13 +42,22 @@ import {
   ImportFileStep,
   ImportPreviewStep,
   ImportResultStep,
-  ImportRowDialog,
   ImportSettingsStep,
 } from "./components";
-import { blankMapping, mappingOf, readImportRows, resolveImportSource, type ImportSource } from "./importSource";
+import {
+  blankMapping,
+  mappingOf,
+  NEW_TEMPLATE_FILE_ACCOUNT,
+  readImportRows,
+  resolveImportSource,
+  type ImportSource,
+} from "./importSource";
 import { statementImportSheetStyles as styles } from "./StatementImportSheet.styles";
 import type { ImportFile, ImportResult } from "./types";
 import { sortBudgetAccounts } from "../../utils/sortBudgetAccounts";
+import { withoutSplitOff, withSplitOff, withSplitOffPatch } from "../../utils/splitOffs";
+import type { TransactionSplitActions } from "../BudgetTransactionList";
+import { SplitOffDialog } from "../SplitOffDialog";
 
 const STEPS = ["file", "settings", "preview", "result"] as const;
 type ImportStep = (typeof STEPS)[number];
@@ -78,30 +90,69 @@ const withCategory = (transaction: BudgetTransaction, categoryId: string | null)
 /** Statement import wizard in a side sheet: File → Settings → Preview → Result. */
 export const StatementImportSheet = ({ open, onOpenChange, ...props }: StatementImportSheetProps) => {
   const { t } = usePlanningTranslations();
+  // After the File step the header names the file and its bank ("mbank_2026-11.csv · mBank")
+  const [fileLabel, setFileLabel] = useState<string | null>(null);
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setFileLabel(null);
+        onOpenChange(next);
+      }}
+    >
       <SidePanel
         title={t("budget.import.title")}
-        description={t("budget.import.description")}
+        description={fileLabel}
+        // Only without a description: Radix warns about a missing one unless told so
+        {...(fileLabel ? {} : { "aria-describedby": undefined })}
         className={styles.panel}
+        // Escape or a stray click would throw the whole import away: only × and Close leave it
+        onEscapeKeyDown={(event) => event.preventDefault()}
+        onInteractOutside={(event) => event.preventDefault()}
       >
         {/* Mounted only while open, so every import starts from the File step */}
-        <StatementImportWizard {...props} onClose={() => onOpenChange(false)} />
+        <StatementImportWizard
+          {...props}
+          onFileRead={(read) =>
+            setFileLabel(
+              t("budget.import.subtitle", {
+                file: read.name,
+                bank: read.bank ? t(`budget.import.banks.${read.bank}`) : t("budget.import.settings.customMapping"),
+              }),
+            )
+          }
+          onClose={() => {
+            setFileLabel(null);
+            onOpenChange(false);
+          }}
+        />
       </SidePanel>
     </Sheet>
   );
 };
 
-type StatementImportWizardProps = Omit<StatementImportSheetProps, "open" | "onOpenChange"> & { onClose: () => void };
+type StatementImportWizardProps = Omit<StatementImportSheetProps, "open" | "onOpenChange"> & {
+  onClose: () => void;
+  /** A file was read in the File step (the sheet's header names it). */
+  onFileRead: (file: ImportFile) => void;
+};
 
-const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onClose }: StatementImportWizardProps) => {
+const StatementImportWizard = ({
+  profile,
+  accounts,
+  categories,
+  onOpenMonth,
+  onClose,
+  onFileRead,
+}: StatementImportWizardProps) => {
   const { t, i18n } = usePlanningTranslations();
   const isOnline = useIsOnline();
   const showWriteError = useBudgetWriteErrorToast();
   const preview = useImportPreview();
   const { mutateAsync: importTransactions, isPending: isImporting } = useImportBudgetTransactionsMutation();
   const rules = useGetBudgetRulesQuery();
+  const recurringList = useGetBudgetRecurringQuery();
   const { mutate: rememberMappings } = useRememberFileAccountMappingsMutation();
   const saveTemplate = useSaveImportTemplateMutation();
 
@@ -113,10 +164,14 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
   const [errors, setErrors] = useState<ImportPreview["errors"]>([]);
   const [skipped, setSkipped] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [editing, setEditing] = useState<BudgetTransaction | null>(null);
   const [isCategoryOpen, setIsCategoryOpen] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [recurringOn, setRecurringOn] = useState<Set<string>>(new Set());
+  // The row (and its part, when editing one) the split-off dialog is open for
+  const [splitOffTarget, setSplitOffTarget] = useState<{
+    transaction: BudgetTransaction;
+    splitOff: BudgetSplitOff | null;
+  } | null>(null);
 
   // Recurring?: suggestions over the last 12 months plus the file rows that will be imported (an unchecked row drops
   // out, so the toggle moves to the group's newest checked row); loaded once the file is read, so ready by the Preview
@@ -140,6 +195,9 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
     [suggestionsByRow],
   );
 
+  // Asked for every row on every render: worked out once per row
+  const suggestCategory = useMemo(() => cachedGuessCategory(rules.data ?? [], categories), [rules.data, categories]);
+
   const mainAccount = accounts.find((account) => account.id === profile.mainAccountId) ?? accounts[0];
 
   const { fileAccountMappings } = profile;
@@ -155,11 +213,12 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
     [fileAccountMappings, accounts, mainAccount],
   );
 
-  // A template-read file's one target is remembered per template
+  // A template-read file's rows without an account number are remembered per template (a new mapping's placeholder
+  // becomes its name); the rest per account number
   const targetsOf = (values: ImportSettingsFormData, source: ImportSource): FileAccountTargets =>
     Object.fromEntries(
       values.fileAccounts.map(({ fileAccount, target }) => [
-        source.kind === "template" ? importTemplateKey(source.template.name) : fileAccount,
+        source.kind === "template" && fileAccount === NEW_TEMPLATE_FILE_ACCOUNT ? importTemplateKey(source.template.name) : fileAccount,
         target === SKIP_FILE_ACCOUNT ? null : target,
       ]),
     );
@@ -181,16 +240,26 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
       mainCurrency: profile.mainCurrency,
       fileName: file.name,
     });
-    // Rules guess categories for the new rows; a guess stays unconfirmed until the user changes it
-    setRows(
-      built.rows.map((row) => ({
+    // Rules guess categories for the new rows; a guess stays unconfirmed until the user changes it. A row without an
+    // amount that belongs to a recurring transaction takes its expected amount
+    const guessed = built.rows.map((row): ImportPreviewRow => {
+      const transaction = { ...row.transaction, categoryId: guessCategory(rules.data ?? [], categories, row.transaction) };
+      const recurring = row.amountMissing ? recurringForMissingAmount(recurringList.data ?? [], transaction) : null;
+      if (!recurring) return { ...row, transaction };
+      const { amount } = expectedAmount(recurring);
+      return {
         ...row,
-        transaction: { ...row.transaction, categoryId: guessCategory(rules.data ?? [], categories, row.transaction) },
-      })),
-    );
+        amountFromRecurring: true,
+        transaction: { ...transaction, amount, amountMain: Math.round(amount * transaction.rate) },
+      };
+    });
+    setRows(guessed);
     setErrors(built.errors);
     setSkipped(built.skipped);
-    setSelected(new Set(built.rows.filter((row) => row.status === "new").map((row) => row.transaction.id)));
+    // A row still without an amount stays unchecked until one is typed in
+    setSelected(
+      new Set(guessed.filter((row) => row.status === "new" && row.transaction.amount > 0).map((row) => row.transaction.id)),
+    );
     setRecurringOn(new Set());
     setStep("preview");
   };
@@ -203,19 +272,26 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
       }),
     );
 
-  const editRow = (id: string, { amount, categoryId }: { amount: number; categoryId: string | null }) =>
-    updateRows((transaction) =>
-      transaction.id !== id
-        ? null
-        : {
-            ...withCategory(transaction, categoryId),
-            amount,
-            amountMain:
-              transaction.currency === profile.mainCurrency ? amount : Math.round(amount * transaction.rate),
-          },
-    );
+  // An in-place edit of a preview row (category, payee, title, amount), as in the Transactions list
+  const updateRow = (id: string, patch: BudgetTransactionPatch) => {
+    updateRows((transaction) => (transaction.id === id ? { ...transaction, ...patch } : null));
+    // A typed-in missing amount checks its row
+    if (patch.amount && rows.some((row) => row.transaction.id === id && row.amountMissing)) {
+      setSelected((current) => new Set(current).add(id));
+    }
+  };
 
-  const isChecked = (row: ImportPreviewRow) => row.status !== "pending" && selected.has(row.transaction.id);
+  // A split-off is kept on its row and stored with it on Import; the dialog checks it fits, as Split off does
+  const splitActions: TransactionSplitActions = {
+    onSplitOff: (transaction) => setSplitOffTarget({ transaction, splitOff: null }),
+    onEditSplitOff: (transaction, splitOff) => setSplitOffTarget({ transaction, splitOff }),
+    onRemoveSplitOff: ({ id }, splitOff) =>
+      updateRows((transaction) => (transaction.id === id ? withoutSplitOff(transaction, splitOff.id) : null)),
+  };
+
+  // A row without an amount is never imported at 0
+  const isChecked = (row: ImportPreviewRow) =>
+    row.status !== "pending" && row.transaction.amount > 0 && selected.has(row.transaction.id);
   const checkedTypes = [...new Set(rows.filter(isChecked).map((row) => row.transaction.type))];
 
   const setCategory = (categoryIds: Partial<Record<BudgetCategoryType, string>>) =>
@@ -302,6 +378,7 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
           templates={templates}
           onRead={(read) => {
             setFile(read);
+            onFileRead(read);
             setSettings(null);
             preview.reset();
             saveTemplate.reset();
@@ -357,8 +434,17 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
               return next;
             })
           }
-          onEdit={setEditing}
+          onUpdate={updateRow}
+          splitActions={splitActions}
+          suggestCategory={suggestCategory}
           onSetCategory={() => setIsCategoryOpen(true)}
+          onConfirmCategories={() =>
+            updateRows((transaction) =>
+              selected.has(transaction.id) && transaction.categoryId && !transaction.confirmed
+                ? { ...transaction, confirmed: true }
+                : null,
+            )
+          }
           onBack={() => setStep("settings")}
           onImport={() => void runImport()}
           isImporting={isImporting}
@@ -370,13 +456,26 @@ const StatementImportWizard = ({ profile, accounts, categories, onOpenMonth, onC
         <ImportResultStep result={result} onOpenMonth={onOpenMonth} onClose={onClose} />
       )}
 
-      <ImportRowDialog
-        transaction={editing}
-        categories={categories}
-        suggestedCategoryId={editing && guessCategory(rules.data ?? [], categories, editing)}
-        onClose={() => setEditing(null)}
-        onSave={(changes) => editing && editRow(editing.id, changes)}
-      />
+      {splitOffTarget && (
+        <SplitOffDialog
+          open
+          onOpenChange={(next) => !next && setSplitOffTarget(null)}
+          transaction={splitOffTarget.transaction}
+          splitOff={splitOffTarget.splitOff}
+          categories={categories}
+          onSave={(input) => {
+            const { transaction: target, splitOff } = splitOffTarget;
+            updateRows((transaction) =>
+              transaction.id !== target.id
+                ? null
+                : splitOff
+                  ? withSplitOffPatch(transaction, splitOff.id, input)
+                  : withSplitOff(transaction, input),
+            );
+          }}
+        />
+      )}
+
       <ImportCategoryDialog
         open={isCategoryOpen}
         onOpenChange={setIsCategoryOpen}

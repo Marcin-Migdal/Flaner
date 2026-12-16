@@ -3,10 +3,16 @@ import {
   expectedAmount,
   monthAmountMain,
   monthStatus,
+  newMatchesToExclude,
   nextDueDate,
   overdueSince,
+  recurringForMissingAmount,
   recurringOccurrences,
   rematchRecurring,
+  sameRecurring,
+  syncMonths,
+  syncRecurringEntries,
+  syncWindow,
 } from "./recurringTransactions";
 
 const transaction = (id: string, date: string, overrides: Partial<BudgetTransaction> = {}): BudgetTransaction => ({
@@ -165,6 +171,73 @@ describe("rematchRecurring", () => {
 
     expect(result.occurrences["2026-02-10"].transactionId).toBe("other");
   });
+
+  it("matches excluded transactions only to an excluded recurring transaction (#264)", () => {
+    const pool = [transaction("savings", "2026-02-10", { excluded: true })];
+
+    const [ordinary] = rematchRecurring([recurring()], pool, window);
+    const [excluded] = rematchRecurring([recurring({ excluded: true })], pool, window);
+
+    expect(ordinary.occurrences).toEqual({});
+    expect(excluded.occurrences["2026-02-10"].transactionId).toBe("savings");
+  });
+
+  it("keeps a manual link to an excluded transaction on an excluded recurring transaction (#264)", () => {
+    const link = { transactionId: "far", date: "2026-02-25", amount: 1, amountMain: 1, manual: true as const };
+    const pool = [transaction("far", "2026-02-25", { excluded: true })];
+
+    const [ordinary] = rematchRecurring([recurring({ occurrences: { "2026-02-10": link } })], pool, window);
+    const [excluded] = rematchRecurring([recurring({ excluded: true, occurrences: { "2026-02-10": link } })], pool, window);
+
+    expect(ordinary.occurrences).toEqual({});
+    expect(excluded.occurrences["2026-02-10"].transactionId).toBe("far");
+  });
+});
+
+describe("recurringForMissingAmount", () => {
+  const fee = transaction("fee", "2026-03-12", { amount: 0, amountMain: 0 });
+
+  it("finds the recurring transaction a row without an amount belongs to, as matching would", () => {
+    expect(recurringForMissingAmount([recurring()], fee)?.id).toBe("rec");
+    // Out of the ±7 days of any occurrence, another payee, category or currency: none
+    expect(recurringForMissingAmount([recurring()], transaction("x", "2026-03-25", { amount: 0 }))).toBeNull();
+    expect(recurringForMissingAmount([recurring({ payee: "Spotify" })], fee)).toBeNull();
+    expect(recurringForMissingAmount([recurring({ categoryId: "other" })], fee)).toBeNull();
+    expect(recurringForMissingAmount([recurring({ currency: "EUR" })], fee)).toBeNull();
+  });
+});
+
+describe("newMatchesToExclude", () => {
+  const match = (transactionId: string, date: string) => ({ transactionId, date, amount: 1, amountMain: 1 });
+
+  it("lists the transactions that newly match an excluded recurring transaction, not those matched before", () => {
+    const before = [recurring({ excluded: true, occurrences: { "2026-01-10": match("jan", "2026-01-10") } })];
+    // the re-match moved January's match to another due date: still not new
+    const after = [
+      recurring({
+        excluded: true,
+        occurrences: { "2026-01-11": match("jan", "2026-01-10"), "2026-02-10": match("feb", "2026-02-10") },
+      }),
+    ];
+
+    expect(newMatchesToExclude(before, after)).toEqual([match("feb", "2026-02-10")]);
+  });
+
+  it("lists nothing for an ordinary recurring transaction, and every match of a newly added excluded one", () => {
+    const ordinary = recurring({ occurrences: { "2026-02-10": match("feb", "2026-02-10") } });
+    const added = recurring({ id: "new", excluded: true, occurrences: { "2026-03-10": match("mar", "2026-03-10") } });
+
+    expect(newMatchesToExclude([], [ordinary, added])).toEqual([match("mar", "2026-03-10")]);
+  });
+
+  it("lists every match of a recurring transaction that was just excluded, history included", () => {
+    const occurrences = { "2026-01-10": match("jan", "2026-01-10"), "2026-02-10": match("feb", "2026-02-10") };
+
+    expect(newMatchesToExclude([recurring({ occurrences })], [recurring({ excluded: true, occurrences })])).toEqual([
+      match("jan", "2026-01-10"),
+      match("feb", "2026-02-10"),
+    ]);
+  });
 });
 
 describe("recurring statuses", () => {
@@ -216,3 +289,99 @@ describe("recurring statuses", () => {
     ]);
   });
 });
+
+describe("shared-account sync (#326)", () => {
+  const today = "2026-12-08";
+  const paid = (date: string, transactionId = date) => ({ transactionId, date, amount: 5000, amountMain: 5000 });
+
+  describe("syncWindow", () => {
+    it("runs from the earliest unpaid occurrence to 7 days after today", () => {
+      const list = [
+        recurring({ occurrences: { "2026-10-10": paid("2026-10-10") } }),
+        recurring({ id: "b", rule: { ...recurring().rule, start: "2026-11-01" } }),
+      ];
+      // a: unpaid since 2026-01-10 (its rule start); b: unpaid since 2026-11-10
+      expect(syncWindow(list, today)).toEqual({ from: "2026-01-10", to: "2026-12-15" });
+    });
+
+    it("looks back at most 12 months and skips occurrences already paid", () => {
+      const old = recurring({ rule: { ...recurring().rule, start: "2024-03-10" } });
+      expect(syncWindow([old], today)).toEqual({ from: "2025-12-10", to: "2026-12-15" });
+
+      const upToDate = recurring({
+        rule: { ...recurring().rule, start: "2026-11-10" },
+        occurrences: { "2026-11-10": paid("2026-11-10") },
+      });
+      expect(syncWindow([upToDate], today)).toEqual({ from: "2026-12-10", to: "2026-12-15" });
+    });
+
+    it("is null when every occurrence up to 7 days ahead is paid (nothing to load)", () => {
+      const allPaid = recurring({
+        rule: { ...recurring().rule, start: "2026-11-10" },
+        occurrences: { "2026-11-10": paid("2026-11-10"), "2026-12-10": paid("2026-12-10") },
+      });
+      expect(syncWindow([allPaid], today)).toBeNull();
+      expect(syncWindow([], today)).toBeNull();
+    });
+  });
+
+  it("syncMonths covers the window ±7 days", () => {
+    expect(syncMonths({ from: "2026-12-10", to: "2026-12-15" })).toEqual(["2026-12"]);
+    expect(syncMonths({ from: "2026-11-05", to: "2026-12-28" })).toEqual(["2026-10", "2026-11", "2026-12", "2027-01"]);
+  });
+
+  describe("syncRecurringEntries", () => {
+    const syncWindowDays = { from: "2026-11-10", to: "2026-12-15" };
+
+    it("gives an entry without the viewer's own the viewer's category of its source transaction, then matches", () => {
+      const guessed = recurring({ categoryId: null, rule: { ...recurring().rule, start: "2026-11-10" } });
+      const source = transaction("src", "2026-11-10", { categoryId: "my-subscriptions" });
+      const later = transaction("later", "2026-12-09", { categoryId: "my-subscriptions" });
+
+      const [result] = syncRecurringEntries([guessed], { rec: toMatchOf(source) }, [source, later], syncWindowDays);
+
+      expect(result.categoryId).toBe("my-subscriptions");
+      expect(Object.fromEntries(Object.entries(result.occurrences).map(([due, match]) => [due, match.transactionId]))).toEqual({
+        "2026-11-10": "src",
+        "2026-12-10": "later",
+      });
+    });
+
+    it("keeps the guess when the source transaction is not loaded, and never re-matches a hand-unlinked one", () => {
+      const guessed = recurring({
+        categoryId: "subscriptions",
+        rule: { ...recurring().rule, start: "2026-11-10" },
+        unlinked: { "2026-12-10": ["later"] },
+      });
+      const later = transaction("later", "2026-12-09");
+      const [result] = syncRecurringEntries([guessed], { rec: paid("2025-01-10", "gone") }, [later], syncWindowDays);
+
+      expect(result.categoryId).toBe("subscriptions");
+      expect(result.occurrences).toEqual({});
+    });
+  });
+
+  it("re-matches each recurring transaction only from its own first unpaid occurrence", () => {
+    // Paid in December with a transaction the viewer has since filed elsewhere: stays paid, as another one's old unpaid
+    // occurrence widens the account's window
+    const upToDate = recurring({
+      rule: { ...recurring().rule, start: "2026-12-10" },
+      occurrences: { "2026-12-10": paid("2026-12-10", "dec") },
+    });
+    const behind = recurring({ id: "behind", payee: "Gym", rule: { ...recurring().rule, start: "2026-11-10" } });
+    const pool = [transaction("dec", "2026-12-10", { categoryId: "other" })];
+
+    const [result] = syncRecurringEntries([upToDate, behind], {}, pool, { from: "2026-11-10", to: "2026-12-15" });
+
+    expect(result.occurrences).toEqual(upToDate.occurrences);
+  });
+
+  it("sameRecurring ignores the order occurrences were matched in", () => {
+    const a = recurring({ occurrences: { "2026-01-10": paid("2026-01-10"), "2026-02-10": paid("2026-02-10") } });
+    const b = recurring({ occurrences: { "2026-02-10": paid("2026-02-10"), "2026-01-10": paid("2026-01-10") } });
+    expect(sameRecurring([a], [b])).toBe(true);
+    expect(sameRecurring([a], [recurring()])).toBe(false);
+  });
+});
+
+const toMatchOf = ({ id, date, amount, amountMain }: BudgetTransaction) => ({ transactionId: id, date, amount, amountMain });

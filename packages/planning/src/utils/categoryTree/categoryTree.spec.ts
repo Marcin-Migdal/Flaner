@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BudgetCategoryTree, BudgetRule, BudgetSplitOff } from "../../api/budget";
+import { categoryIconOf } from "../budgetCategoryIcons";
 import {
   addCategory,
   addSubcategory,
@@ -66,12 +67,17 @@ describe("tree edits", () => {
     expect(sub.expense[1].subcategories.map(({ id }) => id)).toEqual(["fuel", "parking"]);
   });
 
-  it("renames and restyles a main category, and only renames a subcategory", () => {
+  it("renames and restyles a main category; a subcategory takes a name and its own icon, never a colour", () => {
     const main = updateCategory(tree, { type: "expense", categoryId: "car" }, { name: "Auto", icon: "bus", color: 7 });
     expect(main.expense[1]).toMatchObject({ name: "Auto", icon: "bus", color: 7 });
 
-    const sub = updateCategory(tree, { type: "expense", categoryId: "fuel" }, { name: "Petrol", icon: "bus" });
-    expect(sub.expense[1]).toMatchObject({ icon: "car", subcategories: [{ id: "fuel", name: "Petrol" }] });
+    const sub = updateCategory(tree, { type: "expense", categoryId: "fuel" }, { name: "Petrol", icon: "bus", color: 7 });
+    // The parent keeps its icon and colour
+    expect(sub.expense[1]).toMatchObject({ icon: "car", color: 2 });
+    expect(sub.expense[1].subcategories).toEqual([{ id: "fuel", name: "Petrol", icon: "bus" }]);
+    expect(categoryIconOf(sub.expense[1], sub.expense[1].subcategories[0])).toBe("bus");
+    // An older subcategory without an icon shows its parent's
+    expect(categoryIconOf(tree.expense[1], tree.expense[1].subcategories[0])).toBe("car");
   });
 
   it("reorders main categories and subcategories within their parent", () => {
@@ -131,8 +137,8 @@ describe("usesCategory", () => {
 
 describe("reassignRules", () => {
   const rules: BudgetRule[] = [
-    { kind: "keyword", key: "biedronka", type: "expense", categoryId: "groceries" },
-    { kind: "keyword", key: "orlen", type: "expense", categoryId: "fuel" },
+    { type: "expense", payeeKeywords: ["biedronka"], descriptionKeywords: [], categoryId: "groceries" },
+    { type: "expense", account: "61109010140000071219812874", payeeKeywords: [], descriptionKeywords: ["orlen"], categoryId: "fuel" },
   ];
   const deleted = new Set(["groceries"]);
 

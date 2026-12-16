@@ -2,7 +2,7 @@ import { Avatar } from "@flaner/ui-components";
 import { formatDistanceToNow } from "date-fns";
 import { pl, enUS } from "date-fns/locale";
 import { TFunction } from "i18next";
-import { Bell, Calendar, CheckCircle, Crown, HandCoins, Trash2, UserPlus, Users, Wallet, XCircle } from "lucide-react";
+import { Bell, Calendar, CheckCircle, Crown, HandCoins, LogOut, Trash2, UserMinus, UserPlus, Users, Wallet, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { AppNotification, NotificationType } from "@flaner/shared/api";
 
@@ -12,15 +12,19 @@ const getIcon = (notificationType: NotificationType) => {
       return <UserPlus className="size-4 text-info-text" />;
     case "friend_request_accepted":
     case "group_invitation_accepted":
+    case "budget_invitation_accepted":
     case "group_request_accepted":
       return <CheckCircle className="size-4 text-success-text" />;
     case "friend_request_rejected":
     case "group_invitation_rejected":
+    case "budget_invitation_rejected":
     case "group_request_rejected":
       return <XCircle className="size-4 text-danger-text" />;
     case "group_ownership_transferred":
+    case "budget_ownership_transferred":
       return <Crown className="size-4 text-warning-text" />;
     case "group_deleted":
+    case "budget_account_deleted":
       return <Trash2 className="size-4 text-danger-text" />;
     case "group_invitation":
       return <Users className="size-4 text-brand-text" />;
@@ -31,6 +35,12 @@ const getIcon = (notificationType: NotificationType) => {
       return <Wallet className="size-4 text-brand-text" />;
     case "split_settlement_pending":
       return <HandCoins className="size-4 text-warning-text" />;
+    case "budget_invitation":
+      return <Wallet className="size-4 text-brand-text" />;
+    case "budget_member_left":
+      return <LogOut className="size-4 text-warning-text" />;
+    case "budget_member_removed":
+      return <UserMinus className="size-4 text-warning-text" />;
     default:
       return <Bell className="size-4 text-brand-text" />;
   }
@@ -66,6 +76,20 @@ const getText = ({ type, groupName }: AppNotification, t: TFunction) => {
       return t("notifications.splitGroupInvitation");
     case "split_settlement_pending":
       return t("notifications.splitSettlementPending");
+    case "budget_invitation":
+      return t("notifications.budgetInvitation");
+    case "budget_invitation_accepted":
+      return t("notifications.budgetInvitationAccepted");
+    case "budget_invitation_rejected":
+      return t("notifications.budgetInvitationRejected");
+    case "budget_member_left":
+      return t("notifications.budgetMemberLeft");
+    case "budget_member_removed":
+      return t("notifications.budgetMemberRemoved");
+    case "budget_ownership_transferred":
+      return t("notifications.budgetOwnershipTransferred");
+    case "budget_account_deleted":
+      return t("notifications.budgetAccountDeleted");
     default:
       return t("notifications.system");
   }
@@ -101,7 +125,7 @@ export function NotificationContent({ notification }: NotificationContentProps) 
       </div>
 
       <div className="flex-1 min-w-0 space-y-1">
-        <p className="text-sm text-foreground leading-tight">
+        <p className="text-sm text-foreground leading-tight [overflow-wrap:anywhere]">
           <span className="font-semibold mr-1">{notification.senderUsername}</span>
           <span className="text-muted-foreground">{getText(notification, t)}</span>
         </p>

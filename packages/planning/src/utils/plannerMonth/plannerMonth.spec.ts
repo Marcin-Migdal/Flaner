@@ -4,8 +4,8 @@ import { buildMonthLedger } from "../monthLedger";
 import { buildPlannerMonth, findPlannerRow } from "./plannerMonth";
 
 const accounts: BudgetAccount[] = [
-  { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, createdAt: 1 },
-  { id: "savings", name: "Savings", defaultCurrency: "PLN", hidden: true, createdAt: 2 },
+  { id: "main", name: "mBank", defaultCurrency: "PLN", hidden: false, shared: false, ownerId: "me", members: [], createdAt: 1 },
+  { id: "savings", name: "Savings", defaultCurrency: "PLN", hidden: true, shared: false, ownerId: "me", members: [], createdAt: 2 },
 ];
 
 const categories: BudgetCategoryTree = {
@@ -78,7 +78,7 @@ describe("buildPlannerMonth: category cards", () => {
       plan({ limits: { food: 15000, groceries: 10000, restaurants: 3000 } }),
     );
 
-    const [food] = planner.expenses.cards;
+    const [food] = planner.cards;
     expect(food.category.id).toBe("food");
     expect(food.target).toBe(15000);
     expect(food.limit).toBe(15000);
@@ -92,17 +92,17 @@ describe("buildPlannerMonth: category cards", () => {
   it("a card with limits on subcategories only adds them up and leaves the category's own spending outside", () => {
     const planner = build([tx("transport", 900), tx("fuel", 25110)], plan({ limits: { fuel: 40000 } }));
 
-    const [transport] = planner.expenses.cards;
+    const [transport] = planner.cards;
     expect(transport.target).toBeNull();
     expect(transport.limit).toBe(40000);
     expect(transport.spent).toBe(25110);
-    expect(planner.expenses.outside.map((row) => [row.id, row.spent])).toEqual([["transport", 900]]);
+    expect(planner.outside.map((row) => [row.id, row.spent])).toEqual([["transport", 900]]);
   });
 
   it("shows a card for every category with a limit, in the tree's order, even without spending", () => {
     const planner = build([], plan({ limits: { home: 280000, groceries: 100000 } }));
 
-    expect(planner.expenses.cards.map((card) => [card.category.id, card.spent, card.limit])).toEqual([
+    expect(planner.cards.map((card) => [card.category.id, card.spent, card.limit])).toEqual([
       ["food", 0, 100000],
       ["home", 0, 280000],
     ]);
@@ -111,15 +111,15 @@ describe("buildPlannerMonth: category cards", () => {
   it("an empty plan has no cards and puts all spending outside the plan", () => {
     const planner = build([tx("groceries", 4000)], null);
 
-    expect(planner.expenses.cards).toEqual([]);
-    expect(planner.expenses.outside.map((row) => [row.id, row.spent])).toEqual([["groceries", 4000]]);
+    expect(planner.cards).toEqual([]);
+    expect(planner.outside.map((row) => [row.id, row.spent])).toEqual([["groceries", 4000]]);
   });
 
   it("ignores limits on categories no longer in the tree", () => {
     const planner = build([], plan({ limits: { deleted: 5000 } }));
 
-    expect(planner.expenses.cards).toEqual([]);
-    expect(planner.expenses.planned).toBe(0);
+    expect(planner.cards).toEqual([]);
+    expect(planner.planned).toBe(0);
   });
 });
 
@@ -138,21 +138,21 @@ describe("buildPlannerMonth: Outside the plan", () => {
     );
 
     expect(
-      planner.expenses.outside.map((row) => [row.id, row.category?.id ?? null, row.subcategory?.id ?? null, row.spent]),
+      planner.outside.map((row) => [row.id, row.category?.id ?? null, row.subcategory?.id ?? null, row.spent]),
     ).toEqual([
       ["coffee", "food", "coffee", 6400],
       ["parking", "transport", "parking", 3800],
       ["home", "home", null, 12000],
       [null, null, null, 2000],
     ]);
-    expect(planner.expenses.outsideSpent).toBe(24200);
+    expect(planner.outsideSpent).toBe(24200);
   });
 
   it("keeps the row's transactions for the details sheet", () => {
     const coffee = tx("coffee", 6400);
     const planner = build([coffee, tx("groceries", 4000)], plan({ limits: { groceries: 10000 } }));
 
-    expect(planner.expenses.outside[0].transactions).toEqual([coffee]);
+    expect(planner.outside[0].transactions).toEqual([coffee]);
   });
 });
 
@@ -174,49 +174,34 @@ describe("buildPlannerMonth: totals", () => {
     const planner = build(transactions, plan({ limits: { food: 15000, groceries: 10000, fuel: 40000 } }));
     const { totals } = buildMonthLedger({ month: "2026-11", accounts, transactions });
 
-    expect(planner.totals).toEqual(totals);
-    const cardsSpent = planner.expenses.cards.reduce((sum, card) => sum + card.spent, 0);
-    expect(cardsSpent + planner.expenses.outsideSpent).toBe(totals.expenses);
-    expect(planner.expenses.spent).toBe(totals.expenses);
-    const received = planner.income.cards.reduce((sum, card) => sum + card.spent, 0);
-    expect(received + planner.income.outsideSpent).toBe(totals.income);
+    const cardsSpent = planner.cards.reduce((sum, card) => sum + card.spent, 0);
+    expect(cardsSpent + planner.outsideSpent).toBe(totals.expenses);
+    expect(planner.spent).toBe(totals.expenses);
   });
 
-  it("plans the month: sum of card limits, planned income and the planned balance", () => {
+  it("plans the month: the sum of card limits", () => {
     const planner = build(
       [],
       plan({
         limits: { food: 15000, groceries: 10000, fuel: 40000, home: 280000 },
-        plannedIncome: { salary: 845000, freelance: 150000 },
       }),
     );
 
     // Food's own limit stands for the whole card; Transport adds up its subcategory limits
-    expect(planner.expenses.planned).toBe(15000 + 40000 + 280000);
-    expect(planner.income.planned).toBe(995000);
-    expect(planner.plannedBalance).toBe(995000 - 335000);
+    expect(planner.planned).toBe(15000 + 40000 + 280000);
   });
 });
 
-describe("buildPlannerMonth: income mirror", () => {
-  it("mirrors expenses: Received against Planned income, unplanned income outside the plan", () => {
+describe("buildPlannerMonth: expenses only", () => {
+  it("counts no income, planned or received", () => {
     const planner = build(
-      [income("salary", 845000), income("freelance", 50000), income("other-income", 12000)],
-      plan({ plannedIncome: { salary: 845000, freelance: 150000 } }),
+      [income("salary", 1000), income(null, 300), tx("groceries", 500)],
+      plan({ limits: { salary: 1, groceries: 100 }, plannedIncome: { salary: 845000 } }),
     );
 
-    expect(planner.income.cards.map((card) => [card.category.id, card.spent, card.limit])).toEqual([
-      ["salary", 845000, 845000],
-      ["freelance", 50000, 150000],
-    ]);
-    expect(planner.income.outside.map((row) => [row.id, row.spent])).toEqual([["other-income", 12000]]);
-  });
-
-  it("never counts expense limits against income or the reverse", () => {
-    const planner = build([income("salary", 1000), tx("groceries", 500)], plan({ limits: { salary: 1, groceries: 100 } }));
-
-    expect(planner.income.cards).toEqual([]);
-    expect(planner.expenses.cards.map((card) => card.category.id)).toEqual(["food"]);
+    expect(planner.cards.map((card) => card.category.id)).toEqual(["food"]);
+    expect(planner.outside).toEqual([]);
+    expect([planner.planned, planner.spent]).toEqual([100, 500]);
   });
 });
 
@@ -225,17 +210,17 @@ describe("findPlannerRow", () => {
     const groceries = tx("groceries", 4000);
     const coffee = tx("coffee", 700);
     const planner = build([tx("food", 1000), groceries, coffee], plan({ limits: { food: 15000, groceries: 10000 } }));
-    const row = (type: "expense" | "income", id: string) => {
-      const found = findPlannerRow(planner, categories, type, id);
+    const row = (id: string) => {
+      const found = findPlannerRow(planner, categories, id);
       return found && [found.category.id, found.subcategory?.id ?? null, found.spent, found.target];
     };
 
-    expect(row("expense", "food")).toEqual(["food", null, 5000, 15000]);
-    expect(row("expense", "groceries")).toEqual(["food", "groceries", 4000, 10000]);
-    expect(findPlannerRow(planner, categories, "expense", "groceries")?.transactions).toEqual([groceries]);
-    expect(row("expense", "coffee")).toEqual(["food", "coffee", 700, null]);
-    expect(row("expense", "parking")).toEqual(["transport", "parking", 0, null]);
-    expect(row("income", "food")).toBeNull();
+    expect(row("food")).toEqual(["food", null, 5000, 15000]);
+    expect(row("groceries")).toEqual(["food", "groceries", 4000, 10000]);
+    expect(findPlannerRow(planner, categories, "groceries")?.transactions).toEqual([groceries]);
+    expect(row("coffee")).toEqual(["food", "coffee", 700, null]);
+    expect(row("parking")).toEqual(["transport", "parking", 0, null]);
+    expect(row("salary")).toBeNull();
   });
 });
 
@@ -287,7 +272,7 @@ describe("buildPlannerMonth: recurring amounts", () => {
       [weekly, recurring("food", { occurrences: paidOn("2026-10-10", 4000) })],
     );
 
-    const [food] = planner.expenses.cards;
+    const [food] = planner.cards;
     expect([food.lines[0].recurringPaid, food.lines[0].recurringExpected]).toEqual([2100, 2100 + 3 * 900]);
     // Food's own: unpaid this month at the last paid amount (October's 40.00)
     expect([food.recurringPaid, food.recurringExpected]).toEqual([2100, 2100 + 3 * 900 + 4000]);
@@ -302,7 +287,7 @@ describe("buildPlannerMonth: recurring amounts", () => {
     );
 
     expect(
-      planner.expenses.outside.map((row) => [row.id, row.spent, row.recurringPaid, row.recurringExpected]),
+      planner.outside.map((row) => [row.id, row.spent, row.recurringPaid, row.recurringExpected]),
     ).toEqual([
       ["restaurants", 0, 0, 5000],
       ["coffee", 700, 0, 0],
@@ -310,8 +295,8 @@ describe("buildPlannerMonth: recurring amounts", () => {
       [null, 0, 0, 10000],
     ]);
     // Recurring is what is expected, not spending: the totals stay the Transactions month totals
-    expect(planner.expenses.outsideSpent).toBe(700);
-    expect(planner.expenses.spent).toBe(planner.totals.expenses);
+    expect(planner.outsideSpent).toBe(700);
+    expect(planner.spent).toBe(700);
   });
 
   it("leaves out recurring on hidden accounts and recurring with nothing due this month", () => {
@@ -320,25 +305,26 @@ describe("buildPlannerMonth: recurring amounts", () => {
     });
     const planner = buildWithRecurring([], null, [recurring("home", { accountId: "savings" }), yearly]);
 
-    expect(planner.expenses.outside).toEqual([]);
+    expect(planner.outside).toEqual([]);
   });
 
-  it("mirrors income: received and expected recurring on the planned income card", () => {
-    const salary = recurring("salary", { type: "income", amountMain: 845000, occurrences: paidOn("2026-11-10", 850000) });
-    const planner = buildWithRecurring([], plan({ plannedIncome: { salary: 845000 } }), [salary]);
+  it("leaves out an excluded recurring transaction: it counts nowhere, so it raises no limit (#264)", () => {
+    const planner = buildWithRecurring([], plan({ limits: { food: 15000 } }), [
+      recurring("food", { excluded: true }),
+      recurring("home", { excluded: true }),
+    ]);
 
-    const [card] = planner.income.cards;
-    expect([card.recurringPaid, card.recurringExpected]).toEqual([850000, 850000]);
-    expect(planner.expenses.outside).toEqual([]);
+    expect(planner.cards[0].recurring).toEqual([]);
+    expect(planner.outside).toEqual([]);
   });
 
   it("gives the details sheet the row's recurring with this month's occurrences", () => {
     const planner = buildWithRecurring([], plan({ limits: { groceries: 10000 } }), [recurring("groceries")]);
 
-    const row = findPlannerRow(planner, categories, "expense", "groceries");
+    const row = findPlannerRow(planner, categories, "groceries");
     expect(row?.recurringExpected).toBe(5000);
     expect(row?.recurring[0].occurrences).toEqual([{ dueDate: "2026-11-10", status: "overdue", match: undefined }]);
-    const outside = findPlannerRow(planner, categories, "expense", "home");
+    const outside = findPlannerRow(planner, categories, "home");
     expect(outside?.recurring).toEqual([]);
   });
 });

@@ -31,7 +31,8 @@ This skill provides unified instructions and automation patterns for deploying a
   - push to `master` → all apps with `--prod`.
   - **Redeploy:** Actions → *Deploy Vercel* → *Run workflow* (all apps; `master` = PROD, `develop` = DEV domains, other branches = Preview only).
   - Branch protection requires the **Deploy result** job, not `Deploy <app>`: the matrix jobs exist only for affected apps, so an unaffected app's check would never report.
-  - Needs repo secret `VERCEL_TOKEN`; org and project IDs are plain values in the workflow (not secret). A new app needs its name in `ALL` and its project ID in the `VERCEL_PROJECT_ID` map.
+  - Needs repo secret `VERCEL_TOKEN`, set only in the `env` of the Vercel CLI steps (`pull` / `build` / `deploy` / `alias set`), never on the job: `npm ci` install scripts must not see it (#306). Dependabot PRs get no Actions secrets, so the `deploy` job is skipped for `dependabot[bot]` and "Deploy result" still passes. Org and project IDs are plain values in the workflow (not secret). A new app needs its name in `ALL` and its project ID in the `VERCEL_PROJECT_ID` map.
+  - **Never make a Vercel env var Sensitive.** `vercel pull` gives a prebuilt CI build the literal `[SENSITIVE]` instead of the value, and Vite inlines it into the bundle (#256: Preview sign-in failed with `auth/api-key-not-valid`). The *Check for Sensitive Vercel vars* step after `vercel pull` fails the deploy job and names each such var (never its value); fix it by re-saving the var as type **Config** for that environment.
   - `NX_SKIP_NX_CACHE`: `VITE_*` vars come from Vercel and are not in the Nx task hash, so a cached build could ship another env's values.
   - **Sentry** (#214, details in `.agents/docs/observability.md`): `VITE_SENTRY_DSN` is a Vercel env var of the **host** (`flaner`), type **Config** (public by design), in Production and Preview; unset = Sentry off. Source map upload needs repo secret `SENTRY_AUTH_TOKEN` and repo variables `SENTRY_ORG` / `SENTRY_PROJECT` (GitHub → Settings → Secrets and variables → Actions), passed to the `vercel build` step. Never put the auth token in Vercel: a Sensitive var reaches a prebuilt CI build as `[SENSITIVE]`. Without the secret the build still passes and uploads nothing.
   - **Fallback** if the Actions flow breaks: revert the #107 merge commit. It brings back `ignoreCommand` + `scripts/vercel-ignore.sh` and re-enables Git deploys. No dashboard setting was changed for #107 (Root Directory, env vars, domains stay as they were), so the revert alone restores the old flow.
@@ -72,6 +73,10 @@ Every subproject in `packages/<package-name>` MUST have its own `vercel.json` wi
         {
           "key": "Access-Control-Allow-Headers",
           "value": "X-Requested-With, content-type, Authorization"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
         }
       ]
     }
@@ -90,6 +95,7 @@ Every subproject in `packages/<package-name>` MUST have its own `vercel.json` wi
 2. **Build Command**: Use `cd ../.. && npx nx run <PACKAGE_NAME>:build`. This ensures Nx runs from the monorepo root.
 2a. **No Git deploys**: `"git": { "deploymentEnabled": false }` stops Vercel from building on push; `deploy-vercel.yml` deploys instead (section 0). `vercel build` in Actions still reads `buildCommand`, `outputDirectory`, `headers` and `rewrites` from this file. There is no `ignoreCommand` any more: the workflow picks affected apps itself.
 3. **CORS Headers**: `Access-Control-Allow-Origin: *` is strictly required for Module Federation remotes so the host can fetch `remoteEntry.js`.
+3a. **Security headers**: every remote also sends `X-Content-Type-Options: nosniff`. A new remote origin (`flaner-<mfe>.vercel.app` and `flaner-<mfe>-dev.vercel.app`) must be added to the host CSP in `packages/core/vercel.json` (`script-src`, `style-src`, `font-src`, `connect-src`) in the same PR; see `.agents/docs/observability.md` → Content Security Policy.
 4. **SPA Rewrites**: Always use regular expression `"/(.*)"` mapping to `"/index.html"` to avoid 404s on deep route refreshes. Never enable `"cleanUrls": true`.
 
 ---
