@@ -58,9 +58,7 @@ export const PlanStartCard = ({
         variant="card"
         icon={copy ? <CalendarPlus aria-hidden="true" /> : <PiggyBank aria-hidden="true" />}
         title={title}
-        description={t(copy ? "budget.planner.start.description" : "budget.planner.start.firstDescription", {
-          month: copy?.monthLabel,
-        })}
+        description={copy ? undefined : t("budget.planner.start.firstDescription")}
         action={
           <div className={styles.actions}>
             {copy ? (

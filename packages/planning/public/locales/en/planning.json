@@ -1396,7 +1396,6 @@
       "outsideRecurring": "Recurring {{amount}}",
       "start": {
         "title": "No plan for {{month}}",
-        "description": "Copy the limits from {{month}} or start with an empty plan. Either way, recurring transactions fill in the limits they need.",
         "copy": "Copy from {{month}}",
         "empty": "Start empty",
         "addsNone": "Recurring transactions add no limits.",
