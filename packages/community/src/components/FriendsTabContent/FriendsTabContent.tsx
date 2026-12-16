@@ -17,7 +17,7 @@ import { useCommunityTranslations } from "../../hooks/useCommunityTranslations";
 import { friendsTabContentStyles as styles } from "./FriendsTabContent.styles";
 
 export function FriendsTabContent() {
-  const { t } = useCommunityTranslations();
+  const { t, i18n } = useCommunityTranslations();
   const [filterQuery, setFilterQuery] = useState("");
   const [friendToRemove, setFriendToRemove] = useState<{ uid: string; username: string } | null>(null);
 
@@ -89,7 +89,7 @@ export function FriendsTabContent() {
                     <Avatar variant="brand" name={friend.username} src={friend.avatarUrl} className={styles.avatar} />
                   }
                   title={<span className={cn(friend.isDeleted && styles.deletedName)}>{friend.username}</span>}
-                  description={t("friendsList.addedAt", { date: new Date(friend.createdAt).toLocaleDateString() })}
+                  description={t("friendsList.addedAt", { date: new Date(friend.createdAt).toLocaleDateString(i18n.language) })}
                   trailing={
                     <Button
                       variant="outline"

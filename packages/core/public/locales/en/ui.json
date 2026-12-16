@@ -4,6 +4,7 @@
   "close": "Close",
   "cancel": "Cancel",
   "select": {
+    "placeholder": "Select…",
     "create": "Create \"{{value}}\""
   },
   "imagePicker": {

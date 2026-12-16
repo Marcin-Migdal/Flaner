@@ -125,7 +125,7 @@ export function NotificationContent({ notification }: NotificationContentProps) 
       </div>
 
       <div className="flex-1 min-w-0 space-y-1">
-        <p className="text-sm text-foreground leading-tight">
+        <p className="text-sm text-foreground leading-tight [overflow-wrap:anywhere]">
           <span className="font-semibold mr-1">{notification.senderUsername}</span>
           <span className="text-muted-foreground">{getText(notification, t)}</span>
         </p>

@@ -39,12 +39,12 @@ export const SpoolItem: React.FC<SpoolItemProps> = ({
   return (
     <article
       aria-label={spool.name}
-      className="bg-card border border-border rounded-2xl p-5 hover:border-brand/40 transition-all shadow-sm relative flex flex-col justify-between min-h-[160px]"
+      className="bg-card border border-border rounded-2xl p-5 hover:border-brand/40 transition-all shadow-sm relative flex flex-col justify-between sm:min-h-[160px]"
       style={{ boxShadow: `inset 5px 0 0 0 ${displayHex}99` }}
     >
       {/* Header Row */}
-      <div className="flex items-start justify-between pl-1 gap-2">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="flex max-sm:flex-wrap items-start justify-between pl-1 gap-x-2 gap-y-3">
+        <div className="flex items-center gap-3 min-w-0 max-sm:basis-full">
           {/* Color Circle */}
           <div
             className="size-7 rounded-full border border-border/60 flex-shrink-0 shadow-xs"
@@ -54,14 +54,14 @@ export const SpoolItem: React.FC<SpoolItemProps> = ({
             <h3 className="font-bold text-foreground leading-tight truncate text-base" title={spool.name}>
               {spool.name}
             </h3>
-            <p className="text-xs text-muted-foreground mt-1 font-medium truncate">
+            <p className="text-xs text-muted-foreground mt-1 font-medium truncate" title={`${spool.material} ${spool.type} • ${spool.colorName}`}>
               {spool.material} {spool.type} • {spool.colorName}
             </p>
           </div>
         </div>
 
         {/* Actions Menu */}
-        <div className="flex items-center gap-1.5 flex-shrink-0">
+        <div className="flex items-center gap-1.5 flex-shrink-0 max-sm:ml-auto">
           <Button
             size="sm"
             onClick={onRecordPrint}

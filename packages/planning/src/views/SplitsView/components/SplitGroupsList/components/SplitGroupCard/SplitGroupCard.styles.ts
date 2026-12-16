@@ -15,7 +15,7 @@ export const splitGroupCardVariants = cva(
   },
 );
 
-export const splitGroupBalanceVariants = cva("text-xs font-semibold truncate", {
+export const splitGroupBalanceVariants = cva("text-xs font-semibold", {
   variants: {
     tone: {
       positive: "text-success-text",
