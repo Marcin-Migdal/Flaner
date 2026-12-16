@@ -1398,12 +1398,12 @@
         "title": "No plan for {{month}}",
         "copy": "Copy from {{month}}",
         "empty": "Start empty",
-        "addsNone": "Recurring transactions add no limits.",
+        "addsNone": "Nothing to fill in: your recurring transactions already have limits.",
         "firstTitle": "Plan your first month",
         "firstDescription": "Set a limit on the categories you want to keep an eye on. Your recurring transactions already fill in their limits.",
         "first": "Start planning",
         "prefillTitle": "Filled in on start from recurring transactions",
-        "copyGroup": "Copy from {{month}}: only subcategories without a limit",
+        "copyGroup": "Copied plan: only subcategories without a limit",
         "emptyGroup": "Start empty: every subcategory with recurring"
       },
       "banner": {

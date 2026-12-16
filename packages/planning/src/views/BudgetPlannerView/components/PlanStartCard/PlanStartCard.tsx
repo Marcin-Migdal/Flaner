@@ -47,7 +47,7 @@ export const PlanStartCard = ({
   // With a month to copy, each start lists what recurring fills in; the first month has one way to start
   const groups = copy
     ? [
-        { label: t("budget.planner.start.copyGroup", { month: copy.monthLabel }), prefill: copy.prefill },
+        { label: t("budget.planner.start.copyGroup"), prefill: copy.prefill },
         { label: t("budget.planner.start.emptyGroup"), prefill: emptyPrefill },
       ]
     : [{ label: null, prefill: emptyPrefill }];
