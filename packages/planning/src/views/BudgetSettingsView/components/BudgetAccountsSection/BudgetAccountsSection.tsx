@@ -260,7 +260,7 @@ export const BudgetAccountsSection = () => {
         {mainCurrencyLocked ? (
           <ListItem
             variant="plain"
-            className={styles.row}
+            className={styles.singleRow}
             leading={
               <span className={styles.tile}>
                 <Coins aria-hidden="true" />
