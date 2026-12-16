@@ -1,2 +1,2 @@
-export * from "./CategoryPicker";
-export * from "./uncategorizedOptionId";
+export { CategoryPicker, type CategoryPickerProps } from "./CategoryPicker";
+export { uncategorizedOptionId } from "./uncategorizedOptionId";

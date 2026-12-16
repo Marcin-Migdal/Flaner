@@ -1,6 +1,7 @@
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@flaner/test-utils";
 import { OverflowTooltip } from "./OverflowTooltip";
 
@@ -31,5 +32,80 @@ describe("OverflowTooltip", () => {
 
     await user.hover(screen.getByText("A very long…"));
     expect(await screen.findByRole("tooltip")).toHaveTextContent("A very long payee name");
+  });
+
+  it("mounts no tooltip until a cut-off text is hovered", () => {
+    renderWithProviders(
+      <OverflowTooltip content="A very long payee name">
+        <span>A very long…</span>
+      </OverflowTooltip>,
+    );
+
+    expect(document.querySelector("[data-radix-popper-content-wrapper]")).toBeNull();
+    expect(document.body.querySelectorAll("[aria-hidden='true']")).toHaveLength(0);
+  });
+
+  it("opens on keyboard focus when cut off, and closes on Escape", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <OverflowTooltip content="A very long payee name">
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a focusable text, as a keyboard user meets it */}
+        <span tabIndex={0}>A very long…</span>
+      </OverflowTooltip>,
+    );
+    sized(screen.getByText("A very long…"), 200, 80);
+
+    await user.tab();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("A very long payee name");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+  });
+
+  it("stays open while the pointer moves onto it", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderWithProviders(
+      <OverflowTooltip content="A very long payee name">
+        <span>A very long…</span>
+      </OverflowTooltip>,
+    );
+    sized(screen.getByText("A very long…"), 200, 80);
+
+    await user.hover(screen.getByText("A very long…"));
+    const tooltip = await screen.findByRole("tooltip");
+    await user.unhover(screen.getByText("A very long…"));
+    await user.hover(tooltip);
+    // Past the time to reach the tooltip
+    act(() => vi.advanceTimersByTime(500));
+
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("keeps an inline field's text and focus when it opens", async () => {
+    const user = userEvent.setup();
+    const Field = () => {
+      const [value, setValue] = useState("A very long payee name");
+      return (
+        <OverflowTooltip content={value}>
+          <span>
+            <input aria-label="Payee" value={value} onChange={(event) => setValue(event.target.value)} />
+          </span>
+        </OverflowTooltip>
+      );
+    };
+    renderWithProviders(<Field />);
+    const input = screen.getByRole("textbox", { name: "Payee" });
+    sized(input, 200, 80);
+
+    await user.hover(input);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("A very long payee name");
+    await user.click(input);
+    await user.type(input, "!");
+
+    expect(screen.getByRole("textbox", { name: "Payee" })).toBe(input);
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("A very long payee name!");
   });
 });

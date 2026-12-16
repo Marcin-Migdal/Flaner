@@ -1,9 +1,9 @@
 import { useIsMobile } from "@flaner/shared/hooks";
 import { cn } from "@flaner/shared/utils";
-import { Badge, CustomMenu, CustomMenuList, Select, type SelectOption } from "@flaner/ui-components";
+import { Badge, CustomMenu, CustomMenuList, Field, Select, type SelectOption } from "@flaner/ui-components";
 import { OverflowTooltip } from "../OverflowTooltip";
 import { ChevronDown, CircleHelp } from "lucide-react";
-import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, use, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { components, type GroupBase, type OptionProps } from "react-select";
 import {
   BUDGET_CATEGORY_TYPES,
@@ -113,8 +113,15 @@ export type CategoryPickerProps = {
   "aria-label"?: string;
 };
 
-/** Searchable list of categories and subcategories, each with its icon in its category's colour. */
-export const CategoryPicker = ({
+type ActivatedProps = {
+  /** Focuses the select on mount (it replaces the focused or pressed static chip). */
+  focusOnMount?: boolean;
+  /** Opens the list on that first focus (the static chip was pressed). */
+  startOpen?: boolean;
+};
+
+/** The react-select picker itself; `CategoryPicker` shows a static chip in its place until an inline one is used. */
+export const SelectCategoryPicker = ({
   tree,
   type,
   value,
@@ -133,9 +140,18 @@ export const CategoryPicker = ({
   iconMark,
   "aria-label": ariaLabel,
   selectClassName,
-}: CategoryPickerProps) => {
+  focusOnMount = false,
+  startOpen = false,
+}: CategoryPickerProps & ActivatedProps) => {
   const { t } = usePlanningTranslations();
   const isMobile = useIsMobile();
+  const [openOnFocus, setOpenOnFocus] = useState(startOpen);
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
+  // The focus the static chip had (or was pressed for) moves to the real input
+  useEffect(() => {
+    if (focusOnMount) document.getElementById(inputId)?.focus();
+  }, [focusOnMount, inputId]);
 
   const typeGroups = useMemo(
     () =>
@@ -213,8 +229,11 @@ export const CategoryPicker = ({
   const select = (
     <CategoryGroupsContext value={{ expanded, toggle, toggleLabel, setFocusedParent }}>
       <Select<CategoryOption>
-        id={id}
+        id={inputId}
         aria-label={ariaLabel}
+        // Only the focus that replaced a pressed static chip opens the list (as the press would have)
+        openMenuOnFocus={openOnFocus}
+        onMenuOpen={() => setOpenOnFocus(false)}
         containerClassName={isInline ? cn(styles.inlineSelect, selectClassName) : undefined}
         // Inline it reads as a quiet chip (name + chevron), a field only in forms
         classNames={
@@ -336,6 +355,21 @@ export const CategoryPicker = ({
 
   if (!isInline) return select;
 
+  return (
+    <InlineFrame selected={selected} confirmed={confirmed} onConfirm={onConfirm} iconMark={iconMark} disabled={disabled}>
+      {select}
+    </InlineFrame>
+  );
+};
+
+type InlineFrameProps = Pick<CategoryPickerProps, "confirmed" | "onConfirm" | "iconMark" | "disabled"> & {
+  selected: Pick<CategoryOption, "label" | "icon" | "color"> | null;
+  children: ReactNode;
+};
+
+/** The inline picker's icon tile (the confirm button while unconfirmed) beside the chip. */
+const InlineFrame = ({ selected, confirmed, onConfirm, iconMark, disabled, children }: InlineFrameProps) => {
+  const { t } = usePlanningTranslations();
   const Icon = selected?.icon ? BUDGET_CATEGORY_ICON_COMPONENTS[selected.icon] : CircleHelp;
   const tileClass = cn(
     styles.inlineIcon,
@@ -367,7 +401,138 @@ export const CategoryPicker = ({
           {iconMark}
         </span>
       )}
-      {select}
+      {children}
     </span>
   );
+};
+
+/** The chosen category of the tree as the inline chip shows it: its own name, full name, icon and colour. */
+const findSelected = (tree: BudgetCategoryTree, type: CategoryPickerProps["type"], value: string | null) => {
+  for (const category of type === "all" ? BUDGET_CATEGORY_TYPES.flatMap((groupType) => tree[groupType]) : tree[type]) {
+    if (category.id === value) return { label: category.name, fullName: category.name, icon: category.icon, color: category.color };
+    const sub = category.subcategories.find(({ id }) => id === value);
+    if (sub) {
+      return {
+        label: sub.name,
+        fullName: `${category.name} / ${sub.name}`,
+        icon: categoryIconOf(category, sub),
+        color: category.color,
+      };
+    }
+  }
+  return null;
+};
+
+type Activation = "focus" | "press";
+
+/**
+ * The closed inline picker as plain markup: the same box and classes as react-select's closed control (its own
+ * layout styles as utilities) and a real `<input role="combobox">` with the same name. The first focus or press
+ * mounts the real picker in its place. A long list then pays for markup instead of a react-select per row.
+ * Keep it in step with `Select` (`CategoryPicker.stories.tsx` shows both).
+ */
+export const StaticCategoryChip = ({
+  tree,
+  type,
+  value,
+  placeholder,
+  disabled = false,
+  id,
+  confirmed = true,
+  onConfirm,
+  iconMark,
+  "aria-label": ariaLabel,
+  selectClassName,
+  onActivate,
+}: CategoryPickerProps & { onActivate: (how: Activation) => void }) => {
+  const { t } = usePlanningTranslations();
+  const placeholderId = useId();
+  const selected = findSelected(tree, type, value);
+
+  return (
+    <InlineFrame selected={selected} confirmed={confirmed} onConfirm={onConfirm} iconMark={iconMark} disabled={disabled}>
+      <Field
+        data-invalid={false}
+        data-disabled={disabled}
+        className={cn(styles.inlineSelect, selectClassName, styles.staticField)}
+      >
+        <div className={styles.staticBox}>
+          <div className={cn(styles.staticContainer, disabled && styles.staticContainerDisabled)}>
+            {/* react-select opens on a press of its control, not on a click */}
+            {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- the input inside is the control's focusable part */}
+            <div
+              className={cn(styles.chipControl, styles.staticControl)}
+              onMouseDown={(event) => {
+                if (disabled || event.button !== 0) return;
+                // The real picker takes the focus once it is mounted
+                event.preventDefault();
+                onActivate("press");
+              }}
+            >
+              <div className={cn(styles.chipValue, styles.staticValue)}>
+                {selected ? (
+                  <div className={styles.staticSingleValue}>
+                    <span className={styles.option}>
+                      <OverflowTooltip content={selected.fullName}>
+                        <span className={styles.valueLabel}>{selected.fullName}</span>
+                      </OverflowTooltip>
+                    </span>
+                  </div>
+                ) : (
+                  <div id={placeholderId} className={styles.staticPlaceholder}>
+                    {placeholder ?? t("budget.categoryPicker.placeholder")}
+                  </div>
+                )}
+                <div className={cn(styles.staticInputContainer, disabled && styles.staticInputHidden)} data-value="">
+                  {/* As react-select's closed input: it names no list until one is open */}
+                  {/* eslint-disable-next-line jsx-a11y/role-has-required-aria-props */}
+                  <input role="combobox"
+                    id={id}
+                    className={styles.staticInput}
+                    type="text"
+                    defaultValue=""
+                    disabled={disabled}
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    aria-autocomplete="list"
+                    aria-expanded={false}
+                    aria-haspopup
+                    aria-label={ariaLabel}
+                    aria-describedby={selected ? undefined : placeholderId}
+                    onFocus={() => onActivate("focus")}
+                  />
+                </div>
+              </div>
+              <div className={cn(styles.chipIndicators, styles.staticIndicators)}>
+                <span className={styles.staticSeparator} />
+                <div className={styles.staticIndicator} aria-hidden="true">
+                  <ChevronDownIcon />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Field>
+    </InlineFrame>
+  );
+};
+
+/** react-select's own dropdown chevron. */
+const ChevronDownIcon = () => (
+  <svg height="20" width="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false" className={styles.staticSvg}>
+    <path d="M4.516 7.548c0.436-0.446 1.043-0.481 1.576 0l3.908 3.747 3.908-3.747c0.533-0.481 1.141-0.446 1.574 0 0.436 0.445 0.408 1.197 0 1.615-0.406 0.418-4.695 4.502-4.695 4.502-0.217 0.223-0.502 0.335-0.787 0.335s-0.57-0.112-0.789-0.335c0 0-4.287-4.084-4.695-4.502s-0.436-1.17 0-1.615z" />
+  </svg>
+);
+
+/**
+ * Searchable list of categories and subcategories, each with its icon in its category's colour. Inline (a
+ * list row) it is a static chip until it is focused or pressed.
+ */
+export const CategoryPicker = (props: CategoryPickerProps) => {
+  const [activation, setActivation] = useState<Activation | null>(null);
+  if (props.variant !== "inline") return <SelectCategoryPicker {...props} />;
+  if (!activation) return <StaticCategoryChip {...props} onActivate={setActivation} />;
+  return <SelectCategoryPicker {...props} focusOnMount startOpen={activation === "press"} />;
 };

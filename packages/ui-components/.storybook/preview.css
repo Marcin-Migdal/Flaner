@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "../src/theme/theme.css";
+/* The planning stories (see main.ts) */
+@source "../../planning/src";
 
 body {
   @apply bg-background text-foreground;

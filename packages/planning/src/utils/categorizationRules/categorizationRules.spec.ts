@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BudgetCategoryTree, BudgetRule } from "../../api/budget";
 import {
+  cachedGuessCategory,
   cleanKeyword,
   deleteRule,
   editRule,
@@ -261,5 +262,24 @@ describe("maskAccountNumber", () => {
   it("shows only the last four characters", () => {
     expect(maskAccountNumber(JAN)).toBe("•••• 2874");
     expect(maskAccountNumber("123")).toBe("•••• 123");
+  });
+});
+
+describe("cachedGuessCategory", () => {
+  const tree: BudgetCategoryTree = {
+    expense: [{ id: "food", name: "Food", icon: "utensils", color: 1, subcategories: [{ id: "groceries", name: "Groceries" }] }],
+    income: [],
+  };
+
+  it("guesses as guessCategory, once per transaction object", () => {
+    const guess = cachedGuessCategory([byPayee(["biedronka"], "groceries")], tree);
+    const row = subject({ payee: "Biedronka" });
+
+    expect(guess(row)).toBe("groceries");
+    expect(guess(subject({ payee: "Lidl" }))).toBeNull();
+    // An edited row is a new object, so it is guessed again; the same object keeps its first guess
+    row.payee = "Lidl";
+    expect(guess(row)).toBe("groceries");
+    expect(guess({ ...row })).toBeNull();
   });
 });

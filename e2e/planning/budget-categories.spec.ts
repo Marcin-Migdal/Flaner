@@ -7,6 +7,8 @@ import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page
 
 const PASSPHRASE = "purple tractor sings loudly";
 const GROCERIES = /groceries|spożywcze/i;
+// The chip's full name ("Shopping / Groceries"): the focused picker also announces the pick in its live region
+const GROCERIES_CHIP = /\/ (groceries|spożywcze)$/i;
 // Not a default category name, so the replacement picker has one match
 const NEW_CATEGORY = "Aquarium";
 
@@ -26,7 +28,7 @@ test.describe("Budget categories", () => {
     await expect(transactions.addDialog).toBeHidden();
     // Groceries on the list: also teaches a rule for the payee
     await transactions.setRowCategory("Bakery Central", "Groceries");
-    await expect(transactions.row("Bakery Central").getByText(GROCERIES)).toBeVisible();
+    await expect(transactions.row("Bakery Central").getByText(GROCERIES_CHIP)).toBeVisible();
 
     await settings.openFromNav();
     await settings.openTab(/^(categories|kategorie)$/i);

@@ -1,6 +1,6 @@
-import { Badge, Button, ShadcnCheckbox, Tabs, TabsList, TabsTrigger } from "@flaner/ui-components";
+import { Badge, Button, Tabs, TabsList, TabsTrigger } from "@flaner/ui-components";
 import { parseISO } from "date-fns";
-import { CheckCheck, ChevronLeft, PenLine, Repeat, Tags } from "lucide-react";
+import { CheckCheck, ChevronLeft, Tags } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type {
   BudgetAccount,
@@ -9,20 +9,28 @@ import type {
   BudgetTransactionPatch,
   RepeatPattern,
 } from "../../../../api/budget";
+import { useLatest } from "../../../../hooks/useLatest";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { useRepeatRuleText } from "../../../../hooks/useRepeatRuleText";
 import { buildMonthLedger, monthOfDate } from "../../../../utils/monthLedger";
 import type { ImportPreviewRow, ImportPreviewStatus, StatementErrorRow } from "../../../../utils/statementImport";
 import { BudgetTransactionList, type TransactionSplitActions } from "../../../BudgetTransactionList";
-import { ImportRecurringToggle } from "../ImportRecurringToggle";
+import {
+  ImportAmountNote,
+  ImportRowEnd,
+  ImportRowFooter,
+  ImportRowsContext,
+  ImportRowStart,
+  isSelectableRow,
+  needsAmount,
+  type ImportRowsState,
+} from "../ImportRowSlots";
 import { importPreviewStepStyles as styles } from "./ImportPreviewStep.styles";
 
 const FILTERS = ["all", "new", "noAmount", "duplicate", "error", "pending", "unselected"] as const;
 type PreviewFilter = (typeof FILTERS)[number];
 
 const isFilter = (value: string): value is PreviewFilter => FILTERS.some((filter) => filter === value);
-
-const STATUS_BADGE = { new: "success", duplicate: "warning", pending: "neutral" } as const;
 
 const CATEGORY_INPUT = 'input[role="combobox"]';
 
@@ -118,15 +126,38 @@ export const ImportPreviewStep = ({
   const [filter, setFilter] = useState<PreviewFilter>("all");
   const describeRule = useRepeatRuleText();
   const monthsRef = useRef<HTMLDivElement>(null);
+  const latest = useLatest({ onToggle, onToggleRecurring });
 
   // The keyboard starts at the first category
   useEffect(() => monthsRef.current?.querySelector<HTMLElement>(CATEGORY_INPUT)?.focus(), []);
 
   const rowsById = useMemo(() => new Map(rows.map((row) => [row.transaction.id, row])), [rows]);
-  // A row without an amount can be checked once one is typed in
-  const isSelectable = (row: ImportPreviewRow) => row.status !== "pending" && row.transaction.amount > 0;
-  const needsAmount = (row: ImportPreviewRow | undefined) => !!row?.amountMissing && row.transaction.amount === 0;
-  const isUnselected = (row: ImportPreviewRow) => isSelectable(row) && !selected.has(row.transaction.id);
+  const recurringRules = useMemo(
+    () =>
+      new Map(
+        [...recurringPatterns].flatMap(([id, pattern]): [string, string][] => {
+          const row = rowsById.get(id);
+          return row ? [[id, describeRule({ pattern, start: row.transaction.date, end: { type: "never" } })]] : [];
+        }),
+      ),
+    // describeRule is a new function every render, but only reads the language
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [recurringPatterns, rowsById, i18n.language],
+  );
+  // Stable: the rows' memoised parts keep them as props
+  const rowHandlers = useMemo<Pick<ImportRowsState, "onToggle" | "onToggleRecurring">>(
+    () => ({
+      onToggle: (id, checked) => latest.current.onToggle(id, checked),
+      onToggleRecurring: (id, on) => latest.current.onToggleRecurring(id, on),
+    }),
+    [latest],
+  );
+  // The row slots read it; a change re-renders only the rows' parts whose own values changed
+  const rowsState = useMemo<ImportRowsState>(
+    () => ({ rowsById, selected, recurringRules, recurringOn, ...rowHandlers }),
+    [rowsById, selected, recurringRules, recurringOn, rowHandlers],
+  );
+  const isUnselected = (row: ImportPreviewRow) => isSelectableRow(row) && !selected.has(row.transaction.id);
   const countOf = (status: ImportPreviewStatus) => rows.filter((row) => row.status === status).length;
 
   const counts: Record<PreviewFilter, number> = {
@@ -151,36 +182,10 @@ export const ImportPreviewStep = ({
   // Months newest first; within a month the list groups by day
   const months = [...new Set(visibleRows.map((row) => monthOfDate(row.transaction.date)))];
   const monthFormat = new Intl.DateTimeFormat(i18n.language, { month: "long", year: "numeric" });
-  // Phones show the status and edit action on a second line (`rowFooter`), so the payee keeps its width
-  const renderStatus = (transaction: BudgetTransaction, className: string) => {
-    const row = rowsById.get(transaction.id);
-    if (!row) return null;
-    const pattern = recurringPatterns.get(transaction.id);
-    return (
-      <span className={className}>
-        {pattern && (
-          <ImportRecurringToggle
-            rule={describeRule({ pattern, start: transaction.date, end: { type: "never" } })}
-            pressed={recurringOn.has(transaction.id)}
-            onPressedChange={(on) => onToggleRecurring(transaction.id, on)}
-          />
-        )}
-        {needsAmount(row) ? (
-          <Badge variant="warning">
-            <PenLine aria-hidden="true" />
-            {t("budget.import.preview.status.noAmount")}
-          </Badge>
-        ) : (
-          <Badge variant={STATUS_BADGE[row.status]}>{t(`budget.import.preview.status.${row.status}`)}</Badge>
-        )}
-      </span>
-    );
-  };
-
-  const selectedCount = rows.filter((row) => isSelectable(row) && selected.has(row.transaction.id)).length;
+  const selectedCount = rows.filter((row) => isSelectableRow(row) && selected.has(row.transaction.id)).length;
   // Checked rows whose category is a rule's guess, not confirmed yet
   const unconfirmedCount = rows.filter(
-    (row) => isSelectable(row) && selected.has(row.transaction.id) && !!row.transaction.categoryId && !row.transaction.confirmed,
+    (row) => isSelectableRow(row) && selected.has(row.transaction.id) && !!row.transaction.categoryId && !row.transaction.confirmed,
   ).length;
 
   return (
@@ -227,63 +232,48 @@ export const ImportPreviewStep = ({
         </section>
       )}
 
-      {/* Shortcuts between the rows' own controls, which handle every other key themselves */}
-      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
-      <div ref={monthsRef} className={styles.months} onKeyDown={onRowsKeyDown}>
-        {months.map((month) => {
-          const monthLabel = monthFormat.format(parseISO(`${month}-01`));
-          return (
-            <section key={month} className={styles.month} aria-label={monthLabel}>
-              <h3 className={styles.monthHeading}>{monthLabel}</h3>
-              <BudgetTransactionList
-                days={
-                  buildMonthLedger({
-                    month,
-                    // The ledger lists a day's rows last-added first; reversing keeps the file's order
-                    transactions: visibleRows.map((row) => row.transaction).reverse(),
-                    accounts: [],
-                  }).days
-                }
-                categories={categories}
-                accounts={accounts}
-                mainCurrency={mainCurrency}
-                showDayNet={false}
-                onUpdate={(transaction, patch) => onUpdate(transaction.id, patch)}
-                splitActions={splitActions}
-                // A row opens to show its split-off parts
-                expandable
-                suggestCategory={suggestCategory}
-                compact
-                isAmountMissing={(transaction) => needsAmount(rowsById.get(transaction.id))}
-                renderAmountNote={(transaction) =>
-                  rowsById.get(transaction.id)?.amountFromRecurring && (
-                    <span className={styles.amountNote} title={t("budget.import.preview.fromRecurringHint")}>
-                      <Repeat aria-hidden="true" />
-                      {t("budget.import.preview.fromRecurring")}
-                    </span>
-                  )
-                }
-                isRowMuted={(transaction) => rowsById.get(transaction.id)?.status === "pending"}
-                renderRowStart={(transaction) => {
-                  const row = rowsById.get(transaction.id);
-                  return (
-                    <ShadcnCheckbox
-                      className={styles.checkbox}
-                      checked={!!row && isSelectable(row) && selected.has(transaction.id)}
-                      disabled={!row || !isSelectable(row)}
-                      aria-label={t("budget.import.preview.select", { payee: transaction.payee })}
-                      onCheckedChange={(checked) => onToggle(transaction.id, checked === true)}
-                    />
-                  );
-                }}
-                renderRowEnd={(transaction) => renderStatus(transaction, styles.rowEnd)}
-                renderRowFooter={(transaction) => renderStatus(transaction, styles.rowFooter)}
-              />
-            </section>
-          );
-        })}
-
-      </div>
+      <ImportRowsContext.Provider value={rowsState}>
+        {/* Shortcuts between the rows' own controls, which handle every other key themselves */}
+        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+        <div ref={monthsRef} className={styles.months} onKeyDown={onRowsKeyDown}>
+          {months.map((month) => {
+            const monthLabel = monthFormat.format(parseISO(`${month}-01`));
+            return (
+              <section key={month} className={styles.month} aria-label={monthLabel}>
+                <h3 className={styles.monthHeading}>{monthLabel}</h3>
+                <BudgetTransactionList
+                  days={
+                    buildMonthLedger({
+                      month,
+                      // The ledger lists a day's rows last-added first; reversing keeps the file's order
+                      transactions: visibleRows.map((row) => row.transaction).reverse(),
+                      accounts: [],
+                    }).days
+                  }
+                  categories={categories}
+                  accounts={accounts}
+                  mainCurrency={mainCurrency}
+                  showDayNet={false}
+                  onUpdate={(transaction, patch) => onUpdate(transaction.id, patch)}
+                  splitActions={splitActions}
+                  // A row opens to show its split-off parts
+                  expandable
+                  suggestCategory={suggestCategory}
+                  compact
+                  skipOffscreenDays
+                  isAmountMissing={(transaction) => needsAmount(rowsById.get(transaction.id))}
+                  AmountNote={ImportAmountNote}
+                  isRowMuted={(transaction) => rowsById.get(transaction.id)?.status === "pending"}
+                  RowStart={ImportRowStart}
+                  // Phones show the status on a second line, so the payee keeps its width
+                  RowEnd={ImportRowEnd}
+                  RowFooter={ImportRowFooter}
+                />
+              </section>
+            );
+          })}
+        </div>
+      </ImportRowsContext.Provider>
 
       {!showErrors && months.length === 0 && <p className={styles.empty}>{t("budget.import.preview.empty")}</p>}
 

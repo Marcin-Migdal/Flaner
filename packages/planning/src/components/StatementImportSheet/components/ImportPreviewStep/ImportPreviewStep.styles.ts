@@ -7,11 +7,6 @@ export const importPreviewStepStyles = {
   months: "flex flex-col gap-4 [&_:is(input,button)]:scroll-my-20",
   month: "space-y-2",
   monthHeading: "px-1 text-sm font-semibold first-letter:uppercase",
-  checkbox: "shrink-0",
-  // Right before the amount (the category column before it takes the room left)
-  amountNote: "flex items-center justify-end gap-1 px-1.5 text-xs font-normal text-info-text [&>svg]:size-3",
-  rowEnd: "hidden shrink-0 items-center gap-1 sm:flex",
-  rowFooter: "flex w-full items-center justify-end gap-1 sm:hidden",
   errors: "space-y-2",
   errorsHeading: "px-1 text-sm font-semibold",
   errorList: "divide-y divide-border-subtle overflow-hidden rounded-xl border border-border bg-card",
@@ -19,7 +14,7 @@ export const importPreviewStepStyles = {
   errorText: "min-w-0 flex-1",
   empty: "py-8 text-center text-sm text-muted-foreground",
   // Sticky to the body's outer edge: sticky offsets count from inside its 16 px bottom padding, where rows would
-  // otherwise scroll by beneath the footer
-  footer: "sticky -bottom-4 -mb-4 flex items-center gap-2 border-t border-border bg-card py-4",
+  // otherwise scroll by beneath the footer. Above the rows: a category chip's label is z-10
+  footer: "sticky -bottom-4 -mb-4 z-20 flex items-center gap-2 border-t border-border bg-card py-4",
   footerSummary: "ml-auto hidden text-sm text-muted-foreground sm:inline",
 };
