@@ -9,6 +9,7 @@ import {
 } from "@flaner/ui-components";
 import { ChevronDown, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { memo, useCallback, useMemo, useState } from "react";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import type { BudgetCategory, BudgetCategoryType, BudgetSubcategory } from "../../../../api/budget";
 import { useLatest } from "../../../../hooks/useLatest";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
@@ -82,7 +83,9 @@ const MainRowBody = memo(({ category, isOpen, subListId, disabled, handlers }: M
         <Icon aria-hidden="true" />
       </span>
       <span className={styles.text}>
-        <span className={styles.name}>{category.name}</span>
+        <OverflowTooltip content={category.name}>
+          <span className={styles.name}>{category.name}</span>
+        </OverflowTooltip>
         <span className={styles.meta}>
           {t("budget.categories.subcategoryCount", { count: category.subcategories.length })}
         </span>
@@ -119,7 +122,9 @@ const SubRowBody = memo(({ category, subcategory, disabled, handlers }: SubRowBo
       <span className={cn(styles.subTile, BUDGET_CATEGORY_COLOR_CLASSES[category.color])}>
         <SubIcon aria-hidden="true" />
       </span>
-      <span className={styles.subName}>{subcategory.name}</span>
+      <OverflowTooltip content={subcategory.name}>
+        <span className={styles.subName}>{subcategory.name}</span>
+      </OverflowTooltip>
       <RowActions
         name={subcategory.name}
         onEdit={() => handlers.onEdit(subcategory, category)}

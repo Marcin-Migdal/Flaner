@@ -39,7 +39,7 @@ export const SpoolerView: React.FC = () => {
       : `${totalRemainingGrams.toFixed(0)} g`;
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 py-6 space-y-6 animate-in fade-in duration-200">
+    <div className="w-full max-w-5xl mx-auto py-2 md:px-4 md:py-6 space-y-6 animate-in fade-in duration-200">
       {/* View Header */}
       <PageHeader
         className="border-b border-border pb-6"
@@ -60,29 +60,29 @@ export const SpoolerView: React.FC = () => {
       />
 
       {/* Stats Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-card border border-border rounded-2xl p-4 text-left shadow-xs">
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        <div className="bg-card border border-border rounded-2xl p-3 sm:p-4 text-left flex flex-col justify-between shadow-xs">
           <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
             <ShoppingBag className="size-3.5 text-brand-text" />
             {t("spooler.stats.totalWeight")}
           </span>
-          <p className="text-2xl font-bold text-foreground mt-1">{totalWeightFormatted}</p>
+          <p className="text-lg sm:text-2xl font-bold text-foreground mt-1">{totalWeightFormatted}</p>
         </div>
 
-        <div className="bg-card border border-border rounded-2xl p-4 text-left shadow-xs">
+        <div className="bg-card border border-border rounded-2xl p-3 sm:p-4 text-left flex flex-col justify-between shadow-xs">
           <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
             <Disc className="size-3.5 text-success-text" />
             {t("spooler.stats.activeSpools")}
           </span>
-          <p className="text-2xl font-bold text-foreground mt-1">{activeSpools.length}</p>
+          <p className="text-lg sm:text-2xl font-bold text-foreground mt-1">{activeSpools.length}</p>
         </div>
 
-        <div className="bg-card border border-border rounded-2xl p-4 text-left shadow-xs">
+        <div className="bg-card border border-border rounded-2xl p-3 sm:p-4 text-left flex flex-col justify-between shadow-xs">
           <span className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
             <Layers className="size-3.5 text-muted-foreground" />
             {t("spooler.stats.emptySpools")}
           </span>
-          <p className="text-2xl font-bold text-foreground mt-1">{finishedSpools.length}</p>
+          <p className="text-lg sm:text-2xl font-bold text-foreground mt-1">{finishedSpools.length}</p>
         </div>
       </div>
 

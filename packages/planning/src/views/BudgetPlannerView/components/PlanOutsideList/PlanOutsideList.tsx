@@ -3,6 +3,7 @@ import { cn } from "@flaner/shared/utils";
 import { Button, buttonVariants } from "@flaner/ui-components";
 import { CircleHelp, Plus, Repeat } from "lucide-react";
 import { Link } from "react-router";
+import { CategoryPath } from "../../../../components/CategoryPath";
 import type { BudgetMonth } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
@@ -52,7 +53,7 @@ export const PlanOutsideList = ({ rows, mainCurrency, month, onAdd, onOpen, disa
               {/* Not `Button asChild`: Slot needs a single child and Button adds its busy spinner slot */}
               <Link
                 to={transactionsHref(month, { categoryIds: [UNCATEGORIZED_FILTER], direction: "expense" })}
-                className={buttonVariants({ variant: "ghost", size: "sm" })}
+                className={cn(buttonVariants({ variant: "ghost", size: "sm" }), styles.action)}
               >
                 {t("budget.planner.reviewInTransactions")}
               </Link>
@@ -73,16 +74,19 @@ export const PlanOutsideList = ({ rows, mainCurrency, month, onAdd, onOpen, disa
               <span className={cn(styles.tile, BUDGET_CATEGORY_COLOR_CLASSES[row.category.color])}>
                 <Icon aria-hidden="true" />
               </span>
-              <span className={styles.label}>
-                {row.subcategory && <span className={styles.parent}>{row.category.name} / </span>}
-                {name}
-              </span>
+              <CategoryPath
+                className={styles.path}
+                category={row.category.name}
+                subcategory={row.subcategory?.name}
+                categoryClassName={styles.parent}
+              />
             </button>
             {recurring(row)}
             <span className={styles.spent}>{format(row.spent, mainCurrency)}</span>
             <Button
               variant="outline"
               size="sm"
+              className={styles.action}
               disabled={disabled}
               aria-label={t("budget.planner.addLimitFor", {
                 name: row.subcategory ? `${row.category.name} / ${name}` : name,

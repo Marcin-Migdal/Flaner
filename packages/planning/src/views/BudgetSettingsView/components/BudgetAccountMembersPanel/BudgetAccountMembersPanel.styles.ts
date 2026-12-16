@@ -5,7 +5,8 @@
   note: "text-sm text-muted-foreground",
   list: "divide-y divide-border-subtle",
   avatar: "size-8",
-  nameLine: "flex min-w-0 items-center gap-2",
+  // Phone: the role wraps under the name, which keeps the line to itself
+  nameLine: "flex min-w-0 items-center gap-x-2 gap-y-1 max-md:flex-wrap",
   name: "truncate",
   actions: "flex items-center gap-1",
   destructiveItem: "text-destructive focus:bg-destructive/10 focus:text-destructive [&_svg]:text-destructive",

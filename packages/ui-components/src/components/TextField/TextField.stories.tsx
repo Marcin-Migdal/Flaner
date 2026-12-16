@@ -14,4 +14,5 @@ export const Default: Story = {};
 export const WithDescription: Story = { args: { description: "Visible to every member." } };
 export const Error: Story = { args: { defaultValue: "W", error: "Name must have at least 3 characters." } };
 export const Disabled: Story = { args: { disabled: true, defaultValue: "Weekend crew" } };
+export const Password: Story = { args: { label: "Password", type: "password", defaultValue: "purple tractor", placeholder: undefined } };
 export const NumberStepper: Story = { args: { label: "Weight (g)", type: "number", defaultValue: 250, step: 50 } };

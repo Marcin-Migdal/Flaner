@@ -3,6 +3,7 @@ import { cn } from "@flaner/shared/utils";
 import { Badge, Button } from "@flaner/ui-components";
 import { ChevronDown, CircleHelp, Eye, EyeOff, Pencil, Trash2, Undo2, Unlink } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
+import { OverflowTooltip } from "../../../OverflowTooltip";
 import type { BudgetCategoryTree, BudgetSplitOff, BudgetTransaction } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../../../utils/budgetCategoryIcons";
@@ -55,7 +56,9 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
   const content = (
     <>
       <span className={styles.title}>
-        <span className={styles.name}>{name}</span>
+        <OverflowTooltip content={name}>
+          <span className={cn(styles.name, expanded && styles.wholeText)}>{name}</span>
+        </OverflowTooltip>
         {refund ? (
           <Badge variant="neutral" size="sm">
             {t("budget.refundLink.refundBadge")}
@@ -73,7 +76,9 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
         <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
           <Icon aria-hidden="true" />
         </span>
-        <span className={styles.categoryName}>{categoryName}</span>
+        <OverflowTooltip content={categoryName}>
+          <span className={cn(styles.categoryName, expanded && styles.wholeText)}>{categoryName}</span>
+        </OverflowTooltip>
       </span>
       <span className={styles.amounts}>
         <span className={cn(styles.amount, isIncome && styles.income)}>

@@ -6,7 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@flaner/ui-components";
-import { CheckCheck, Eye, EyeOff, Tags, Trash2 } from "lucide-react";
+import { CheckCheck, Eye, EyeOff, Tags, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import type { BudgetCategoryTree, BudgetTransaction } from "../../../../api/budget";
 import { CategoryPicker } from "../../../../components/CategoryPicker";
@@ -81,30 +81,30 @@ export const BudgetBulkActions = ({
           }}
         >
           <Tags aria-hidden="true" />
-          {t("budget.bulkActions.setCategory")}
+          <span className={styles.label}>{t("budget.bulkActions.setCategory")}</span>
         </Button>
         <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onConfirm}>
           <CheckCheck aria-hidden="true" />
-          {t("budget.bulkActions.confirm")}
+          <span className={styles.label}>{t("budget.bulkActions.confirm")}</span>
         </Button>
         {canExclude && (
           <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onExclude}>
             <EyeOff aria-hidden="true" />
-            {t("budget.exclusion.exclude")}
+            <span className={styles.label}>{t("budget.exclusion.exclude")}</span>
           </Button>
         )}
         {canRestore && (
           <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onRestore}>
             <Eye aria-hidden="true" />
-            {t("budget.exclusion.restore")}
+            <span className={styles.label}>{t("budget.exclusion.restore")}</span>
           </Button>
         )}
         <Button type="button" variant="ghost" size="sm" className={styles.delete} disabled={disabled} onClick={onDelete}>
           <Trash2 aria-hidden="true" />
-          {t("budget.bulkActions.delete")}
+          <span className={styles.label}>{t("budget.bulkActions.delete")}</span>
         </Button>
       </div>
-      {/* How to select is explained by the "?" next to the filters */}
+      {/* Desktop: how to select is explained by the "?" next to the filters */}
       <Button
         type="button"
         variant="ghost"
@@ -113,7 +113,8 @@ export const BudgetBulkActions = ({
         aria-label={t("budget.bulkActions.clear")}
         onClick={onClear}
       >
-        {t("budget.bulkActions.clearShort")}
+        <X aria-hidden="true" className={styles.clearIcon} />
+        <span className={styles.label}>{t("budget.bulkActions.clearShort")}</span>
       </Button>
 
       {type && (

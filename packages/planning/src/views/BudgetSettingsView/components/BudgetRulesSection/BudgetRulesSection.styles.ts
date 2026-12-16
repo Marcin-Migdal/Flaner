@@ -7,7 +7,8 @@ export const budgetRulesSectionStyles = {
   title: "text-base font-semibold text-foreground",
   hint: "text-sm text-muted-foreground",
   toolbar: "flex flex-wrap items-center justify-between gap-2",
-  filters: "flex w-full flex-wrap items-center gap-2 sm:w-auto",
+  // Phone: the category filter shares a row with the view switch where both fit
+  filters: "flex w-full max-sm:contents flex-wrap items-center gap-2 sm:w-auto",
   search: "w-full sm:w-sm",
   // By category: each group's card opens with its category, as a category picker shows it
   groupHeader: "flex items-center gap-2 border-b border-border-subtle px-4 py-2.5",

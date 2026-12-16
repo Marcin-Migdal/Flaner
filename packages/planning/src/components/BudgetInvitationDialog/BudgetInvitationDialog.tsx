@@ -16,6 +16,7 @@ import {
   SidePanel,
 } from "@flaner/ui-components";
 import { Check, Info, TriangleAlert } from "lucide-react";
+import { OverflowTooltip } from "../OverflowTooltip";
 import { MAX_BUDGET_ACCOUNT_MEMBERS, type BudgetReceivedInvitation } from "../../api/budget";
 import { useAcceptBudgetInvitationMutation, useRejectBudgetInvitationMutation } from "../../hooks/api/mutation";
 import { useGetBudgetProfileQuery } from "../../hooks/api/query";
@@ -81,7 +82,9 @@ export const BudgetInvitationDialog = ({ invitation, onClose }: BudgetInvitation
           <dt className={styles.term}>{t("budget.invitation.invitedBy")}</dt>
           <dd className={styles.person}>
             <Avatar className={styles.avatar} name={target.inviter.username} src={target.inviter.avatarUrl} />
-            <span className={styles.name}>{target.inviter.username}</span>
+            <OverflowTooltip content={target.inviter.username}>
+              <span className={styles.name}>{target.inviter.username}</span>
+            </OverflowTooltip>
           </dd>
         </dl>
         <section>
@@ -96,7 +99,9 @@ export const BudgetInvitationDialog = ({ invitation, onClose }: BudgetInvitation
                 leading={<Avatar className={styles.memberAvatar} name={member.username} src={member.avatarUrl} />}
                 title={
                   <span className={styles.nameLine}>
-                    <span className={styles.name}>{member.username}</span>
+                    <OverflowTooltip content={member.username}>
+                      <span className={styles.name}>{member.username}</span>
+                    </OverflowTooltip>
                     {/* Only the Account owner invites (rules I1) */}
                     {member.uid === target.inviter.uid ? (
                       <Badge variant="brand">{t("budget.members.roles.owner")}</Badge>

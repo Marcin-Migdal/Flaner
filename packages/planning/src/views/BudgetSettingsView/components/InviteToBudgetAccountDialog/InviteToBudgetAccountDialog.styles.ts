@@ -4,5 +4,7 @@ export const inviteToBudgetAccountDialogStyles = {
   loading: "min-h-16 flex-none py-0",
   list: "max-h-80 divide-y divide-border overflow-y-auto",
   blocked: "opacity-60",
+  // The reason wraps: it is why the friend cannot be picked
+  blockedReason: "block whitespace-normal",
   hint: "text-sm text-muted-foreground",
 };

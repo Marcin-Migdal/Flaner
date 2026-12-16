@@ -9,7 +9,7 @@ export class BudgetSettingsPage {
   constructor(page: Page) {
     this.page = page;
     const main = page.getByRole("main");
-    this.lockButton = main.getByRole("button", { name: /^(lock budget|zablokuj budżet)$/i });
+    this.lockButton = main.getByRole("button", { name: /^(lock( budget)?|zablokuj( budżet)?)$/i });
     this.accountRows = main.getByRole("region", { name: /^(accounts|konta)$/i }).getByRole("listitem");
   }
 

@@ -122,9 +122,13 @@ const RowStatusSlot = ({ transaction, className }: SlotProps & { className: stri
 
 export const ImportRowEnd = ({ transaction }: SlotProps) => <RowStatusSlot transaction={transaction} className={styles.rowEnd} />;
 
-export const ImportRowFooter = ({ transaction }: SlotProps) => (
-  <RowStatusSlot transaction={transaction} className={styles.rowFooter} />
-);
+/** Phones: no line for a plain new row (most of them are), so the list stays short. */
+export const ImportRowFooter = ({ transaction }: SlotProps) => {
+  const state = useContext(ImportRowsContext);
+  const row = state?.rowsById.get(transaction.id);
+  if (row?.status === "new" && !needsAmount(row) && !state?.recurringRules.has(transaction.id)) return null;
+  return <RowStatusSlot transaction={transaction} className={styles.rowFooter} />;
+};
 
 /** Under the amount: where an amount the file did not give came from. */
 export const ImportAmountNote = ({ transaction }: SlotProps) => {

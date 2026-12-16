@@ -108,11 +108,11 @@ describe("BudgetRecurringList", () => {
     await user.click(screen.getByRole("button", { name: /Landlord/ }));
     const occurrences = screen.getAllByRole("listitem").filter((item) => item.textContent?.includes("2026") && !item.querySelector("button"));
     expect(occurrences.map((item) => item.textContent?.replace(/\s/g, " "))).toEqual([
-      // Date, status, the matched transaction (or "expected") and the amount (the last paid one while expected)
-      "Dec 10, 2026Upcomingexpected-PLN 2,600.00",
-      "Nov 10, 2026Overdueexpected-PLN 2,600.00",
-      "Oct 10, 2026Paidpaid on Oct 9, 2026-PLN 2,600.00",
-      "Sep 10, 2026Overdueexpected-PLN 2,600.00",
+      // Date (and when it was paid, if on another day), the amount (the last paid one while expected) and the status
+      "Dec 10, 2026-PLN 2,600.00Upcoming",
+      "Nov 10, 2026-PLN 2,600.00Overdue",
+      "Oct 10, 2026paid on Oct 9, 2026-PLN 2,600.00Paid",
+      "Sep 10, 2026-PLN 2,600.00Overdue",
     ]);
 
     await user.click(screen.getByRole("button", { name: "Edit rule" }));

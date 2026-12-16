@@ -4,6 +4,7 @@
   "close": "Zamknij",
   "cancel": "Anuluj",
   "select": {
+    "placeholder": "Wybierz…",
     "create": "Utwórz \"{{value}}\""
   },
   "imagePicker": {
@@ -83,6 +84,8 @@
     }
   },
   "textField": {
+    "showPassword": "Pokaż hasło",
+    "hidePassword": "Ukryj hasło",
     "increment": "Zwiększ",
     "decrement": "Zmniejsz"
   },

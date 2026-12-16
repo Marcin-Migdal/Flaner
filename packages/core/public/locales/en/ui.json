@@ -4,6 +4,7 @@
   "close": "Close",
   "cancel": "Cancel",
   "select": {
+    "placeholder": "Select…",
     "create": "Create \"{{value}}\""
   },
   "imagePicker": {
@@ -83,6 +84,8 @@
     }
   },
   "textField": {
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "increment": "Increase",
     "decrement": "Decrease"
   },

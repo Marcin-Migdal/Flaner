@@ -19,6 +19,7 @@ import {
 } from "@flaner/ui-components";
 import { Coins, Eye, EyeOff, Lock, MoreHorizontal, Pencil, Plus, Star, Trash2, Users, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import type { BudgetAccount } from "../../../../api/budget";
 import {
   useSetBudgetMainCurrencyMutation,
@@ -154,7 +155,9 @@ export const BudgetAccountsSection = () => {
                 }
                 title={
                   <span className={styles.nameLine}>
-                    <span className={styles.name}>{account.name}</span>
+                    <OverflowTooltip content={account.name}>
+                      <span className={styles.name}>{account.name}</span>
+                    </OverflowTooltip>
                     {isMain && (
                       <Badge variant="brand" size="md">
                         {t("budget.accounts.main")}
@@ -267,9 +270,11 @@ export const BudgetAccountsSection = () => {
               </span>
             }
             title={`${mainCurrency} · ${new Intl.DisplayNames(i18n.language, { type: "currency" }).of(mainCurrency) ?? mainCurrency}`}
-            description={t(
-              sharesAccount ? "budget.accounts.mainCurrency.lockedShared" : "budget.accounts.mainCurrency.locked",
-            )}
+            description={
+              <span className={styles.lockedReason}>
+                {t(sharesAccount ? "budget.accounts.mainCurrency.lockedShared" : "budget.accounts.mainCurrency.locked")}
+              </span>
+            }
             trailing={<Lock aria-hidden="true" className={styles.lockIcon} />}
           />
         ) : (

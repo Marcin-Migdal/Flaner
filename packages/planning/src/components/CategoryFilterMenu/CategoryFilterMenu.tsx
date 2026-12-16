@@ -10,7 +10,7 @@ import {
   categoryIconOf,
 } from "../../utils/budgetCategoryIcons";
 import { UNCATEGORIZED_FILTER } from "../../utils/transactionFilters";
-import { FilterMenu, keepOpen, pickedLabel, toggleId } from "../FilterMenu";
+import { FilterMenu, keepOpen, pickedLabel, toggleId, type FilterMenuProps } from "../FilterMenu";
 import { categoryFilterMenuStyles as styles } from "./CategoryFilterMenu.styles";
 
 export type CategoryFilterMenuProps = {
@@ -18,14 +18,14 @@ export type CategoryFilterMenuProps = {
   /** The picked category and subcategory ids (`UNCATEGORIZED_FILTER` for Uncategorized); empty: every category. */
   value: string[];
   onChange: (categoryIds: string[]) => void;
-};
+} & Pick<FilterMenuProps, "inDialog">;
 
 /**
  * The "All categories" filter button (Transactions, Settings → Rules): a multi-select menu of both trees, each category
  * with its icon in its colour, subcategories indented and collapsed under their category (open when one is picked),
  * then Uncategorized.
  */
-export const CategoryFilterMenu = ({ categories, value, onChange }: CategoryFilterMenuProps) => {
+export const CategoryFilterMenu = ({ categories, value, onChange, inDialog }: CategoryFilterMenuProps) => {
   const { t } = usePlanningTranslations();
   const categoryName = (id: string) =>
     id === UNCATEGORIZED_FILTER
@@ -59,6 +59,7 @@ export const CategoryFilterMenu = ({ categories, value, onChange }: CategoryFilt
         t("budget.transactionFilters.categories"),
       )}
       count={value.length > 1 ? value.length : 0}
+      inDialog={inDialog}
     >
       {BUDGET_CATEGORY_TYPES.map((type) => (
         <div key={type}>

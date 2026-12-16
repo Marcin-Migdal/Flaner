@@ -39,7 +39,7 @@ export const TemplateItem: React.FC<TemplateItemProps> = ({
         />
 
         <div className="text-left min-w-0">
-          <h3 className="font-bold text-foreground text-base truncate flex items-center gap-2">
+          <h3 className="font-bold text-foreground text-base truncate" title={`${template.material} ${template.type}`}>
             {template.material} {template.type}
           </h3>
           <p className="text-xs text-muted-foreground font-medium mt-0.5 truncate">

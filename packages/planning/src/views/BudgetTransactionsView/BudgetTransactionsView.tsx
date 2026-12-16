@@ -1,3 +1,5 @@
+import { useIsMobile } from "@flaner/shared/hooks";
+import { cn } from "@flaner/shared/utils";
 import {
   Button,
   ConfirmationPopup,
@@ -77,6 +79,7 @@ export const BudgetTransactionsView = () => {
   const monthParam = searchParams.get("month") ?? "";
   const month: BudgetMonth = MONTH_PARAM.test(monthParam) ? monthParam : format(new Date(), "yyyy-MM");
   const isOnline = useIsOnline();
+  const isMobile = useIsMobile();
   const showWriteError = useBudgetWriteErrorToast();
 
   const filters = readTransactionFilters(searchParams);
@@ -251,6 +254,9 @@ export const BudgetTransactionsView = () => {
           onChange={setFilters}
           accounts={sortBudgetAccounts(accounts.data, profile.data.mainAccountId, i18n.language)}
           categories={categories.data}
+          resultCount={visible.length}
+          // Phone: the month shares the filters' row
+          end={isMobile && <BudgetMonthSwitcher month={month} onChange={setMonth} layout="compact" />}
         />
         {ledger.days.length === 0 && visibleDays.length === 0 && !hasActiveTransactionFilters(filters) ? (
           <EmptyState
@@ -283,7 +289,8 @@ export const BudgetTransactionsView = () => {
                 onClear={clearSelection}
                 disabled={!isOnline || isUpdating || isBulkDeleting}
               />
-            )}            {visibleDays.length === 0 ? (
+            )}
+            {visibleDays.length === 0 ? (
               <EmptyState
                 icon={<SearchX aria-hidden="true" />}
                 title={t("budget.transactionFilters.noMatches")}
@@ -331,6 +338,7 @@ export const BudgetTransactionsView = () => {
   return (
     <div className={styles.root}>
       <PageHeader
+        className={styles.header}
         title={t("nav.budgetTransactions")}
         icon={<Receipt />}
         description={
@@ -340,13 +348,13 @@ export const BudgetTransactionsView = () => {
         }
         actions={
           <div className={styles.headerActions}>
-            <Button variant="outline" disabled={!isOnline || !canAdd} onClick={() => setIsImportOpen(true)}>
+            <Button variant="outline" className={styles.headerAction} disabled={!isOnline || !canAdd} onClick={() => setIsImportOpen(true)}>
               <Upload aria-hidden="true" />
-              {t("budget.transactions.import")}
+              <span className={styles.headerActionLabel}>{t("budget.transactions.import")}</span>
             </Button>
-            <Button variant="brand" disabled={!isOnline || !canAdd} onClick={() => openDialog(null)}>
+            <Button variant="brand" className={styles.headerAction} disabled={!isOnline || !canAdd} onClick={() => openDialog(null)}>
               <Plus aria-hidden="true" />
-              {t("budget.transactions.add")}
+              <span className={styles.headerActionLabel}>{t("budget.transactions.add")}</span>
             </Button>
           </div>
         }
@@ -359,16 +367,16 @@ export const BudgetTransactionsView = () => {
       <Tabs value={tab} onValueChange={setTab}>
         {/* Tabs and the month share one row; the month only on the Transactions tab */}
         <div className={styles.tabsRow}>
-          <TabsList>
+          <TabsList className={styles.tabsList}>
             {TABS.map((value) => (
               <TabsTrigger key={value} value={value}>
                 {t(`budget.transactions.tabs.${value}`)}
               </TabsTrigger>
             ))}
           </TabsList>
-          {tab === "transactions" && <BudgetMonthSwitcher month={month} onChange={setMonth} />}
+          {tab === "transactions" && !isMobile && <BudgetMonthSwitcher month={month} onChange={setMonth} />}
         </div>
-        <TabsContent value="transactions" className={styles.tab}>
+        <TabsContent value="transactions" className={cn(styles.tab, selected.length > 0 && styles.selecting)}>
           {renderTransactions()}
         </TabsContent>
         <TabsContent value="recurring" className={styles.tab}>

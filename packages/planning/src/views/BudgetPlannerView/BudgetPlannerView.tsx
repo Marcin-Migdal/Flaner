@@ -1,4 +1,4 @@
-import { useMoneyFormatter } from "@flaner/shared/hooks";
+import { useIsMobile, useMoneyFormatter } from "@flaner/shared/hooks";
 import { Button, EmptyState, LoadingFallback, PageHeader } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
 import { PiggyBank, Plus, WifiOff } from "lucide-react";
@@ -56,6 +56,7 @@ export const BudgetPlannerView = () => {
   const monthLabel = monthFormat.format(parseISO(`${month}-01`));
   const today = format(new Date(), "yyyy-MM-dd");
   const isOnline = useIsOnline();
+  const isMobile = useIsMobile();
   const showWriteError = useBudgetWriteErrorToast();
 
   const [addPreset, setAddPreset] = useState<AddPlanAmountPreset | null>(null);
@@ -339,8 +340,9 @@ export const BudgetPlannerView = () => {
           planner &&
           profile.data && <PlannerMonthHeader planner={planner} mainCurrency={profile.data.mainCurrency} />
         }
-        actions={<BudgetMonthSwitcher month={month} onChange={setMonth} />}
+        actions={!isMobile && <BudgetMonthSwitcher month={month} onChange={setMonth} />}
       />
+      {isMobile && <BudgetMonthSwitcher month={month} onChange={setMonth} layout="full" />}
       {!isOnline && <BudgetOfflineBanner />}
       <BudgetInvitationsBanner />
       <LostMainAccountDialog />

@@ -1,5 +1,5 @@
 export const importPreviewStepStyles = {
-  root: "flex flex-col gap-4",
+  root: "flex flex-col gap-4 max-md:flex-1",
   filters: "w-full overflow-x-auto scrollbar-none",
   filterCount: "ml-1 tabular-nums text-muted-foreground",
   toolbar: "flex flex-wrap items-center justify-end gap-2",
@@ -15,6 +15,6 @@ export const importPreviewStepStyles = {
   empty: "py-8 text-center text-sm text-muted-foreground",
   // Sticky to the body's outer edge: sticky offsets count from inside its 16 px bottom padding, where rows would
   // otherwise scroll by beneath the footer. Above the rows: a category chip's label is z-10
-  footer: "sticky -bottom-4 -mb-4 z-20 flex items-center gap-2 border-t border-border bg-card py-4",
+  footer: "sticky -bottom-4 -mb-4 z-20 flex items-center gap-2 border-t max-md:mt-auto max-md:justify-between border-border bg-card py-4",
   footerSummary: "ml-auto hidden text-sm text-muted-foreground sm:inline",
 };

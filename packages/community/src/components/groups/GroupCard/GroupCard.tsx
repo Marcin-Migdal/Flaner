@@ -26,14 +26,14 @@ export function GroupCard({ group }: GroupCardProps) {
           fallbackClassName="rounded-none bg-transparent"
         />
         <div className="flex-1 overflow-hidden">
-          <h3 className="font-semibold text-lg text-foreground truncate">{group.name}</h3>
+          <h3 className="font-semibold text-lg text-foreground truncate" title={group.name}>{group.name}</h3>
           <div className="flex items-center text-xs text-muted-foreground mt-0.5 gap-1.5">
             {group.type === "private" ? <Lock className="size-3" /> : <Users className="size-3" />}
             <span>{group.type === "private" ? t("groupsView.card.private") : t("groupsView.card.public")}</span>
           </div>
         </div>
       </div>
-      <p className="text-sm text-muted-foreground line-clamp-2 mt-1 flex-1">
+      <p className="text-sm text-muted-foreground line-clamp-2 [overflow-wrap:anywhere] mt-1 flex-1">
         {group.description || t("groupsView.card.noDescription")}
       </p>
     </button>

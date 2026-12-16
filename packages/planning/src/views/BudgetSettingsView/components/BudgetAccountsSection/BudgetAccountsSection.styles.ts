@@ -9,8 +9,11 @@ export const budgetAccountsSectionStyles = {
   singleRow: "py-0",
   // The row's icon on a tinted tile
   tile: "flex size-8 items-center justify-center rounded-lg bg-brand-subtle text-brand-text [&_svg]:size-4",
-  nameLine: "flex min-w-0 items-center gap-2",
+  // Phone: the badges wrap under a long name instead of cutting it off
+  nameLine: "flex min-w-0 items-center gap-x-2 gap-y-1 max-md:flex-wrap",
   name: "truncate",
+  // Phone: nothing else tells why the currency is locked, so the reason wraps
+  lockedReason: "max-md:block max-md:whitespace-normal",
   actions: "flex items-center gap-1",
   membersLabel: "max-sm:sr-only",
   menu: "w-60",

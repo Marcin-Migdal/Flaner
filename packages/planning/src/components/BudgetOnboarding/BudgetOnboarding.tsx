@@ -143,6 +143,7 @@ export const BudgetOnboarding = ({ onComplete }: BudgetOnboardingProps) => {
               <Button
                 type="button"
                 variant="outline"
+                className={step === 0 ? styles.noBack : undefined}
                 onClick={() => setStep(step - 1)}
                 disabled={step === 0 || isPending}
               >

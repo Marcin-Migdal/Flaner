@@ -9,6 +9,7 @@ import {
   PlanProgressBar,
 } from "@flaner/ui-components";
 import { PanelRightOpen, Repeat } from "lucide-react";
+import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
 import type { PlanCard } from "../../../../utils/plannerMonth";
@@ -51,7 +52,9 @@ export const PlanCategoryCard = ({ card, mainCurrency, onAmountChange, onOpen, d
       <span className={cn(styles.tile, BUDGET_CATEGORY_COLOR_CLASSES[category.color])}>
         <Icon aria-hidden="true" />
       </span>
-      <span className={styles.name}>{category.name}</span>
+      <OverflowTooltip content={category.name}>
+        <span className={styles.name}>{category.name}</span>
+      </OverflowTooltip>
     </span>
   );
 
@@ -79,7 +82,7 @@ export const PlanCategoryCard = ({ card, mainCurrency, onAmountChange, onOpen, d
             <div className={styles.stats}>
               {card.recurring.length > 0 && (
                 <div
-                  className={styles.stat}
+                  className={cn(styles.stat, styles.recurringStat)}
                   aria-label={recurringLabel(card.recurringPaid, card.recurringExpected)}
                   role="group"
                 >
@@ -109,7 +112,7 @@ export const PlanCategoryCard = ({ card, mainCurrency, onAmountChange, onOpen, d
                   onCommit={(amount) => onAmountChange(category.id, amount)}
                 />
               </div>
-              <div className={styles.stat}>
+              <div className={cn(styles.stat, styles.leftStat)}>
                 <span className={styles.statLabel}>{t("budget.planner.stats.left")}</span>
                 <span className={cn(styles.statValue, left < 0 && styles.over)}>{format(left, mainCurrency)}</span>
               </div>
@@ -137,7 +140,9 @@ export const PlanCategoryCard = ({ card, mainCurrency, onAmountChange, onOpen, d
                           aria-label={t("budget.planner.openDetails", { name: line.subcategory.name })}
                           onClick={() => onOpen(line.subcategory.id)}
                         >
-                          <span className={styles.subName}>{line.subcategory.name}</span>
+                          <OverflowTooltip content={line.subcategory.name}>
+                            <span className={styles.subName}>{line.subcategory.name}</span>
+                          </OverflowTooltip>
                         </button>
                         {line.recurring.length > 0 && (
                           <span
@@ -153,6 +158,7 @@ export const PlanCategoryCard = ({ card, mainCurrency, onAmountChange, onOpen, d
                           {format(line.spent, mainCurrency)}
                         </span>
                         <PlanAmountField
+                          className={styles.lineLimit}
                           value={line.target}
                           label={t("budget.planner.limitFor", { name: line.subcategory.name })}
                           disabled={disabled}

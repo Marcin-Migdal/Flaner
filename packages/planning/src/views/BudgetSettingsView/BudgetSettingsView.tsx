@@ -1,3 +1,4 @@
+import { useIsMobile } from "@flaner/shared/hooks";
 import { Settings } from "lucide-react";
 import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@flaner/ui-components";
 import { BudgetInvitationsBanner } from "../../components/BudgetInvitationsBanner";
@@ -15,11 +16,17 @@ const TABS = ["accounts", "categories", "rules"] as const;
 /** `/planning/budget/settings`: tabs Accounts & security | Categories (`#categories`) | Rules (`#rules`). */
 export const BudgetSettingsView = () => {
   const { t } = usePlanningTranslations();
+  const isMobile = useIsMobile();
   const [tab, setTab] = useHashTab(TABS);
 
   return (
     <div className={styles.root}>
-      <PageHeader title={t("nav.budgetSettings")} icon={<Settings />} description={t("budget.settings.description")} />
+      <PageHeader
+        title={t("nav.budgetSettings")}
+        icon={<Settings />}
+        // Phone: the tabs right below name the same things
+        description={!isMobile && t("budget.settings.description")}
+      />
       <BudgetInvitationsBanner />
       <LostMainAccountDialog />
 

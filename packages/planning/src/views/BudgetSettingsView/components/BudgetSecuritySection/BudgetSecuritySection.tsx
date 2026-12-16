@@ -1,4 +1,5 @@
 import { useAuth } from "@flaner/shared/context";
+import { useIsMobile } from "@flaner/shared/hooks";
 import { Button, Card, CardHeader, HelpTooltip } from "@flaner/ui-components";
 import { cn } from "@flaner/shared/utils";
 import { FileJson, KeyRound, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
@@ -19,13 +20,13 @@ type Dialog = "changePassphrase" | "recoveryKey" | "reset";
 type RowProps = { icon: ReactNode; title: string; description: string; action: ReactNode; danger?: boolean };
 
 const Row = ({ icon, title, description, action, danger = false }: RowProps) => (
-  <li className={styles.row}>
+  <li className={cn(styles.row, danger && styles.dangerRow)}>
     <span className={cn(styles.icon, danger && styles.dangerIcon)}>{icon}</span>
     <div className={styles.text}>
       <h3 className={styles.rowTitle}>{title}</h3>
       <p className={styles.rowDescription}>{description}</p>
     </div>
-    <div className={styles.action}>{action}</div>
+    <div className={cn(styles.action, danger && styles.dangerAction)}>{action}</div>
   </li>
 );
 
@@ -36,6 +37,8 @@ const Row = ({ icon, title, description, action, danger = false }: RowProps) => 
 export const BudgetSecuritySection = () => {
   const { t } = usePlanningTranslations();
   const { user } = useAuth();
+  // Short button names on a phone: the row's title already says what they act on
+  const isMobile = useIsMobile();
   const { budget, setBudget } = useBudgetSession();
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -83,7 +86,7 @@ export const BudgetSecuritySection = () => {
             description={t("budget.security.recoveryKey.description")}
             action={
               <Button variant="outline" onClick={() => setDialog("recoveryKey")}>
-                {t("budget.security.recoveryKey.action")}
+                {t(isMobile ? "budget.security.recoveryKey.actionShort" : "budget.security.recoveryKey.action")}
               </Button>
             }
           />
@@ -94,7 +97,7 @@ export const BudgetSecuritySection = () => {
             action={
               <Button variant="outline" onClick={lock}>
                 <Lock aria-hidden="true" />
-                {t("budget.security.lock.action")}
+                {t(isMobile ? "budget.security.lock.actionShort" : "budget.security.lock.action")}
               </Button>
             }
           />
@@ -118,7 +121,7 @@ export const BudgetSecuritySection = () => {
             title={t("budget.security.reset.title")}
             description={t("budget.security.reset.description")}
             action={
-              <Button variant="destructive" onClick={() => setDialog("reset")}>
+              <Button variant="destructive" className={styles.dangerButton} onClick={() => setDialog("reset")}>
                 {t("budget.security.reset.action")}
               </Button>
             }

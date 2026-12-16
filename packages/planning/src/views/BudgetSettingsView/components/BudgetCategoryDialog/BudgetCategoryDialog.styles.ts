@@ -6,7 +6,8 @@ export const budgetCategoryDialogStyles = {
   legend: "mb-2 text-sm font-medium text-foreground",
   // 8 per row on a phone, where the ~90 icons scroll (padding keeps the focus ring inside); 14 from sm, all visible
   iconGrid: "grid max-h-56 grid-cols-8 gap-1.5 overflow-y-auto p-1 sm:max-h-none sm:grid-cols-14 sm:overflow-visible",
-  swatches: "flex flex-wrap gap-2",
+  // Phone: all eight on one row
+  swatches: "flex flex-wrap gap-1.5 sm:gap-2",
   choice: "relative cursor-pointer",
   // A real radio (keyboard arrows, form semantics), drawn by the tile next to it
   radio: "peer sr-only",

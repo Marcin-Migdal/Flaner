@@ -126,6 +126,22 @@ describe("TextField component", () => {
     expect(ref.current).toBeInstanceOf(HTMLInputElement);
   });
 
+  it("shows and hides a password with the eye button, keeping what was typed", async () => {
+    const user = userEvent.setup();
+    render(<TextField label="Secret" type="password" />);
+
+    const input = screen.getByLabelText("Secret");
+    await user.type(input, "tractor");
+    expect(input).toHaveAttribute("type", "password");
+
+    await user.click(screen.getByRole("button", { name: /showPassword/ }));
+    expect(input).toHaveAttribute("type", "text");
+    expect(input).toHaveValue("tractor");
+
+    await user.click(screen.getByRole("button", { name: /hidePassword/ }));
+    expect(input).toHaveAttribute("type", "password");
+  });
+
   // Last: react-i18next keeps the instance it was initialised with for the rest of the file
   it("names the step buttons in the UI language unless labels are passed", () => {
     const i18n = createTestI18n({ en: { ui: { textField: { increment: "Increase", decrement: "Decrease" } } } });

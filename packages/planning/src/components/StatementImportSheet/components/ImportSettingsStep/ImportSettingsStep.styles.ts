@@ -1,5 +1,6 @@
 export const importSettingsStepStyles = {
-  form: "flex flex-col gap-5",
+  // Phone: at least as tall as the sheet, its footer at the bottom edge (over the scrolled fields)
+  form: "flex flex-col gap-5 max-md:flex-1",
   fileCard: "flex items-center gap-3 rounded-xl bg-surface-subtle px-3 py-2.5",
   fileIcon: "size-4 shrink-0 text-muted-foreground",
   fileText: "flex min-w-0 flex-1 flex-col",
@@ -26,5 +27,6 @@ export const importSettingsStepStyles = {
   fileAccountSelect: "w-full sm:w-56 sm:shrink-0",
   info: "flex items-start gap-2 rounded-xl bg-surface-subtle px-3 py-2.5 text-xs text-muted-foreground [&>svg]:mt-px [&>svg]:size-3.5 [&>svg]:shrink-0",
   error: "text-sm text-destructive",
-  footer: "flex justify-between gap-2 border-t border-border pt-4",
+  footer:
+    "flex justify-between gap-2 border-t border-border pt-4 max-md:sticky max-md:-bottom-4 max-md:z-20 max-md:-mb-4 max-md:mt-auto max-md:bg-card max-md:pb-4",
 };

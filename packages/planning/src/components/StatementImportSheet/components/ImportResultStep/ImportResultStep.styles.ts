@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from "@flaner/shared/utils";
 
 export const importResultStepStyles = {
-  root: "flex flex-col gap-5",
+  root: "flex flex-col gap-5 max-md:flex-1",
   hero: "flex flex-col items-center gap-2 py-4 text-center",
   heroIcon: "size-10 text-success-text",
   heroTitle: "text-lg font-semibold",
@@ -11,7 +11,7 @@ export const importResultStepStyles = {
   text: "flex min-w-0 flex-1 flex-col",
   meta: "text-xs text-muted-foreground",
   value: "font-semibold tabular-nums",
-  footer: "flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end",
+  footer: "flex flex-col-reverse gap-2 border-t border-border pt-4 max-md:mt-auto sm:flex-row sm:justify-end",
 };
 
 /** The tinted icon tile of a summary row, in the row's tone. */

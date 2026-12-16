@@ -11,6 +11,7 @@ import {
   HelpTooltip,
 } from "@flaner/ui-components";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Trash2 } from "lucide-react";
 import { useId, useMemo } from "react";
 import { FormProvider, useController, useForm, useWatch } from "react-hook-form";
 import type { BudgetCategoryTree, BudgetRule } from "../../../../../../api/budget";
@@ -26,8 +27,10 @@ export type RuleEditDialogProps = {
   rule: BudgetRule;
   tree: BudgetCategoryTree;
   onClose: () => void;
-  /** Disables saving (e.g. offline). */
+  /** Disables saving and deleting (e.g. offline). */
   saveDisabled?: boolean;
+  /** Adds a Delete button, which also closes the dialog. */
+  onDelete?: (rule: BudgetRule) => void;
 };
 
 /** An account rule's payee keywords once its account is turned off: the cleaned payee. */
@@ -41,7 +44,7 @@ const prefilledKeywords = ({ account, payee, payeeKeywords }: BudgetRule) => {
  * Edits a categorization rule: its category, its counterparty (the account number, which can be turned off in favour
  * of payee keywords and back on until saved, or the payee keywords) and its description keywords. Mount it per rule.
  */
-export const RuleEditDialog = ({ rule, tree, onClose, saveDisabled }: RuleEditDialogProps) => {
+export const RuleEditDialog = ({ rule, tree, onClose, saveDisabled, onDelete }: RuleEditDialogProps) => {
   const { t } = usePlanningTranslations();
   const showWriteError = useBudgetWriteErrorToast();
   const switchId = useId();
@@ -163,6 +166,21 @@ export const RuleEditDialog = ({ rule, tree, onClose, saveDisabled }: RuleEditDi
             </div>
 
             <div className={styles.footer}>
+              {onDelete && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className={styles.delete}
+                  disabled={saveDisabled || isPending}
+                  onClick={() => {
+                    onDelete(rule);
+                    onClose();
+                  }}
+                >
+                  <Trash2 aria-hidden="true" />
+                  {t("budget.actions.delete")}
+                </Button>
+              )}
               <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
                 {t("budget.actions.cancel")}
               </Button>

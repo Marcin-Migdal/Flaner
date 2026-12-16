@@ -269,7 +269,7 @@ export const Select = <Option extends SelectOption = SelectOption>({
             value={value}
             onChange={onChange}
             isDisabled={disabled}
-            placeholder={placeholder}
+            placeholder={placeholder ?? t("select.placeholder")}
             classNamePrefix="react-select"
             unstyled
             classNames={customClassNames}
@@ -292,7 +292,7 @@ export const Select = <Option extends SelectOption = SelectOption>({
             value={value}
             onChange={onChange}
             isDisabled={disabled}
-            placeholder={placeholder}
+            placeholder={placeholder ?? t("select.placeholder")}
             classNamePrefix="react-select"
             unstyled
             classNames={customClassNames}

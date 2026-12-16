@@ -2,7 +2,7 @@
  * Style układu i komponentów widoku szczegółów grupy (GroupDetailsView)
  */
 export const groupDetailsViewStyles = {
-  root: "max-w-4xl mx-auto py-6 space-y-8 px-4 md:px-0",
+  root: "max-w-4xl mx-auto py-6 space-y-8",
   backButtonContainer: "flex items-center gap-4 mb-2",
   headerCard:
     "relative bg-card border border-border/50 rounded-3xl p-5 md:p-6 shadow-sm overflow-hidden flex flex-col lg:flex-row gap-5 lg:gap-6 lg:items-center justify-between",
@@ -10,9 +10,9 @@ export const groupDetailsViewStyles = {
   avatar:
     "shrink-0 size-20 sm:size-24 md:size-24 rounded-2xl bg-gradient-to-br from-brand/20 to-brand/5 flex items-center justify-center text-brand-text font-bold text-2xl sm:text-3xl shadow-inner border border-brand/10 overflow-hidden",
   avatarFallback: "rounded-none bg-transparent",
-  infoContent: "flex-1 min-w-0 flex flex-col gap-1.5",
+  infoContent: "flex-1 min-w-0 w-full flex flex-col gap-1.5",
   title: "text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight break-normal [overflow-wrap:anywhere]",
-  description: "text-muted-foreground text-xs sm:text-sm leading-relaxed max-w-2xl",
+  description: "[overflow-wrap:anywhere] text-muted-foreground text-xs sm:text-sm leading-relaxed max-w-2xl",
   badgeList: "flex flex-wrap items-center gap-1.5 sm:gap-2 mt-1",
   badge:
     "flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 bg-muted/60 rounded-full border border-border/40 text-2xs sm:text-xs font-semibold text-muted-foreground",

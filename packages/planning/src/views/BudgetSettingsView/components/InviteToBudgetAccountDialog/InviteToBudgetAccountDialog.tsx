@@ -79,8 +79,11 @@ export const InviteToBudgetAccountDialog = ({ account, onClose, actionsDisabled 
             leading={<Avatar className={styles.avatar} name={friend.username} src={friend.avatarUrl} />}
             title={friend.username}
             description={
-              friend.blocked &&
-              t(`budget.members.invite.blocked.${friend.blocked}`, { name: target.name, max: MAX_BUDGET_ACCOUNT_MEMBERS })
+              friend.blocked && (
+                <span className={styles.blockedReason}>
+                  {t(`budget.members.invite.blocked.${friend.blocked}`, { name: target.name, max: MAX_BUDGET_ACCOUNT_MEMBERS })}
+                </span>
+              )
             }
             trailing={
               !friend.blocked && (

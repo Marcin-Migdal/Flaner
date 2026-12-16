@@ -5,5 +5,5 @@ export const summaryTotalsCardStyles = {
   label: "text-sm text-muted-foreground",
   value: "text-right text-base font-semibold tabular-nums text-foreground",
   income: "text-success-text",
-  change: "col-start-2 flex items-center justify-end gap-1 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0",
+  change: "flex max-md:col-span-2 md:col-start-2 items-center justify-end gap-1 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0",
 };

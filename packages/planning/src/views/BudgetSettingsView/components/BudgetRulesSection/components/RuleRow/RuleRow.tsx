@@ -66,7 +66,11 @@ const RuleRowImpl = ({ rule, tree, disabled, handlers }: RuleRowProps) => {
     <li className={styles.row}>
       <div className={styles.counterparty}>
         {rule.account ? (
-          rule.payee && <p className={styles.label}>{rule.payee}</p>
+          rule.payee && (
+            <OverflowTooltip content={rule.payee}>
+              <p className={styles.label}>{rule.payee}</p>
+            </OverflowTooltip>
+          )
         ) : (
           <Keywords
             keywords={rule.payeeKeywords}

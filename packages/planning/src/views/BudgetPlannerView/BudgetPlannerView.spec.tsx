@@ -167,7 +167,7 @@ describe("BudgetPlannerView", () => {
     await expandCard(userEvents, "Food");
     expect(within(card).getByRole("spinbutton", { name: "Limit for Groceries" })).toHaveValue(1000);
     const outside = screen.getByRole("list", { name: "Outside the plan" });
-    expect(within(outside).getByText("Coffee")).toBeInTheDocument();
+    expect(within(outside).getByText("/ Coffee")).toBeInTheDocument();
     expect(within(outside).getByText("Uncategorized")).toBeInTheDocument();
     expect(within(outside).getByRole("link", { name: "Review in Transactions" })).toBeInTheDocument();
     expect(budgetApi.getBudgetPlan).toHaveBeenCalledWith(budget, "2026-11");
@@ -360,7 +360,7 @@ describe("BudgetPlannerView", () => {
     await expandCard(userEvents, "Food");
     expect(within(card).getByRole("note", { name: /^Recurring: PLN\s90\.00 paid of PLN\s90\.00 expected$/ })).toBeInTheDocument();
     const outside = screen.getByRole("list", { name: "Outside the plan" });
-    expect(within(outside).getByText("Coffee")).toBeInTheDocument();
+    expect(within(outside).getByText("/ Coffee")).toBeInTheDocument();
     expect(within(outside).getByText(/^Recurring PLN\s120\.00$/)).toBeInTheDocument();
   });
 
