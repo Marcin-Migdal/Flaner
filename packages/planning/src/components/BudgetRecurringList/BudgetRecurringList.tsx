@@ -133,6 +133,7 @@ export const BudgetRecurringList = ({
         {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
         <div
           className={styles.summary}
+          data-row-toggle
           onClick={(event) => {
             if (event.target instanceof Element && event.target.closest("button, [data-row-control]")) return;
             toggle();
@@ -146,7 +147,7 @@ export const BudgetRecurringList = ({
             onClick={toggle}
           >
             <OverflowTooltip content={item.payee}>
-              <span className={styles.payee}>{item.payee}</span>
+              <span className={cn(styles.payee, expanded && styles.wholeText)}>{item.payee}</span>
             </OverflowTooltip>
             {item.excluded && (
               <Badge variant="neutral" size="sm">
@@ -186,7 +187,7 @@ export const BudgetRecurringList = ({
           <span className={styles.repeatsCell}>
             <Repeat aria-hidden="true" className={styles.repeatIcon} />
             <OverflowTooltip content={describeRule(item.rule)}>
-              <span className={styles.cellText}>{describeRule(item.rule)}</span>
+              <span className={cn(styles.cellText, expanded && styles.wholeText)}>{describeRule(item.rule)}</span>
             </OverflowTooltip>
           </span>
           <span className={styles.nextCell}>{nextText}</span>
@@ -211,16 +212,19 @@ export const BudgetRecurringList = ({
               {recurringOccurrences(item, { from: shiftDay(today, -HISTORY_DAYS), to: nextDue ?? today }, today)
                 .map(({ dueDate, status, match }) => (
                   <li key={dueDate} className={styles.occurrence}>
-                    <span className={styles.occurrenceDate}>{formatDay(dueDate)}</span>
-                    <span className={styles.occurrenceStatus}>{statusBadge(status)}</span>
-                    <span className={styles.occurrenceMatch}>
-                      {match
-                        ? t("budget.recurring.matchedOn", { date: formatDay(match.date) })
-                        : t("budget.recurring.expectedOccurrence")}
+                    <span className={styles.occurrenceDate}>
+                      {formatDay(dueDate)}
+                      {/* Only when it says more than the due date and the badge do */}
+                      {match && match.date !== dueDate && (
+                        <span className={styles.occurrenceMatch}>
+                          {t("budget.recurring.matchedOn", { date: formatDay(match.date) })}
+                        </span>
+                      )}
                     </span>
                     <span className={cn(styles.occurrenceAmount, item.type === "income" && styles.income)}>
                       {formatMoney(signedAmount(item.type, match ? match.amount : expected.amount), item.currency)}
                     </span>
+                    <span className={styles.occurrenceStatus}>{statusBadge(status)}</span>
                   </li>
                 ))}
             </ul>

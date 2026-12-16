@@ -123,13 +123,13 @@ export const BudgetRecurringSuggestions = ({
             <span className={styles.body}>
               {/* Payee and description: fixed 160 px columns, as on Transactions; the full text on hover when cut off */}
               <OverflowTooltip content={suggestion.counterparty}>
-                <span className={styles.payee}>{suggestion.counterparty}</span>
+                <span className={cn(styles.payee, expanded && styles.wholeText)}>{suggestion.counterparty}</span>
               </OverflowTooltip>
               <OverflowTooltip content={newest.description}>
-                <span className={styles.memo}>{newest.description}</span>
+                <span className={cn(styles.memo, expanded && styles.wholeText)}>{newest.description}</span>
               </OverflowTooltip>
               <OverflowTooltip content={evidence}>
-                <span className={styles.meta}>{evidence}</span>
+                <span className={cn(styles.meta, expanded && styles.wholeText)}>{evidence}</span>
               </OverflowTooltip>
               <OverflowTooltip content={rule}>
                 <span className={styles.meta}>

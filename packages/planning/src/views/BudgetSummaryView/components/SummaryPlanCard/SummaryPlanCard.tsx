@@ -11,7 +11,7 @@ import {
 } from "@flaner/ui-components";
 import { TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
-import { OverflowTooltip } from "../../../../components/OverflowTooltip";
+import { CategoryPath } from "../../../../components/CategoryPath";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import type { LimitProgress, PlanProgress } from "../../../../utils/budgetSummary";
 import { SummaryScrollList } from "../SummaryScrollList";
@@ -80,9 +80,11 @@ export const SummaryPlanCard = ({ progress, mainCurrency, plannerHref }: Summary
             return (
               <li key={limit.id} className={styles.limit}>
                 <div className={styles.limitHeader}>
-                  <OverflowTooltip content={name}>
-                    <span className={styles.limitName}>{name}</span>
-                  </OverflowTooltip>
+                  <CategoryPath
+                    className={styles.limitName}
+                    category={limit.category.name}
+                    subcategory={limit.subcategory?.name}
+                  />
                   <span className={styles.limitValue}>{value}</span>
                 </div>
                 <PlanProgressBar

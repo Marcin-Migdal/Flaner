@@ -29,8 +29,14 @@ const isCutOff = (trigger: HTMLElement | null) => {
   // Not while editing: the field shows its own text
   if (input && input === document.activeElement) return false;
   const field = input ?? trigger;
-  return !!field && field.scrollWidth > field.clientWidth;
+  if (!field) return false;
+  // Or a part of the child is (a category path shortens its category); not a part hidden in some other way (sr-only)
+  const parts = [...field.querySelectorAll("*")].filter((part) => getComputedStyle(part).textOverflow === "ellipsis");
+  return [field, ...parts].some((element) => element.scrollWidth > element.clientWidth);
 };
+
+/** What a tap on the text already does something in: there a tooltip would open on top of that action. */
+const TAP_TARGET = "a, button, label, input, [role=button], [role=combobox], [data-row-toggle]";
 
 const anchorBox = (trigger: HTMLElement): CSSProperties => {
   const { left, top, width, height } = trigger.getBoundingClientRect();
@@ -40,12 +46,15 @@ const anchorBox = (trigger: HTMLElement): CSSProperties => {
 /**
  * A tooltip with the full text, opened only while the child (or the input inside it) is too narrow to show it.
  * Radix mounts on the first opening only, at an invisible copy of the child's box, so a long list pays for plain
- * event handlers. The child never moves in the tree: an inline field keeps its text and focus.
+ * event handlers. On a touch screen a tap opens and closes it, unless the tap has another job there (a link, a
+ * button, a row that opens). The child never moves in the tree: an inline field keeps its text and focus.
  */
 export const OverflowTooltip = ({ content, children }: OverflowTooltipProps) => {
   const triggerRef = useRef<HTMLElement>(null);
   const timer = useRef<number>(undefined);
   const pointerDown = useRef(false);
+  // A tap: whether it started on an open tooltip (then it only closes it); `null` for a mouse or pen
+  const tapStartedOpen = useRef<boolean | null>(null);
   const [open, setOpen] = useState(false);
   // Set on the first opening and kept, so a closing tooltip still plays its exit animation
   const [anchor, setAnchor] = useState<CSSProperties | null>(null);
@@ -85,15 +94,21 @@ export const OverflowTooltip = ({ content, children }: OverflowTooltipProps) => 
     },
     onPointerLeave: (event) => {
       props.onPointerLeave?.(event);
-      schedule(close, CLOSE_DELAY);
+      // A lifted finger "leaves" the text: the tooltip it opened stays
+      if (event.pointerType !== "touch") schedule(close, CLOSE_DELAY);
     },
     onPointerDown: (event) => {
       props.onPointerDown?.(event);
       pointerDown.current = true;
+      tapStartedOpen.current = event.pointerType === "touch" ? open : null;
       const release = () => (pointerDown.current = false);
       document.addEventListener("pointerup", release, { once: true });
       document.addEventListener("pointercancel", release, { once: true });
       close();
+    },
+    onClick: (event) => {
+      props.onClick?.(event);
+      if (tapStartedOpen.current === false && !event.currentTarget.closest(TAP_TARGET)) show();
     },
     onFocus: (event) => {
       props.onFocus?.(event);

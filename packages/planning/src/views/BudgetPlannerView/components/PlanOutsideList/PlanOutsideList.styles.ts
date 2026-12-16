@@ -9,6 +9,7 @@ export const planOutsideListStyles = {
   tile: "flex size-6 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&_svg]:size-3.5",
   uncategorizedTile: "border-dashed text-muted-foreground",
   label: "truncate text-sm text-foreground",
+  path: "text-sm text-foreground",
   parent: "text-muted-foreground",
   spent: "text-sm font-medium tabular-nums text-foreground",
   recurring: "flex items-center gap-1 text-xs max-md:order-1 max-md:pl-8 tabular-nums text-muted-foreground [&_svg]:size-3",

@@ -8,5 +8,6 @@ export const ruleEditDialogStyles = {
   accountLabel: "flex items-center gap-0.5",
   account: "truncate text-xs tabular-nums text-muted-foreground",
   switch: "w-auto shrink-0",
+  delete: "mr-auto",
   footer: "flex justify-end gap-2 px-4 py-3 md:px-6 border-t",
 };

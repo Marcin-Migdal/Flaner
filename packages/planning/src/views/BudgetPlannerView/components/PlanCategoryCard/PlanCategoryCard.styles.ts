@@ -16,6 +16,8 @@ export const planCategoryCardStyles = {
   stats: "flex w-full flex-wrap gap-x-3 gap-y-1.5 md:w-auto md:items-center md:gap-4",
   stat: "flex flex-col gap-0.5 whitespace-nowrap max-md:flex-1 max-md:basis-24 md:items-end",
   recurringStat: "max-md:order-last max-md:basis-full max-md:flex-row max-md:items-center max-md:gap-1.5 max-md:text-xs",
+  // Phone: the last column ends at the card's right edge
+  leftStat: "max-md:items-end",
   statLabel: "text-xs text-muted-foreground",
   // As tall as the limit field, so the labels line up
   statValue: "flex h-8 items-center text-sm font-semibold tabular-nums text-foreground",

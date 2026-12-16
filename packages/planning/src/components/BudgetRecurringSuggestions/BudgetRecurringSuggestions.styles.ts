@@ -18,6 +18,8 @@ export const budgetRecurringSuggestionsStyles = {
   // Above the summary's stretched hit area (::after), so its texts get the hover for their tooltips; a click on them
   // still reaches the summary button they sit in
   body: "relative z-10 min-w-0 flex-1 md:grid md:grid-cols-[10rem_10rem_minmax(0,1fr)_minmax(0,1fr)] md:items-center md:gap-3",
+  // Phone: an open suggestion shows its texts whole (a tap opens it, so there is no tooltip)
+  wholeText: "max-md:line-clamp-none max-md:whitespace-normal max-md:[overflow-wrap:anywhere]",
   payee: "block truncate text-sm font-medium",
   memo: "block truncate text-sm text-muted-foreground",
   // Phone: up to two lines, so the account and the rule are rarely cut off

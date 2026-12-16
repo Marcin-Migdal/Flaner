@@ -68,6 +68,8 @@ export const transactionRowStyles = {
   // Two lines: payee and amount, then category · description and account. Each line shares its own width
   body: "flex min-w-0 flex-1 flex-col gap-0.5",
   mobileRow: "flex min-w-0 items-center gap-2",
+  // An open row shows its texts whole: a tap opens the row, so there is no tooltip
+  wholeText: "whitespace-normal [overflow-wrap:anywhere]",
   mobilePayee: "min-w-0 flex-1 truncate text-sm font-medium",
   mobileAmountField: "shrink-0 pr-4 tabular-nums",
   mobileAmount: "shrink-0 text-right tabular-nums",

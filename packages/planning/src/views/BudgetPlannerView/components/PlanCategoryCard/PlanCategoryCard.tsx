@@ -112,7 +112,7 @@ export const PlanCategoryCard = ({ card, mainCurrency, onAmountChange, onOpen, d
                   onCommit={(amount) => onAmountChange(category.id, amount)}
                 />
               </div>
-              <div className={styles.stat}>
+              <div className={cn(styles.stat, styles.leftStat)}>
                 <span className={styles.statLabel}>{t("budget.planner.stats.left")}</span>
                 <span className={cn(styles.statValue, left < 0 && styles.over)}>{format(left, mainCurrency)}</span>
               </div>

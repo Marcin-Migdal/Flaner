@@ -19,6 +19,8 @@ export const budgetRecurringListStyles = {
   // The toggle for the keyboard (the row's click toggles for the mouse)
   titleCell:
     "flex min-w-0 flex-1 basis-1/2 cursor-pointer items-center gap-1 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-50 md:flex-none",
+  // Phone: an open row shows its texts whole (a tap opens the row, so there is no tooltip)
+  wholeText: "max-md:whitespace-normal max-md:[overflow-wrap:anywhere]",
   payee: "truncate text-sm font-medium",
   categoryCell: "flex min-w-0 flex-1 items-center max-md:order-2 max-md:basis-3/5 gap-1.5 text-sm text-muted-foreground",
   categoryChip: "w-full max-w-60 md:w-60",
@@ -41,12 +43,12 @@ export const budgetRecurringListStyles = {
   details: "space-y-2 border-t border-border-subtle px-3 pt-2 pb-3 sm:px-4 md:pl-15",
   meta: "text-xs text-muted-foreground",
   occurrences: "divide-y divide-border-subtle text-sm",
-  occurrence: "flex flex-wrap items-center gap-x-3 gap-y-1 py-2 md:flex-nowrap",
-  occurrenceDate: "w-24 md:w-28 shrink-0 tabular-nums",
-  occurrenceStatus: "flex w-24 shrink-0",
-  // Phone: on its own line under the date
-  occurrenceMatch: "min-w-0 flex-1 max-md:order-last max-md:basis-full truncate text-xs text-muted-foreground",
-  occurrenceAmount: "ml-auto shrink-0 md:ml-0 md:w-28 text-right font-semibold tabular-nums",
+  // Amount, then status, as in the row above; on desktop in line with its columns (past its chevron)
+  occurrence: "flex items-center gap-3 py-2 md:pr-7",
+  occurrenceDate: "flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 tabular-nums",
+  occurrenceMatch: "text-xs text-muted-foreground",
+  occurrenceAmount: "shrink-0 text-right font-semibold tabular-nums md:w-28",
+  occurrenceStatus: "flex w-24 shrink-0 justify-end",
   actions: "flex flex-wrap gap-2 pt-1",
   // Delete stands apart at the end, as on an open transaction
   delete: "ml-auto",

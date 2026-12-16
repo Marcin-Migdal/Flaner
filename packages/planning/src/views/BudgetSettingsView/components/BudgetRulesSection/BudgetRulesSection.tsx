@@ -1,3 +1,4 @@
+import { useIsMobile } from "@flaner/shared/hooks";
 import { cn } from "@flaner/shared/utils";
 import {
   Badge,
@@ -42,6 +43,7 @@ import { resolveTransactionCategory } from "../../../../utils/monthLedger";
 import { UNCATEGORIZED_FILTER } from "../../../../utils/transactionFilters";
 import { budgetRulesSectionStyles as styles } from "./BudgetRulesSection.styles";
 import { RuleEditDialog } from "./components/RuleEditDialog";
+import { RulePhoneRow } from "./components/RulePhoneRow";
 import { labelOf, RuleRow, type RuleRowHandlers } from "./components/RuleRow";
 
 const categoryNameOf = (tree: BudgetCategoryTree, rule: BudgetRule) => {
@@ -86,11 +88,12 @@ const groupsOf = (tree: BudgetCategoryTree, rules: BudgetRule[]) => {
  * Settings → Rules: the categorization rules learned from the user's category choices (counterparty — payee and masked
  * account number, or payee keywords — then "Description contains" keywords and the category), with search, as one list
  * or grouped by category. A rule's category and keywords can be changed in its row, everything in its edit dialog; a rule
- * can be deleted.
+ * can be deleted. On a phone a row only sums the rule up: its edit dialog changes and deletes it.
  */
 export const BudgetRulesSection = () => {
   const { t, i18n } = usePlanningTranslations();
   const isOnline = useIsOnline();
+  const isMobile = useIsMobile();
   const showWriteError = useBudgetWriteErrorToast();
   const [search, setSearch] = useState("");
   const [view, setView] = useState<RulesView>("list");
@@ -171,9 +174,18 @@ export const BudgetRulesSection = () => {
   );
   const visible = showAll ? matching : matching.slice(0, FIRST_RULES);
 
-  const renderRule = (rule: BudgetRule) => (
-    <RuleRow key={rowOf(rule).key} rule={rule} tree={tree} disabled={!isOnline} handlers={handlers} />
-  );
+  const renderRule = (rule: BudgetRule) =>
+    isMobile ? (
+      <RulePhoneRow
+        key={rowOf(rule).key}
+        rule={rule}
+        tree={tree}
+        grouped={view === "grouped"}
+        onOpen={handlers.open}
+      />
+    ) : (
+      <RuleRow key={rowOf(rule).key} rule={rule} tree={tree} disabled={!isOnline} handlers={handlers} />
+    );
 
   return (
     <section className={styles.root} aria-labelledby="budget-rules-title">
@@ -279,7 +291,14 @@ export const BudgetRulesSection = () => {
       )}
 
       {edited && (
-        <RuleEditDialog rule={edited} tree={tree} saveDisabled={!isOnline} onClose={() => setEdited(null)} />
+        <RuleEditDialog
+          rule={edited}
+          tree={tree}
+          saveDisabled={!isOnline}
+          onClose={() => setEdited(null)}
+          // Wider screens delete from the row
+          onDelete={isMobile ? handlers.remove : undefined}
+        />
       )}
     </section>
   );

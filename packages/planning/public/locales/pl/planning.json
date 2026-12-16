@@ -847,7 +847,8 @@
     },
     "actions": {
       "moreAbout": "Więcej o sekcji: {{title}}",
-      "cancel": "Anuluj"
+      "cancel": "Anuluj",
+      "delete": "Usuń"
     },
     "security": {
       "title": "Bezpieczeństwo",
@@ -873,6 +874,7 @@
         "title": "Klucz odzyskiwania",
         "description": "Wygeneruj nowy klucz odzyskiwania. Stary przestanie działać.",
         "action": "Nowy klucz odzyskiwania",
+        "actionShort": "Wygeneruj",
         "dialogTitle": "Nowy klucz odzyskiwania",
         "dialogDescription": "Zapisz ten klucz w bezpiecznym miejscu. Po potwierdzeniu stary klucz odzyskiwania przestanie działać.",
         "passphraseLabel": "Hasło budżetu",
@@ -881,7 +883,8 @@
       "lock": {
         "title": "Zablokuj budżet",
         "description": "To urządzenie zapomni zapamiętany klucz i następnym razem zapyta o hasło.",
-        "action": "Zablokuj budżet"
+        "action": "Zablokuj budżet",
+        "actionShort": "Zablokuj"
       },
       "reset": {
         "title": "Zresetuj budżet",
@@ -946,6 +949,7 @@
       "descriptionContains": "Opis zawiera",
       "keyword": "Słowo kluczowe {{keyword}} reguły dla {{counterparty}}",
       "anyDescription": "Dowolny opis",
+      "andDescription": "i opis:",
       "account": "Konto {{number}}",
       "payeeKeywords": "Słowa kluczowe odbiorcy",
       "priority": "Gdy pasuje kilka reguł, wygrywa najdokładniejsza: najpierw ta z numerem konta, potem z większą liczbą słów kluczowych, potem z dłuższymi. Edytuj regułę, żeby ją poszerzyć, np. „czynsz grudzien” → „czynsz”.",
@@ -1629,7 +1633,6 @@
       "detailsSince": "od {{date}}",
       "detailsExpected": "oczekiwana kwota to kwota ostatniej zapłaconej",
       "detailsMatch": "dopasowanie po koncie, odbiorcy i kategorii w ciągu ±{{days}} dni",
-      "expectedOccurrence": "oczekiwana",
       "matchedOn": "zapłacono {{date}}",
       "categoryFor": "Kategoria dla {{payee}}"
     },

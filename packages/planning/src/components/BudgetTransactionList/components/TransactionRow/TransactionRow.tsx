@@ -317,16 +317,16 @@ export const TransactionRow = memo(function TransactionRow({
         {staticIcon}
         <span className={styles.body}>
           <span className={styles.mobileRow}>
-            <span className={styles.mobilePayee}>{payee}</span>
+            <span className={cn(styles.mobilePayee, expanded && styles.wholeText)}>{payee}</span>
             {excludedBadge}
             {!mobileAmountField && <span className={styles.mobileAmount}>{amountValue}</span>}
           </span>
           <span className={styles.mobileRow}>
-            <span className={styles.meta}>{[categoryName, transaction.description].filter(Boolean).join(" · ")}</span>
+            <span className={cn(styles.meta, expanded && styles.wholeText)}>{[categoryName, transaction.description].filter(Boolean).join(" · ")}</span>
             <span className={styles.mobileSide}>
               {amountMain}
               {amountMain && showAccount && <span aria-hidden="true">·</span>}
-              {showAccount && <span className={styles.mobileAccount}>{accountName}</span>}
+              {showAccount && <span className={cn(styles.mobileAccount, expanded && styles.wholeText)}>{accountName}</span>}
               {sharedMarker}
               {AmountNote && <AmountNote transaction={transaction} />}
             </span>

@@ -57,7 +57,7 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
     <>
       <span className={styles.title}>
         <OverflowTooltip content={name}>
-          <span className={styles.name}>{name}</span>
+          <span className={cn(styles.name, expanded && styles.wholeText)}>{name}</span>
         </OverflowTooltip>
         {refund ? (
           <Badge variant="neutral" size="sm">
@@ -77,7 +77,7 @@ export const SplitOffRow = ({ transaction, splitOff, categories, mainCurrency, a
           <Icon aria-hidden="true" />
         </span>
         <OverflowTooltip content={categoryName}>
-          <span className={styles.categoryName}>{categoryName}</span>
+          <span className={cn(styles.categoryName, expanded && styles.wholeText)}>{categoryName}</span>
         </OverflowTooltip>
       </span>
       <span className={styles.amounts}>

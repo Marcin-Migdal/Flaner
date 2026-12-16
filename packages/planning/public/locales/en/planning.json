@@ -841,7 +841,8 @@
     },
     "actions": {
       "moreAbout": "More about: {{title}}",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "delete": "Delete"
     },
     "security": {
       "title": "Security",
@@ -867,6 +868,7 @@
         "title": "Recovery key",
         "description": "Generate a new recovery key. The old one stops working.",
         "action": "New recovery key",
+        "actionShort": "Generate",
         "dialogTitle": "New recovery key",
         "dialogDescription": "Save this key somewhere safe. Once you confirm, your old recovery key stops working.",
         "passphraseLabel": "Budget passphrase",
@@ -875,7 +877,8 @@
       "lock": {
         "title": "Lock budget",
         "description": "This device forgets the remembered key and asks for the passphrase next time.",
-        "action": "Lock budget"
+        "action": "Lock budget",
+        "actionShort": "Lock"
       },
       "reset": {
         "title": "Reset budget",
@@ -934,6 +937,7 @@
       "descriptionContains": "Description contains",
       "keyword": "Keyword {{keyword}} of the rule for {{counterparty}}",
       "anyDescription": "Any description",
+      "andDescription": "and description:",
       "account": "Account {{number}}",
       "payeeKeywords": "Payee keywords",
       "priority": "When rules overlap, the most specific wins: an account number first, then more keywords, then longer ones. Edit a rule to widen it, e.g. “czynsz grudzien” → “czynsz”.",
@@ -1565,7 +1569,6 @@
       "detailsSince": "since {{date}}",
       "detailsExpected": "the expected amount follows the last paid occurrence",
       "detailsMatch": "matched by account, payee and category within ±{{days}} days",
-      "expectedOccurrence": "expected",
       "matchedOn": "paid on {{date}}",
       "categoryFor": "Category for {{payee}}"
     },

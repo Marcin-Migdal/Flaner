@@ -396,6 +396,35 @@ describe("BudgetRulesSection", () => {
     });
   });
 
+  describe("on a phone", () => {
+    beforeEach(() => vi.stubGlobal("innerWidth", 390));
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("sums each rule up in one button; grouped, without the category its heading names", async () => {
+      const events = await renderSection();
+
+      const landlord = screen.getByRole("button", { name: /Landlord · Account •••• 2874.*and description: czynsz.*Home/ });
+      expect(landlord).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /biedronka warszawa.*Shopping.*Groceries/ })).toBeInTheDocument();
+      expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+
+      await events.click(screen.getByRole("tab", { name: "By category" }));
+      const group = within(screen.getByRole("region", { name: "Shopping / Groceries" }));
+      expect(group.getByRole("button", { name: "biedronka warszawa" })).toBeInTheDocument();
+    });
+
+    it("opens the edit dialog from the row, which deletes the rule", async () => {
+      const events = await renderSection();
+
+      await events.click(screen.getByRole("button", { name: /^acme, payroll/ }));
+      const dialog = within(await screen.findByRole("dialog", { name: "Edit rule" }));
+      await events.click(dialog.getByRole("button", { name: "Delete" }));
+
+      await waitFor(() => expect(budgetApi.deleteBudgetRule).toHaveBeenCalledWith(budget, ruleId(rules[2])));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
   it("explains how rules appear while there are none", async () => {
     setUp([]);
     await renderSection();

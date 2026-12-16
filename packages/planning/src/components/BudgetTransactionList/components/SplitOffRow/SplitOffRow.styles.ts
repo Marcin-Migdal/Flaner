@@ -9,6 +9,8 @@ export const splitOffRowStyles = {
     "flex min-h-11 cursor-pointer items-center gap-3 px-3 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto_auto] max-md:gap-y-1 py-1.5 select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
   static: "cursor-default",
   title: "flex min-w-0 flex-1 items-center gap-1.5",
+  // Phone: an open part shows its texts whole (a tap opens it, so there is no tooltip)
+  wholeText: "max-md:whitespace-normal max-md:[overflow-wrap:anywhere]",
   name: "truncate text-sm",
   category: "flex min-w-0 flex-[0.9] items-center gap-1.5 text-sm text-muted-foreground max-md:col-start-1 max-md:row-start-2 max-md:text-xs",
   categoryName: "truncate",
