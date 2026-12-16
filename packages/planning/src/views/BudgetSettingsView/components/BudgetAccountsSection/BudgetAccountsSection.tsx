@@ -5,13 +5,13 @@ import {
   Button,
   Card,
   CardAction,
-  CardDescription,
   CardHeader,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   EmptyState,
+  HelpTooltip,
   ListItem,
   LoadingFallback,
   Select,
@@ -113,10 +113,15 @@ export const BudgetAccountsSection = () => {
     <div className={styles.root}>
       <Card role="region" aria-labelledby="budget-accounts-title">
         <CardHeader>
-          <h2 id="budget-accounts-title" className={styles.title}>
-            {t("budget.accounts.title")}
-          </h2>
-          <CardDescription>{t("budget.accounts.description")}</CardDescription>
+          <div className={styles.titleLine}>
+            <h2 id="budget-accounts-title" className={styles.title}>
+              {t("budget.accounts.title")}
+            </h2>
+            <HelpTooltip
+              label={t("budget.actions.moreAbout", { title: t("budget.accounts.title") })}
+              text={t("budget.accounts.description")}
+            />
+          </div>
           <CardAction>
             <Button variant="outline" onClick={() => setDialog({ mode: "add" })} disabled={!isOnline}>
               <Plus aria-hidden="true" />
@@ -242,10 +247,15 @@ export const BudgetAccountsSection = () => {
 
       <Card role="region" aria-labelledby="budget-currency-title">
         <CardHeader>
-          <h2 id="budget-currency-title" className={styles.title}>
-            {t("budget.accounts.mainCurrency.label")}
-          </h2>
-          <CardDescription>{t("budget.accounts.mainCurrency.description")}</CardDescription>
+          <div className={styles.titleLine}>
+            <h2 id="budget-currency-title" className={styles.title}>
+              {t("budget.accounts.mainCurrency.label")}
+            </h2>
+            <HelpTooltip
+              label={t("budget.actions.moreAbout", { title: t("budget.accounts.mainCurrency.label") })}
+              text={t("budget.accounts.mainCurrency.description")}
+            />
+          </div>
         </CardHeader>
         {mainCurrencyLocked ? (
           <ListItem

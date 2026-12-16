@@ -840,6 +840,7 @@
       "import": "Import file"
     },
     "actions": {
+      "moreAbout": "More about: {{title}}",
       "cancel": "Cancel"
     },
     "security": {

@@ -1,5 +1,7 @@
 export const budgetAccountsSectionStyles = {
   root: "space-y-6",
+  // Both of the header's rows, so it lines up with the button beside it
+  titleLine: "row-span-2 flex items-center gap-1 self-center",
   title: "text-base font-semibold text-foreground",
   list: "divide-y divide-border-subtle",
   row: "py-2.5",

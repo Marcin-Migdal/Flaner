@@ -846,6 +846,7 @@
       "import": "Importuj plik"
     },
     "actions": {
+      "moreAbout": "Więcej o sekcji: {{title}}",
       "cancel": "Anuluj"
     },
     "security": {
