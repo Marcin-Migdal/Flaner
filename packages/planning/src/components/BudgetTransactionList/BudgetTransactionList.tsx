@@ -44,11 +44,11 @@ export type BudgetTransactionListProps = {
   showDayNet?: boolean;
   /** Rows expand (chevron on desktop, tap on the phone) into their details and actions. */
   expandable?: boolean;
-  /*
-   * Row slots are components, not render functions, so a row that did not change skips its render. Pass a component
-   * defined once (module level), which reads anything beyond the transaction itself from context.
+  /**
+   * Content before a row's icon (e.g. the import preview's checkbox). This and the other row slots are components,
+   * not render functions, so a row that did not change skips its render: pass one defined once (module level), which
+   * reads anything beyond the transaction itself from context.
    */
-  /** Content before a row's icon (e.g. the import preview's checkbox). */
   RowStart?: TransactionRowSlot;
   /** Content after a row's amounts (e.g. the import preview's status and edit action). */
   RowEnd?: TransactionRowSlot;

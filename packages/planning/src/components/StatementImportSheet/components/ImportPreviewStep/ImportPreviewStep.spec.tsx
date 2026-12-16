@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement, useState, type ComponentProps } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import en from "../../../../../public/locales/en/planning.json";
 import type { BudgetCategoryTree } from "../../../../api/budget";
@@ -130,6 +130,7 @@ describe("ImportPreviewStep keyboard", () => {
 });
 
 describe("ImportPreviewStep rendering (#355)", () => {
+  beforeEach(() => pickerRenders.clear());
   const rows = [row("a", "Lidl", 1), row("b", "Ikea", 2), row("c", "Zara", 3)];
 
   // Holds what the wizard holds, with new callbacks every render as the wizard passes them

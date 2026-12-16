@@ -1,9 +1,9 @@
-// The header (`BudgetRulesSection`) and the rows are separate grids: the same columns keep them aligned
-export const RULE_TABLE_COLUMNS = "desktop:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_16rem_3.5rem] desktop:gap-x-4";
+// The header (`BudgetRulesSection.styles`) and the rows are separate grids: the same columns keep them aligned
+const TABLE_COLUMNS = "desktop:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_16rem_3.5rem] desktop:gap-x-4";
 
 export const ruleRowStyles = {
   // Phone: counterparty + actions on one line, then the description keywords, then the category
-  row: `grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 ${RULE_TABLE_COLUMNS}`,
+  row: `grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 ${TABLE_COLUMNS}`,
   counterparty: "min-w-0 space-y-0.5",
   label: "truncate text-sm font-medium text-foreground",
   keywords: "flex min-w-0 flex-wrap gap-1",

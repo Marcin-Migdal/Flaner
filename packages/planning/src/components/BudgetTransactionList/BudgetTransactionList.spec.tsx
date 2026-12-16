@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import { useMemo, useState } from "react";
 import en from "../../../public/locales/en/planning.json";
@@ -385,6 +385,7 @@ describe("BudgetTransactionList", () => {
       return null;
     };
     const rendered = () => [...renders].filter(([, count]) => count > 0).map(([payee]) => payee);
+    beforeEach(() => renders.clear());
 
     // As Transactions: the rows come back from the store, an edited one as a new object
     const EditableList = () => {

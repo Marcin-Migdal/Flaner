@@ -1,4 +1,5 @@
-import { RULE_TABLE_COLUMNS } from "./components/RuleRow/RuleRow.styles";
+// The header and the rows (`RuleRow.styles`) are separate grids: the same columns keep them aligned
+const TABLE_COLUMNS = "desktop:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_16rem_3.5rem] desktop:gap-x-4";
 
 export const budgetRulesSectionStyles = {
   root: "space-y-3",
@@ -17,6 +18,6 @@ export const budgetRulesSectionStyles = {
   list: "divide-y divide-border",
   // Table from `desktop`: counterparty, "Description contains", category, actions (`columns` heads it)
   columns:
-    `hidden rounded-t-2xl border-b border-border-subtle bg-surface-subtle px-4 py-2.5 text-xs font-medium text-muted-foreground desktop:grid ${RULE_TABLE_COLUMNS}`,
+    `hidden rounded-t-2xl border-b border-border-subtle bg-surface-subtle px-4 py-2.5 text-xs font-medium text-muted-foreground desktop:grid ${TABLE_COLUMNS}`,
   empty: "px-4 py-6 text-center text-sm text-muted-foreground",
 };

@@ -90,7 +90,10 @@ const renderSection = async () => {
 };
 
 describe("BudgetRulesSection", () => {
-  beforeEach(() => setUp());
+  beforeEach(() => {
+    setUp();
+    pickerRenders.clear();
+  });
   afterEach(() => vi.clearAllMocks());
 
   it("lists each rule's counterparty, its description keywords and its category; account numbers are masked", async () => {

@@ -21,7 +21,7 @@ import {
   ImportRowFooter,
   ImportRowsContext,
   ImportRowStart,
-  isSelectableRow as isSelectable,
+  isSelectableRow,
   needsAmount,
   type ImportRowsState,
 } from "../ImportRowSlots";
@@ -157,7 +157,7 @@ export const ImportPreviewStep = ({
     () => ({ rowsById, selected, recurringRules, recurringOn, ...rowHandlers }),
     [rowsById, selected, recurringRules, recurringOn, rowHandlers],
   );
-  const isUnselected = (row: ImportPreviewRow) => isSelectable(row) && !selected.has(row.transaction.id);
+  const isUnselected = (row: ImportPreviewRow) => isSelectableRow(row) && !selected.has(row.transaction.id);
   const countOf = (status: ImportPreviewStatus) => rows.filter((row) => row.status === status).length;
 
   const counts: Record<PreviewFilter, number> = {
@@ -182,10 +182,10 @@ export const ImportPreviewStep = ({
   // Months newest first; within a month the list groups by day
   const months = [...new Set(visibleRows.map((row) => monthOfDate(row.transaction.date)))];
   const monthFormat = new Intl.DateTimeFormat(i18n.language, { month: "long", year: "numeric" });
-  const selectedCount = rows.filter((row) => isSelectable(row) && selected.has(row.transaction.id)).length;
+  const selectedCount = rows.filter((row) => isSelectableRow(row) && selected.has(row.transaction.id)).length;
   // Checked rows whose category is a rule's guess, not confirmed yet
   const unconfirmedCount = rows.filter(
-    (row) => isSelectable(row) && selected.has(row.transaction.id) && !!row.transaction.categoryId && !row.transaction.confirmed,
+    (row) => isSelectableRow(row) && selected.has(row.transaction.id) && !!row.transaction.categoryId && !row.transaction.confirmed,
   ).length;
 
   return (

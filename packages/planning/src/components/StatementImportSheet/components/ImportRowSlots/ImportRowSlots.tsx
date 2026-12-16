@@ -103,7 +103,7 @@ export const ImportRowStart = ({ transaction }: SlotProps) => {
 };
 
 /** The row's Recurring? toggle and status; desktop after the category, phones on a line below. */
-const useRowStatus = (transaction: BudgetTransaction, className: string) => {
+const RowStatusSlot = ({ transaction, className }: SlotProps & { className: string }) => {
   const state = useContext(ImportRowsContext);
   const row = state?.rowsById.get(transaction.id);
   if (!state || !row) return null;
@@ -120,9 +120,11 @@ const useRowStatus = (transaction: BudgetTransaction, className: string) => {
   );
 };
 
-export const ImportRowEnd = ({ transaction }: SlotProps) => useRowStatus(transaction, styles.rowEnd);
+export const ImportRowEnd = ({ transaction }: SlotProps) => <RowStatusSlot transaction={transaction} className={styles.rowEnd} />;
 
-export const ImportRowFooter = ({ transaction }: SlotProps) => useRowStatus(transaction, styles.rowFooter);
+export const ImportRowFooter = ({ transaction }: SlotProps) => (
+  <RowStatusSlot transaction={transaction} className={styles.rowFooter} />
+);
 
 /** Under the amount: where an amount the file did not give came from. */
 export const ImportAmountNote = ({ transaction }: SlotProps) => {
