@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import type { BudgetCategoryTree } from "../../api/budget";
 import { CategoryPicker } from "./CategoryPicker";
+import { uncategorizedOptionId } from "./uncategorizedOptionId";
 
 const i18n = createTestI18n({
   en: {
@@ -18,7 +19,9 @@ const i18n = createTestI18n({
           collapse: "Hide the subcategories of {{category}}",
           selected: "{{category}}, selected",
           guidance: "Enter chooses a subcategory or opens and closes a category",
+          types: { expense: "Expenses", income: "Income" },
         },
+        transactionFilters: { uncategorized: "Uncategorized" },
       },
     },
   },
@@ -200,6 +203,61 @@ describe("CategoryPicker", () => {
       await user.click(screen.getByLabelText("Category"));
 
       expect(options()).toEqual(["Groceries", "Clothing"]);
+    });
+  });
+
+  describe("both types", () => {
+    const options = () => screen.getAllByRole("option").map((option) => option.textContent);
+
+    it("offers expenses and income under their headings, each with Uncategorized", async () => {
+      const user = userEvent.setup();
+      const { onChange } = renderPicker({ type: "all", clearable: false, value: "fuel" });
+
+      await user.click(screen.getByLabelText("Category"));
+      expect(screen.getByText("Expenses")).toBeInTheDocument();
+      expect(screen.getByText("Income")).toBeInTheDocument();
+      expect(options()).toEqual(["Shopping", "Car", "Fuel", "Uncategorized", "Salary", "Uncategorized"]);
+
+      await user.click(screen.getAllByRole("option", { name: "Uncategorized" })[1]);
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(uncategorizedOptionId("income"));
+    });
+
+    it("chooses a whole category, found by search with the keyboard", async () => {
+      const user = userEvent.setup();
+      const { onChange } = renderPicker({ type: "all", clearable: false });
+
+      await user.type(screen.getByLabelText("Category"), "sal{Enter}");
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith("salary");
+    });
+
+    it("opens and closes a category with the right and left arrows", async () => {
+      const user = userEvent.setup();
+      const { onChange } = renderPicker({ type: "all", clearable: false });
+
+      await user.click(screen.getByLabelText("Category"));
+      await user.keyboard("{ArrowRight}");
+      expect(options()).toContain("Groceries");
+      await user.keyboard("{ArrowLeft}");
+      expect(options()).not.toContain("Groceries");
+
+      await user.keyboard("{ArrowRight}{ArrowDown}{Enter}");
+      expect(onChange).toHaveBeenCalledExactlyOnceWith("groceries");
+    });
+
+    it("says which category a found subcategory is in", async () => {
+      const user = userEvent.setup();
+      renderPicker({ type: "all", clearable: false });
+
+      await user.type(screen.getByLabelText("Category"), "groc");
+
+      expect(options()).toEqual(["Shopping / Groceries"]);
+    });
+
+    it("shows a chosen Uncategorized", () => {
+      renderPicker({ type: "all", clearable: false, value: uncategorizedOptionId("expense") });
+
+      expect(screen.getByText("Uncategorized")).toBeInTheDocument();
     });
   });
 

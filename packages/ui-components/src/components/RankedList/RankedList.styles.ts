@@ -9,5 +9,6 @@ export const rankedListStyles = {
   value: "shrink-0 font-medium tabular-nums text-foreground",
   share: "w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground",
   track: "h-1.5 w-full overflow-hidden rounded-full bg-muted",
-  fill: "h-full rounded-full",
+  // block: an inline span ignores its width and height
+  fill: "block h-full rounded-full",
 };

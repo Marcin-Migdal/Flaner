@@ -985,7 +985,11 @@
       "expand": "Show the subcategories of {{category}}",
       "collapse": "Hide the subcategories of {{category}}",
       "selected": "{{category}}, selected",
-      "guidance": "Use Up and Down to move. Enter chooses a subcategory or opens and closes a category. Escape closes the list."
+      "guidance": "Use Up and Down to move. Enter chooses a subcategory or opens and closes a category. Escape closes the list.",
+      "types": {
+        "expense": "Expenses",
+        "income": "Income"
+      }
     },
     "monthSwitcher": {
       "previous": "Previous month",
@@ -1112,7 +1116,6 @@
     },
     "import": {
       "title": "Import a statement",
-      "description": "Bring in transactions from your bank's statement file.",
       "back": "Back",
       "steps": {
         "file": "File",
@@ -1139,11 +1142,13 @@
         "bankNotDetected": "This file's layout wasn't recognized. Map its columns, or choose the bank that issued it.",
         "account": "Import to account",
         "fallbackCurrency": "Currency for rows without one",
-        "fallbackCurrencyHint": "Used only when a row doesn't state its currency.",
         "next": "Preview",
         "previewError": "Couldn't prepare the preview (no connection or exchange rate). Try again.",
         "fileAccounts": "Bank accounts in this file",
-        "fileAccountsHint": "Choose where each account's transactions go, or skip it. Remembered for the next import.",
+        "fileAccountsHelp": {
+          "label": "Where the transactions of each account go",
+          "text": "Choose where each account's transactions go, or skip it. Remembered for the next import."
+        },
         "fileAccountRows_one": "{{count}} row",
         "fileAccountRows_other": "{{count}} rows",
         "skipAccount": "Don't import",
@@ -1688,8 +1693,6 @@
           "title": "Category analysis",
           "description": "{{category}} · {{range}}",
           "label": "Category",
-          "expense": "Expenses",
-          "income": "Income",
           "subcategoryName": "{{category}} / {{subcategory}}",
           "soFar": "{{month}} so far",
           "dayOf": "Day {{day}} of {{days}}",
@@ -1729,7 +1732,7 @@
     "categories": {
       "expenseTitle": "Expense categories",
       "incomeTitle": "Income categories",
-      "hint": "Drag the handle to reorder, or focus it and use Space and the arrow keys. Subcategories use their category's icon and colour.",
+      "hint": "Drag the handle to reorder, or focus it and use Space and the arrow keys. A subcategory has its own icon and its category's colour.",
       "add": "Add category",
       "addSubcategory": "Add subcategory",
       "empty": "No categories yet.",
@@ -1753,7 +1756,7 @@
         "addSubTitle": "Add subcategory to {{parent}}",
         "editTitle": "Edit category",
         "editSubTitle": "Edit subcategory",
-        "description": "Pick a name, an icon and a colour. Its subcategories use the same icon and colour.",
+        "description": "Pick a name, an icon and a colour. Its subcategories use the same colour.",
         "subDescription": "A subcategory has its own icon and its category's colour.",
         "name": "Name",
         "namePlaceholder": "e.g. Groceries",

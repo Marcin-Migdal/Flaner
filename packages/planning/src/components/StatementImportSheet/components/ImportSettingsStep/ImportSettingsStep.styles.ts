@@ -16,7 +16,7 @@ export const importSettingsStepStyles = {
   mappingHintTooltip: "max-w-64",
   detected: "flex items-center gap-1.5 text-xs text-success-text [&>svg]:size-3.5 [&>svg]:shrink-0",
   fileAccounts: "flex min-w-0 flex-col gap-2",
-  fileAccountsHeader: "mb-2 flex flex-col gap-0.5",
+  fileAccountsHeader: "mb-2 flex items-center gap-1",
   fileAccountsTitle: "text-sm font-medium",
   fileAccountRows: "divide-y divide-border-subtle rounded-xl border border-border",
   fileAccountRow: "flex flex-wrap items-center gap-3 px-3 py-2.5 sm:flex-nowrap",
