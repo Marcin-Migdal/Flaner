@@ -93,9 +93,9 @@ export class BudgetTransactionsPage {
       .click();
   }
 
-  /** A status filter tab of the import preview, with its count. */
-  importFilter(name: RegExp, count: number): Locator {
-    return this.importSheet.getByRole("tab", { name: new RegExp(`^(${name.source})\\s*${count}$`, "i") });
+  /** A status filter tab of the import preview, with its count (any count when left out; one without rows is not shown). */
+  importFilter(name: RegExp, count?: number): Locator {
+    return this.importSheet.getByRole("tab", { name: new RegExp(`^(${name.source})\\s*${count ?? "\\d+"}$`, "i") });
   }
 
   /** A row of the list, found by its payee (on desktop the payee is an inline field, so by the row's Details button). */

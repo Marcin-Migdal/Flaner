@@ -2,15 +2,11 @@ export const importPreviewStepStyles = {
   root: "flex flex-col gap-4",
   filters: "w-full overflow-x-auto scrollbar-none",
   filterCount: "ml-1 tabular-nums text-muted-foreground",
-  toolbar: "flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground",
-  toolbarActions: "flex flex-wrap items-center gap-2",
-  keyboardHint: "hidden md:inline",
+  toolbar: "flex flex-wrap items-center justify-end gap-2",
   // Scroll margin: a row reached with the keyboard stops above the sticky footer
   months: "flex flex-col gap-4 [&_:is(input,button)]:scroll-my-20",
   month: "space-y-2",
-  monthHeader: "flex flex-wrap items-baseline gap-x-2.5 px-1",
-  monthHeading: "text-sm font-semibold first-letter:uppercase",
-  monthMeta: "text-xs font-normal text-muted-foreground",
+  monthHeading: "px-1 text-sm font-semibold first-letter:uppercase",
   checkbox: "shrink-0",
   // Right before the amount (the category column before it takes the room left)
   amountNote: "flex items-center justify-end gap-1 px-1.5 text-xs font-normal text-info-text [&>svg]:size-3",

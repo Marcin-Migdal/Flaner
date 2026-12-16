@@ -52,7 +52,7 @@ test.describe("Budget import template", () => {
     await transactions.continueToPreview();
 
     await expect(transactions.importFilter(/new|nowe/, 3)).toBeVisible();
-    await expect(transactions.importFilter(/errors|błędy/, 0)).toBeVisible();
+    await expect(transactions.importFilter(/errors|błędy/)).toBeHidden();
     // The file's rows are from November 2026: the imported month, not the current one, lists them
     await transactions.importAndShowImported(3, "transakcje");
     await expect(transactions.importSheet).toBeHidden();
@@ -64,6 +64,6 @@ test.describe("Budget import template", () => {
     await expect(transactions.columnMapping).toBeHidden();
     await transactions.continueToPreview();
     await expect(transactions.importFilter(/duplicates|duplikaty/, 3)).toBeVisible();
-    await expect(transactions.importFilter(/new|nowe/, 0)).toBeVisible();
+    await expect(transactions.importFilter(/new|nowe/)).toBeHidden();
   });
 });
