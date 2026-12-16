@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@flaner/ui-components";
 import { ChevronDown, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { BudgetCategory, BudgetCategoryType, BudgetSubcategory } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../../../utils/budgetCategoryIcons";
@@ -185,9 +185,20 @@ export const CategoryTreeCard = ({
       }),
     [],
   );
+  // Stable for the memoised rows, though the section passes new callbacks on each render (e.g. after a drop's save)
+  const latest = useRef({ onAdd, onEdit, onDelete, onMove });
+  useLayoutEffect(() => {
+    latest.current = { onAdd, onEdit, onDelete, onMove };
+  });
   const handlers = useMemo<RowHandlers>(
-    () => ({ onAdd, onEdit, onDelete, onMove, toggle }),
-    [onAdd, onEdit, onDelete, onMove, toggle],
+    () => ({
+      onAdd: (parent) => latest.current.onAdd(parent),
+      onEdit: (item, parent) => latest.current.onEdit(item, parent),
+      onDelete: (categoryId) => latest.current.onDelete(categoryId),
+      onMove: (parentId, activeId, overId) => latest.current.onMove(parentId, activeId, overId),
+      toggle,
+    }),
+    [toggle],
   );
 
   return (

@@ -1,7 +1,7 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@flaner/test-utils";
 import { OverflowTooltip } from "./OverflowTooltip";
 
@@ -63,7 +63,8 @@ describe("OverflowTooltip", () => {
   });
 
   it("stays open while the pointer moves onto it", async () => {
-    const user = userEvent.setup();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderWithProviders(
       <OverflowTooltip content="A very long payee name">
         <span>A very long…</span>
@@ -75,9 +76,11 @@ describe("OverflowTooltip", () => {
     const tooltip = await screen.findByRole("tooltip");
     await user.unhover(screen.getByText("A very long…"));
     await user.hover(tooltip);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    // Past the time to reach the tooltip
+    act(() => vi.advanceTimersByTime(500));
 
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("keeps an inline field's text and focus when it opens", async () => {
@@ -86,7 +89,7 @@ describe("OverflowTooltip", () => {
       const [value, setValue] = useState("A very long payee name");
       return (
         <OverflowTooltip content={value}>
-          <span data-testid="field">
+          <span>
             <input aria-label="Payee" value={value} onChange={(event) => setValue(event.target.value)} />
           </span>
         </OverflowTooltip>
@@ -96,7 +99,7 @@ describe("OverflowTooltip", () => {
     const input = screen.getByRole("textbox", { name: "Payee" });
     sized(input, 200, 80);
 
-    await user.hover(screen.getByTestId("field"));
+    await user.hover(input);
     expect(await screen.findByRole("tooltip")).toHaveTextContent("A very long payee name");
     await user.click(input);
     await user.type(input, "!");

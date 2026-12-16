@@ -90,7 +90,9 @@ export const OverflowTooltip = ({ content, children }: OverflowTooltipProps) => 
     onPointerDown: (event) => {
       props.onPointerDown?.(event);
       pointerDown.current = true;
-      document.addEventListener("pointerup", () => (pointerDown.current = false), { once: true });
+      const release = () => (pointerDown.current = false);
+      document.addEventListener("pointerup", release, { once: true });
+      document.addEventListener("pointercancel", release, { once: true });
       close();
     },
     onFocus: (event) => {
@@ -100,6 +102,8 @@ export const OverflowTooltip = ({ content, children }: OverflowTooltipProps) => 
     },
     onBlur: (event) => {
       props.onBlur?.(event);
+      // A press released outside the window sends no pointerup: the next focus may be the keyboard's
+      pointerDown.current = false;
       close();
     },
   });
