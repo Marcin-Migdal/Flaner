@@ -887,7 +887,7 @@
         "description": "Usuwa wszystkie konta, transakcje, kategorie, reguły i transakcje cykliczne, a także hasło i klucz odzyskiwania. Tego nie można cofnąć.",
         "action": "Zresetuj budżet",
         "dialogTitle": "Zresetować budżet?",
-        "dialogDescription": "Wszystkie dane budżetu zostaną trwale usunięte: konta, transakcje, kategorie, reguły i plany. Tego nie można cofnąć.",
+        "dialogDescription": "Wszystkie dane budżetu zostaną trwale usunięte. Tej operacji nie można cofnąć.",
         "sharedAccountsLeft": "Te konta współdzielone opuścisz zamiast je usuwać: pozostali członkowie zachowają je razem z transakcjami, a usunięte zostaną tylko Twoje kategoryzacje.",
         "sharedAccountsLeftCount_one": "Opuścisz {{count}} konto współdzielone zamiast je usuwać: pozostali członkowie zachowają je razem z transakcjami, a usunięte zostaną tylko Twoje kategoryzacje.",
         "sharedAccountsLeftCount_few": "Opuścisz {{count}} konta współdzielone zamiast je usuwać: pozostali członkowie zachowają je razem z transakcjami, a usunięte zostaną tylko Twoje kategoryzacje.",

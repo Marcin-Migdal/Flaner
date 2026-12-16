@@ -881,7 +881,7 @@
         "description": "Deletes every account, transaction, category, rule and recurring transaction, plus the passphrase and recovery key. This cannot be undone.",
         "action": "Reset budget",
         "dialogTitle": "Reset the budget?",
-        "dialogDescription": "This permanently deletes all your budget data: accounts, transactions, categories, rules and plans. It cannot be undone.",
+        "dialogDescription": "This permanently deletes all your budget data. It cannot be undone.",
         "sharedAccountsLeft": "You will leave these shared accounts instead: their other members keep them and their transactions, and only your own categorizations on them are erased.",
         "sharedAccountsLeftCount_one": "You will leave {{count}} shared account instead: its other members keep it and its transactions, and only your own categorizations on it are erased.",
         "sharedAccountsLeftCount_other": "You will leave {{count}} shared accounts instead: their other members keep them and their transactions, and only your own categorizations on them are erased.",
