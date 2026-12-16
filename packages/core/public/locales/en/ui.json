@@ -84,6 +84,8 @@
     }
   },
   "textField": {
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
     "increment": "Increase",
     "decrement": "Decrease"
   },
