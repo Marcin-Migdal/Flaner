@@ -52,7 +52,7 @@ export const PlanOutsideList = ({ rows, mainCurrency, month, onAdd, onOpen, disa
               {/* Not `Button asChild`: Slot needs a single child and Button adds its busy spinner slot */}
               <Link
                 to={transactionsHref(month, { categoryIds: [UNCATEGORIZED_FILTER], direction: "expense" })}
-                className={buttonVariants({ variant: "ghost", size: "sm" })}
+                className={cn(buttonVariants({ variant: "ghost", size: "sm" }), styles.action)}
               >
                 {t("budget.planner.reviewInTransactions")}
               </Link>
@@ -83,6 +83,7 @@ export const PlanOutsideList = ({ rows, mainCurrency, month, onAdd, onOpen, disa
             <Button
               variant="outline"
               size="sm"
+              className={styles.action}
               disabled={disabled}
               aria-label={t("budget.planner.addLimitFor", {
                 name: row.subcategory ? `${row.category.name} / ${name}` : name,

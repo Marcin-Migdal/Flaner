@@ -8,7 +8,9 @@ export const planDetailsSheetStyles = {
   progress: "flex flex-col gap-1.5",
   progressText: "text-xs text-muted-foreground",
   field: "flex items-end gap-2",
-  fieldLabel: "flex flex-col gap-1 text-xs text-muted-foreground",
+  // Phone: the field spans the sheet
+  fieldInput: "max-md:h-10 max-md:w-full max-md:text-left",
+  fieldLabel: "flex flex-col gap-1 max-md:flex-1 text-xs text-muted-foreground",
   transactions: "flex flex-col divide-y divide-border-subtle",
   transaction: "flex items-center gap-3 py-2 text-sm",
   transactionMain: "flex min-w-0 flex-1 flex-col",

@@ -79,7 +79,7 @@ export const PlanCategoryCard = ({ card, mainCurrency, onAmountChange, onOpen, d
             <div className={styles.stats}>
               {card.recurring.length > 0 && (
                 <div
-                  className={styles.stat}
+                  className={cn(styles.stat, styles.recurringStat)}
                   aria-label={recurringLabel(card.recurringPaid, card.recurringExpected)}
                   role="group"
                 >
@@ -153,6 +153,7 @@ export const PlanCategoryCard = ({ card, mainCurrency, onAmountChange, onOpen, d
                           {format(line.spent, mainCurrency)}
                         </span>
                         <PlanAmountField
+                          className={styles.lineLimit}
                           value={line.target}
                           label={t("budget.planner.limitFor", { name: line.subcategory.name })}
                           disabled={disabled}

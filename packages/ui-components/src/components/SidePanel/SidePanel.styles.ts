@@ -1,5 +1,5 @@
 export const sidePanelStyles = {
-  content: "w-full sm:max-w-md p-4 sm:p-6 bg-card/95 backdrop-blur-md border-l border-border flex flex-col h-full shadow-2xl",
+  content: "w-full sm:max-w-md p-4 sm:p-6 data-[side=bottom]:rounded-t-2xl bg-card/95 backdrop-blur-md border-l border-border flex flex-col h-full shadow-2xl",
   header: "p-0 border-b border-border pb-4",
   title: "text-xl font-bold font-heading",
   description: "text-xs text-muted-foreground mt-1",

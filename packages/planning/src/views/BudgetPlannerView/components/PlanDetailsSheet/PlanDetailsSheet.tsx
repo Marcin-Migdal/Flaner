@@ -131,6 +131,7 @@ export const PlanDetailsSheet = ({
           <label className={styles.fieldLabel}>
             {targetLabel}
             <PlanAmountField
+                className={styles.fieldInput}
               value={target}
               label={t("budget.planner.limitFor", { name })}
               disabled={disabled}
