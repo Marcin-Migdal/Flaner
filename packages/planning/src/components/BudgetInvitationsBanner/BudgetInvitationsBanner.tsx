@@ -18,9 +18,7 @@ export const BudgetInvitationsBanner = () => {
       {invitations.map(({ accountId, name, inviter }) => (
         <Alert key={accountId} role="status" className={styles.banner}>
           <Users aria-hidden="true" />
-          <AlertTitle className={styles.title}>
-            {t("budget.invitation.banner", { inviter: inviter.username, name })}
-          </AlertTitle>
+          <AlertTitle>{t("budget.invitation.banner", { inviter: inviter.username, name })}</AlertTitle>
           <AlertDescription className={styles.action}>
             <Button variant="outline" size="sm" onClick={() => setReviewingId(accountId)}>
               {t("budget.invitation.review")}

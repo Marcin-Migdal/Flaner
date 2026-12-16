@@ -267,9 +267,11 @@ export const BudgetAccountsSection = () => {
               </span>
             }
             title={`${mainCurrency} · ${new Intl.DisplayNames(i18n.language, { type: "currency" }).of(mainCurrency) ?? mainCurrency}`}
-            description={t(
-              sharesAccount ? "budget.accounts.mainCurrency.lockedShared" : "budget.accounts.mainCurrency.locked",
-            )}
+            description={
+              <span className={styles.lockedReason}>
+                {t(sharesAccount ? "budget.accounts.mainCurrency.lockedShared" : "budget.accounts.mainCurrency.locked")}
+              </span>
+            }
             trailing={<Lock aria-hidden="true" className={styles.lockIcon} />}
           />
         ) : (

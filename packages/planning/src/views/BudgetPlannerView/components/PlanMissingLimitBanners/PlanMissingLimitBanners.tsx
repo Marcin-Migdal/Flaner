@@ -39,7 +39,7 @@ export const PlanMissingLimitBanners = ({
         return (
           <Alert key={id} className={styles.banner}>
             <Repeat aria-hidden="true" />
-            <AlertTitle className={styles.title}>{t("budget.planner.banner.title", { payee, month: monthLabel })}</AlertTitle>
+            <AlertTitle>{t("budget.planner.banner.title", { payee, month: monthLabel })}</AlertTitle>
             <AlertDescription>
               {t("budget.planner.banner.description", {
                 amount: format(item.planRecurring.expected, mainCurrency),

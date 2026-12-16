@@ -158,7 +158,8 @@ function DialogTitle({
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "font-heading text-base leading-none font-medium",
+        // Phone: a title often wraps; its lines get room and stay clear of the corner close button
+        "font-heading text-base leading-none font-medium max-md:pr-6 max-md:leading-snug",
         className
       )}
       {...props}
