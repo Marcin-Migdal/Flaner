@@ -3,6 +3,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   FormDatePicker,
@@ -236,7 +237,7 @@ export const RecurringRuleDialog = ({
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent className={styles.content}>
-        <DialogHeader className={styles.header}>
+        <DialogHeader>
           <div className={styles.titleLine}>
             <DialogTitle>{t(recurring ? "budget.recurringForm.editTitle" : "budget.recurringForm.title")}</DialogTitle>
             <SharedAccountMarker account={account} tip="recurring" />
@@ -400,7 +401,7 @@ export const RecurringRuleDialog = ({
               )}
             </div>
 
-            <div className={styles.footer}>
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={close} disabled={isPending}>
                 {t("budget.recurringForm.cancel")}
               </Button>
@@ -413,7 +414,7 @@ export const RecurringRuleDialog = ({
                       : "budget.recurringForm.save",
                 )}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </FormProvider>
       </DialogContent>

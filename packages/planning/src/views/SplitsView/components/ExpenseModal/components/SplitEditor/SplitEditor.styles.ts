@@ -5,7 +5,7 @@ export const splitTypeButtonVariants = cva(
   {
     variants: {
       active: {
-        true: "bg-background text-foreground shadow-sm",
+        true: "bg-card text-foreground shadow-sm",
         false: "text-muted-foreground hover:text-foreground",
       },
     },
@@ -33,8 +33,8 @@ export const splitEditorStyles = {
   root: "flex flex-col gap-3",
   header: "flex items-center justify-between gap-3",
   title: "font-semibold text-sm",
-  segmented: "flex w-full sm:w-64 items-center gap-1 rounded-lg bg-muted p-1",
-  rows: "flex flex-col divide-y divide-border/50 rounded-xl border border-border/60 bg-muted/20",
+  segmented: "flex w-full sm:w-64 items-center gap-1 rounded-lg bg-surface-strong p-1",
+  rows: "flex flex-col divide-y divide-border/50 rounded-xl border bg-card",
   row: "flex items-center gap-3 px-3 py-2 min-h-12",
   rowAvatar: "size-7 shrink-0",
   rowAvatarFallback: "text-3xs font-semibold",

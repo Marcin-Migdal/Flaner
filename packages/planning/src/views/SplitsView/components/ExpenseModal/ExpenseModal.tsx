@@ -4,6 +4,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   FormDatePicker,
@@ -196,7 +197,7 @@ export const ExpenseModal = ({ open, onOpenChange, group, members, expenseToEdit
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={styles.content}>
-        <DialogHeader className={styles.header}>
+        <DialogHeader>
           <DialogTitle>{isEdit ? t("splits.expenseModal.editTitle") : t("splits.expenseModal.title")}</DialogTitle>
         </DialogHeader>
 
@@ -246,14 +247,14 @@ export const ExpenseModal = ({ open, onOpenChange, group, members, expenseToEdit
               <SplitEditor membersById={membersById} />
             </div>
 
-            <div className={styles.footer}>
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
                 {t("splits.actions.cancel")}
               </Button>
               <Button type="submit" variant="brand" isBusy={isPending || methods.formState.isSubmitting}>
                 {isEdit ? t("splits.actions.save") : t("splits.actions.addExpense")}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </FormProvider>
       </DialogContent>

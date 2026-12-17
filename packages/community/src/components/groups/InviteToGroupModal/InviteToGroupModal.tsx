@@ -1,7 +1,7 @@
 import { useAuth } from "@flaner/shared/context";
 import { useDebounce } from "@flaner/shared/hooks";
-import { Avatar, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input } from "@flaner/ui-components";
-import { Check, Clock, Loader2, Search, UserPlus, X } from "lucide-react";
+import { Avatar, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, IconTextField } from "@flaner/ui-components";
+import { Check, Clock, Loader2, Search, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useCommunityTranslations } from "../../../hooks/useCommunityTranslations";
 import { useGetFriendsListRealtimeQuery, useGetGroupMembersQuery, useGetGroupPendingInvitationsQuery, useGetUsersRealtimeQuery, useInviteUserToGroupMutation, useSearchUsersQuery } from "../../../hooks";
@@ -62,10 +62,10 @@ export function InviteToGroupModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md bg-card/95 backdrop-blur-xl border border-border/60 shadow-2xl overflow-hidden flex flex-col max-h-[85vh] p-0">
-        <DialogHeader className="px-6 pt-6 pb-4">
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
           <div className="flex items-center gap-3.5">
-            <div className="size-11 rounded-2xl bg-gradient-to-tr from-brand/20 via-brand/10 to-transparent border border-brand/20 flex items-center justify-center text-brand-text shadow-inner shrink-0">
+            <div className="size-11 rounded-2xl bg-brand-subtle border border-brand/20 flex items-center justify-center text-brand-text shrink-0">
               <UserPlus className="size-5" />
             </div>
             <div>
@@ -79,28 +79,20 @@ export function InviteToGroupModal({
           </div>
         </DialogHeader>
 
-        <div className="px-6 pb-3">
-          <div className="relative flex items-center">
-            <Search className="absolute left-3.5 size-4 text-muted-foreground pointer-events-none" />
-            <Input
-              placeholder={t("inviteToGroup.search")}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-9 h-11 bg-muted/50 hover:bg-muted/80 focus-visible:bg-background border-border/50 focus-visible:border-brand/50 focus-visible:ring-2 focus-visible:ring-brand/20 rounded-2xl text-sm transition-all shadow-inner"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 p-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
+        <IconTextField
+          type="search"
+          size="lg"
+          alwaysOpen
+          icon={<Search aria-hidden="true" />}
+          aria-label={t("inviteToGroup.search")}
+          placeholder={t("inviteToGroup.search")}
+          isClearable
+          onClear={() => setSearchQuery("")}
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
 
-        <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-3 space-y-2 border-t border-border/40 scrollbar-none">
+        <div className="-mx-4 space-y-2 border-t px-2 pt-3">
           {isLoading ? (
             <div className="flex justify-center items-center py-12 text-muted-foreground text-sm gap-2.5 font-medium">
               <Loader2 className="size-5 animate-spin text-brand-text" />
@@ -113,7 +105,7 @@ export function InviteToGroupModal({
               const isCurrentlyInviting = invitingId === targetUser.uid;
 
               return (
-                <div key={targetUser.uid} className="flex items-center justify-between gap-3 p-3 rounded-2xl hover:bg-muted/40 transition-all duration-200 border border-transparent hover:border-border/50 group">
+                <div key={targetUser.uid} className="flex items-center justify-between gap-3 p-2 rounded-xl hover:bg-card transition-colors group">
                   <div className="flex min-w-0 items-center gap-3">
                     <Avatar
                       variant="brand"
@@ -161,7 +153,7 @@ export function InviteToGroupModal({
             })
           ) : (
             <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-              <div className="size-14 rounded-3xl bg-muted/40 border border-border/50 flex items-center justify-center text-muted-foreground mb-3 shadow-sm">
+              <div className="size-14 rounded-3xl bg-card border flex items-center justify-center text-muted-foreground mb-3 shadow-sm">
                 <Search className="size-6 text-muted-foreground/50" />
               </div>
               <h4 className="text-sm font-semibold text-foreground mb-1">

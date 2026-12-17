@@ -81,7 +81,7 @@ export function SlotVotingModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[480px] p-6 gap-6 bg-background rounded-2xl border shadow-xl">
+      <DialogContent className="sm:max-w-[480px] gap-6">
         <DialogHeader className="space-y-1">
           <div className="flex items-center gap-2">
             <div
@@ -182,6 +182,7 @@ export function SlotVotingModal({
                     className={slotVotingParticipantPillVariants({ vote: "yes" })}
                   >
                     <Avatar
+                      variant="neutral"
                       name={p.name}
                       src={p.avatarUrl}
                       className="size-4"
@@ -209,6 +210,7 @@ export function SlotVotingModal({
                     className={slotVotingParticipantPillVariants({ vote: "maybe" })}
                   >
                     <Avatar
+                      variant="neutral"
                       name={p.name}
                       src={p.avatarUrl}
                       className="size-4"
@@ -236,6 +238,7 @@ export function SlotVotingModal({
                     className={slotVotingParticipantPillVariants({ vote: "no" })}
                   >
                     <Avatar
+                      variant="neutral"
                       name={p.name}
                       src={p.avatarUrl}
                       className="size-4"
@@ -262,6 +265,7 @@ export function SlotVotingModal({
                     className={slotVotingParticipantPillVariants({ vote: "unvoted" })}
                   >
                     <Avatar
+                      variant="neutral"
                       name={p.name}
                       src={p.avatarUrl}
                       className="size-4"

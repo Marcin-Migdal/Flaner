@@ -5,6 +5,7 @@ import {
   DatePicker,
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   FormDatePicker,
@@ -230,7 +231,7 @@ export const BudgetTransactionDialog = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={styles.content}>
-        <DialogHeader className={styles.header}>
+        <DialogHeader>
           <div className={styles.titleLine}>
             <DialogTitle>{t(transaction ? "budget.transactionForm.editTitle" : "budget.transactionForm.title")}</DialogTitle>
             <SharedAccountMarker account={accounts.find(({ id }) => id === accountField.value)} />
@@ -367,7 +368,7 @@ export const BudgetTransactionDialog = ({
               />
             </div>
 
-            <div className={styles.footer}>
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
                 {t("budget.transactionForm.cancel")}
               </Button>
@@ -375,7 +376,7 @@ export const BudgetTransactionDialog = ({
               <Button type="submit" variant="brand" isBusy={isPending} disabled={saveDisabled || (isForeign && isRateFetching)}>
                 {t(transaction ? "budget.transactionForm.saveEdit" : "budget.transactionForm.save")}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </FormProvider>
       </DialogContent>

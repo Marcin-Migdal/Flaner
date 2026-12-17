@@ -3,6 +3,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   FormSelect,
@@ -96,7 +97,7 @@ export const SplitGroupModal = ({ open, onOpenChange, groupToEdit = null, onSucc
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={styles.content}>
-        <DialogHeader className={styles.header}>
+        <DialogHeader>
           <DialogTitle>{isEdit ? t("splits.groupModal.editTitle") : t("splits.groupModal.title")}</DialogTitle>
         </DialogHeader>
 
@@ -139,14 +140,14 @@ export const SplitGroupModal = ({ open, onOpenChange, groupToEdit = null, onSucc
               )}
             </div>
 
-            <div className={styles.footer}>
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
                 {t("splits.actions.cancel")}
               </Button>
               <Button type="submit" variant="brand" isBusy={isPending || methods.formState.isSubmitting}>
                 {isEdit ? t("splits.actions.save") : t("splits.actions.createGroup")}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </FormProvider>
       </DialogContent>

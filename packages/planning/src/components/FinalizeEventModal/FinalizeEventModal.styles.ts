@@ -6,7 +6,7 @@ export const finalizeSlotItemVariants = cva(
     variants: {
       isSelected: {
         true: "bg-primary/10 border-primary ring-2 ring-primary/40 shadow-sm",
-        false: "bg-background/60 hover:bg-accent/40 border-border/60",
+        false: "bg-card hover:border-border border-border/60",
       },
     },
     defaultVariants: {

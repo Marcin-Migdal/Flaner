@@ -4,7 +4,7 @@
 export const manageGroupRolesSectionStyles = {
   container: "space-y-4 pt-1",
   rolesDesc: "text-xs text-muted-foreground px-0.5",
-  tabsList: "w-full grid grid-cols-3 h-10 p-1 bg-muted/60 rounded-xl",
+  tabsList: "w-full grid grid-cols-3 h-10 p-1 rounded-xl",
   tabsTrigger:
     "flex items-center justify-center gap-1.5 text-xs font-semibold rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all cursor-pointer",
   permissionsList: "space-y-2.5 pt-1",

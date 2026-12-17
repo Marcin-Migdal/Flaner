@@ -3,7 +3,7 @@ import { cva } from "class-variance-authority";
 export const selectControlVariants = cva("border transition-all", {
   variants: {
     variant: {
-      default: "rounded-lg bg-transparent dark:bg-input/30 min-h-[40px] text-sm duration-200 border-input-border hover:border-accent",
+      default: "rounded-lg bg-card dark:bg-input/30 min-h-[40px] text-sm duration-200 border-input-border hover:border-accent",
       glass:
         "rounded-xl backdrop-blur-md shadow-sm min-h-[36px] md:min-h-[44px] text-xs md:text-sm duration-300 border-border-subtle bg-surface-subtle hover:bg-surface-hover hover:border-border",
     },

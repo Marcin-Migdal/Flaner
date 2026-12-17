@@ -1,4 +1,3 @@
-import { useIsMobile } from "@flaner/shared/hooks";
 import {
   Alert,
   AlertDescription,
@@ -12,8 +11,6 @@ import {
   DialogHeader,
   DialogTitle,
   ListItem,
-  Sheet,
-  SidePanel,
 } from "@flaner/ui-components";
 import { Check, Info, TriangleAlert } from "lucide-react";
 import { OverflowTooltip } from "../OverflowTooltip";
@@ -37,7 +34,6 @@ export type BudgetInvitationDialogProps = {
  */
 export const BudgetInvitationDialog = ({ invitation, onClose }: BudgetInvitationDialogProps) => {
   const { t, i18n } = usePlanningTranslations();
-  const isMobile = useIsMobile();
   const isOnline = useIsOnline();
   const showWriteError = useBudgetWriteErrorToast();
   const { data: profile } = useGetBudgetProfileQuery();
@@ -96,6 +92,7 @@ export const BudgetInvitationDialog = ({ invitation, onClose }: BudgetInvitation
               <ListItem
                 key={member.uid}
                 asChild
+                variant="plain"
                 leading={<Avatar className={styles.memberAvatar} name={member.username} src={member.avatarUrl} />}
                 title={
                   <span className={styles.nameLine}>
@@ -155,17 +152,6 @@ export const BudgetInvitationDialog = ({ invitation, onClose }: BudgetInvitation
 
   const close = (open: boolean) => !open && !isBusy && onClose();
 
-  if (isMobile) {
-    return (
-      <Sheet open={invitation !== null} onOpenChange={close}>
-        {invitation && (
-          <SidePanel side="bottom" title={title} description={metaOf(invitation)}>
-            {renderBody(invitation)}
-          </SidePanel>
-        )}
-      </Sheet>
-    );
-  }
   return (
     <Dialog open={invitation !== null} onOpenChange={close}>
       <DialogContent showCloseButton={!isBusy}>

@@ -1,5 +1,5 @@
 import { useMoneyFormatter } from "@flaner/shared/hooks";
-import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@flaner/ui-components";
+import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@flaner/ui-components";
 import { parseISO } from "date-fns";
 import { OverflowTooltip } from "../../../../components/OverflowTooltip";
 import type { BudgetTransaction } from "../../../../api/budget";
@@ -73,11 +73,11 @@ export const LinkOccurrenceDialog = ({
             ))}
           </ul>
         )}
-        <div className={styles.footer}>
+        <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             {t("budget.planner.details.cancel")}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

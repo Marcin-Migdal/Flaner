@@ -25,7 +25,7 @@ export const customSlotsStyles = {
   optionsSection: "flex flex-col gap-3 pt-3 border-t border-border/50",
   footer: "flex items-center justify-end gap-2 pt-3 border-t border-border/50 w-full",
   cancelButton: "h-8 px-3 text-xs rounded-lg cursor-pointer",
-  okButton: "h-8 px-4 text-xs bg-brand text-brand-foreground hover:bg-brand/90 font-semibold shadow-sm rounded-lg cursor-pointer transition-colors",
+  okButton: "h-8 px-4 text-xs rounded-lg",
 };
 
 export const presetItemVariants = cva(

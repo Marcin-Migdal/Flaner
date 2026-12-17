@@ -12,7 +12,7 @@ export const keywordListFieldStyles = {
 };
 
 export const keywordListBoxVariants = cva(
-  "flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border p-1.5 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50",
+  "flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg border bg-card p-1.5 dark:bg-input/30 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50",
   {
     variants: {
       empty: { true: "border-dashed", false: "" },

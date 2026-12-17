@@ -70,7 +70,7 @@ export const DeleteTemplateModal: React.FC<DeleteTemplateModalProps> = ({
           <p>{t("spooler.templates.deleteCascadeBody")}</p>
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={isPending}>
             {t("spooler.common.cancel")}
           </Button>

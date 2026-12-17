@@ -616,7 +616,7 @@ export const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
           description={t("spooler.templates.editCascadeBody")}
           confirmLabel={t("spooler.templates.updateSpoolsConfirm")}
           cancelLabel={t("spooler.templates.updateTemplateOnly")}
-          variant="primary"
+          variant="brand"
           isConfirming={editMutation.isPending}
         />
       )}

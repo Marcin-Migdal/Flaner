@@ -3,6 +3,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   FormImagePicker,
@@ -90,13 +91,13 @@ export function CreateGroupModal({ open, onOpenChange }: CreateGroupModalProps) 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("groupsView.createModal.title")}</DialogTitle>
         </DialogHeader>
 
         <FormProvider {...methods}>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <FormImagePicker
               control={control}
               name="avatarUrl"
@@ -145,14 +146,14 @@ export function CreateGroupModal({ open, onOpenChange }: CreateGroupModalProps) 
               />
             )}
 
-            <div className="flex justify-end gap-3 pt-4">
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
                 {t("groupsView.createModal.cancel")}
               </Button>
-              <Button type="submit" isBusy={isPending || isSubmitting}>
+              <Button type="submit" variant="brand" isBusy={isPending || isSubmitting}>
                 {t("groupsView.createModal.submit")}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </FormProvider>
       </DialogContent>

@@ -202,7 +202,7 @@ export const BudgetRecurringTab = () => {
         title={pending ? t(`budget.recurring.${pending.kind}Confirm.title`) : ""}
         description={pending ? describePending(pending) : undefined}
         confirmLabel={pending ? t(`budget.recurring.${pending.kind}Confirm.confirm`) : ""}
-        variant={pending?.kind === "delete" ? "destructive" : "primary"}
+        variant={pending?.kind === "delete" ? "destructive" : "brand"}
         isConfirming={isStopping || isDeleting || isExcluding}
         onConfirm={() => pending && void confirm(pending)}
       />

@@ -6,6 +6,28 @@ import { Button } from "./button"
 import { XIcon } from "lucide-react"
 import { useUiTranslations } from "../../hooks/useUiTranslations"
 
+/** Lets `DialogHeader` take over the corner close button, so it stays visible while the body scrolls. */
+const DialogCloseContext = React.createContext<{ closeLabel?: string; setInHeader: (inHeader: boolean) => void } | null>(null)
+
+/** The phone sheet keeps the height it opened with (a search must not shrink it while typing), but never grows past the screen. */
+const keepOpeningHeightOnPhone = (node: HTMLDivElement | null) => {
+  if (node && typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches) {
+    node.style.minHeight = `min(${node.offsetHeight}px, calc(100dvh - 40px))`
+  }
+}
+
+function DialogCloseButton({ closeLabel, className }: { closeLabel?: string; className?: string }) {
+  const { t } = useUiTranslations()
+  return (
+    <DialogPrimitive.Close data-slot="dialog-close" asChild>
+      <Button variant="ghost" className={cn("absolute top-2 right-2", className)} size="icon-sm">
+        <XIcon />
+        <span className="sr-only">{closeLabel ?? t("close")}</span>
+      </Button>
+    </DialogPrimitive.Close>
+  )
+}
+
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -60,12 +82,14 @@ function DialogContent({
   /** Accessible name of the corner close button; defaults to `ui:close` (translated). */
   closeLabel?: string
 }) {
-  const { t } = useUiTranslations()
+  const [closeInHeader, setInHeader] = React.useState(false)
+  const close = React.useMemo(() => ({ closeLabel, setInHeader }), [closeLabel])
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        ref={keepOpeningHeightOnPhone}
         onOpenAutoFocus={(e) => {
           if (typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches) {
             e.preventDefault();
@@ -87,39 +111,43 @@ function DialogContent({
           onInteractOutside?.(e);
         }}
         className={cn(
-          // max-h: a dialog taller than the screen scrolls instead of losing its title and its buttons
+          // max-h: a dialog taller than the screen scrolls; its header and footer are sticky, so the title and the buttons stay visible
           // minmax(0, 1fr): the column shrinks to the dialog, so long text truncates instead of widening it
-          "fixed inset-0 m-auto h-fit max-h-[calc(100dvh-1rem)] overflow-y-auto z-50 grid w-full grid-cols-[minmax(0,1fr)] max-w-[calc(100%-2rem)] gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          // Light theme: the page background (form fields and cards inside are white); dark keeps the raised surface
+          "fixed inset-0 m-auto h-fit max-h-[calc(100dvh-1rem)] overflow-y-auto z-50 grid w-full grid-cols-[minmax(0,1fr)] max-w-[calc(100%-2rem)] gap-4 rounded-xl bg-background p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm dark:bg-popover data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          // Phone: a bottom sheet as tall as its content, at most the screen minus 40px
+          "max-sm:top-auto max-sm:m-0 max-sm:max-h-[calc(100dvh-40px)] max-sm:max-w-none max-sm:rounded-b-none max-sm:data-open:zoom-in-100 max-sm:data-open:slide-in-from-bottom-10 max-sm:data-closed:zoom-out-100 max-sm:data-closed:slide-out-to-bottom-10",
           className
         )}
         {...props}
       >
-        {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close data-slot="dialog-close" asChild>
-            <Button
-              variant="ghost"
-              className="absolute top-2 right-2"
-              size="icon-sm"
-            >
-              <XIcon
-              />
-              <span className="sr-only">{closeLabel ?? t("close")}</span>
-            </Button>
-          </DialogPrimitive.Close>
-        )}
+        <DialogCloseContext.Provider value={showCloseButton ? close : null}>{children}</DialogCloseContext.Provider>
+        {showCloseButton && !closeInHeader && <DialogCloseButton closeLabel={closeLabel} />}
       </DialogPrimitive.Content>
     </DialogPortal>
   )
 }
 
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+function DialogHeader({ className, children, ...props }: React.ComponentProps<"div">) {
+  const close = React.useContext(DialogCloseContext)
+  React.useLayoutEffect(() => {
+    if (!close) return undefined
+    close.setInHeader(true)
+    return () => close.setInHeader(false)
+  }, [close])
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2", className)}
+      className={cn(
+        // Full width, a line under the title; sticks to the top while the body scrolls
+        "sticky top-0 z-10 -mx-4 -mt-4 flex flex-col gap-2 border-b bg-background p-4 dark:bg-popover",
+        className
+      )}
       {...props}
-    />
+    >
+      {children}
+      {close && <DialogCloseButton closeLabel={close.closeLabel} />}
+    </div>
   )
 }
 
@@ -136,7 +164,8 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 px-4 py-2.5 sm:flex-row sm:justify-end",
+        // Same background as the dialog, a line above; buttons side by side on the right, sticky at the bottom while the body scrolls
+        "sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap justify-end gap-2 border-t bg-background px-4 py-2.5 dark:bg-popover",
         className
       )}
       {...props}

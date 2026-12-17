@@ -106,7 +106,7 @@ export function GroupInvitationsSheet() {
                   
                   <div className="flex items-center gap-2 pt-1 mt-1 border-t border-border/50">
                     <Button
-                      variant="primary"
+                      variant="brand"
                       className="flex-1 rounded-lg h-9"
                       disabled={isBusy}
                       isBusy={isAccepting}

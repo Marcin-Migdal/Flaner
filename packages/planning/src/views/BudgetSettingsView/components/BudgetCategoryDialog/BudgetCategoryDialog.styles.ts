@@ -12,7 +12,7 @@ export const budgetCategoryDialogStyles = {
   // A real radio (keyboard arrows, form semantics), drawn by the tile next to it
   radio: "peer sr-only",
   iconTile:
-    "flex size-8 items-center justify-center rounded-md border border-border bg-muted/40 peer-checked:border-current peer-checked:bg-current/15 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 [&_svg]:size-4",
+    "flex size-8 items-center justify-center rounded-md border border-border bg-card peer-checked:border-current peer-checked:bg-current/15 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 [&_svg]:size-4",
   swatch:
     "flex size-8 items-center justify-center rounded-full bg-current ring-offset-2 ring-offset-background peer-checked:ring-2 peer-checked:ring-current peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50",
   swatchCheck: "size-4 text-background",

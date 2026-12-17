@@ -49,9 +49,9 @@ export const RankedSlotsSheet = ({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-[90vw] max-w-[90vw] data-[side=right]:w-[90vw] sm:data-[side=right]:w-full sm:max-w-[498px] 2xl:max-w-[600px] p-0 flex flex-col bg-card/95 backdrop-blur-xl border-l border-border shadow-2xl"
+        className="w-[90vw] max-w-[90vw] data-[side=right]:w-[90vw] sm:data-[side=right]:w-full sm:max-w-[498px] 2xl:max-w-[600px] p-0 flex flex-col"
       >
-        <SheetHeader className="p-5 pb-4 border-b border-border/40">
+        <SheetHeader className="p-5 pb-4">
           <div className="flex items-center gap-2 text-warning-text font-semibold text-xs tracking-wider uppercase">
             <Trophy className="w-4 h-4 text-warning-text" />
             <span>{t("rankedSheet.eyebrow")}</span>
@@ -96,7 +96,7 @@ export const RankedSlotsSheet = ({
               );
             } else {
               rankBadge = (
-                <div className="px-2 py-0.5 rounded-full text-xs font-semibold text-muted-foreground bg-muted shrink-0">
+                <div className="px-2 py-0.5 rounded-full text-xs font-semibold text-muted-foreground border bg-card shrink-0">
                   #{item.rank}
                 </div>
               );

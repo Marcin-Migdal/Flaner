@@ -149,10 +149,10 @@ const ImageCropperContent = ({
         </div>
       </div>
 
-      <DialogFooter className={imageCropperModalStyles.footer}>
+      <DialogFooter>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
           onClick={handleCancel}
           disabled={isProcessing}
         >
@@ -160,7 +160,7 @@ const ImageCropperContent = ({
         </Button>
         <Button
           type="button"
-          variant="primary"
+          variant="brand"
           onClick={handleApply}
           disabled={isProcessing || !croppedAreaPixels}
         >

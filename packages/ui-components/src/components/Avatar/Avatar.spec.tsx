@@ -26,9 +26,19 @@ describe("Avatar component", () => {
     expect(screen.getByTestId("avatar")).toHaveClass("*:data-[slot=avatar-fallback]:from-brand");
   });
 
-  it("keeps the neutral fallback by default", () => {
+  it("uses the brand fallback by default", () => {
     render(
       <Avatar data-testid="avatar">
+        <AvatarFallback>JD</AvatarFallback>
+      </Avatar>
+    );
+
+    expect(screen.getByTestId("avatar").className).toContain("from-brand");
+  });
+
+  it("keeps a coloured fallback with the neutral variant", () => {
+    render(
+      <Avatar data-testid="avatar" variant="neutral">
         <AvatarFallback>JD</AvatarFallback>
       </Avatar>
     );

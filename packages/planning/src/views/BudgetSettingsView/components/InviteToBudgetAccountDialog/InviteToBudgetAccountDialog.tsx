@@ -75,6 +75,7 @@ export const InviteToBudgetAccountDialog = ({ account, onClose, actionsDisabled 
           <ListItem
             key={friend.uid}
             asChild
+            variant="plain"
             className={friend.blocked ? styles.blocked : undefined}
             leading={<Avatar className={styles.avatar} name={friend.username} src={friend.avatarUrl} />}
             title={friend.username}
@@ -89,6 +90,7 @@ export const InviteToBudgetAccountDialog = ({ account, onClose, actionsDisabled 
               !friend.blocked && (
                 <Button
                   size="sm"
+                  variant="brand"
                   isBusy={invitingId === friend.uid}
                   disabled={actionsDisabled || isPending}
                   onClick={() => void send(target.id, friend)}

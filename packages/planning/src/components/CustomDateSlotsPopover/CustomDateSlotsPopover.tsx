@@ -394,7 +394,7 @@ export const CustomDateSlotsPopover = ({
         <div className={customSlotsStyles.footer}>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             onClick={handleCancel}
             className={customSlotsStyles.cancelButton}
           >
@@ -441,7 +441,7 @@ export const CustomDateSlotsPopover = ({
         <div className={customSlotsStyles.footer}>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             onClick={handleCancel}
             className={customSlotsStyles.cancelButton}
           >
@@ -465,13 +465,7 @@ export const CustomDateSlotsPopover = ({
         <DialogTrigger asChild>{triggerButton}</DialogTrigger>
         <DialogContent
           showCloseButton={false}
-          className={cn(
-            customSlotsStyles.content,
-            viewMode === "presets"
-              ? customSlotsStyles.contentPresets
-              : customSlotsStyles.contentCustom,
-            "max-h-[90dvh] overflow-y-auto p-4 sm:p-6",
-          )}
+          className="gap-3"
         >
           <DialogTitle className="sr-only">{t("customSlots.triggerButton")}</DialogTitle>
           {content}
