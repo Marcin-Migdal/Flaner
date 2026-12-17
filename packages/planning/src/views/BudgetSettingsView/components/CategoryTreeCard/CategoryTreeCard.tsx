@@ -9,7 +9,7 @@ import {
 } from "@flaner/ui-components";
 import { ChevronDown, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { memo, useCallback, useMemo, useState } from "react";
-import { OverflowTooltip } from "../../../../components/OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import type { BudgetCategory, BudgetCategoryType, BudgetSubcategory } from "../../../../api/budget";
 import { useLatest } from "../../../../hooks/useLatest";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";

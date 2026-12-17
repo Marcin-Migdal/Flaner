@@ -19,7 +19,7 @@ import {
   type BudgetRule,
   type BudgetRuleChanges,
 } from "../../../../api/budget";
-import { OverflowTooltip } from "../../../../components/OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import { CategoryFilterMenu } from "../../../../components/CategoryFilterMenu";
 import {
   useDeleteBudgetRuleMutation,

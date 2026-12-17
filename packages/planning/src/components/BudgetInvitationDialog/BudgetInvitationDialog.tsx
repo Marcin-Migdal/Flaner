@@ -13,7 +13,7 @@ import {
   ListItem,
 } from "@flaner/ui-components";
 import { Check, Info, TriangleAlert } from "lucide-react";
-import { OverflowTooltip } from "../OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import { MAX_BUDGET_ACCOUNT_MEMBERS, type BudgetReceivedInvitation } from "../../api/budget";
 import { useAcceptBudgetInvitationMutation, useRejectBudgetInvitationMutation } from "../../hooks/api/mutation";
 import { useGetBudgetProfileQuery } from "../../hooks/api/query";

@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import type { RecurringMonth, RecurringMonthOccurrence } from "../../../../utils/budgetSummary";
 import { signedAmount } from "../../../../utils/monthLedger";
-import { OverflowTooltip } from "../../../../components/OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import { RecurringStatusBadge } from "../../../../components/RecurringStatusBadge";
 import { SummaryScrollList } from "../SummaryScrollList";
 import { summaryRecurringCardStyles as styles } from "./SummaryRecurringCard.styles";

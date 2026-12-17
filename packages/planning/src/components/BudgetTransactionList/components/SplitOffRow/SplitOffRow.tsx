@@ -3,7 +3,7 @@ import { cn } from "@flaner/shared/utils";
 import { Badge, Button } from "@flaner/ui-components";
 import { ChevronDown, CircleHelp, Eye, EyeOff, Pencil, Trash2, Undo2, Unlink } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
-import { OverflowTooltip } from "../../../OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import type { BudgetCategoryTree, BudgetSplitOff, BudgetTransaction } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../../../utils/budgetCategoryIcons";

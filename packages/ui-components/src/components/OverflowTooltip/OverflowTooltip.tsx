@@ -1,4 +1,4 @@
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@flaner/ui-components";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 import {
   cloneElement,
   useEffect,
@@ -31,7 +31,7 @@ const isCutOff = (trigger: HTMLElement | null) => {
   const field = input ?? trigger;
   if (!field) return false;
   // Or a part of the child is (a category path shortens its category); not a part hidden in some other way (sr-only)
-  const parts = [...field.querySelectorAll("*")].filter((part) => getComputedStyle(part).textOverflow === "ellipsis");
+  const parts = Array.from(field.querySelectorAll("*")).filter((part) => getComputedStyle(part).textOverflow === "ellipsis");
   return [field, ...parts].some((element) => element.scrollWidth > element.clientWidth);
 };
 

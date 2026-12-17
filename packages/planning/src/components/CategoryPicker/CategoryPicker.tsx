@@ -1,7 +1,7 @@
 import { useIsMobile } from "@flaner/shared/hooks";
 import { cn } from "@flaner/shared/utils";
 import { Badge, CustomMenu, CustomMenuList, Field, Select, type SelectOption } from "@flaner/ui-components";
-import { OverflowTooltip } from "../OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import { ChevronDown, CircleHelp } from "lucide-react";
 import { createContext, use, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { components, type GroupBase, type OptionProps } from "react-select";

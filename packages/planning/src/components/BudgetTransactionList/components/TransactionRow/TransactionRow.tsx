@@ -11,7 +11,7 @@ import { splitRest } from "../../../../utils/splitOffs";
 import { amountPatch, categoryPatch } from "../../../../utils/transactionEdits";
 import { CategoryPicker } from "../../../CategoryPicker";
 import { InlineEdit } from "../../../InlineEdit";
-import { OverflowTooltip } from "../../../OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import { SharedAccountMarker } from "../../../SharedAccountMarker";
 import type { TransactionSplitActions } from "../../types";
 import { SplitOffRow } from "../SplitOffRow";

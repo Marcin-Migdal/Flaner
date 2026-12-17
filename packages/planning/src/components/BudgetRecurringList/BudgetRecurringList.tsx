@@ -26,7 +26,7 @@ import {
   type OccurrenceStatus,
 } from "../../utils/recurringTransactions";
 import { CategoryPicker } from "../CategoryPicker";
-import { OverflowTooltip } from "../OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import { RecurringStatusBadge } from "../RecurringStatusBadge";
 import { shiftDay, todayDay } from "../../utils/repeatRules";
 import { budgetRecurringListStyles as styles } from "./BudgetRecurringList.styles";

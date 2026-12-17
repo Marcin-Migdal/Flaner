@@ -16,7 +16,7 @@ import {
 } from "@flaner/ui-components";
 import { Crown, LogOut, MoreHorizontal, ShieldCheck, UserMinus, UserPlus } from "lucide-react";
 import { useState } from "react";
-import { OverflowTooltip } from "../../../../components/OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import { MAX_BUDGET_ACCOUNT_MEMBERS, type BudgetAccount, type BudgetPerson } from "../../../../api/budget";
 import { useCancelBudgetInvitationMutation } from "../../../../hooks/api/mutation";
 import { useGetBudgetAccountMembersQuery } from "../../../../hooks/api/query";

@@ -21,7 +21,7 @@ import { parseISO } from "date-fns";
 import { Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { OverflowTooltip } from "../../../../components/OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import type { BudgetAccount, BudgetMonth, BudgetRecurring, BudgetTransaction } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { signedAmount } from "../../../../utils/monthLedger";

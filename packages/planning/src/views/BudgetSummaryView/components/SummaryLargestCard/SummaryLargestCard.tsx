@@ -4,7 +4,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@flaner/ui-compone
 import { parseISO } from "date-fns";
 import { ChevronRight, CircleHelp } from "lucide-react";
 import { Link } from "react-router";
-import { OverflowTooltip } from "../../../../components/OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import type { BudgetCategoryTree } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import type { OneOffExpense } from "../../../../utils/budgetAnalysis";

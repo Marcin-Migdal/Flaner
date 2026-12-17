@@ -1,5 +1,5 @@
 import { cn } from "@flaner/shared/utils";
-import { OverflowTooltip } from "../OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import { categoryPathStyles as styles } from "./CategoryPath.styles";
 
 export type CategoryPathProps = {
