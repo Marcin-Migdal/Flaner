@@ -275,12 +275,12 @@ export const seedNotification = async (
   await seedDocument(`users/${recipient.uid}/notifications/${id}`, notification);
 };
 
-export type SeedGroupOptions = Pick<Group, "type" | "requiresApproval"> & { name?: string };
+export type SeedGroupOptions = Pick<Group, "type" | "requiresApproval"> & { name?: string; description?: string };
 
 export type SeededGroup = { id: string; name: string };
 
 /** Seeds a group owned by `owner` (group doc + owner membership), as `createGroup` would. */
-export const seedGroup = async (owner: E2EUser, { type, requiresApproval, name }: SeedGroupOptions): Promise<SeededGroup> => {
+export const seedGroup = async (owner: E2EUser, { type, requiresApproval, name, description = "" }: SeedGroupOptions): Promise<SeededGroup> => {
   const id = uniqueId("g");
   const groupName = name ?? `E2E Group ${id}`;
   const now = Date.now();
@@ -289,7 +289,7 @@ export const seedGroup = async (owner: E2EUser, { type, requiresApproval, name }
     id,
     name: groupName,
     nameLower: groupName.toLowerCase(),
-    description: "",
+    description,
     avatarUrl: null,
     ownerId: owner.uid,
     type,
@@ -404,10 +404,11 @@ export const seedLookupMaterial = async (owner: E2EUser, name: string) => {
   await seedDocument(`lookup_materials/${material.id}`, material);
 };
 
-export type SeedExpense = Pick<Expense, "amount" | "currency" | "date" | "paidBy" | "splits">;
+export type SeedExpense = Pick<Expense, "amount" | "currency" | "date" | "paidBy" | "splits"> & Partial<Pick<Expense, "title" | "category">>;
 export type SeedSettlement = Pick<Settlement, "payerId" | "receiverId" | "amount" | "currency" | "date" | "status">;
 
 export type SeedSplitGroupOptions = {
+  name?: string;
   defaultCurrency: string;
   expenses: SeedExpense[];
   settlements: SeedSettlement[];
@@ -419,10 +420,10 @@ export type SeedSplitGroupOptions = {
  */
 export const seedSplitGroup = async (
   members: E2EUser[],
-  { defaultCurrency, expenses, settlements }: SeedSplitGroupOptions,
+  { name: groupName, defaultCurrency, expenses, settlements }: SeedSplitGroupOptions,
 ): Promise<SeededGroup> => {
   const id = uniqueId("sg");
-  const name = `E2E Split ${id}`;
+  const name = groupName ?? `E2E Split ${id}`;
   const now = Date.now();
 
   let state: GroupBalanceState = { balances: {}, pairBalances: {} };
@@ -462,11 +463,11 @@ export const seedSplitGroup = async (
   await Promise.all([
     ...expenses.map((seed, index) => {
       const expense: Expense = {
+        title: `Expense ${index + 1}`,
+        category: "general",
         ...seed,
         id: `e${index}`,
         groupId: id,
-        title: `Expense ${index + 1}`,
-        category: "general",
         splitType: "exact",
         createdBy: seed.paidBy,
         createdAt: now + index,
