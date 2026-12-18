@@ -404,7 +404,8 @@ export const ImagePicker = React.forwardRef<HTMLInputElement, ImagePickerProps>(
     const meta = getAttachmentMetadata();
     const isRow = variant === "row";
     const canCropPhoto = isInternalEditableImage(previewUrl);
-    const actionSize = isRow ? "size-9" : "size-7";
+    const actionSize = isRow ? "size-10" : "size-7";
+    const actionIconSize = isRow ? "size-4" : "size-3.5";
 
     const fileInput = (
       <input
@@ -445,7 +446,7 @@ export const ImagePicker = React.forwardRef<HTMLInputElement, ImagePickerProps>(
                       : "opacity-40 cursor-not-allowed text-muted-foreground hover:bg-transparent"
                   )}
                 >
-                  <Crop className="size-3.5" />
+                  <Crop className={actionIconSize} />
                 </AttachmentAction>
               </TooltipTrigger>
               <TooltipContent className="max-w-[240px] text-center text-xs">
@@ -468,7 +469,7 @@ export const ImagePicker = React.forwardRef<HTMLInputElement, ImagePickerProps>(
             actionSize
           )}
         >
-          <Trash2 className="size-3.5" />
+          <Trash2 className={actionIconSize} />
         </AttachmentAction>
       </>
     );
@@ -509,6 +510,7 @@ export const ImagePicker = React.forwardRef<HTMLInputElement, ImagePickerProps>(
             <Button
               type="button"
               variant="outline"
+              className={styles.rowButton}
               aria-label={label ? `${chooseLabel}: ${label}` : undefined}
               isBusy={isCompressing}
               disabled={disabled}

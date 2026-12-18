@@ -38,7 +38,7 @@ vi.mock("@flaner/ui-components", async (importOriginal) => ({
           Set File Avatar
         </button>
         {/* The real picker reports a removed photo as null */}
-        <button type="button" data-testid="remove-manage-avatar" onClick={() => setValue(name, null, { shouldDirty: true })}>
+        <button type="button" onClick={() => setValue(name, null, { shouldDirty: true })}>
           Remove Avatar
         </button>
       </>
@@ -249,7 +249,7 @@ describe("ManageGroupSheet component", () => {
     } as unknown as ReturnType<typeof hooks.useGetGroupQuery>);
     renderAs("user-owner");
 
-    await user.click(screen.getByTestId("remove-manage-avatar"));
+    await user.click(screen.getByRole("button", { name: "Remove Avatar" }));
     await user.click(screen.getByRole("button", { name: "manageGroupSheet.saveChanges" }));
 
     expect(updateGroupMutateAsync).toHaveBeenCalledWith(

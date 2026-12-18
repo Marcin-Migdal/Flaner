@@ -23,20 +23,24 @@ export function GroupFormFields({ disabled }: GroupFormFieldsProps) {
   const { control } = useFormContext<GroupSchema>();
   const isPhone = useIsMobile();
   const [groupType, groupName] = useWatch({ control, name: ["type", "name"] });
+  const pickerLayout = isPhone
+    ? ({
+        variant: "row",
+        label: t("groupForm.photoLabel"),
+        description: t("groupForm.photoDesc"),
+        fallback: groupName.trim().slice(0, 2).toUpperCase() || "?",
+      } as const)
+    : { label: t("groupForm.avatarLabel"), containerClassName: styles.picker };
 
   return (
     <div className={styles.root}>
       <FormImagePicker
         control={control}
         name="avatarUrl"
-        variant={isPhone ? "row" : "boxes"}
-        label={t(isPhone ? "groupForm.photoLabel" : "groupForm.avatarLabel")}
-        description={isPhone ? t("groupForm.photoDesc") : undefined}
-        fallback={groupName.trim().slice(0, 2).toUpperCase() || "?"}
         disabled={disabled}
         maxSize={ONE_MB}
         cropShape="round"
-        containerClassName={isPhone ? undefined : styles.picker}
+        {...pickerLayout}
       />
 
       <FormTextField

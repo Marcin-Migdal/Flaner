@@ -661,7 +661,8 @@ describe("ImagePicker component", () => {
     const cloudPhoto = "https://res.cloudinary.com/demo/image/upload/sample.jpg";
     const png = () => new File(["img"], "pic.png", { type: "image/png" });
 
-    it("shows the fallback, title and description, and picks a photo with one button", () => {
+    it("shows the fallback, title and description, and picks a photo with one button", async () => {
+      const user = userEvent.setup();
       const onChange = vi.fn();
       render(
         <ImagePicker variant="row" label="Group photo" description="JPG up to 1 MB" fallback="WY" onChange={onChange} />
@@ -674,7 +675,7 @@ describe("ImagePicker component", () => {
 
       const input = screen.getByLabelText("Group photo", { selector: "input" });
       const clickSpy = vi.spyOn(input, "click");
-      fireEvent.click(screen.getByRole("button", { name: "Choose: Group photo" }));
+      await user.click(screen.getByRole("button", { name: "Choose: Group photo" }));
       expect(clickSpy).toHaveBeenCalledTimes(1);
 
       const file = png();

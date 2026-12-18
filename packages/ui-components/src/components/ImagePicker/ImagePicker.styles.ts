@@ -9,5 +9,7 @@ export const imagePickerStyles = {
   rowText: "flex min-w-0 flex-1 flex-col",
   rowTextWithPhoto: "basis-full",
   rowDescription: "text-xs text-muted-foreground",
+  // Drawn 32px high; the pseudo-element makes the touch target 40px
+  rowButton: "relative after:absolute after:inset-x-0 after:-inset-y-1",
   rowActions: "flex shrink-0 items-center gap-1",
 };
