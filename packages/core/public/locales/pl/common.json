@@ -67,43 +67,50 @@
   "notifications": {
     "tabs": {
       "new": "Nowe",
-      "read": "Przeczytane"
+      "read": "Przeczytane",
+      "newCount": "Nowe · {{count}}"
     },
-    "markAllRead": "Oznacz jako przeczytane",
+    "markAllRead": "Oznacz wszystkie jako przeczytane",
     "loadMore": "Wczytaj więcej",
     "empty": {
-      "title": "Jesteś na bieżąco!",
-      "subtitle": "Nie masz żadnych nowych powiadomień."
+      "title": "Jesteś na bieżąco",
+      "subtitle": "Nowe zaproszenia i zmiany pojawią się tutaj."
     },
     "readPlaceholder": {
       "title": "Brak przeczytanych powiadomień",
       "subtitle": "Tutaj znajdziesz swoje przeczytane powiadomienia."
     },
-    "friendRequest": "Wysłał(a) Ci zaproszenie do znajomych.",
-    "friendAccepted": "Zaakceptował(a) Twoje zaproszenie.",
-    "friendRejected": "Odrzucił(a) Twoje zaproszenie.",
-    "groupInvitation": "Zaprosił(a) Cię do grupy.",
-    "groupInvitationAccepted": "Dołączył(a) do grupy {{groupName}} z Twojego zaproszenia.",
-    "groupInvitationRejected": "Odrzucił(a) zaproszenie do grupy {{groupName}}.",
-    "groupRequestAccepted": "Zaakceptował(a) Twoją prośbę o dołączenie do grupy {{groupName}}.",
-    "groupRequestRejected": "Odrzucił(a) Twoją prośbę o dołączenie do grupy {{groupName}}.",
-    "groupOwnershipTransferred": "Przekazał(a) Ci własność grupy {{groupName}}.",
-    "groupDeleted": "Usunął(ęła) grupę {{groupName}}.",
-    "eventInvitation": "Zaprosił(a) Cię do wydarzenia.",
-    "eventReopened": "Wznowił(a) głosowanie w wydarzeniu.",
-    "splitGroupInvitation": "Dodał(a) Cię do rozliczenia.",
-    "splitSettlementPending": "Zgłosił(a) spłatę w rozliczeniu.",
-    "budgetInvitation": "Zaprosił(a) Cię do wspólnego konta w budżecie.",
-    "budgetInvitationAccepted": "Przyjął(-ęła) Twoje zaproszenie do wspólnego konta w budżecie.",
-    "budgetInvitationRejected": "Odrzucił(a) Twoje zaproszenie do wspólnego konta w budżecie.",
-    "budgetMemberLeft": "Opuścił(a) wspólne konto w budżecie.",
-    "budgetMemberRemoved": "Usunął(-ęła) członka ze wspólnego konta w budżecie.",
-    "budgetOwnershipTransferred": "Przekazał(a) Ci własność wspólnego konta w budżecie.",
-    "budgetAccountDeleted": "Usunął(-ęła) wspólne konto w budżecie, którego byłeś(-aś) członkiem.",
+    "friendRequest": "zaprasza Cię do znajomych",
+    "friendAccepted": "przyjmuje Twoje zaproszenie do znajomych",
+    "friendRejected": "odrzuca Twoje zaproszenie do znajomych",
+    "groupInvitation": "zaprasza Cię do grupy <b>{{groupName}}</b>",
+    "groupInvitationAccepted": "dołącza do grupy <b>{{groupName}}</b> z Twojego zaproszenia",
+    "groupInvitationRejected": "odrzuca zaproszenie do grupy <b>{{groupName}}</b>",
+    "groupRequestAccepted": "przyjmuje Cię do grupy <b>{{groupName}}</b>",
+    "groupRequestRejected": "odrzuca Twoją prośbę o dołączenie do grupy <b>{{groupName}}</b>",
+    "groupOwnershipTransferred": "przekazuje Ci grupę <b>{{groupName}}</b>",
+    "groupDeleted": "usuwa grupę <b>{{groupName}}</b>",
+    "eventInvitation": "dodaje Cię do wydarzenia <b>{{eventName}}</b>",
+    "eventReopened": "wznawia głosowanie w wydarzeniu <b>{{eventName}}</b>",
+    "splitGroupInvitation": "dodaje Cię do rozliczenia <b>{{splitGroupName}}</b>",
+    "splitSettlementPending": "zgłasza spłatę w rozliczeniu <b>{{splitGroupName}}</b>",
+    "budgetInvitation": "zaprasza Cię do wspólnego konta w budżecie",
+    "budgetInvitationAccepted": "przyjmuje Twoje zaproszenie do wspólnego konta w budżecie",
+    "budgetInvitationRejected": "odrzuca Twoje zaproszenie do wspólnego konta w budżecie",
+    "budgetMemberLeft": "opuszcza wspólne konto w budżecie",
+    "budgetMemberRemoved": "usuwa osobę ze wspólnego konta w budżecie",
+    "budgetOwnershipTransferred": "przekazuje Ci wspólne konto w budżecie",
+    "budgetAccountDeleted": "usuwa wspólne konto w budżecie, do którego należysz",
     "system": "Masz nowe powiadomienie.",
     "toast": {
       "dismiss": "Zamknij"
-    }
+    },
+    "description": "Zaproszenia i zmiany od innych osób.",
+    "today": "Dzisiaj",
+    "earlier": "Wcześniej",
+    "unread": "Nieprzeczytane",
+    "loading": "Wczytywanie…",
+    "answerFailed": "Nie udało się odpowiedzieć na zaproszenie. Spróbuj ponownie."
   },
   "errors": {
     "fetchError": "Wystąpił błąd podczas pobierania danych.",

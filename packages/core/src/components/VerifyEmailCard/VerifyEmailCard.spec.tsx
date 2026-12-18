@@ -49,14 +49,31 @@ describe("VerifyEmailCard", () => {
     vi.restoreAllMocks();
   });
 
+  /** The card opens with the cooldown running; waits it out so "Resend email" can be pressed. */
+  const renderCardAfterCooldown = () => {
+    vi.useFakeTimers();
+    renderCard();
+    for (let second = 0; second < RESEND_COOLDOWN_SECONDS; second++) {
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+    }
+    vi.useRealTimers();
+  };
+
   it("shows the address the link was sent to", () => {
     renderCard();
-    expect(screen.getByRole("alert")).toHaveTextContent("We sent a link to late@flaner.app.");
+    expect(screen.getByRole("region", { name: "Confirm your email" })).toHaveTextContent("We sent a link to late@flaner.app.");
+  });
+
+  it("starts with the resend button counting down: the email has just been sent", () => {
+    renderCard();
+    expect(screen.getByRole("button", { name: `Resend in ${RESEND_COOLDOWN_SECONDS} s` })).toBeDisabled();
   });
 
   it("re-sends the email in the page language and then blocks the button for the cooldown", async () => {
+    renderCardAfterCooldown();
     vi.useFakeTimers();
-    renderCard();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Resend email" }));
@@ -75,7 +92,7 @@ describe("VerifyEmailCard", () => {
   it("reports a rate-limited resend and keeps the button available", async () => {
     mockResend.mockRejectedValueOnce(new FirebaseError("auth/too-many-requests", "slow down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
-    renderCard();
+    renderCardAfterCooldown();
 
     fireEvent.click(screen.getByRole("button", { name: "Resend email" }));
 

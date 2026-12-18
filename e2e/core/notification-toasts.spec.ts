@@ -57,7 +57,7 @@ test.describe("Notification toasts", () => {
     await seedNotification(user, "rejected", { type: "friend_request_rejected", sender });
     await expect(shell.notificationsButton).toContainText("2");
 
-    await shell.openNotification(/declined your friend request|odrzucił\(a\) twoje zaproszenie/i);
+    await shell.openNotification(/declines your friend request|odrzuca twoje zaproszenie/i);
 
     await expect(page).toHaveURL(/\/community\/friends$/);
   });

@@ -67,43 +67,50 @@
   "notifications": {
     "tabs": {
       "new": "New",
-      "read": "Read"
+      "read": "Read",
+      "newCount": "New · {{count}}"
     },
     "markAllRead": "Mark all as read",
     "loadMore": "Load more",
     "empty": {
-      "title": "You're all caught up!",
-      "subtitle": "You don't have any new notifications."
+      "title": "You're all caught up",
+      "subtitle": "New invitations and changes will show up here."
     },
     "readPlaceholder": {
       "title": "No read notifications",
       "subtitle": "Here you will find your read notifications."
     },
-    "friendRequest": "Sent you a friend request.",
-    "friendAccepted": "Accepted your friend request.",
-    "friendRejected": "Declined your friend request.",
-    "groupInvitation": "Invited you to a group.",
-    "groupInvitationAccepted": "Joined {{groupName}} from your invitation.",
-    "groupInvitationRejected": "Declined the invitation to {{groupName}}.",
-    "groupRequestAccepted": "Accepted your request to join {{groupName}}.",
-    "groupRequestRejected": "Declined your request to join {{groupName}}.",
-    "groupOwnershipTransferred": "Made you the owner of {{groupName}}.",
-    "groupDeleted": "Deleted the group {{groupName}}.",
-    "eventInvitation": "Invited you to an event.",
-    "eventReopened": "Reopened voting in an event.",
-    "splitGroupInvitation": "Added you to a split group.",
-    "splitSettlementPending": "Submitted a settlement in an expense group.",
-    "budgetInvitation": "Invited you to a shared budget account.",
-    "budgetInvitationAccepted": "Accepted your invitation to a shared budget account.",
-    "budgetInvitationRejected": "Declined your invitation to a shared budget account.",
-    "budgetMemberLeft": "Left a shared budget account.",
-    "budgetMemberRemoved": "Removed a member from a shared budget account.",
-    "budgetOwnershipTransferred": "Made you the owner of a shared budget account.",
-    "budgetAccountDeleted": "Deleted a shared budget account you were a member of.",
+    "friendRequest": "invites you to be friends",
+    "friendAccepted": "accepts your friend request",
+    "friendRejected": "declines your friend request",
+    "groupInvitation": "invites you to the group <b>{{groupName}}</b>",
+    "groupInvitationAccepted": "joins <b>{{groupName}}</b> from your invitation",
+    "groupInvitationRejected": "declines the invitation to <b>{{groupName}}</b>",
+    "groupRequestAccepted": "accepts you into <b>{{groupName}}</b>",
+    "groupRequestRejected": "declines your request to join <b>{{groupName}}</b>",
+    "groupOwnershipTransferred": "makes you the owner of <b>{{groupName}}</b>",
+    "groupDeleted": "deletes the group <b>{{groupName}}</b>",
+    "eventInvitation": "adds you to the event <b>{{eventName}}</b>",
+    "eventReopened": "reopens voting in <b>{{eventName}}</b>",
+    "splitGroupInvitation": "adds you to the split <b>{{splitGroupName}}</b>",
+    "splitSettlementPending": "submits a settlement in <b>{{splitGroupName}}</b>",
+    "budgetInvitation": "invites you to a shared budget account",
+    "budgetInvitationAccepted": "accepts your invitation to a shared budget account",
+    "budgetInvitationRejected": "declines your invitation to a shared budget account",
+    "budgetMemberLeft": "leaves a shared budget account",
+    "budgetMemberRemoved": "removes a member from a shared budget account",
+    "budgetOwnershipTransferred": "makes you the owner of a shared budget account",
+    "budgetAccountDeleted": "deletes a shared budget account you belong to",
     "system": "You have a new notification.",
     "toast": {
       "dismiss": "Dismiss"
-    }
+    },
+    "description": "Invitations and changes from other people.",
+    "today": "Today",
+    "earlier": "Earlier",
+    "unread": "Unread",
+    "loading": "Loading…",
+    "answerFailed": "Couldn't answer the invitation. Please try again."
   },
   "errors": {
     "fetchError": "An error occurred while fetching data.",

@@ -37,7 +37,9 @@ import { NavLink, Outlet, useLocation, useNavigation } from "react-router";
 import { loadMfeNavigation } from "../../mf";
 import { NAV_ORDER } from "../../mfeRegistry";
 import { NotificationsPopover } from "../notifications/NotificationsPopover";
+import { NotificationsSheet } from "../notifications/NotificationsSheet";
 import { useUpdateUserPreferencesMutation } from "../../hooks";
+import { useNotificationCenter } from "../../hooks/useNotificationCenter";
 
 const HOME_NAV_ITEM: NavigationItem = { path: "/", labelKey: "nav.home", icon: "home" };
 
@@ -79,6 +81,8 @@ function ShellLayoutContent() {
   const navigation = useNavigation();
   const location = useLocation();
   const isNavigating = navigation.state === "loading";
+  // Held here, outside the menu: the phone menu unmounts when it closes, the notifications (and toasts) must not
+  const notificationCenter = useNotificationCenter();
 
   const [navItems, setNavItems] = useState<NavigationItem[]>([HOME_NAV_ITEM]);
   const [isNavLoading, setIsNavLoading] = useState(true);
@@ -247,7 +251,7 @@ function ShellLayoutContent() {
         {/* Sidebar Footer with Profile Dropdown */}
         <SidebarFooter>
           <SidebarMenu>
-            <NotificationsPopover />
+            <NotificationsPopover center={notificationCenter} />
             <SidebarMenuItem>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -342,6 +346,8 @@ function ShellLayoutContent() {
           </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
+
+      {isMobile && <NotificationsSheet center={notificationCenter} />}
 
       {/* Main Content Layout Wrapper */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">

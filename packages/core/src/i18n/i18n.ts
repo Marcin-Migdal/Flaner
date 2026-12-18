@@ -10,6 +10,9 @@ i18n
   .use(initReactI18next)
   .init({
     fallbackLng: 'en',
+    // Before sign-in the device language wins ("pl-PL" -> "pl"); a signed-in user's own language is set by the shell
+    supportedLngs: ['en', 'pl'],
+    detection: { convertDetectedLanguage: (lng: string) => lng.split('-')[0] },
     defaultNS: 'common',
     // Only eagerly load core namespaces served by the host.
     // MFE namespaces (settings, community, shopping, planning) are loaded
