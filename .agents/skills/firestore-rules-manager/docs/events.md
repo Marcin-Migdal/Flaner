@@ -34,7 +34,7 @@ All endpoints: `packages/planning/src/api/events/endpoints.ts`.
 | Flow | Endpoint | Writes | Atomic |
 | --- | --- | --- | --- |
 | Create | `createSchedulerEvent` | set event, create `event_invitation_{eventId}` notification per other participant | ✅ batch |
-| Edit (creator) | `updateSchedulerEvent` (`useUpdateEventMutation`) | open event: update fields + `updatedAt`, delete `votes.{uid}.{slotKey}` of removed slots; finalized event: only `name`, `description`, `updatedAt` (I5); removed participants' unread `event_invitation_` / `event_reopened_{eventId}` notifications deleted | ✅ batch |
+| Edit (creator) | `updateSchedulerEvent` (`useUpdateEventMutation`) | open event: update fields + `updatedAt`, delete `votes.{uid}.{slotKey}` of removed slots; finalized event: only `name`, `description`, `updatedAt` (I5); removed participants' unread `event_invitation_` / `event_reopened_{eventId}` notifications deleted; added participants get an `event_invitation_{eventId}` notification (users.md N5: overwrites the creator's own or a read one) | ✅ batch |
 | Finalize (creator) | `finalizeSchedulerEvent` (`useFinalizeEventMutation`) | update `isFinalized: true`, `finalizedSlotKey` (an existing slot, checked by the endpoint), `updatedAt` | – |
 | Reopen (creator) | `unfinalizeSchedulerEvent` | update `isFinalized: false`, delete `finalizedSlotKey`, prune past slots and delete their votes (other votes stay); `event_reopened_{eventId}` notifications (overwrite the previous one, users.md N5) | ✅ batch |
 | Vote | `voteSchedulerEventSlot`, `batchVoteUnvotedSlots` | update `votes.{me}` (field path), `updatedAt` | – (one field) |

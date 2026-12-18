@@ -123,7 +123,7 @@ All endpoints: `packages/community/src/api/users/endpoints.ts`.
 ### Queries
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
-| list `users/{me}/friendships` | `getFriendsList`, `subscribeToFriendsList` (community); `getBudgetInviteCandidates` (planning, budget invite dialog) | read: owner |
+| list `users/{me}/friendships` | `getFriendsList`, `subscribeToFriendsList` (community); `getBudgetInviteCandidates` (planning, budget invite dialog), `getParticipantCandidates` (planning, event "Add people") | read: owner |
 | get `users/{me}/friendships/{friend}` | `inviteToBudgetAccount` (planning) | read: owner |
 
 ### Access matrix

@@ -146,7 +146,7 @@ describe("events endpoints (emulator)", () => {
 
       // B removed, C kept, a new slot added
       const newSlot: ProposedDateSlot = { start: "2099-08-01", end: "2099-08-01", color: "blue" };
-      await updateSchedulerEvent("event-1", { name: "Renamed", proposedDates: [slotA, slotC, newSlot] });
+      await updateSchedulerEvent("event-1", { name: "Renamed", proposedDates: [slotA, slotC, newSlot] }, alice);
 
       expect(await read(EVENT)).toMatchObject({
         name: "Renamed",
@@ -160,9 +160,27 @@ describe("events endpoints (emulator)", () => {
       await seed({ [EVENT]: schedulerEvent({ votes }) });
       await signInAs("user-1");
 
-      await updateSchedulerEvent("event-1", { description: "New", participants: ["user-1", "user-2", "user-3"] });
+      await updateSchedulerEvent("event-1", { description: "New", participants: ["user-1", "user-2", "user-3"] }, alice);
 
       expect(await read(EVENT)).toMatchObject({ description: "New", participants: ["user-1", "user-2", "user-3"], votes });
+    });
+
+    it("invites the participants the edit adds, not the ones already in the event", async () => {
+      await seed({ [EVENT]: schedulerEvent(), ...notification("event_invitation", "user-3", true) });
+      await signInAs("user-1");
+
+      await updateSchedulerEvent("event-1", { participants: ["user-1", "user-2", "user-3", "user-4"] }, alice);
+
+      expect(await list("users/user-2/notifications")).toEqual({});
+      for (const uid of ["user-3", "user-4"]) {
+        expect(await read(`users/${uid}/notifications/event_invitation_event-1`)).toMatchObject({
+          type: "event_invitation",
+          senderUid: "user-1",
+          eventId: "event-1",
+          eventName: "Board games",
+          read: false,
+        });
+      }
     });
 
     it("removes the unread event notifications of participants removed in the edit, read ones stay", async () => {
@@ -174,7 +192,7 @@ describe("events endpoints (emulator)", () => {
       });
       await signInAs("user-1");
 
-      await updateSchedulerEvent("event-1", { participants: ["user-1", "user-3"] });
+      await updateSchedulerEvent("event-1", { participants: ["user-1", "user-3"] }, alice);
 
       expect(Object.keys(await list("users/user-2/notifications"))).toEqual(["event_reopened_event-1"]);
       expect(Object.keys(await list("users/user-3/notifications"))).toEqual(["event_invitation_event-1"]);
@@ -184,11 +202,11 @@ describe("events endpoints (emulator)", () => {
       await seed({ [EVENT]: schedulerEvent({ isFinalized: true, finalizedSlotKey: B }) });
       await signInAs("user-1");
 
-      await expect(updateSchedulerEvent("event-1", { proposedDates: [slotA, slotC] })).rejects.toThrow(
+      await expect(updateSchedulerEvent("event-1", { proposedDates: [slotA, slotC] }, alice)).rejects.toThrow(
         "A finalized event takes only a new name and description",
       );
-      await expect(updateSchedulerEvent("event-1", { participants: ["user-1"] })).rejects.toThrow();
-      await updateSchedulerEvent("event-1", { name: "Renamed", description: "New" });
+      await expect(updateSchedulerEvent("event-1", { participants: ["user-1"] }, alice)).rejects.toThrow();
+      await updateSchedulerEvent("event-1", { name: "Renamed", description: "New" }, alice);
 
       expect(await read(EVENT)).toMatchObject({
         name: "Renamed",
@@ -203,8 +221,8 @@ describe("events endpoints (emulator)", () => {
       await seed({ [EVENT]: schedulerEvent() });
       await signInAs("user-2");
 
-      await expect(updateSchedulerEvent("event-1", { name: "Mine" })).rejects.toMatchObject(DENIED);
-      await expect(updateSchedulerEvent("missing", { name: "Mine" })).rejects.toMatchObject(DENIED);
+      await expect(updateSchedulerEvent("event-1", { name: "Mine" }, alice)).rejects.toMatchObject(DENIED);
+      await expect(updateSchedulerEvent("missing", { name: "Mine" }, alice)).rejects.toMatchObject(DENIED);
     });
   });
 

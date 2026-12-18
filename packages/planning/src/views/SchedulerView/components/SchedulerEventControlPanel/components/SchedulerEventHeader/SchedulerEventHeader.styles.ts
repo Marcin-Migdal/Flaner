@@ -1,31 +1,30 @@
-import { cva } from "@flaner/shared/utils";
-
-export const finalizeEventButtonVariants = cva(
-  "h-10 rounded-xl bg-brand/15 hover:bg-brand/25 border-brand/40 text-brand-text font-semibold text-xs tracking-wide uppercase gap-1.5 transition-all hover:scale-[1.01] shadow-sm px-2 truncate cursor-pointer",
-  {
-    variants: {
-      hasUnvoted: {
-        true: "col-span-2",
-        false: "w-full",
-      },
-    },
-    defaultVariants: {
-      hasUnvoted: false,
-    },
-  },
-);
-
-export const rejectUnvotedButtonVariants = cva(
-  "h-10 rounded-xl bg-vote-no-subtle hover:bg-vote-no/20 border-vote-no-border/30 text-vote-no-text font-semibold text-xs tracking-wide uppercase gap-1.5 transition-all hover:scale-[1.01] shadow-sm px-2.5 truncate cursor-pointer",
-  {
-    variants: {
-      isOwner: {
-        true: "col-span-3",
-        false: "w-full",
-      },
-    },
-    defaultVariants: {
-      isOwner: true,
-    },
-  },
-);
+export const schedulerEventHeaderStyles = {
+  root: "flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end md:justify-between",
+  main: "flex min-w-0 flex-col gap-2",
+  titleRow: "flex min-w-0 items-center gap-2",
+  title: "min-w-0 font-heading text-2xl font-black tracking-tight text-foreground sm:text-3xl",
+  switcher:
+    "flex max-w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  titleText: "min-w-0 truncate",
+  switcherIcon: "size-5 shrink-0 text-muted-foreground",
+  phoneTools: "ml-auto flex shrink-0 items-center gap-1",
+  deadline: "text-xs text-muted-foreground md:text-sm",
+  peopleRow: "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2",
+  confirmedChip: "max-w-full",
+  confirmedChipText: "truncate",
+  confirmedCard: "flex items-center gap-3",
+  confirmedIconTile: "flex size-10 shrink-0 items-center justify-center rounded-xl bg-success-subtle text-success-text",
+  confirmedText: "flex min-w-0 flex-col",
+  confirmedDate: "truncate text-base font-bold text-foreground",
+  confirmedNote: "text-xs text-muted-foreground",
+  actions: "flex items-center gap-2",
+  phoneAction: "min-w-0 flex-1",
+  actionLabel: "truncate",
+  iconButton: "size-10",
+  description: "line-clamp-2 text-xs text-muted-foreground md:basis-full",
+  destructiveItem: "text-destructive focus:bg-destructive/10 focus:text-destructive [&_svg]:text-destructive",
+  menuItemText: "min-w-0 flex-1 truncate",
+  activeMark: "size-4 shrink-0 text-brand-text",
+  skeletonTitle: "h-9 w-64 max-w-full",
+  skeletonPeople: "h-10 w-56 max-w-full rounded-full",
+};

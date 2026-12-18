@@ -1,4 +1,3 @@
-export * from "./AvailabilityGridWinnerHeader";
-export * from "./AvailabilityGridHeader";
-export * from "./AvailabilityGridParticipant";
-export * from "./AvailabilityGridFooter";
+export * from "./AvailabilitySlotBlocks";
+export * from "./AvailabilityTable";
+export * from "./VoteSummaryBar";

@@ -26,13 +26,14 @@
     "title": "Ranking terminów"
   },
   "create": {
-    "title": "Utwórz nowe wydarzenie",
+    "title": "Utwórz wydarzenie",
     "participants": "Zaproś uczestników",
     "searchFriends": "Szukaj znajomych i grup...",
     "proposeDates": "Zaproponuj daty",
     "autoVoteProposedDates": "Zaznacz proponowane daty jako wybrane",
     "resultGroup": "Grupa",
-    "resultUser": "Znajomy"
+    "resultUser": "Znajomy",
+    "submit": "Utwórz wydarzenie"
   },
   "edit": {
     "title": "Edytuj wydarzenie",
@@ -45,7 +46,7 @@
   "fields": {
     "name": "Nazwa wydarzenia",
     "description": "Opis (opcjonalnie)",
-    "endDate": "Czas na wybór dat"
+    "endDate": "Głosowanie do"
   },
   "validation": {
     "nameRequired": "Nazwa wydarzenia jest wymagana",
@@ -2061,6 +2062,85 @@
       "makeMainFor": "Ustaw {{name}} jako konto główne",
       "createDescription": "Twoim kontem głównym było wspólne konto, które opuściłeś(-aś) lub z którego Cię usunięto, i nie masz innego konta. Utwórz nowe konto główne.",
       "create": "Utwórz konto"
+    }
+  },
+  "scheduler": {
+    "switchEvent": "Zmień wydarzenie",
+    "moreActions": "Więcej akcji",
+    "deadline": "głosowanie do {{date}}",
+    "confirmedDate": "{{date}}, termin potwierdzony",
+    "confirmed": "termin potwierdzony",
+    "rejectUnvoted": "Reszta na „nie” ({{count}})",
+    "finalize": "Zatwierdź termin",
+    "people": {
+      "count_one": "{{count}} osoba",
+      "count_few": "{{count}} osoby",
+      "count_many": "{{count}} osób",
+      "count_other": "{{count}} osoby",
+      "notVoting": "{{count}} nie głosuje",
+      "open": "Osoby i głosy"
+    },
+    "panel": {
+      "title": "Osoby i głosy",
+      "count": "Osoby · {{count}}",
+      "you": "(Ty)",
+      "notVoting": "nie głosuje",
+      "addPeople": "Dodaj osoby",
+      "showVotes": "Pokaż głosy: {{name}}",
+      "hideVotes": "Ukryj głosy: {{name}}",
+      "remove": "Usuń z wydarzenia: {{name}}",
+      "removeConfirm": {
+        "title": "Usunąć osobę z wydarzenia?",
+        "description": "{{name}} przestanie widzieć wydarzenie. Jeśli dodasz tę osobę ponownie, jej głosy wrócą.",
+        "confirm": "Usuń"
+      }
+    },
+    "add": {
+      "title": "Dodaj osoby",
+      "back": "Wróć do listy osób",
+      "search": "Szukaj znajomych i grup",
+      "friends": "Znajomi · {{count}}",
+      "groups": "Grupy · {{count}}",
+      "add": "Dodaj",
+      "addCount": "Dodaj {{count}}",
+      "addName": "Dodaj: {{name}}",
+      "added": "Dodano",
+      "undo": "Cofnij dodanie: {{name}}",
+      "inEvent": "już w wydarzeniu",
+      "groupMembers_one": "{{count}} osoba",
+      "groupMembers_few": "{{count}} osoby",
+      "groupMembers_many": "{{count}} osób",
+      "groupMembers_other": "{{count}} osoby",
+      "groupInEvent_one": "{{count}} już jest",
+      "groupInEvent_few": "{{count}} już są",
+      "groupInEvent_many": "{{count}} już jest",
+      "groupInEvent_other": "{{count}} już są",
+      "note": "Nowa osoba dostaje powiadomienie i od razu może głosować.",
+      "empty": "Nie masz jeszcze znajomych ani grup.",
+      "noResults": "Nic nie pasuje do wyszukiwania.",
+      "done": "Gotowe"
+    },
+    "views": {
+      "month": "Miesiąc",
+      "grid": "Dostępność",
+      "switch": "Widok kalendarza"
+    },
+    "grid": {
+      "title_one": "{{count}} termin",
+      "title_few": "{{count}} terminy",
+      "title_many": "{{count}} terminów",
+      "title_other": "{{count}} terminu",
+      "missingMine_one": "brakuje Twojego {{count}} głosu",
+      "missingMine_few": "brakuje Twoich {{count}} głosów",
+      "missingMine_many": "brakuje Twoich {{count}} głosów",
+      "missingMine_other": "brakuje Twoich {{count}} głosów",
+      "missingShort": "brakuje {{count}}",
+      "people": "Osoby · {{count}}",
+      "leading": "prowadzi",
+      "canCome": "Może przyjść",
+      "ofTotal": "{{yes}} z {{total}}",
+      "mayCome": "może {{yes}} z {{total}}",
+      "voteOf": "{{name}}: {{vote}}"
     }
   }
 }

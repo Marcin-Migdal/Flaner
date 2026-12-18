@@ -1,7 +1,7 @@
 // Runs against the Firestore + Auth emulators with the real security rules: `npm run test:emulator`.
 import type { UserProfile } from "@flaner/shared/types";
 import { setupEmulator } from "@flaner/test-utils/emulator";
-import { getEventParticipantsProfiles, getGroupMembersAsParticipants, searchParticipants } from "./endpoints";
+import { getEventParticipantsProfiles, getGroupMembersAsParticipants, getParticipantCandidates, searchParticipants } from "./endpoints";
 
 const { signInAs, seed } = setupEmulator();
 
@@ -117,6 +117,42 @@ describe("participants endpoints", () => {
       await signInAs("user-1");
 
       await expect(getGroupMembersAsParticipants("g-1", "Board Game Club")).rejects.toMatchObject({ code: "permission-denied" });
+    });
+  });
+
+  describe("getParticipantCandidates", () => {
+    it("lists the user's friends and groups with their member ids, by name", async () => {
+      await seed({
+        "users/user-1": profile("user-1", "Alice"),
+        "users/user-2": profile("user-2", "Zoe", "zoe.png"),
+        "users/user-3": profile("user-3", "Bob"),
+        "users/user-4": profile("user-4", "Stranger"),
+        "users/user-1/friendships/user-2": { createdAt: 1 },
+        "users/user-1/friendships/user-3": { createdAt: 1 },
+        "groups/g-1": group("g-1", "Climbers", "private", "user-3"),
+        "groups/g-1/members/user-1": member("user-1"),
+        "groups/g-1/members/user-3": member("user-3", "owner"),
+        "groups/g-1/members/user-4": member("user-4"),
+        "groups/g-2": group("g-2", "Board games", "public"),
+        "groups/g-2/members/user-1": member("user-1"),
+        "groups/g-3": group("g-3", "Not mine", "public"),
+        "groups/g-3/members/user-4": member("user-4"),
+      });
+      await signInAs("user-1");
+
+      const { friends, groups } = await getParticipantCandidates("user-1");
+
+      expect(friends).toEqual([userParticipant("user-3", "Bob"), userParticipant("user-2", "Zoe", "zoe.png")]);
+      expect(groups).toEqual([
+        { type: "group", id: "g-2", name: "Board games", avatarUrl: undefined, memberIds: ["user-1"] },
+        { type: "group", id: "g-1", name: "Climbers", avatarUrl: undefined, memberIds: ["user-1", "user-3", "user-4"] },
+      ]);
+    });
+
+    it("returns empty lists for a user without friends or groups", async () => {
+      await signInAs("user-1");
+
+      expect(await getParticipantCandidates("user-1")).toEqual({ friends: [], groups: [] });
     });
   });
 

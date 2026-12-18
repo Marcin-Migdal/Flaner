@@ -24,7 +24,7 @@ describe("useUpdateEventMutation", () => {
     });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(eventsApi.updateSchedulerEvent).toHaveBeenCalledWith("evt-1", { name: "Updated Name" });
+    expect(eventsApi.updateSchedulerEvent).toHaveBeenCalledWith("evt-1", { name: "Updated Name" }, expect.objectContaining({ uid: "user-123" }));
   });
 
   it("calls custom onSuccess when provided in options", async () => {

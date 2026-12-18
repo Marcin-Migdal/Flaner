@@ -1,234 +1,153 @@
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@flaner/test-utils";
 import type { SchedulerEvent } from "../../../../../../api/events/types";
-import { SchedulerEventHeader } from "./SchedulerEventHeader";
+import type { ParticipantResult } from "../../../../../../api/participants";
+import { SchedulerEventHeader, type SchedulerEventHeaderProps } from "./SchedulerEventHeader";
 
-const getMenu = () => {
-  const menu = document.querySelector<HTMLElement>(".react-select__menu");
-  if (!menu) throw new Error("Select menu is not open");
-  return menu;
-};
+let mockIsMobile = false;
 
-const mockEvent: SchedulerEvent = {
+vi.mock("@flaner/shared/hooks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@flaner/shared/hooks")>();
+  return { ...actual, useIsMobile: () => mockIsMobile };
+});
+
+const event: SchedulerEvent = {
   id: "ev-1",
   name: "Summer Camp",
   description: "Camping trip",
   creatorId: "user-1",
-  participants: ["user-1"],
-  proposedDates: [
-    { start: "2026-07-01T10:00:00Z", end: "2026-07-03T18:00:00Z", color: "blue" },
-  ],
+  participants: ["user-1", "user-2"],
+  endDate: "2026-06-20",
+  proposedDates: [{ start: "2026-07-01", end: "2026-07-03", color: "blue" }],
   isFinalized: false,
-  createdAt: 1700000000000,
-  updatedAt: 1700000000000,
+  createdAt: 1,
+  updatedAt: 1,
+};
+
+const finalized: SchedulerEvent = { ...event, isFinalized: true, finalizedSlotKey: "2026-07-01_2026-07-03" };
+
+const participants: ParticipantResult[] = [
+  { type: "user", id: "user-1", name: "Alice", username: "Alice", usernameLower: "alice" },
+  { type: "user", id: "user-2", name: "Bob", username: "Bob", usernameLower: "bob" },
+];
+
+const renderHeader = (props: Partial<SchedulerEventHeaderProps> = {}) => {
+  const handlers = {
+    onRejectUnvoted: vi.fn(),
+    onSelectEvent: vi.fn(),
+    onEditEvent: vi.fn(),
+    onDeleteEvent: vi.fn(),
+    onCreateEventClick: vi.fn(),
+    onFinalizeClick: vi.fn(),
+    onReopenClick: vi.fn(),
+    onOpenPeople: vi.fn(),
+  };
+  renderWithProviders(
+    <SchedulerEventHeader
+      events={[event]}
+      isEventsLoading={false}
+      activeEvent={event}
+      participants={participants}
+      isOwner
+      {...handlers}
+      {...props}
+    />,
+  );
+  return handlers;
 };
 
 describe("SchedulerEventHeader", () => {
-  it("renders event header with select and creates event on button click", async () => {
-    const user = userEvent.setup();
-    const onCreateEventClick = vi.fn();
-
-    renderWithProviders(
-      <SchedulerEventHeader
-        events={[mockEvent]}
-        isEventsLoading={false}
-        activeEvent={mockEvent}
-        currentUserId="user-1"
-        isOwner={true}
-        onCreateEventClick={onCreateEventClick}
-        onSelectEvent={vi.fn()}
-        onEditEvent={vi.fn()}
-        onDeleteEvent={vi.fn()}
-        onFinalizeClick={vi.fn()}
-        onReopenClick={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByText("Summer Camp")).toBeInTheDocument();
-
-    const addBtn = screen.getByTitle("hub.addEvent");
-    await user.click(addBtn);
-
-    expect(onCreateEventClick).toHaveBeenCalled();
+  beforeEach(() => {
+    mockIsMobile = false;
   });
 
-  it("calls onRejectUnvoted when reject unvoted button is clicked", async () => {
+  it("shows the event, its people and its deadline, and opens the people panel", async () => {
     const user = userEvent.setup();
-    const onRejectUnvoted = vi.fn();
+    const { onOpenPeople } = renderHeader({ notVotingCount: 1 });
 
-    renderWithProviders(
-      <SchedulerEventHeader
-        events={[mockEvent]}
-        isEventsLoading={false}
-        activeEvent={mockEvent}
-        currentUserId="user-1"
-        isOwner={true}
-        unvotedCount={2}
-        onRejectUnvoted={onRejectUnvoted}
-        onCreateEventClick={vi.fn()}
-        onSelectEvent={vi.fn()}
-        onEditEvent={vi.fn()}
-        onDeleteEvent={vi.fn()}
-        onFinalizeClick={vi.fn()}
-        onReopenClick={vi.fn()}
-      />,
-    );
+    expect(screen.getByRole("heading", { name: "Summer Camp" })).toBeInTheDocument();
+    expect(screen.getByText("scheduler.deadline")).toBeInTheDocument();
+    expect(screen.getByText("scheduler.people.notVoting")).toBeInTheDocument();
+    expect(screen.getByText("Camping trip")).toBeInTheDocument();
 
-    const rejectBtn = screen.getByRole("button", { name: /actions.rejectUnvoted/i });
-    await user.click(rejectBtn);
-
-    expect(onRejectUnvoted).toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: /scheduler\.people\.count/ }));
+    expect(onOpenPeople).toHaveBeenCalled();
   });
 
-  it("renders loading skeleton when isEventsLoading is true and empty state when events is empty", () => {
-    const { rerender } = renderWithProviders(
-      <SchedulerEventHeader
-        events={[]}
-        isEventsLoading={true}
-        activeEvent={null}
-        isOwner={false}
-        onCreateEventClick={vi.fn()}
-        onSelectEvent={vi.fn()}
-        onEditEvent={vi.fn()}
-        onDeleteEvent={vi.fn()}
-        onFinalizeClick={vi.fn()}
-        onReopenClick={vi.fn()}
-      />,
-    );
+  it("offers the organiser of an open event every action at once", async () => {
+    const user = userEvent.setup();
+    const handlers = renderHeader({ unvotedCount: 2 });
 
-    expect(document.querySelector(".animate-pulse")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "hub.addEvent" }));
+    await user.click(screen.getByRole("button", { name: "scheduler.rejectUnvoted" }));
+    await user.click(screen.getByRole("button", { name: "scheduler.finalize" }));
 
-    rerender(
-      <SchedulerEventHeader
-        events={[]}
-        isEventsLoading={false}
-        activeEvent={null}
-        isOwner={false}
-        onCreateEventClick={vi.fn()}
-        onSelectEvent={vi.fn()}
-        onEditEvent={vi.fn()}
-        onDeleteEvent={vi.fn()}
-        onFinalizeClick={vi.fn()}
-        onReopenClick={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByText("hub.noEvents")).toBeInTheDocument();
+    expect(handlers.onCreateEventClick).toHaveBeenCalled();
+    expect(handlers.onRejectUnvoted).toHaveBeenCalled();
+    expect(handlers.onFinalizeClick).toHaveBeenCalled();
   });
 
-  it("handles event selection and menu option edit/delete buttons", async () => {
+  it("edits and deletes the event from the organiser's menu", async () => {
     const user = userEvent.setup();
-    const onSelectEvent = vi.fn();
-    const onEditEvent = vi.fn();
-    const onDeleteEvent = vi.fn();
+    const { onEditEvent, onDeleteEvent } = renderHeader();
 
-    const secondEvent: SchedulerEvent = {
-      ...mockEvent,
-      id: "ev-2",
-      name: "Autumn Hike",
-    };
+    await user.click(screen.getByRole("button", { name: "scheduler.moreActions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "actions.edit" }));
+    expect(onEditEvent).toHaveBeenCalledWith(event);
 
-    renderWithProviders(
-      <SchedulerEventHeader
-        events={[mockEvent, secondEvent]}
-        isEventsLoading={false}
-        activeEvent={mockEvent}
-        currentUserId="user-1"
-        isOwner={true}
-        onSelectEvent={onSelectEvent}
-        onEditEvent={onEditEvent}
-        onDeleteEvent={onDeleteEvent}
-        onCreateEventClick={vi.fn()}
-        onFinalizeClick={vi.fn()}
-        onReopenClick={vi.fn()}
-      />,
-    );
-
-    // Open Select dropdown via keyboard or mouseDown on control
-    const combobox = screen.getByRole("combobox");
-    fireEvent.keyDown(combobox, { key: "ArrowDown" });
-
-    // The menu options' edit / delete buttons are named, so they are reachable by role (#99); the first option is Summer Camp
-    await user.click(within(getMenu()).getAllByRole("button", { name: "actions.edit" })[0]);
-    expect(onEditEvent).toHaveBeenCalledWith(mockEvent, expect.anything());
-
-    // Reopen menu for delete button since edit click closed menu
-    fireEvent.keyDown(combobox, { key: "ArrowDown" });
-    await user.click(within(getMenu()).getAllByRole("button", { name: "actions.delete" })[0]);
+    await user.click(screen.getByRole("button", { name: "scheduler.moreActions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "actions.delete" }));
     expect(onDeleteEvent).toHaveBeenCalledWith({ id: "ev-1", name: "Summer Camp" });
+  });
 
-    // Select second event
-    const secondOption = await screen.findByText("Autumn Hike");
-    await user.click(secondOption);
+  it("switches the event from the title", async () => {
+    const user = userEvent.setup();
+    const { onSelectEvent } = renderHeader({ events: [event, { ...event, id: "ev-2", name: "Autumn Hike" }] });
+
+    await user.click(screen.getByTitle("scheduler.switchEvent"));
+    await user.click(await screen.findByRole("menuitem", { name: "Autumn Hike" }));
+
     expect(onSelectEvent).toHaveBeenCalledWith("ev-2");
   });
 
-  it("handles finalize button, finalized card with reopen, and mobile action buttons", async () => {
+  it("gives a participant no organiser actions", () => {
+    renderHeader({ isOwner: false, unvotedCount: 1 });
+
+    expect(screen.getByRole("button", { name: "scheduler.rejectUnvoted" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "scheduler.finalize" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "scheduler.moreActions" })).not.toBeInTheDocument();
+  });
+
+  it("shows the confirmed date and lets the organiser reopen voting, on desktop and on a phone", async () => {
     const user = userEvent.setup();
-    const onFinalizeClick = vi.fn();
-    const onReopenClick = vi.fn();
-    const onEditEvent = vi.fn();
-    const onDeleteEvent = vi.fn();
+    const { onReopenClick } = renderHeader({ activeEvent: finalized, events: [finalized], unvotedCount: 0 });
 
-    const { rerender } = renderWithProviders(
-      <SchedulerEventHeader
-        events={[mockEvent]}
-        isEventsLoading={false}
-        activeEvent={mockEvent}
-        currentUserId="user-1"
-        isOwner={true}
-        unvotedCount={0}
-        onFinalizeClick={onFinalizeClick}
-        onReopenClick={onReopenClick}
-        onEditEvent={onEditEvent}
-        onDeleteEvent={onDeleteEvent}
-        onCreateEventClick={vi.fn()}
-        onSelectEvent={vi.fn()}
-      />,
-    );
-
-    // Click Finalize Event button
-    const finalizeBtn = screen.getByRole("button", { name: /actions.finalizeEvent/i });
-    await user.click(finalizeBtn);
-    expect(onFinalizeClick).toHaveBeenCalled();
-
-    // Click mobile edit and delete buttons (with title actions.edit / actions.delete)
-    const mobileEditBtn = screen.getByTitle("actions.edit");
-    await user.click(mobileEditBtn);
-    expect(onEditEvent).toHaveBeenCalled();
-
-    const mobileDeleteBtn = screen.getByTitle("actions.delete");
-    await user.click(mobileDeleteBtn);
-    expect(onDeleteEvent).toHaveBeenCalled();
-
-    // Re-render as finalized event
-    const finalizedEvent: SchedulerEvent = {
-      ...mockEvent,
-      isFinalized: true,
-      finalizedSlotKey: "2026-07-01T10:00:00Z_2026-07-03T18:00:00Z",
-    };
-
-    rerender(
-      <SchedulerEventHeader
-        events={[finalizedEvent]}
-        isEventsLoading={false}
-        activeEvent={finalizedEvent}
-        currentUserId="user-1"
-        isOwner={true}
-        onFinalizeClick={onFinalizeClick}
-        onReopenClick={onReopenClick}
-        onEditEvent={onEditEvent}
-        onDeleteEvent={onDeleteEvent}
-        onCreateEventClick={vi.fn()}
-        onSelectEvent={vi.fn()}
-      />,
-    );
-
-    // FinalizedDateCard should be present and handle reopen
-    const reopenBtn = screen.getByRole("button", { name: /actions\.reopenVoting/i });
-    await user.click(reopenBtn);
+    expect(screen.getByText("scheduler.confirmedDate")).toBeInTheDocument();
+    expect(screen.queryByText("scheduler.deadline")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "actions.reopenVoting" }));
     expect(onReopenClick).toHaveBeenCalled();
+  });
+
+  it("shows the confirmed date as a card on a phone", () => {
+    mockIsMobile = true;
+    renderHeader({ activeEvent: finalized, events: [finalized] });
+
+    expect(screen.getByText("scheduler.confirmed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "actions.reopenVoting" })).toBeInTheDocument();
+  });
+
+  it("renders a skeleton while loading and the empty title without events", () => {
+    renderHeader({ isEventsLoading: true, activeEvent: null, events: [] });
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+  });
+
+  it("offers only a new event when there is none", async () => {
+    const user = userEvent.setup();
+    const { onCreateEventClick } = renderHeader({ activeEvent: null, events: [] });
+
+    expect(screen.getByRole("heading", { name: "hub.noEvents" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "hub.addEvent" }));
+    expect(onCreateEventClick).toHaveBeenCalled();
   });
 });

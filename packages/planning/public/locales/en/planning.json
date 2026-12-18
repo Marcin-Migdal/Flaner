@@ -26,13 +26,14 @@
     "title": "Ranked slots"
   },
   "create": {
-    "title": "Create new event",
+    "title": "Create event",
     "participants": "Invite participants",
     "searchFriends": "Search friends and groups...",
     "proposeDates": "Propose dates",
     "autoVoteProposedDates": "Mark proposed dates as selected",
     "resultGroup": "Group",
-    "resultUser": "Friend"
+    "resultUser": "Friend",
+    "submit": "Create event"
   },
   "edit": {
     "title": "Edit event",
@@ -45,7 +46,7 @@
   "fields": {
     "name": "Event name",
     "description": "Description (optional)",
-    "endDate": "Deadline for dates selection"
+    "endDate": "Voting until"
   },
   "validation": {
     "nameRequired": "Event name is required",
@@ -1979,6 +1980,75 @@
       "makeMainFor": "Make {{name}} the main account",
       "createDescription": "Your main account was a shared account you left or were removed from, and you have no other account. Create a new main account.",
       "create": "Create account"
+    }
+  },
+  "scheduler": {
+    "switchEvent": "Switch event",
+    "moreActions": "More actions",
+    "deadline": "voting until {{date}}",
+    "confirmedDate": "{{date}}, date confirmed",
+    "confirmed": "date confirmed",
+    "rejectUnvoted": "Rest as “no” ({{count}})",
+    "finalize": "Confirm date",
+    "people": {
+      "count_one": "{{count}} person",
+      "count_other": "{{count}} people",
+      "notVoting": "{{count}} not voting",
+      "open": "People and votes"
+    },
+    "panel": {
+      "title": "People and votes",
+      "count": "People · {{count}}",
+      "you": "(you)",
+      "notVoting": "not voting",
+      "addPeople": "Add people",
+      "showVotes": "Show votes of {{name}}",
+      "hideVotes": "Hide votes of {{name}}",
+      "remove": "Remove {{name}} from the event",
+      "removeConfirm": {
+        "title": "Remove this person from the event?",
+        "description": "{{name}} will no longer see the event. If you add them again, their votes come back.",
+        "confirm": "Remove"
+      }
+    },
+    "add": {
+      "title": "Add people",
+      "back": "Back to the people",
+      "search": "Search friends and groups",
+      "friends": "Friends · {{count}}",
+      "groups": "Groups · {{count}}",
+      "add": "Add",
+      "addCount": "Add {{count}}",
+      "addName": "Add {{name}}",
+      "added": "Added",
+      "undo": "Undo adding {{name}}",
+      "inEvent": "already in the event",
+      "groupMembers_one": "{{count}} person",
+      "groupMembers_other": "{{count}} people",
+      "groupInEvent_one": "{{count}} already in",
+      "groupInEvent_other": "{{count}} already in",
+      "note": "A new person gets a notification and can vote right away.",
+      "empty": "You have no friends or groups yet.",
+      "noResults": "Nothing matches the search.",
+      "done": "Done"
+    },
+    "views": {
+      "month": "Month",
+      "grid": "Availability",
+      "switch": "Calendar view"
+    },
+    "grid": {
+      "title_one": "{{count}} date",
+      "title_other": "{{count}} dates",
+      "missingMine_one": "your {{count}} vote is missing",
+      "missingMine_other": "{{count}} of your votes are missing",
+      "missingShort": "{{count}} missing",
+      "people": "People · {{count}}",
+      "leading": "leading",
+      "canCome": "Can come",
+      "ofTotal": "{{yes}} of {{total}}",
+      "mayCome": "{{yes}} of {{total}} can come",
+      "voteOf": "{{name}}: {{vote}}"
     }
   }
 }

@@ -5,16 +5,17 @@ export class SchedulerPage {
   readonly page: Page;
   readonly root: Locator;
   readonly dialog: Locator;
-  /** A participant who has not voted on every slot yet. */
+  /** The header's count of people who have not voted on any date yet. */
   readonly notVoted: Locator;
   readonly dateConfirmed: Locator;
 
   constructor(page: Page) {
     this.page = page;
-    this.root = page.getByRole("heading", { name: /event|wydarzen|no events/i }).first();
+    // The event's name (or "No events found") is the page's only level-1 heading
+    this.root = page.getByRole("heading", { level: 1 });
     this.dialog = page.getByRole("dialog");
-    this.notVoted = page.getByText("Not voted");
-    this.dateConfirmed = page.getByText("Date Confirmed");
+    this.notVoted = page.getByText(/\d+ not voting/i);
+    this.dateConfirmed = page.getByText(/date confirmed/i).first();
   }
 
   async goto() {
@@ -24,19 +25,26 @@ export class SchedulerPage {
 
   /** Votes "no" on every slot the signed-in participant has not voted on yet. */
   async markRemainingAsNo(count: number) {
-    await this.page.getByRole("button", { name: new RegExp(`mark remaining \\(${count}\\) as no`, "i") }).click();
+    await this.page.getByRole("button", { name: new RegExp(`rest as “no” \\(${count}\\)`, "i") }).click();
     await this.dialog.getByRole("button", { name: /^mark as no$/i }).click();
   }
 
   /** Creator only: finalizes the event on the slot the modal preselects (the top pick). */
   async finalizeTopSlot() {
-    await this.page.getByRole("button", { name: /finalize event date/i }).click();
+    await this.page.getByRole("button", { name: /^confirm date$/i }).click();
     await this.page.getByRole("button", { name: /confirm this date/i }).click();
   }
 
-  /** Opens the edit modal of the selected event. */
+  /** Opens the edit modal of the selected event (the organiser's "More actions" menu). */
   async openEdit() {
-    await this.page.getByRole("button", { name: /^edit$/i }).click();
+    await this.page.getByRole("button", { name: /more actions/i }).click();
+    await this.page.getByRole("menuitem", { name: /^edit$/i }).click();
+  }
+
+  /** Opens "People and votes" from the header's people button. */
+  async openPeople() {
+    await this.page.getByRole("button", { name: /\d+ (person|people)/i }).click();
+    await this.dialog.getByRole("heading", { name: /people and votes/i }).waitFor();
   }
 
   /** The edit modal's notice that a finalized event takes only a new name and description. */
@@ -46,7 +54,7 @@ export class SchedulerPage {
 
   /** The edit modal's deadline field (hidden for a finalized event). */
   get deadlineField(): Locator {
-    return this.dialog.getByText(/deadline for dates selection/i);
+    return this.dialog.getByText(/voting until/i);
   }
 
   /** Renames the event in the open edit modal and saves it. */

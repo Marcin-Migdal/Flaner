@@ -25,3 +25,4 @@ export * from "./useGetBudgetInviteCandidatesQuery";
 export * from "./useGetBudgetInvitationsQuery";
 export * from "./useGetBudgetSharedAccountCountQuery";
 export * from "./useSyncBudgetRecurringQuery";
+export * from "./useGetParticipantCandidatesQuery";

@@ -8,6 +8,7 @@ import { useVoteSlotMutation } from "../../../../hooks/api/mutation";
 import { rankSlots } from "../../../../utils/slotRanking";
 import { SchedulerBigCalendar } from "./components/SchedulerBigCalendar";
 import { SchedulerEmptyState } from "./components/SchedulerEmptyState";
+import type { SchedulerCalendarView } from "./components/SchedulerViewSwitch";
 
 export type SchedulerCalendarPanelProps = {
   activeEvent: SchedulerEvent | null;
@@ -21,7 +22,7 @@ export const SchedulerCalendarPanel = ({
   const { user } = useAuth();
   const { mutateAsync: voteSlot } = useVoteSlotMutation();
 
-  const [currentCalendarView, setCurrentCalendarView] = useState<string>("month");
+  const [currentCalendarView, setCurrentCalendarView] = useState<SchedulerCalendarView>("month");
   const [votingSlotIndex, setVotingSlotIndex] = useState<number | null>(null);
   const [isRankedSheetOpen, setIsRankedSheetOpen] = useState(false);
 
