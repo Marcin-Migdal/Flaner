@@ -8,7 +8,6 @@ import { lazyMfeRoutes, lazyProvider } from "../../mf";
 import { MFE_REGISTRY } from "../../mfeRegistry";
 import { AuthView } from "../../pages/AuthView";
 import { HomeView } from "../../pages/HomeView";
-import { PageTilesView } from "../../pages/PageTilesView";
 import { ProtectedRoute, PublicRoute } from "../guards";
 
 // Helper to wrap component in Suspense container to show loader immediately during transition
@@ -24,9 +23,9 @@ const withSuspense = (Component: React.ComponentType) => {
   return <Wrapped />;
 };
 
-// `/<mfe>` tiles page (if any) + `/<mfe>/*` mounted as the registry says
-const mfeRoutes: RouteObject[] = MFE_REGISTRY.flatMap(({ name, mount, tiles }) => [
-  ...(tiles ? [{ path: `/${name}`, element: <PageTilesView mfe={name} /> }] : []),
+// A section's own address (`/planning`) lands on Start; `/<mfe>/*` mounted as the registry says
+const mfeRoutes: RouteObject[] = MFE_REGISTRY.flatMap(({ name, mount, section }) => [
+  ...(section ? [{ path: `/${name}`, element: <Navigate to="/" replace /> }] : []),
   mount === "routes"
     ? { path: `/${name}/*`, lazy: lazyMfeRoutes(name) }
     : { path: `/${name}/*`, element: withSuspense(lazyProvider(name, "App")) },

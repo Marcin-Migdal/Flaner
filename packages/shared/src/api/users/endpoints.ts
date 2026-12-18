@@ -158,13 +158,14 @@ export const updateUserProfile = async (
   currentUsernameLower?: string,
 ): Promise<void> => {
   // Firestore rejects `undefined` values: send only the fields that are set
-  const { username, avatarUrl, darkMode, language, startupWaste } = update;
+  const { username, avatarUrl, darkMode, language, startupWaste, navCollapsed } = update;
   const fields: Partial<UserProfile> = {
     ...(username !== undefined && { username }),
     ...(avatarUrl !== undefined && { avatarUrl }),
     ...(darkMode !== undefined && { darkMode }),
     ...(language !== undefined && { language }),
     ...(startupWaste !== undefined && { startupWaste }),
+    ...(navCollapsed !== undefined && { navCollapsed }),
   };
   const batch = writeBatch(fb.firestore);
 

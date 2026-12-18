@@ -35,7 +35,7 @@ Flaner is a personal planning app for friends and small groups: plan events and 
 ### Spacing & layout
 - Tailwind 4px scale (`space-4` = 16px). Page root: `max-w-screen-2xl mx-auto p-4 sm:p-6`, sections separated by `space-6` (`gap-4 sm:gap-6`). Narrow single-column views (Friends, Settings) use `max-w-4xl`.
 - **Mobile-first**: design the 360–430px phone first, then `sm` / `md` (two-column grids), then `desktop` (1080px: side panels become columns). One layout that reflows — never a separate mobile screen.
-- App shell: collapsible left sidebar (navigation per app, user menu with theme + language at the bottom); on phones it is an off-canvas sheet behind a menu button. Views render to the right of it.
+- App shell: collapsible left sidebar. Home and Shopping stand alone at the top; every app is listed directly under its section (Planning, Community, Tools), and a section name folds it (saved on the profile; a folded section holding the current page is marked). Only the current page is highlighted; the Budget lists its own pages only while the user is in it. Sections have no page of their own. Collapsed to icons, a line separates the sections and names show in tooltips. The footer (notifications with the unread count, then the account) is always visible; only the list scrolls. On phones the same menu slides in from the side behind a menu button, with a close button; no bottom navigation bar.
 - Touch targets ≥ 40px tall on phones (inputs `h-10`).
 
 ### Shape, elevation, motion
@@ -84,8 +84,7 @@ Use these before inventing anything. Names are the real component names.
 | Calendar | `BigCalendar`, `Calendar` | planning only |
 | Plan progress | `PlanProgressBar` | amount vs its plan (spent vs limit, received vs planned income) as a `meter`; fill in the category's `chart-N` colour, `danger` above the target (`overTone="none"` for income); `size` default / sm (subcategory lines); caller passes the label and spoken value |
 | Passphrase strength | `PassphraseStrength` | four-segment meter under a passphrase field (`strength` 0–4 + `label` computed by the caller): weak `danger`, fair `warning`, strong `success` |
-| Landing page of a section | `PageTiles` | one tile per child route (icon + label from the route handle); every route with children shows it |
-| Navigation icon | `NavIcon` | Lucide icon by its route-handle name (sidebar, tiles); not for content icons |
+| Navigation icon | `NavIcon` | Lucide icon by its route-handle name (sidebar); not for content icons |
 | Feedback | `Alert`, `Toaster` | |
 | Signed-in user chip | `Profile` | avatar + username; `size` sm / md / lg, `showName` |
 | Whole-view loading | `LoadingFallback` | centred spinner (+ optional text) while a lazy view loads |

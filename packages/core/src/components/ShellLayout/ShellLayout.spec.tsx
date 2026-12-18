@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, createTestI18n, createMockUser } from "@flaner/test-utils";
@@ -105,7 +105,6 @@ describe("ShellLayout", () => {
         "nav.signOut": "Wyloguj się",
         "nav.planning": "Planowanie",
         "nav.budgeting": "Budżetowanie",
-        "nav.toggleSection": "Rozwiń {{label}}",
         "nav.toggleSidebar": "Toggle Sidebar",
       },
       planning: {
@@ -239,14 +238,7 @@ describe("ShellLayout", () => {
     // Reopen sidebar
     await user.click(toggleSidebar);
 
-    // Find and click the toggle chevron button for community to expand children
-    const communityItem = screen.getByText("Społeczność").closest("li");
-    const toggleButton = communityItem?.querySelector("button");
-    if (toggleButton) {
-      await user.click(toggleButton);
-    }
-
-    // Subitem should now be visible and clickable on mobile
+    // Sections start unfolded: the app link is clickable on mobile
     const friendsSubItem = await screen.findByText("Znajomi");
     await user.click(friendsSubItem);
 
@@ -308,36 +300,66 @@ describe("ShellLayout", () => {
       mockPathname = "/";
     });
 
-    it("highlights the Budget branch on a Budget page, with a / boundary for siblings", async () => {
+    it("highlights only the current page and shows the Budget pages only inside the Budget", async () => {
       mockPathname = "/planning/budget/transactions";
       renderWithProviders(<ShellLayout />, { i18nInstance: i18n, ...signedIn });
 
-      // Active branch is expanded by default; labels come from the planning namespace
-      const budget = await screen.findByRole("link", { name: "Budżet" });
-      expect(budget).toHaveAttribute("data-active", "true");
-      expect(screen.getByRole("link", { name: "Transakcje" })).toHaveAttribute("data-active", "true");
+      // Labels come from the planning namespace
+      expect(await screen.findByRole("link", { name: "Transakcje" })).toHaveAttribute("data-active", "true");
+      expect(screen.getByRole("link", { name: "Budżet" })).toHaveAttribute("data-active", "false");
       expect(screen.getByRole("link", { name: "Podsumowanie" })).toHaveAttribute("data-active", "false");
       expect(screen.getByRole("link", { name: "Budżetowanie" })).toHaveAttribute("data-active", "false");
-      expect(screen.getByRole("link", { name: "Planowanie" })).toHaveAttribute("data-active", "true");
+      // A section is a fold toggle, not a page
+      expect(screen.queryByRole("link", { name: "Planowanie" })).not.toBeInTheDocument();
     });
 
-    it("gives a level-2 item with children an expand chevron", async () => {
+    it("hides the Budget pages outside the Budget", async () => {
+      mockPathname = "/community/friends";
+      renderWithProviders(<ShellLayout />, { i18nInstance: i18n, ...signedIn });
+
+      expect(await screen.findByRole("link", { name: "Budżet" })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Podsumowanie" })).not.toBeInTheDocument();
+    });
+
+    it("folds a section at once and saves it on the profile", async () => {
+      mockPathname = "/planning/budget/transactions";
       const user = userEvent.setup();
       renderWithProviders(<ShellLayout />, { i18nInstance: i18n, ...signedIn });
 
-      await user.click(await screen.findByRole("button", { name: "Rozwiń Planowanie" }));
-      expect(screen.getByRole("link", { name: "Budżet" })).toBeInTheDocument();
-      // Level-2 item without children has no chevron
-      expect(screen.queryByRole("button", { name: "Rozwiń Budżetowanie" })).not.toBeInTheDocument();
+      const planning = await screen.findByRole("button", { name: "Planowanie" });
+      expect(planning).toHaveAttribute("aria-expanded", "true");
 
-      const budgetToggle = screen.getByRole("button", { name: "Rozwiń Budżet" });
-      expect(budgetToggle).toHaveAttribute("aria-expanded", "false");
-      expect(screen.queryByRole("link", { name: "Podsumowanie" })).not.toBeInTheDocument();
+      await user.click(planning);
 
-      await user.click(budgetToggle);
+      expect(planning).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByRole("link", { name: "Budżet" })).not.toBeInTheDocument();
+      // The folded section holds the current page: it says so
+      expect(within(planning).getByText("nav.containsCurrentPage")).toBeInTheDocument();
+      expect(mockUpdateUserProfile).toHaveBeenCalledWith(signedIn.user?.uid, { navCollapsed: ["planning"] });
+    });
 
-      expect(budgetToggle).toHaveAttribute("aria-expanded", "true");
-      expect(screen.getByRole("link", { name: "Podsumowanie" })).toHaveAttribute("href", "/planning/budget/summary");
+    it("starts with the sections folded on the profile and ignores unknown keys", async () => {
+      renderWithProviders(<ShellLayout />, {
+        i18nInstance: i18n,
+        ...signedIn,
+        user: createMockUser({ uid: "test-user-123", username: "Marcin", navCollapsed: ["community", "removed-section"] }),
+      });
+
+      expect(await screen.findByRole("button", { name: "Społeczność" })).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByRole("link", { name: "Znajomi" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Planowanie" })).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("keeps the fold when saving fails", async () => {
+      mockUpdateUserProfile.mockRejectedValueOnce(new Error("offline"));
+      const user = userEvent.setup();
+      renderWithProviders(<ShellLayout />, { i18nInstance: i18n, ...signedIn });
+
+      const community = await screen.findByRole("button", { name: "Społeczność" });
+      await user.click(community);
+
+      await waitFor(() => expect(mockUpdateUserProfile).toHaveBeenCalled());
+      expect(community).toHaveAttribute("aria-expanded", "false");
     });
   });
 });

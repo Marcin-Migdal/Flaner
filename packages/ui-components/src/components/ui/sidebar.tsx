@@ -177,8 +177,7 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
             data-sidebar="sidebar"
             data-mobile="true"
             side={side}
-            className="w-[var(--sidebar-width)] bg-sidebar p-0 text-sidebar-foreground border-r border-sidebar-border"
-            showCloseButton={false}
+            className="w-[var(--sidebar-width)] bg-sidebar dark:bg-sidebar p-0 text-sidebar-foreground border-r border-sidebar-border"
           >
             <div className="flex h-full w-full flex-col">{children}</div>
           </SheetContent>

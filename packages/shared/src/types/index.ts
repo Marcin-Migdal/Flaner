@@ -10,6 +10,8 @@ export type UserProfile = {
   uid: string;
   /** Spooler setting (grams of filament wasted at every print start); unset until the user saves it. */
   startupWaste?: number;
+  /** Folded navigation sections (keys such as `planning`); unset = everything unfolded. */
+  navCollapsed?: string[];
 };
 
 /** The signed-in user: their profile plus private data that only Firebase Auth holds. */

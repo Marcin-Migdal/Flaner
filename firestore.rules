@@ -813,8 +813,14 @@ service cloud.firestore {
       // Profiles are public to signed-in users: only whitelisted, non-private fields (no email)
       function hasAllowedFields() {
         return request.resource.data.keys().hasOnly([
-          'uid', 'username', 'usernameLower', 'avatarUrl', 'darkMode', 'language', 'startupWaste'
+          'uid', 'username', 'usernameLower', 'avatarUrl', 'darkMode', 'language', 'startupWaste', 'navCollapsed'
         ]);
+      }
+
+      // Folded navigation sections: a short list (section keys), or no field at all
+      function hasValidNavCollapsed() {
+        return !('navCollapsed' in request.resource.data) ||
+          (request.resource.data.navCollapsed is list && request.resource.data.navCollapsed.size() <= 20);
       }
 
       // I3: the (new) username is reserved by this user after the batch
@@ -826,9 +832,9 @@ service cloud.firestore {
 
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() && request.auth.uid == userId &&
-        hasAllowedFields() && hasOwnUsernameReservation();
+        hasAllowedFields() && hasValidNavCollapsed() && hasOwnUsernameReservation();
       allow update: if isAuthenticated() && request.auth.uid == userId &&
-        hasAllowedFields() && (
+        hasAllowedFields() && hasValidNavCollapsed() && (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['username', 'usernameLower']) ||
           hasOwnUsernameReservation()
         );

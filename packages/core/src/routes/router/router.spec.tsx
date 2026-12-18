@@ -26,14 +26,13 @@ describe("router", () => {
     expect(catchAllRoute.path).toBe("*");
   });
 
-  it("mounts every MFE from the registry: tiles page (except settings) and splat route", () => {
+  it("mounts every MFE from the registry: a section address redirect (community, planning, tools) and splat route", () => {
     const mfeGroup = router.routes[1].children?.[0].children?.[1];
     expect(mfeGroup?.errorElement).toBeDefined();
     expect(mfeGroup?.children?.map((r) => r.path)).toEqual([
       "/settings/*",
       "/community",
       "/community/*",
-      "/shopping",
       "/shopping/*",
       "/planning",
       "/planning/*",

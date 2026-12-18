@@ -18,9 +18,9 @@ describe("MFE_REGISTRY", () => {
     ]);
   });
 
-  it("keeps the current mounting: community via ./routes, the rest via ./App; settings has no tiles page", () => {
+  it("keeps the current mounting: community via ./routes, the rest via ./App; the sections are community, planning and tools", () => {
     expect(MFE_REGISTRY.filter((mfe) => mfe.mount === "routes").map((mfe) => mfe.name)).toEqual(["community"]);
-    expect(MFE_REGISTRY.filter((mfe) => !mfe.tiles).map((mfe) => mfe.name)).toEqual(["settings"]);
+    expect(MFE_REGISTRY.filter((mfe) => mfe.section).map((mfe) => mfe.name)).toEqual(["community", "planning", "tools"]);
   });
 });
 

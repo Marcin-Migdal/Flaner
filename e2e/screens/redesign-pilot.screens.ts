@@ -118,10 +118,6 @@ for (const theme of ["light", "dark"] as const) {
     await page.screenshot({ path: path.join(OUT, `nav-${theme}-mobile.png`) });
     await page.keyboard.press("Escape");
 
-    await page.goto("/planning");
-    await expect(page.getByRole("main").getByText("Terminarz")).toBeVisible();
-    await shoot(page, `tiles-${theme}`);
-
     await page.goto(`/community/groups/${group.id}`);
     await expect(page.getByRole("main").getByText("kasia_m")).toBeVisible();
     await shoot(page, `group-${theme}`);

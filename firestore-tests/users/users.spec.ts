@@ -99,6 +99,15 @@ describe("users/{userId}", () => {
     await assertSucceeds(updateDoc(doc(db, "users", BOB), { startupWaste: 2 }));
   });
 
+  it("lets a user save the folded navigation sections, as a short list only (#364)", async () => {
+    const db = as(BOB);
+
+    await assertSucceeds(updateDoc(doc(db, "users", BOB), { navCollapsed: ["planning", "tools"] }));
+    await assertSucceeds(updateDoc(doc(db, "users", BOB), { navCollapsed: [] }));
+    await assertFails(updateDoc(doc(db, "users", BOB), { navCollapsed: "planning" }));
+    await assertFails(updateDoc(doc(db, "users", BOB), { navCollapsed: Array.from({ length: 21 }, (_, i) => `s${i}`) }));
+  });
+
   it("blocks writing someone else's profile", async () => {
     await assertFails(updateDoc(doc(as(ALICE), "users", BOB), { username: "Hacked" }));
     await assertFails(setDoc(doc(as(ALICE), "users", BOB), profile(BOB, "Hacked")));

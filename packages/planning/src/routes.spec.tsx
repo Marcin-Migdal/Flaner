@@ -38,7 +38,7 @@ describe("planning routes", () => {
     });
   });
 
-  it("defines the Budget route with a tiles index page and four lazy views", () => {
+  it("defines the Budget route with an index that opens the summary and four lazy views", () => {
     const budgetRoute = routes[0].children?.[2];
     expect(budgetRoute?.path).toBe("budget");
     expect(budgetRoute?.handle).toEqual({ label: "planning:nav.budget", icon: "piggy-bank" });

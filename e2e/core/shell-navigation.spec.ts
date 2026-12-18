@@ -56,32 +56,27 @@ test.describe("Core Host Shell & Navigation E2E", () => {
     await expect(new LoginPage(page).heading).toBeVisible();
   });
 
-  test("reaches a Budget view through the three-level sidebar and keeps its tab on refresh", async ({ page }) => {
+  test("reaches a Budget view from the sidebar and keeps its tab on refresh", async ({ page }) => {
     // Each unlock runs 600,000 PBKDF2 rounds in the browser
     test.slow();
     const budgetGate = new BudgetGatePage(page);
     await seedBudget(user, { passphrase: BUDGET_PASSPHRASE, accountName: "Cash" });
     await shell.goto("/");
 
-    // Level 1 → level 2: Planning expands to show Budget, which has its own chevron
-    await shell.navToggle("Planning").click();
-    await expect(shell.navToggle("Budget")).toHaveAttribute("aria-expanded", "false");
+    // Sections start unfolded; the Budget's own pages show only inside the Budget
+    await expect(shell.navSection("Planning")).toHaveAttribute("aria-expanded", "true");
+    await expect(shell.navLink("Transactions")).toHaveCount(0);
     await shell.navLink("Budget").click();
 
-    // A locked budget asks for the passphrase first; /planning/budget is a tiles page of the four Budget views
-    await expect(page).toHaveURL(/\/planning\/budget$/);
+    // A locked budget asks for the passphrase first; /planning/budget opens the summary
     await budgetGate.unlock(BUDGET_PASSPHRASE, { remember: false });
-    await expect(page).toHaveURL(/\/planning\/budget$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Budget" })).toBeVisible();
-    for (const view of ["Summary", "Transactions", "Planner", "Settings"]) {
-      await expect(page.getByRole("main").getByRole("button", { name: view, exact: true })).toBeVisible();
-    }
+    await expect(page).toHaveURL(/\/planning\/budget\/summary$/);
 
-    // Level 3 from the sidebar; Budget stays highlighted on its views
+    // Only the current page is highlighted
     await shell.navLink("Transactions").click();
     await expect(page).toHaveURL(/\/planning\/budget\/transactions$/);
     await expect(shell.navLink("Transactions")).toHaveAttribute("data-active", "true");
-    await expect(shell.navLink("Budget")).toHaveAttribute("data-active", "true");
+    await expect(shell.navLink("Budget")).toHaveAttribute("data-active", "false");
 
     // The tab lives in the URL hash and survives a refresh
     await page.getByRole("tab", { name: "Recurring" }).click();
@@ -89,6 +84,23 @@ test.describe("Core Host Shell & Navigation E2E", () => {
     await page.reload();
     await budgetGate.unlock(BUDGET_PASSPHRASE);
     await expect(page.getByRole("tab", { name: "Recurring" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("keeps a folded section folded after a reload; a section address lands on Start", async ({ page }) => {
+    await shell.goto("/");
+    await shell.navSection("Tools").click();
+    await expect(shell.navSection("Tools")).toHaveAttribute("aria-expanded", "false");
+    await expect(shell.navLink("Spooler")).toHaveCount(0);
+
+    // Saved on the profile: the same on every device and after signing in again
+    await expect(async () => {
+      await page.reload();
+      await expect(shell.navSection("Tools")).toHaveAttribute("aria-expanded", "false", { timeout: 2_000 });
+    }).toPass();
+
+    // The client-side redirect aborts goto before "load" (#106)
+    await page.goto("/tools", { waitUntil: "commit" });
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test("redirects unknown routes to home", async ({ page }) => {

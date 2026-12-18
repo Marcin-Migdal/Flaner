@@ -21,7 +21,6 @@ import {
   SidebarFooter,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
@@ -31,7 +30,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@flaner/ui-components";
-import { ChevronRight, ChevronsUpDown, Globe, LogOut, Settings, SunMoon } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, Globe, LogOut, Settings, SunMoon } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation, useNavigation } from "react-router";
@@ -40,6 +39,9 @@ import { NotificationsPopover } from "../notifications/NotificationsPopover";
 import { useUpdateUserPreferencesMutation } from "../../hooks";
 
 const HOME_NAV_ITEM: NavigationItem = { path: "/", labelKey: "nav.home", icon: "home" };
+
+/** Apps in the sidebar, in this order (Settings lives in the account menu). */
+const NAV_ORDER = [MFE_NAMES.SHOPPING, MFE_NAMES.PLANNING, MFE_NAMES.COMMUNITY, MFE_NAMES.TOOLS];
 
 /** Namespaces named by `ns:key` labels (e.g. `planning:nav.budget`), so the sidebar can load and render them. */
 const getNavNamespaces = (items: NavigationItem[]): string[] => {
@@ -68,7 +70,9 @@ export function ShellLayout() {
 }
 
 function ShellLayoutContent() {
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile, state } = useSidebar();
+  // Icons only: every section's icons show, a line between sections
+  const isRail = state === "collapsed" && !isMobile;
   const { user, signOutUser } = useAuth();
   const updatePreferences = useUpdateUserPreferencesMutation();
   const { t, i18n } = useTranslation("common");
@@ -80,14 +84,15 @@ function ShellLayoutContent() {
   const [navItems, setNavItems] = useState<NavigationItem[]>([HOME_NAV_ITEM]);
   const [isNavLoading, setIsNavLoading] = useState(true);
 
-  // Track expanded menu items (using path as key)
-  const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
+  // Folded sections show at once; the saved list (any device) applies until the user folds something here
+  const [localCollapsed, setLocalCollapsed] = useState<string[] | null>(null);
+  const collapsedSections = localCollapsed ?? user?.navCollapsed ?? [];
 
   useEffect(() => {
     async function loadNavigation() {
       setIsNavLoading(true);
       try {
-        const names = Object.values(MFE_NAMES).filter((name) => name !== MFE_NAMES.SETTINGS);
+        const names = NAV_ORDER;
         const results = await Promise.allSettled(names.map((name) => loadMfeNavigation(name)));
         const loadedNavs = results
           .filter((res): res is PromiseFulfilledResult<NavigationItem[]> => res.status === "fulfilled")
@@ -95,7 +100,10 @@ function ShellLayoutContent() {
 
         // `ns:key` labels (e.g. `planning:nav.budget`) render only once their MFE namespace is loaded
         await i18n.loadNamespaces(getNavNamespaces(loadedNavs));
-        setNavItems([HOME_NAV_ITEM, ...loadedNavs]);
+        // Single apps (Shopping) stand at the top next to Home, sections follow
+        const single = loadedNavs.filter((item) => !item.children?.length);
+        const sections = loadedNavs.filter((item) => item.children?.length);
+        setNavItems([HOME_NAV_ITEM, ...single, ...sections]);
       } finally {
         setIsNavLoading(false);
       }
@@ -110,55 +118,82 @@ function ShellLayoutContent() {
   }, [user?.language, i18n]);
 
   const isLinkActive = (path: string) => isNavPathActive(path, location.pathname);
+  // Only the current page is highlighted, not the item above it (Budget on its own pages)
+  const isCurrent = (item: NavigationItem) =>
+    isLinkActive(item.path) && !item.children?.some((child) => isLinkActive(child.path));
 
-  const toggleExpanded = (path: string, event?: React.MouseEvent) => {
-    if (event) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-    setExpandedItems((prev) => {
-      const current = prev[path] ?? isLinkActive(path);
-      return {
-        ...prev,
-        [path]: !current,
-      };
-    });
+  const toggleSection = (key: string) => {
+    const next = collapsedSections.includes(key)
+      ? collapsedSections.filter((section) => section !== key)
+      : [...collapsedSections, key];
+    setLocalCollapsed(next);
+    // A failed save does not block the menu: it keeps the local state
+    if (user) updatePreferences.mutate({ navCollapsed: next });
   };
 
-  const renderExpandToggle = (item: NavigationItem, isExpanded: boolean) => (
-    <SidebarMenuAction
-      onClick={(e) => toggleExpanded(item.path, e)}
-      aria-expanded={isExpanded}
-      aria-label={t("nav.toggleSection", { label: t(item.labelKey) })}
-    >
-      <ChevronRight className={cn("size-4 transition-transform duration-200", isExpanded && "rotate-90")} />
-    </SidebarMenuAction>
-  );
-
-  // Levels 2+ : no icons; an item with children gets its own chevron and nested list
-  const renderSubItems = (items: NavigationItem[]) => (
-    <SidebarMenuSub>
-      {items.map((subItem) => {
-        const hasChildren = !!subItem.children?.length;
-        const isExpanded = expandedItems[subItem.path] ?? isLinkActive(subItem.path);
-
-        return (
-          <SidebarMenuSubItem key={subItem.path}>
-            {/* The toggle centres on this row, not on the whole item with its open sub-list */}
-            <div className="relative">
-              <SidebarMenuSubButton asChild isActive={isLinkActive(subItem.path)} className={cn(hasChildren && "pr-10 md:pr-8")}>
-                <NavLink to={subItem.path} onClick={handleNavClick}>
-                  <span>{t(subItem.labelKey)}</span>
+  // An app link; its own pages (Budget) show only while the user is inside it
+  const renderLink = (item: NavigationItem) => (
+    <SidebarMenuItem key={item.path}>
+      <SidebarMenuButton
+        asChild
+        isActive={isCurrent(item)}
+        tooltip={t(item.labelKey)}
+        className={cn(isLinkActive(item.path) && !isCurrent(item) && "font-semibold")}
+      >
+        <NavLink to={item.path} onClick={handleNavClick}>
+          {item.icon && <NavIcon name={item.icon} />}
+          <span>{t(item.labelKey)}</span>
+        </NavLink>
+      </SidebarMenuButton>
+      {!!item.children?.length && isLinkActive(item.path) && (
+        <SidebarMenuSub>
+          {item.children.map((child) => (
+            <SidebarMenuSubItem key={child.path}>
+              <SidebarMenuSubButton asChild isActive={isCurrent(child)}>
+                <NavLink to={child.path} onClick={handleNavClick}>
+                  <span>{t(child.labelKey)}</span>
                 </NavLink>
               </SidebarMenuSubButton>
-              {hasChildren && renderExpandToggle(subItem, isExpanded)}
-            </div>
-            {hasChildren && isExpanded && renderSubItems(subItem.children ?? [])}
-          </SidebarMenuSubItem>
-        );
-      })}
-    </SidebarMenuSub>
+            </SidebarMenuSubItem>
+          ))}
+        </SidebarMenuSub>
+      )}
+    </SidebarMenuItem>
   );
+
+  // A section (Planning, Community, Tools): its name folds it; icons-only, a line separates it instead
+  const renderSection = (item: NavigationItem) => {
+    const key = item.path.replace(/^\//, "");
+    const folded = collapsedSections.includes(key);
+    const hasCurrent = isLinkActive(item.path);
+    const listId = `nav-section-${key}`;
+
+    return (
+      <SidebarMenuItem key={item.path} className="mt-2">
+        <button
+          type="button"
+          aria-expanded={!folded}
+          aria-controls={listId}
+          onClick={() => toggleSection(key)}
+          className={cn(
+            "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs font-semibold text-sidebar-foreground/60 outline-none hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[state=collapsed]:hidden",
+            folded && hasCurrent && "text-brand-text",
+          )}
+        >
+          <span className="min-w-0 flex-1 truncate text-left">{t(item.labelKey)}</span>
+          {folded && hasCurrent && (
+            <>
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-brand" />
+              <span className="sr-only">{t("nav.containsCurrentPage")}</span>
+            </>
+          )}
+          <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 transition-transform duration-200", folded && "-rotate-90")} />
+        </button>
+        <div aria-hidden="true" className="mx-2 mb-1 hidden h-px bg-sidebar-border group-data-[state=collapsed]:block" />
+        {(!folded || isRail) && <SidebarMenu id={listId}>{(item.children ?? []).map(renderLink)}</SidebarMenu>}
+      </SidebarMenuItem>
+    );
+  };
 
   const handleNavClick = () => {
     if (isMobile) {
@@ -195,27 +230,7 @@ function ShellLayoutContent() {
         {/* Sidebar Navigation Links */}
         <SidebarContent className="px-2 py-2">
           <SidebarMenu>
-            {navItems.map((item) => {
-              const hasChildren = item.children && item.children.length > 0;
-              const isExpanded = expandedItems[item.path] ?? isLinkActive(item.path);
-
-              return (
-                <SidebarMenuItem key={item.path}>
-                  <div className="relative w-full flex items-center">
-                    <SidebarMenuButton asChild isActive={isLinkActive(item.path)} tooltip={t(item.labelKey)}>
-                      <NavLink to={item.path} onClick={handleNavClick}>
-                        {item.icon && <NavIcon name={item.icon} />}
-                        <span>{t(item.labelKey)}</span>
-                      </NavLink>
-                    </SidebarMenuButton>
-
-                    {hasChildren && renderExpandToggle(item, isExpanded)}
-                  </div>
-
-                  {hasChildren && isExpanded && renderSubItems(item.children ?? [])}
-                </SidebarMenuItem>
-              );
-            })}
+            {navItems.map((item) => (item.children?.length ? renderSection(item) : renderLink(item)))}
 
             {isNavLoading && navItems.length <= 1 && (
               <div className="flex flex-col gap-1.5 md:gap-1 pt-1">
