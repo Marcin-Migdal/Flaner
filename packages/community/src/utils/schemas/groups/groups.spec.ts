@@ -16,13 +16,14 @@ describe("getGroupSchema", () => {
     expect(schema.safeParse(validData).success).toBe(true);
   });
 
-  it("accepts string avatarUrl or File avatarUrl", () => {
+  it("accepts string avatarUrl, File avatarUrl or null (a removed photo)", () => {
     const base = { name: "Board Gamers", type: "private" as const, requiresApproval: true };
 
     expect(schema.safeParse({ ...base, avatarUrl: "https://example.com/avatar.jpg" }).success).toBe(true);
     expect(
       schema.safeParse({ ...base, avatarUrl: new File(["dummy"], "avatar.png", { type: "image/png" }) }).success,
     ).toBe(true);
+    expect(schema.safeParse({ ...base, avatarUrl: null }).success).toBe(true);
   });
 
   it.each([

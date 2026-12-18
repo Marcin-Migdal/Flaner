@@ -75,7 +75,7 @@ describe("CreateGroupModal component", () => {
     renderWithProviders(<CreateGroupModal open={true} onOpenChange={onOpenChangeMock} />);
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/groupsview\.createmodal\.nameplaceholder/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("groupForm.namePlaceholder")).toBeInTheDocument();
     expect(getSubmitButton()).toBeInTheDocument();
   });
 
@@ -85,7 +85,7 @@ describe("CreateGroupModal component", () => {
     renderWithProviders(<CreateGroupModal open={true} onOpenChange={onOpenChangeMock} />);
 
     const submitBtn = getSubmitButton();
-    const nameInput = screen.getByPlaceholderText(/groupsview\.createmodal\.nameplaceholder/i);
+    const nameInput = screen.getByPlaceholderText("groupForm.namePlaceholder");
 
     // Type only 2 characters
     await user.type(nameInput, "AB");
@@ -105,7 +105,7 @@ describe("CreateGroupModal component", () => {
 
     renderWithProviders(<CreateGroupModal open={true} onOpenChange={onOpenChangeMock} />);
 
-    const nameInput = screen.getByPlaceholderText(/groupsview\.createmodal\.nameplaceholder/i);
+    const nameInput = screen.getByPlaceholderText("groupForm.namePlaceholder");
     await user.type(nameInput, "Himalaya Trekkers");
 
     const submitBtn = getSubmitButton();
@@ -130,7 +130,7 @@ describe("CreateGroupModal component", () => {
     mockMutateAsync.mockReturnValueOnce(new Promise(() => {}));
 
     renderWithProviders(<CreateGroupModal open={true} onOpenChange={vi.fn()} />);
-    await user.type(screen.getByPlaceholderText(/groupsview\.createmodal\.nameplaceholder/i), "Himalaya Trekkers");
+    await user.type(screen.getByPlaceholderText("groupForm.namePlaceholder"), "Himalaya Trekkers");
 
     // Two clicks before the async zod validation finishes (a fast double click)
     fireEvent.click(getSubmitButton());
@@ -161,7 +161,7 @@ describe("CreateGroupModal component", () => {
 
     renderWithProviders(<CreateGroupModal open={true} onOpenChange={onOpenChangeMock} />);
 
-    const nameInput = screen.getByPlaceholderText(/groupsview\.createmodal\.nameplaceholder/i);
+    const nameInput = screen.getByPlaceholderText("groupForm.namePlaceholder");
     await user.type(nameInput, "Failed Group");
 
     const submitBtn = getSubmitButton();
@@ -181,7 +181,7 @@ describe("CreateGroupModal component", () => {
 
     renderWithProviders(<CreateGroupModal open={true} onOpenChange={onOpenChangeMock} />);
 
-    const nameInput = screen.getByPlaceholderText(/groupsview\.createmodal\.nameplaceholder/i);
+    const nameInput = screen.getByPlaceholderText("groupForm.namePlaceholder");
     await user.type(nameInput, "Group with File Avatar");
 
     await user.click(screen.getByTestId("set-file-avatar"));
@@ -206,7 +206,7 @@ describe("CreateGroupModal component", () => {
 
     renderWithProviders(<CreateGroupModal open={true} onOpenChange={onOpenChangeMock} />);
 
-    const nameInput = screen.getByPlaceholderText(/groupsview\.createmodal\.nameplaceholder/i);
+    const nameInput = screen.getByPlaceholderText("groupForm.namePlaceholder");
     await user.type(nameInput, "Group with String Avatar");
 
     await user.click(screen.getByTestId("set-string-avatar"));
@@ -228,22 +228,16 @@ describe("CreateGroupModal component", () => {
 
     renderWithProviders(<CreateGroupModal open={true} onOpenChange={vi.fn()} />);
 
-    // Click select control to open options
-    const selectControl = document.body.querySelector(".react-select__control");
-    expect(selectControl).not.toBeNull();
-    if (selectControl) {
-      await user.click(selectControl);
-      const publicOption = await screen.findByText("groupsView.createModal.typePublic");
-      await user.click(publicOption);
-    }
+    // Private by default: no approval switch until "Public" is picked
+    expect(screen.getByRole("radio", { name: /groupForm\.private/ })).toBeChecked();
+    expect(screen.queryByText("groupForm.approvalLabel")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: /groupForm\.public/ }));
+    expect(await screen.findByText("groupForm.approvalLabel")).toBeInTheDocument();
 
-    // Now requiresApproval switch should appear
-    expect(await screen.findByText("groupsView.createModal.requiresApprovalLabel")).toBeInTheDocument();
-
-    const nameInput = screen.getByPlaceholderText(/groupsview\.createmodal\.nameplaceholder/i);
+    const nameInput = screen.getByPlaceholderText("groupForm.namePlaceholder");
     await user.type(nameInput, "Public Bikers Club");
 
-    const switchInput = screen.getByRole("checkbox");
+    const switchInput = screen.getByRole("checkbox", { name: /groupForm\.approvalLabel/ });
     await user.click(switchInput);
 
     await user.click(getSubmitButton());

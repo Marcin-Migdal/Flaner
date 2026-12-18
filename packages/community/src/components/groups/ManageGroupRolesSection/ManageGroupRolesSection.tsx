@@ -1,6 +1,5 @@
-import { Button, Switch, Tabs, TabsList, TabsTrigger } from "@flaner/ui-components";
-import { Settings, Share2, Shield, ShieldAlert, ShieldCheck, UserPlus, Users } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Checkbox } from "@flaner/ui-components";
+import { useState } from "react";
 import {
   type ConfigurableGroupRole,
   type Group,
@@ -10,147 +9,93 @@ import {
 } from "../../../api/groups";
 import { useUpdateGroupRolePermissionsMutation } from "../../../hooks/api/mutation";
 import { useCommunityTranslations } from "../../../hooks/useCommunityTranslations";
-import { manageGroupRolesSectionStyles } from "./ManageGroupRolesSection.styles";
+import { ManageGroupSheetFooter } from "../ManageGroupSheet/ManageGroupSheetFooter";
+import { manageGroupRolesSectionStyles as styles } from "./ManageGroupRolesSection.styles";
 
-interface ManageGroupRolesSectionProps {
+const ROLES: ConfigurableGroupRole[] = ["admin", "moderator", "member"];
+const PERMISSIONS: GroupPermission[] = ["editGroup", "manageMembers", "manageRequests", "inviteMembers"];
+
+type ManageGroupRolesSectionProps = {
   groupId: string;
   group: Group | null | undefined;
-}
+  onCancel: () => void;
+};
 
-const ROLES: {
-  key: ConfigurableGroupRole;
-  labelKey: string;
-  icon: React.ComponentType<{ className?: string }>;
-  iconColor: string;
-}[] = [
-  { key: "admin", labelKey: "manageGroupSheet.role_admin", icon: ShieldCheck, iconColor: "text-info-text" },
-  { key: "moderator", labelKey: "manageGroupSheet.role_moderator", icon: ShieldAlert, iconColor: "text-warning-text" },
-  { key: "member", labelKey: "manageGroupSheet.role_member", icon: Shield, iconColor: "text-muted-foreground" },
-];
-
-const PERMISSION_CONFIG: {
-  key: GroupPermission;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { key: "editGroup", icon: Settings },
-  { key: "manageMembers", icon: Users },
-  { key: "manageRequests", icon: UserPlus },
-  { key: "inviteMembers", icon: Share2 },
-];
-
-export function ManageGroupRolesSection({ groupId, group }: ManageGroupRolesSectionProps) {
+/** "Permissions" tab: what admins, moderators and members may do; saved together from the footer. */
+export function ManageGroupRolesSection({ groupId, group, onCancel }: ManageGroupRolesSectionProps) {
   const { t } = useCommunityTranslations();
-  const [activeRole, setActiveRole] = useState<ConfigurableGroupRole>("admin");
-  const [permissionsState, setPermissionsState] = useState<RolePermissionsMap>(() =>
-    getAllGroupRolePermissions(group)
-  );
-
-  const initialPermissions = useMemo(
-    () => getAllGroupRolePermissions(group),
-    [group]
-  );
-
-  const isDirty = useMemo(() => {
-    const roles: ConfigurableGroupRole[] = ["admin", "moderator", "member"];
-    const perms: GroupPermission[] = ["editGroup", "manageMembers", "manageRequests", "inviteMembers"];
-    return roles.some((role) =>
-      perms.some((perm) => permissionsState[role]?.[perm] !== initialPermissions[role]?.[perm])
-    );
-  }, [permissionsState, initialPermissions]);
-
+  const [initialPermissions] = useState<RolePermissionsMap>(() => getAllGroupRolePermissions(group));
+  const [permissions, setPermissions] = useState<RolePermissionsMap>(initialPermissions);
   const updatePermissionsMutation = useUpdateGroupRolePermissionsMutation();
 
-  const handleToggle = (role: ConfigurableGroupRole, permission: GroupPermission, value: boolean) => {
-    setPermissionsState((prev) => ({
-      ...prev,
-      [role]: {
-        ...prev[role],
-        [permission]: value,
-      },
-    }));
-  };
+  const isDirty = ROLES.some((role) => PERMISSIONS.some((perm) => permissions[role][perm] !== initialPermissions[role][perm]));
+
+  const toggle = (role: ConfigurableGroupRole, permission: GroupPermission, value: boolean) =>
+    setPermissions((prev) => ({ ...prev, [role]: { ...prev[role], [permission]: value } }));
 
   const onSave = async () => {
     try {
-      await updatePermissionsMutation.mutateAsync({
-        groupId,
-        rolePermissions: permissionsState,
-      });
+      await updatePermissionsMutation.mutateAsync({ groupId, rolePermissions: permissions });
     } catch {
-      // Toast błędu obsłużony przez mutację
+      // Handled globally
     }
   };
 
   return (
-    <div className={manageGroupRolesSectionStyles.container}>
-      <p className={manageGroupRolesSectionStyles.rolesDesc}>
-        {t("manageGroupSheet.rolesDesc")}
-      </p>
-
-      {/* Zakładki ról */}
-      <Tabs
-        value={activeRole}
-        onValueChange={(val) => {
-          const role = ROLES.find((r) => r.key === val)?.key;
-          if (role) setActiveRole(role);
-        }}
-        className="w-full"
-      >
-        <TabsList className={manageGroupRolesSectionStyles.tabsList}>
-          {ROLES.map(({ key, labelKey, icon: Icon, iconColor }) => (
-            <TabsTrigger
-              key={key}
-              value={key}
-              className={manageGroupRolesSectionStyles.tabsTrigger}
-            >
-              <Icon className={`size-3.5 ${iconColor}`} />
-              <span>{t(labelKey)}</span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-
-      {/* Lista uprawnień dla aktywnej roli */}
-      <div className={manageGroupRolesSectionStyles.permissionsList}>
-        {PERMISSION_CONFIG.map(({ key, icon: Icon }) => {
-          const isChecked = permissionsState[activeRole]?.[key] ?? false;
-          const switchId = `perm-${activeRole}-${key}`;
-
-          return (
-            <div key={key} className={manageGroupRolesSectionStyles.permissionCard}>
-              <div className="flex items-start gap-2.5 flex-1 min-w-0">
-                <div className="p-1.5 rounded-lg border bg-card text-muted-foreground shrink-0 mt-0.5">
-                  <Icon className="size-3.5" />
-                </div>
-                <div className={manageGroupRolesSectionStyles.permissionInfo}>
-                  <Switch
-                    id={switchId}
-                    label={t(`manageGroupSheet.permissions.${key}.title`)}
-                    description={t(`manageGroupSheet.permissions.${key}.desc`)}
-                    checked={isChecked}
-                    onChange={(e) => handleToggle(activeRole, key, e.target.checked)}
-                    disabled={updatePermissionsMutation.isPending}
-                    className="py-0"
-                  />
-                </div>
-              </div>
-            </div>
-          );
-        })}
+    <>
+      <div className={styles.body}>
+        <p className={styles.note}>{t("manageGroupSheet.ownerCanAll")}</p>
+        <div className={styles.card}>
+          <table className={styles.table}>
+            <thead className={styles.head}>
+              <tr>
+                <th scope="col" className="sr-only">
+                  {t("manageGroupSheet.permissionColumn")}
+                </th>
+                {ROLES.map((role) => (
+                  <th key={role} scope="col" className={styles.headCell}>
+                    {t(`manageGroupSheet.roleShort_${role}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {PERMISSIONS.map((permission) => {
+                const title = t(`manageGroupSheet.permissions.${permission}.title`);
+                return (
+                  <tr key={permission} className={styles.row}>
+                    <th scope="row" className={styles.permissionCell}>
+                      <span className={styles.permissionTitle}>{title}</span>
+                      <span className={styles.permissionDesc}>{t(`manageGroupSheet.permissions.${permission}.desc`)}</span>
+                    </th>
+                    {ROLES.map((role) => (
+                      <td key={role} className={styles.checkCell}>
+                        <Checkbox
+                          className={styles.check}
+                          aria-label={t("manageGroupSheet.permissionFor", {
+                            permission: title,
+                            role: t(`manageGroupSheet.role_${role}`),
+                          })}
+                          checked={permissions[role][permission]}
+                          onCheckedChange={(checked) => toggle(role, permission, checked === true)}
+                          disabled={updatePermissionsMutation.isPending}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
-
-      {/* Przycisk zapisu uprawnień */}
-      <Button
-        type="button"
-        variant="brand"
+      <ManageGroupSheetFooter
+        onCancel={onCancel}
+        onSave={() => void onSave()}
         isBusy={updatePermissionsMutation.isPending}
-        disabled={!isDirty || updatePermissionsMutation.isPending}
-        className={manageGroupRolesSectionStyles.saveButton}
-        onClick={onSave}
-      >
-        {t("manageGroupSheet.savePermissions")}
-      </Button>
-    </div>
+        disabled={!isDirty}
+      />
+    </>
   );
 }
 

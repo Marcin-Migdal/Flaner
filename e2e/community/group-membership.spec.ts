@@ -104,7 +104,6 @@ test.describe("Group membership flows", () => {
     await signIn(page, owner);
     const ownerView = new GroupDetailsPage(page);
     await ownerView.goto(group.id);
-    await ownerView.openRequests();
     await expect(ownerView.request(other.username)).toBeVisible();
   });
 
@@ -120,8 +119,8 @@ test.describe("Group membership flows", () => {
     await signIn(page, owner);
     const ownerView = new GroupDetailsPage(page);
     await ownerView.goto(group.id);
-    await ownerView.acceptRequest();
-    await ownerView.closeDialog();
+    await ownerView.acceptRequest(other.username);
+    await expect(ownerView.request(other.username)).toHaveCount(0);
     await expect(ownerView.member(other.username)).toBeVisible();
 
     // Live: the requester's view switches to member without a reload
@@ -140,9 +139,8 @@ test.describe("Group membership flows", () => {
     await signIn(page, owner);
     const ownerView = new GroupDetailsPage(page);
     await ownerView.goto(group.id);
-    await ownerView.declineRequest();
+    await ownerView.declineRequest(other.username);
     await expect(ownerView.request(other.username)).toHaveCount(0);
-    await ownerView.closeDialog();
     await expect(ownerView.member(other.username)).toHaveCount(0);
 
     // Live: the pending request disappears for the requester without a reload

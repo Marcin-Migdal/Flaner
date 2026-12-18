@@ -22,6 +22,9 @@
     "dropzoneActiveText": "Drop file here...",
     "dropzoneIdleText": "Click to select or drag and drop a file",
     "acceptedFormatsDesc": "JPG, PNG, GIF or WEBP",
+    "choose": "Choose",
+    "change": "Change",
+    "remove": "Remove photo",
     "editCropTooltip": "Adjust image crop",
     "externalAvatarCropDisabledTooltip": "External profile photos cannot be cropped directly. Upload an image from your device to edit it.",
     "compressing": "Compressing image..."

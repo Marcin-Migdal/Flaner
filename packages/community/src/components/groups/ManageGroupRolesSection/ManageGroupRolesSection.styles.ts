@@ -1,17 +1,15 @@
-/**
- * Style dla komponentu zarządzania uprawnieniami ról w ManageGroupSheet (Ścieżka 1: Role Tabs Matrix)
- */
+/** "Permissions" tab of the manage sheet: one table, a checkbox per permission and role. */
 export const manageGroupRolesSectionStyles = {
-  container: "space-y-4 pt-1",
-  rolesDesc: "text-xs text-muted-foreground px-0.5",
-  tabsList: "w-full grid grid-cols-3 h-10 p-1 rounded-xl",
-  tabsTrigger:
-    "flex items-center justify-center gap-1.5 text-xs font-semibold rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all cursor-pointer",
-  permissionsList: "space-y-2.5 pt-1",
-  permissionCard:
-    "flex items-center justify-between p-3 rounded-xl bg-card border border-border/60 hover:border-border/90 shadow-2xs transition-all gap-3",
-  permissionInfo: "flex-1 min-w-0 flex flex-col gap-0.5",
-  permissionTitle: "text-xs font-semibold text-foreground flex items-center gap-1.5",
-  permissionDesc: "text-2xs text-muted-foreground leading-tight",
-  saveButton: "w-full rounded-xl h-10 font-semibold mt-2",
+  body: "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4",
+  note: "px-0.5 text-sm text-muted-foreground",
+  card: "overflow-hidden rounded-2xl border bg-card shadow-xs",
+  table: "w-full border-collapse text-left",
+  head: "bg-surface-subtle text-xs font-semibold text-muted-foreground",
+  headCell: "w-16 px-1 py-3 text-center font-semibold",
+  row: "border-t",
+  permissionCell: "px-4 py-3 font-normal",
+  permissionTitle: "block text-sm font-semibold text-foreground",
+  permissionDesc: "block text-xs text-muted-foreground",
+  checkCell: "px-1 py-3 text-center",
+  check: "inline-flex justify-center py-0",
 };

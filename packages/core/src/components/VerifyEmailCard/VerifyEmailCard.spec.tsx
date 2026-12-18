@@ -31,7 +31,7 @@ const i18n = createTestI18n({
   },
 });
 
-const renderCard = () => renderWithProviders(<VerifyEmailCard email="late@flaner.app" language="pl" />, {
+const renderCard = (justSent = false) => renderWithProviders(<VerifyEmailCard email="late@flaner.app" language="pl" justSent={justSent} />, {
     i18nInstance: i18n,
     user: null,
     auth: { resendVerificationEmail: mockResend, confirmEmailVerification: mockConfirm, signOutUser: mockSignOut },
@@ -51,7 +51,12 @@ describe("VerifyEmailCard", () => {
 
   it("shows the address the link was sent to", () => {
     renderCard();
-    expect(screen.getByRole("alert")).toHaveTextContent("We sent a link to late@flaner.app.");
+    expect(screen.getByRole("region", { name: "Confirm your email" })).toHaveTextContent("We sent a link to late@flaner.app.");
+  });
+
+  it("starts with the resend button counting down right after sign-up sent the email", () => {
+    renderCard(true);
+    expect(screen.getByRole("button", { name: `Resend in ${RESEND_COOLDOWN_SECONDS} s` })).toBeDisabled();
   });
 
   it("re-sends the email in the page language and then blocks the button for the cooldown", async () => {

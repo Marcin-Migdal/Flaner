@@ -1,11 +1,10 @@
-import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders, createMockGroup } from "@flaner/test-utils";
 import { ManageGroupRolesSection } from "./ManageGroupRolesSection";
 import * as mutations from "../../../hooks/api/mutation";
-import type { Group } from "../../../api/groups";
+import { DEFAULT_ROLE_PERMISSIONS } from "../../../api/groups";
 
 vi.mock("../../../hooks/api/mutation", () => ({
   useUpdateGroupRolePermissionsMutation: vi.fn(),
@@ -13,13 +12,19 @@ vi.mock("../../../hooks/api/mutation", () => ({
 
 vi.mock("../../../hooks/useCommunityTranslations", () => ({
   useCommunityTranslations: () => ({
-    t: (key: string) => key,
+    t: (key: string, params?: Record<string, string>) => (params ? `${key}:${Object.values(params).join("|")}` : key),
     i18n: { language: "en" },
   }),
 }));
 
+const checkbox = (permission: string, role: string) =>
+  screen.getByRole("checkbox", {
+    name: `manageGroupSheet.permissionFor:manageGroupSheet.permissions.${permission}.title|manageGroupSheet.role_${role}`,
+  });
+
 describe("ManageGroupRolesSection component", () => {
   const mutateAsyncMock = vi.fn();
+  const onCancel = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -29,67 +34,74 @@ describe("ManageGroupRolesSection component", () => {
     } as unknown as ReturnType<typeof mutations.useUpdateGroupRolePermissionsMutation>);
   });
 
-  it("renders role tabs and permissions switches, and saves modified permissions", async () => {
-    const user = userEvent.setup();
-    const mockGroup: Group = createMockGroup({ id: "grp-1" });
-    mutateAsyncMock.mockResolvedValueOnce(undefined);
+  it("shows one table: a row per permission, a column per role, checked as stored", () => {
+    const group = createMockGroup({ id: "grp-1", rolePermissions: undefined });
+    renderWithProviders(<ManageGroupRolesSection groupId="grp-1" group={group} onCancel={onCancel} />);
 
-    renderWithProviders(<ManageGroupRolesSection groupId="grp-1" group={mockGroup} />);
-
-    expect(screen.getByText("manageGroupSheet.role_admin")).toBeInTheDocument();
-    const modTab = screen.getByText("manageGroupSheet.role_moderator");
-    expect(modTab).toBeInTheDocument();
-    expect(screen.getByText("manageGroupSheet.role_member")).toBeInTheDocument();
-
-    // Click moderator tab to switch role
-    await user.click(modTab);
-
-    const saveBtn = screen.getByRole("button", { name: "manageGroupSheet.savePermissions" });
-    expect(saveBtn).toBeDisabled();
-
-    // Toggle a checkbox to make dirty
-    const switches = screen.getAllByRole("checkbox");
-    await user.click(switches[0]);
-
-    expect(saveBtn).toBeEnabled();
-
-    await user.click(saveBtn);
-
-    expect(mutateAsyncMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        groupId: "grp-1",
-        rolePermissions: expect.any(Object),
-      })
-    );
+    expect(screen.getByText("manageGroupSheet.ownerCanAll")).toBeInTheDocument();
+    for (const role of ["admin", "moderator", "member"] as const) {
+      expect(screen.getByRole("columnheader", { name: `manageGroupSheet.roleShort_${role}` })).toBeInTheDocument();
+      for (const permission of ["editGroup", "manageMembers", "manageRequests", "inviteMembers"] as const) {
+        const box = checkbox(permission, role);
+        if (DEFAULT_ROLE_PERMISSIONS[role][permission]) expect(box).toBeChecked();
+        else expect(box).not.toBeChecked();
+      }
+    }
   });
 
-  it("handles missing rolePermissions gracefully and shows saving state", () => {
+  it("saves every role's permissions with the change once something changed", async () => {
+    const user = userEvent.setup();
+    const group = createMockGroup({ id: "grp-1", rolePermissions: undefined });
+    mutateAsyncMock.mockResolvedValueOnce(undefined);
+    renderWithProviders(<ManageGroupRolesSection groupId="grp-1" group={group} onCancel={onCancel} />);
+
+    const saveBtn = screen.getByRole("button", { name: "manageGroupSheet.saveChanges" });
+    expect(saveBtn).toBeDisabled();
+
+    await user.click(checkbox("editGroup", "moderator"));
+    expect(saveBtn).toBeEnabled();
+    await user.click(saveBtn);
+
+    expect(mutateAsyncMock).toHaveBeenCalledWith({
+      groupId: "grp-1",
+      rolePermissions: {
+        ...DEFAULT_ROLE_PERMISSIONS,
+        moderator: { ...DEFAULT_ROLE_PERMISSIONS.moderator, editGroup: true },
+      },
+    });
+
+    // Unchecking it again leaves nothing to save
+    await user.click(checkbox("editGroup", "moderator"));
+    expect(saveBtn).toBeDisabled();
+  });
+
+  it("keeps the table when saving fails (the error toast is global)", async () => {
+    const user = userEvent.setup();
+    mutateAsyncMock.mockRejectedValueOnce(new Error("denied"));
+    renderWithProviders(<ManageGroupRolesSection groupId="grp-1" group={createMockGroup({ id: "grp-1" })} onCancel={onCancel} />);
+
+    await user.click(checkbox("inviteMembers", "member"));
+    await user.click(screen.getByRole("button", { name: "manageGroupSheet.saveChanges" }));
+
+    expect(checkbox("inviteMembers", "member")).toBeChecked();
+  });
+
+  it("cancels from the footer", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ManageGroupRolesSection groupId="grp-1" group={createMockGroup({ id: "grp-1" })} onCancel={onCancel} />);
+
+    await user.click(screen.getByRole("button", { name: "groupDetails.cancelBtn" }));
+    expect(onCancel).toHaveBeenCalled();
+  });
+
+  it("shows the saving state and locks the checkboxes", () => {
     vi.mocked(mutations.useUpdateGroupRolePermissionsMutation).mockReturnValue({
       mutateAsync: mutateAsyncMock,
       isPending: true,
     } as unknown as ReturnType<typeof mutations.useUpdateGroupRolePermissionsMutation>);
+    renderWithProviders(<ManageGroupRolesSection groupId="grp-1" group={createMockGroup({ id: "grp-1" })} onCancel={onCancel} />);
 
-    const mockGroup = createMockGroup({ id: "grp-no-perms", rolePermissions: undefined });
-
-    renderWithProviders(<ManageGroupRolesSection groupId="grp-no-perms" group={mockGroup} />);
-
-    const saveBtn = screen.getByRole("button", { name: "manageGroupSheet.savePermissions" });
-    expect(saveBtn).toHaveAttribute("data-busy", "true");
-    expect(saveBtn).toBeDisabled();
-  });
-
-  it("falls back to false when role permission key is undefined in state", () => {
-    const mockGroup = createMockGroup({
-      id: "grp-partial",
-      rolePermissions: {
-        admin: {} as never,
-        moderator: {} as never,
-        member: {} as never,
-      },
-    });
-
-    renderWithProviders(<ManageGroupRolesSection groupId="grp-partial" group={mockGroup} />);
-    const switches = screen.getAllByRole("checkbox");
-    expect(switches[0]).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "manageGroupSheet.saveChanges" })).toHaveAttribute("data-busy", "true");
+    expect(checkbox("editGroup", "admin")).toBeDisabled();
   });
 });

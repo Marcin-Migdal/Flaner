@@ -27,7 +27,7 @@ export class CommunityPage {
 
     const dialog = page.getByRole("dialog");
     this.modalTitle = page.getByRole("heading", { name: /create a group|utwórz grupę/i });
-    this.groupNameInput = page.getByPlaceholder(/enter name|wprowadź nazwę/i);
+    this.groupNameInput = dialog.getByLabel(/^(group name|nazwa grupy)$/i);
     this.groupDescInput = page.getByPlaceholder(/what is this group about|o czym jest ta grupa/i);
     this.submitModalButton = dialog.getByRole("button", { name: /create group|utwórz grupę/i });
     this.cancelModalButton = dialog.getByRole("button", { name: /cancel|anuluj/i });

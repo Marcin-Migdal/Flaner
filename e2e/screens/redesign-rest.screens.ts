@@ -72,7 +72,7 @@ for (const theme of ["light", "dark"] as const) {
       theme === "dark",
     );
     await shoot("login", "/login", (p) =>
-      p.getByRole("heading", { name: "FLANER" }),
+      p.getByRole("heading", { level: 1, name: /^(sign in|zaloguj się)$/i }),
     );
 
     const user = await createUser({
