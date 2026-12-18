@@ -45,6 +45,8 @@ describe("getGroupAuthorization", () => {
         expect(auth.canManageRequests).toBe(requests);
         expect(auth.canEditGroup).toBe(edit);
         expect(auth.canOpenManageSheet).toBe(manageSheet);
+        // With the defaults only the owner and admins manage members, and no one else opens the sheet
+        expect(auth.canManageMembers).toBe(manageSheet);
         expect(auth.isOwner).toBe(ownerOnly);
         expect(auth.canManageRolePermissions).toBe(ownerOnly);
         expect(auth.canDeleteGroup).toBe(ownerOnly);
@@ -58,6 +60,7 @@ describe("getGroupAuthorization", () => {
 
     expect(auth.role).toBeUndefined();
     expect(auth.canInvite).toBe(false);
+    expect(auth.canManageMembers).toBe(false);
     expect(auth.canManageRequests).toBe(false);
     expect(auth.canOpenManageSheet).toBe(false);
     expect(members.some(auth.canManageMember)).toBe(false);

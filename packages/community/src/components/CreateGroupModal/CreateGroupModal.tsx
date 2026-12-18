@@ -6,17 +6,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  FormImagePicker,
-  FormSelect,
-  FormSwitch,
-  FormTextArea,
-  FormTextField,
 } from "@flaner/ui-components";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { FormProvider, useForm, useWatch } from "react-hook-form";
+import { FormProvider, useForm } from "react-hook-form";
 import { useCreateGroupMutation } from "../../hooks";
 import { useCommunityTranslations } from "../../hooks/useCommunityTranslations";
+import { GroupFormFields } from "../groups/GroupFormFields";
 import { getGroupSchema, type GroupSchema } from "../../utils/schemas/groups";
 
 export interface CreateGroupModalProps {
@@ -44,10 +40,8 @@ export function CreateGroupModal({ open, onOpenChange }: CreateGroupModalProps) 
   const {
     handleSubmit,
     reset,
-    control,
     formState: { isSubmitting },
   } = methods;
-  const groupType = useWatch({ control, name: "type" });
 
   useEffect(() => {
     if (open) {
@@ -98,53 +92,7 @@ export function CreateGroupModal({ open, onOpenChange }: CreateGroupModalProps) 
 
         <FormProvider {...methods}>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <FormImagePicker
-              control={control}
-              name="avatarUrl"
-              label={t("groupsView.createModal.avatarLabel")}
-              disabled={isPending}
-              maxSize={ONE_MB}
-              cropShape="round"
-            />
-
-            <FormTextField
-              control={control}
-              name="name"
-              label={t("groupsView.createModal.nameLabel")}
-              placeholder={t("groupsView.createModal.namePlaceholder")}
-              disabled={isPending}
-            />
-
-            <FormTextArea
-              control={control}
-              name="description"
-              label={t("groupsView.createModal.descLabel")}
-              placeholder={t("groupsView.createModal.descPlaceholder")}
-              disabled={isPending}
-              rows={3}
-            />
-
-            <FormSelect
-              control={control}
-              name="type"
-              label={t("groupsView.createModal.typeLabel")}
-              options={[
-                { label: t("groupsView.createModal.typePrivate"), value: "private" },
-                { label: t("groupsView.createModal.typePublic"), value: "public" },
-              ]}
-              isSearchable={false}
-              disabled={isPending}
-            />
-
-            {groupType === "public" && (
-              <FormSwitch
-                control={control}
-                name="requiresApproval"
-                label={t("groupsView.createModal.requiresApprovalLabel")}
-                description={t("groupsView.createModal.requiresApprovalDesc")}
-                disabled={isPending}
-              />
-            )}
+            <GroupFormFields disabled={isPending} />
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>

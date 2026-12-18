@@ -22,6 +22,8 @@ export type GroupAuthorization = {
   canInvite: boolean;
   canManageRequests: boolean;
   canEditGroup: boolean;
+  /** Change roles and remove members below your own role */
+  canManageMembers: boolean;
   canManageRolePermissions: boolean;
   canDeleteGroup: boolean;
   /** Edit the group or manage members */
@@ -60,6 +62,7 @@ export const getGroupAuthorization = ({ group, members, userId }: GroupAuthoriza
     canInvite: can("inviteMembers"),
     canManageRequests: can("manageRequests"),
     canEditGroup,
+    canManageMembers,
     canManageRolePermissions: isOwner,
     canDeleteGroup: isOwner,
     canOpenManageSheet: canEditGroup || canManageMembers,
