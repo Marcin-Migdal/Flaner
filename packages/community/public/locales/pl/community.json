@@ -9,35 +9,58 @@
     "searchUsers": "Szukaj znajomych"
   },
   "manageGroupSheet": {
-    "title": "Zarządzanie członkami",
-    "desc": "Zarządzaj rolami i uprawnieniami w grupie.",
-    "you": "(Ty)",
+    "title": "Zarządzaj grupą",
+    "desc": "Dane grupy, osoby i uprawnienia ról.",
+    "saveChanges": "Zapisz zmiany",
     "role_owner": "Właściciel",
     "role_admin": "Administrator",
     "role_moderator": "Moderator",
     "role_member": "Członek",
-    "actions": "Akcje",
-    "makeAdmin": "Mianuj Administratorem",
-    "makeModerator": "Mianuj Moderatorem",
-    "makeMember": "Degraduj do Członka",
-    "promoteToAdmin": "Mianuj Administratorem",
-    "promoteToModerator": "Mianuj Moderatorem",
-    "demoteToModerator": "Degraduj do Moderatora",
-    "demoteToMember": "Degraduj do Członka",
     "transferOwnership": "Przekaż własność",
-    "removeMember": "Wyrzuć z grupy",
-    "inviteFriends": "Zaproś",
-    "transferConfirmTitle": "Przekazanie własności",
-    "transferConfirmDesc": "Czy na pewno chcesz przekazać własność tej grupy? Po tej akcji staniesz się administratorem i stracisz pełne prawa do zarządzania.",
-    "transferConfirmBtn": "Tak, przekaż",
-    "removeConfirmTitle": "Wyrzucenie z grupy",
-    "removeConfirmDesc": "Czy na pewno chcesz wyrzucić tego użytkownika z grupy?",
-    "removeConfirmBtn": "Tak, wyrzuć",
-    "dangerZoneTitle": "Strefa zagrożenia",
+    "removeMember": "Usuń z grupy",
     "deleteGroupBtn": "Usuń grupę",
+    "transferConfirmTitle": "Przekaż własność grupy",
+    "transferConfirmDesc": "Czy na pewno chcesz przekazać własność tej grupy? Stracisz uprawnienia właściciela.",
+    "transferConfirmBtn": "Tak, przekaż",
+    "removeConfirmTitle": "Usuń członka z grupy",
+    "removeConfirmDesc": "Czy na pewno chcesz usunąć tego użytkownika z grupy?",
+    "removeConfirmBtn": "Tak, usuń",
     "deleteConfirmTitle": "Usuwanie grupy",
     "deleteConfirmDesc": "Czy na pewno chcesz bezpowrotnie usunąć tę grupę? Wszyscy członkowie stracą dostęp, a dane grupy zostaną skasowane.",
-    "deleteConfirmBtn": "Tak, usuń grupę"
+    "deleteConfirmBtn": "Tak, usuń grupę",
+    "permissions": {
+      "editGroup": {
+        "title": "Edycja grupy",
+        "desc": "nazwa, opis, zdjęcie"
+      },
+      "manageMembers": {
+        "title": "Osoby",
+        "desc": "role i usuwanie"
+      },
+      "manageRequests": {
+        "title": "Prośby",
+        "desc": "przyjmowanie i odrzucanie"
+      },
+      "inviteMembers": {
+        "title": "Zaproszenia",
+        "desc": "zapraszanie znajomych"
+      }
+    },
+    "tab_group": "Grupa",
+    "tab_people": "Osoby",
+    "tab_permissions": "Uprawnienia",
+    "roleOf": "Rola: {{name}}",
+    "moreFor": "Więcej opcji: {{name}}",
+    "menuHint": "W menu „⋮”: usuń z grupy.",
+    "menuHintOwner": "W menu „⋮”: usuń z grupy, przekaż własność.",
+    "noMatchTitle": "Nie ma takiej osoby w grupie",
+    "noMatchDesc": "Sprawdź pisownię albo zaproś ją z widoku grupy.",
+    "ownerCanAll": "Właściciel może zawsze wszystko.",
+    "permissionColumn": "Uprawnienie",
+    "roleShort_admin": "Admin",
+    "roleShort_moderator": "Moder.",
+    "roleShort_member": "Członek",
+    "permissionFor": "{{permission}}: {{role}}"
   },
   "invitations": {
     "button": "Zaproszenia",
@@ -153,16 +176,6 @@
     },
     "createModal": {
       "title": "Utwórz grupę",
-      "avatarLabel": "Awatar grupy (opcjonalnie)",
-      "nameLabel": "Nazwa grupy",
-      "namePlaceholder": "Wpisz nazwę",
-      "descLabel": "Opis (opcjonalnie)",
-      "descPlaceholder": "O czym jest ta grupa?",
-      "typeLabel": "Typ grupy",
-      "typePrivate": "Prywatna (tylko na zaproszenie)",
-      "typePublic": "Publiczna (widoczna dla wszystkich)",
-      "requiresApprovalLabel": "Wymaga akceptacji członków",
-      "requiresApprovalDesc": "Jeśli włączone, nowi członkowie będą musieli zostać zaakceptowani przez admina.",
       "cancel": "Anuluj",
       "submit": "Utwórz grupę"
     }
@@ -180,7 +193,6 @@
     "copyLinkBtn": "Kopiuj link",
     "inviteFriends": "Zaproś",
     "manageBtn": "Zarządzaj",
-    "membersTitle": "Członkowie",
     "loadingMembers": "Ładowanie członków...",
     "accessDenied": "Odmowa dostępu. Nie jesteś członkiem tej grupy prywatnej.",
     "requestPending": "Oczekuje na akceptację",
@@ -194,18 +206,17 @@
     "moreOptions": "Więcej opcji",
     "isFriend": "Znajomy",
     "addFriend": "Dodaj",
-    "cancelRequest": "Anuluj",
-    "acceptRequest": "Akceptuj"
-  },
-  "requestsSheet": {
-    "btnTitle": "Prośby",
-    "btnTitlePending": "Prośby ({{count}})",
-    "title": "Prośby o dołączenie",
-    "desc": "Zarządzaj prośbami o dołączenie do grupy.",
-    "empty": "Brak oczekujących próśb.",
-    "accept": "Akceptuj",
-    "reject": "Odrzuć",
-    "rejectSuccess": "Odrzucono prośbę."
+    "peopleTitle": "Osoby",
+    "searchMember": "Szukaj członka",
+    "leadersGroup": "Prowadzą grupę · {{count}}",
+    "membersGroup": "Członkowie · {{count}}",
+    "you": "(Ty)",
+    "roleInvitesYou": "{{role}} · zaprasza Cię",
+    "invited": "Zaproszono",
+    "showMore": "Pokaż kolejnych {{count}}",
+    "noMatchTitle": "Nie ma takiej osoby w grupie",
+    "noMatchDesc": "Sprawdź pisownię.",
+    "approvalBadge": "Dołączanie za zgodą"
   },
   "hybridSearchbar": {
     "placeholder": "Znajdź grupę lub szukaj publicznych...",
@@ -226,7 +237,7 @@
     "acceptAllConfirm": "Tak, dołącz"
   },
   "inviteToGroup": {
-    "title": "Zaproś użytkowników",
+    "title": "Zaproś do grupy",
     "desc": "Zaproś użytkowników do tej grupy.",
     "search": "Szukaj użytkowników po nazwie...",
     "inviteBtn": "Zaproś",
@@ -237,67 +248,6 @@
     "emptyTitle": "Nikogo nie znaleziono",
     "empty": "Brak użytkowników spełniających kryteria."
   },
-  "manageGroupSheet": {
-    "title": "Zarządzanie grupą",
-    "desc": "Zarządzaj informacjami o grupie, uprawnieniami i członkami.",
-    "inviteFriends": "Zaproś",
-    "editGroupSection": "Informacje o grupie",
-    "avatarLabel": "Awatar grupy (opcjonalnie)",
-    "nameLabel": "Nazwa grupy",
-    "namePlaceholder": "Wpisz nazwę",
-    "descLabel": "Opis grupy",
-    "descPlaceholder": "O czym jest ta grupa?",
-    "typeLabel": "Typ grupy",
-    "typePrivate": "Prywatna (tylko na zaproszenie)",
-    "typePublic": "Publiczna (widoczna dla wszystkich)",
-    "requiresApprovalLabel": "Wymaga akceptacji członków",
-    "requiresApprovalDesc": "Jeśli włączone, nowi członkowie będą musieli zostać zaakceptowani przez admina.",
-    "saveChanges": "Zapisz zmiany",
-    "membersSection": "Członkowie grupy",
-    "you": "Ty",
-    "role_owner": "Właściciel",
-    "role_admin": "Administrator",
-    "role_moderator": "Moderator",
-    "role_member": "Członek",
-    "promoteToAdmin": "Mianuj administratorem",
-    "promoteToModerator": "Mianuj moderatorem",
-    "demoteToModerator": "Zdegraduj do moderatora",
-    "demoteToMember": "Zdegraduj do członka",
-    "transferOwnership": "Przekaż własność",
-    "removeMember": "Usuń z grupy",
-    "dangerZoneTitle": "Strefa zagrożenia",
-    "deleteGroupBtn": "Usuń grupę",
-    "transferConfirmTitle": "Przekaż własność grupy",
-    "transferConfirmDesc": "Czy na pewno chcesz przekazać własność tej grupy? Stracisz uprawnienia właściciela.",
-    "transferConfirmBtn": "Tak, przekaż",
-    "removeConfirmTitle": "Usuń członka z grupy",
-    "removeConfirmDesc": "Czy na pewno chcesz usunąć tego użytkownika z grupy?",
-    "removeConfirmBtn": "Tak, usuń",
-    "deleteConfirmTitle": "Usuwanie grupy",
-    "deleteConfirmDesc": "Czy na pewno chcesz bezpowrotnie usunąć tę grupę? Wszyscy członkowie stracą dostęp, a dane grupy zostaną skasowane.",
-    "deleteConfirmBtn": "Tak, usuń grupę",
-    "rolesSection": "Zarządzanie rolami",
-    "rolesDesc": "Dostosuj uprawnienia dla poszczególnych ról w grupie.",
-    "savePermissions": "Zapisz uprawnienia",
-    "permissions": {
-      "editGroup": {
-        "title": "Edycja danych grupy",
-        "desc": "Pozwala na zmianę nazwy, opisu, typu oraz awatara grupy."
-      },
-      "manageMembers": {
-        "title": "Zarządzanie członkami",
-        "desc": "Pozwala na zmianę ról i usuwanie członków o niższej randze."
-      },
-      "manageRequests": {
-        "title": "Zarządzanie prośbami",
-        "desc": "Pozwala na akceptowanie i odrzucanie próśb o dołączenie."
-      },
-      "inviteMembers": {
-        "title": "Zapraszanie członków",
-        "desc": "Pozwala na wysyłanie zaproszeń do znajomych."
-      }
-    }
-  },
   "errors": {
     "notGroupMember": "Nie jesteś członkiem tej grupy, więc nie możesz wysyłać zaproszeń."
   },
@@ -306,5 +256,36 @@
     "groupNameMax": "Nazwa grupy może mieć najwyżej 50 znaków.",
     "descriptionMax": "Opis może mieć najwyżej 255 znaków.",
     "avatarFile": "Wybierz plik obrazu."
+  },
+  "joinRequests": {
+    "title": "Prośby o dołączenie",
+    "countLabel_one": "{{count}} prośba czeka",
+    "countLabel_few": "{{count}} prośby czekają",
+    "countLabel_many": "{{count}} próśb czeka",
+    "countLabel_other": "{{count}} prośby czeka",
+    "waiting_one": "Czeka {{count}} osoba",
+    "waiting_few": "Czekają {{count}} osoby",
+    "waiting_many": "Czeka {{count}} osób",
+    "waiting_other": "Czeka {{count}} osoby",
+    "emptyTitle": "Brak próśb",
+    "emptyDesc": "Gdy ktoś poprosi o dołączenie, zobaczysz to tutaj.",
+    "showAll": "Pokaż wszystkie ({{count}})",
+    "acceptAllTitle": "Przyjąć wszystkie prośby ({{count}})?",
+    "acceptAllDesc": "Wszystkie te osoby dołączą do grupy.",
+    "acceptAllConfirm": "Przyjmij wszystkie"
+  },
+  "groupForm": {
+    "avatarLabel": "Awatar grupy (opcjonalnie)",
+    "nameLabel": "Nazwa grupy",
+    "namePlaceholder": "np. Wyjazd w góry",
+    "descLabel": "Opis (opcjonalnie)",
+    "descPlaceholder": "O czym jest ta grupa?",
+    "visibilityLabel": "Kto widzi grupę",
+    "private": "Prywatna",
+    "privateDesc": "Tylko z zaproszenia",
+    "public": "Publiczna",
+    "publicDesc": "Każdy może ją znaleźć",
+    "approvalLabel": "Dołączanie za zgodą",
+    "approvalDesc": "Prośby trafiają do osób prowadzących grupę"
   }
 }

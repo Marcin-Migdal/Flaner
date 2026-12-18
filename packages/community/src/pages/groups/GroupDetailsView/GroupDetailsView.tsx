@@ -12,27 +12,23 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@flaner/ui-components";
-import { ArrowLeft, Copy, Loader2, LogOut, MoreHorizontal, Shield, UserCheck, UserPlus, Users, X } from "lucide-react";
+import { ArrowLeft, Globe, Link2, Loader2, Lock, LogOut, MoreHorizontal, UserCheck, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { getGroupAuthorization } from "../../../api/groups";
 import { InviteToGroupModal } from "../../../components/groups/InviteToGroupModal";
 import { ManageGroupSheet } from "../../../components/groups/ManageGroupSheet";
-import { RequestsSheet } from "../../../components/groups/RequestsSheet";
+import { GroupMembersSection } from "../../../components/groups/GroupMembersSection";
+import { JoinRequestsPanel } from "../../../components/groups/JoinRequestsPanel";
 import {
-  useAcceptFriendRequestMutation,
   useAddGroupMemberMutation,
-  useCancelFriendRequestMutation,
-  useFriendStatus,
   useGetGroupMembersQuery,
   useGetGroupQuery,
   useGetUserGroupRequestQuery,
   useGetUserGroupsQuery,
-  useGetUsersQuery,
   useRemoveGroupMemberMutation,
   useRequestJoinGroupMutation,
-  useSendFriendRequestMutation,
 } from "../../../hooks";
 import { useCommunityTranslations } from "../../../hooks/useCommunityTranslations";
 import { groupDetailsViewStyles } from "./GroupDetailsView.styles";
@@ -59,18 +55,8 @@ export function GroupDetailsView() {
   );
   const isMember = isMemberOfGroup && !membersAccessLost;
 
-  const memberUserIds = members.map((m) => m.userId);
-  const { data: membersProfiles, isLoading: profilesLoading } = useGetUsersQuery(memberUserIds);
-
   // We check if the current user has a pending request for this group
   const { data: userRequest } = useGetUserGroupRequestQuery(groupId || "");
-
-  // Friends data for member actions - only enabled for members
-  const getFriendStatus = useFriendStatus({ enabled: isMember });
-
-  const sendFriendRequest = useSendFriendRequestMutation();
-  const cancelFriendRequest = useCancelFriendRequestMutation();
-  const acceptFriendRequest = useAcceptFriendRequestMutation();
 
   const { mutateAsync: joinGroup, isPending: isJoining } = useAddGroupMemberMutation();
   const { mutateAsync: requestJoin, isPending: isRequesting } = useRequestJoinGroupMutation();
@@ -106,6 +92,8 @@ export function GroupDetailsView() {
   const currentUserRole = auth.role;
   const hasRequested = !!userRequest;
   const canInvite = isMember && auth.canInvite;
+  // Requests only exist in a public group that asks for approval
+  const showRequests = isMember && auth.canManageRequests && group.type === "public" && group.requiresApproval;
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -147,15 +135,14 @@ export function GroupDetailsView() {
     if (group.requiresApproval) {
       if (hasRequested) {
         return (
-          <Button variant="outline" disabled className="rounded-xl flex-1 lg:flex-none bg-muted/50">
+          <Button variant="outline" disabled className={groupDetailsViewStyles.actionButton}>
             {t("groupDetails.requestPending")}
           </Button>
         );
       }
       return (
         <Button
-          variant="brand"
-          className="rounded-xl flex-1 lg:flex-none"
+          className={groupDetailsViewStyles.actionButton}
           onClick={handleRequestJoin}
           disabled={isRequesting}
         >
@@ -167,7 +154,7 @@ export function GroupDetailsView() {
 
     // Public group, no approval required
     return (
-      <Button variant="brand" className="rounded-xl flex-1 lg:flex-none" onClick={handleJoin} disabled={isJoining}>
+      <Button className={groupDetailsViewStyles.actionButton} onClick={handleJoin} disabled={isJoining}>
         {isJoining ? <Loader2 className="size-4 animate-spin" /> : null}
         {t("groupDetails.joinGroup")}
       </Button>
@@ -175,7 +162,7 @@ export function GroupDetailsView() {
   };
 
   return (
-    <div className={groupDetailsViewStyles.root}>
+    <div className={showRequests ? groupDetailsViewStyles.rootWide : groupDetailsViewStyles.root}>
       <div className={groupDetailsViewStyles.backButtonContainer}>
         <Button variant="ghost" size="icon" onClick={() => navigate("/community/groups")} className="rounded-full">
           <ArrowLeft className="size-5" />
@@ -195,43 +182,49 @@ export function GroupDetailsView() {
           <div className={groupDetailsViewStyles.infoContent}>
             <h1 className={groupDetailsViewStyles.title}>{group.name}</h1>
             {group.description && (
-              <p className={groupDetailsViewStyles.description}>{group.description}</p>
+              <p className={groupDetailsViewStyles.description} title={group.description}>
+                {group.description}
+              </p>
             )}
 
             <div className={groupDetailsViewStyles.badgeList}>
               {/* Only members can read the member list (rules M1), so outsiders would always see 0 */}
               {isMember && (
                 <span className={groupDetailsViewStyles.badge}>
-                  <Users className="size-3 sm:size-3.5" />
+                  <Users aria-hidden="true" />
                   {t("groupDetails.membersCount", { count: members.length })}
                 </span>
               )}
               <span className={groupDetailsViewStyles.badge}>
-                <Shield className="size-3 sm:size-3.5" />
+                {group.type === "private" ? <Lock aria-hidden="true" /> : <Globe aria-hidden="true" />}
                 {group.type === "private" ? t("groupDetails.private") : t("groupDetails.public")}
               </span>
-              {isMember && currentUserRole && (
-                <span className="flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3 sm:py-1 bg-brand/10 text-brand-text rounded-full border border-brand/20 text-2xs sm:text-xs font-semibold">
-                  {t(`manageGroupSheet.role_${currentUserRole}`) || currentUserRole}
+              {group.type === "public" && group.requiresApproval && (
+                <span className={groupDetailsViewStyles.badge}>
+                  <UserCheck aria-hidden="true" />
+                  {t("groupDetails.approvalBadge")}
                 </span>
+              )}
+              {isMember && currentUserRole && (
+                <span className={groupDetailsViewStyles.roleBadge}>{t(`manageGroupSheet.role_${currentUserRole}`)}</span>
               )}
             </div>
           </div>
         </div>
 
-        {/* Action Buttons */}
+        {/* Phone: the main actions first, then the link and ⋯; desktop: the link first */}
         <div className={groupDetailsViewStyles.actionButtonsWrapper}>
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant="outline"
-                  size="icon"
+                  size="icon-lg"
                   className={groupDetailsViewStyles.copyButton}
                   onClick={handleCopyLink}
                   aria-label={t("groupDetails.copyLinkBtn")}
                 >
-                  <Copy className="size-3.5 sm:size-4 shrink-0" />
+                  <Link2 aria-hidden="true" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
@@ -245,20 +238,13 @@ export function GroupDetailsView() {
           ) : (
             <>
               {canInvite && (
-                <Button
-                  variant="brand"
-                  className={groupDetailsViewStyles.actionButton}
-                  onClick={() => setIsInviteModalOpen(true)}
-                >
-                  <UserPlus className="size-3.5 sm:size-4 shrink-0" />
-                  <span>{t("manageGroupSheet.inviteFriends")}</span>
+                <Button className={groupDetailsViewStyles.actionButton} onClick={() => setIsInviteModalOpen(true)}>
+                  <UserPlus aria-hidden="true" />
+                  {t("groupDetails.inviteFriends")}
                 </Button>
               )}
-              {auth.canManageRequests && (
-                <RequestsSheet groupId={group.id} />
-              )}
               {auth.canOpenManageSheet && (
-                <ManageGroupSheet groupId={group.id} />
+                <ManageGroupSheet groupId={group.id} triggerClassName={groupDetailsViewStyles.actionButton} />
               )}
               {auth.canLeave && (
                 <>
@@ -266,20 +252,20 @@ export function GroupDetailsView() {
                     <DropdownMenuTrigger asChild>
                       <Button
                         variant="outline"
-                        size="icon"
-                        className={groupDetailsViewStyles.iconButton}
+                        size="icon-lg"
+                        className={groupDetailsViewStyles.moreButton}
                         aria-label={t("groupDetails.moreOptions")}
                       >
-                        <MoreHorizontal className="size-4 shrink-0" />
+                        <MoreHorizontal aria-hidden="true" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
                       <DropdownMenuItem
                         onClick={() => setIsLeaveConfirmOpen(true)}
                         disabled={isLeaving}
-                        className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                        className="text-destructive focus:text-destructive focus:bg-destructive/10"
                       >
-                        <LogOut className="size-4 mr-2 shrink-0 text-destructive" />
+                        <LogOut aria-hidden="true" className="text-destructive" />
                         <span>{t("groupDetails.leaveGroup")}</span>
                       </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -303,129 +289,15 @@ export function GroupDetailsView() {
         </div>
       </div>
 
-      {/* Members Section - Only visible to members */}
+      {/* Only members see the people; the requests sit next to them on desktop, above them on a phone */}
       {isMember && (
-        <div className={groupDetailsViewStyles.membersSection}>
-          <h2 className="text-xl font-bold font-heading">{t("groupDetails.membersTitle")}</h2>
-          <div className={groupDetailsViewStyles.membersCard}>
-            {membersLoading || profilesLoading ? (
-              <div className="p-8 text-center text-muted-foreground">{t("groupDetails.loadingMembers")}</div>
-            ) : (
-              <div className="divide-y divide-border/50">
-                {members.map((member) => {
-                  const profile = membersProfiles?.find((p) => p.uid === member.userId);
-                  const displayName = profile?.username || member.userId;
-                  const status = getFriendStatus(member.userId);
-
-                  const isSending = sendFriendRequest.isPending && sendFriendRequest.variables?.uid === member.userId;
-                  const isCanceling = cancelFriendRequest.isPending && cancelFriendRequest.variables === member.userId;
-                  const isAccepting = acceptFriendRequest.isPending && acceptFriendRequest.variables?.uid === member.userId;
-
-                  return (
-                    <div
-                      key={member.userId}
-                      className={groupDetailsViewStyles.memberRow}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <Avatar
-                          variant="brand"
-                          name={displayName}
-                          src={profile?.avatarUrl}
-                          className="size-10 border border-border shrink-0 text-sm"
-                        />
-                        <div className="min-w-0">
-                          <span className="font-medium text-sm text-foreground block truncate">{displayName}</span>
-                          {status === "self" && (
-                            <span className="text-2xs text-muted-foreground block">{t("manageGroupSheet.you")}</span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className={groupDetailsViewStyles.memberRoleBadge}>
-                          {t(`manageGroupSheet.role_${member.role}`) || member.role}
-                        </span>
-
-                        {status !== "self" && (
-                          <>
-                            {status === "friend" ? (
-                              <div className={groupDetailsViewStyles.memberFriendBadge}>
-                                <UserCheck className="size-3.5" />
-                                <span className="hidden sm:inline">{t("groupDetails.isFriend")}</span>
-                              </div>
-                            ) : status === "outgoing" ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={isCanceling}
-                                onClick={() => cancelFriendRequest.mutate(member.userId)}
-                                className={`${groupDetailsViewStyles.memberActionBtn} border-border hover:bg-destructive/10 hover:text-destructive hover:border-destructive/20`}
-                              >
-                                {isCanceling ? (
-                                  <Loader2 className="size-3.5 animate-spin" />
-                                ) : (
-                                  <>
-                                    <X className="size-3.5" />
-                                    <span className="hidden sm:inline">{t("groupDetails.cancelRequest")}</span>
-                                  </>
-                                )}
-                              </Button>
-                            ) : status === "incoming" ? (
-                              <Button
-                                size="sm"
-                                variant="brand"
-                                disabled={isAccepting}
-                                onClick={() =>
-                                  acceptFriendRequest.mutate({
-                                    uid: member.userId,
-                                    username: displayName,
-                                    avatarUrl: profile?.avatarUrl,
-                                  })
-                                }
-                                className={groupDetailsViewStyles.memberActionBtn}
-                              >
-                                {isAccepting ? (
-                                  <Loader2 className="size-3.5 animate-spin" />
-                                ) : (
-                                  <>
-                                    <UserCheck className="size-3.5" />
-                                    <span>{t("groupDetails.acceptRequest")}</span>
-                                  </>
-                                )}
-                              </Button>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={isSending}
-                                onClick={() =>
-                                  sendFriendRequest.mutate({
-                                    uid: member.userId,
-                                    username: displayName,
-                                    avatarUrl: profile?.avatarUrl,
-                                  })
-                                }
-                                className={`${groupDetailsViewStyles.memberActionBtn} border-border hover:bg-brand/10 hover:border-brand/30 hover:text-brand-text`}
-                              >
-                                {isSending ? (
-                                  <Loader2 className="size-3.5 animate-spin" />
-                                ) : (
-                                  <>
-                                    <UserPlus className="size-3.5" />
-                                    <span>{t("groupDetails.addFriend")}</span>
-                                  </>
-                                )}
-                              </Button>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+        <div className={showRequests ? groupDetailsViewStyles.contentWithRequests : undefined}>
+          {showRequests && (
+            <div className={groupDetailsViewStyles.requestsColumn}>
+              <JoinRequestsPanel groupId={group.id} />
+            </div>
+          )}
+          <GroupMembersSection members={members} />
         </div>
       )}
 
