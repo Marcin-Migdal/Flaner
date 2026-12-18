@@ -86,3 +86,12 @@ export type SourceNotificationType = Extract<NotificationContent, Source>["type"
  * `src/notificationTargets.ts` (expose `./notificationTargets`), so core holds no MFE paths.
  */
 export type NotificationTargets = Partial<Record<NotificationType, (notification: AppNotification) => To | null>>;
+
+/** Answers an invitation from its notification, as the signed-in user (`me`). */
+export type NotificationAnswer = (notification: AppNotification, me: NotificationSender) => Promise<void>;
+
+/**
+ * Invitations answered in place in the notifications list (✕ / ✓). Each MFE declares the answers of its own types in
+ * `src/notificationAnswers.ts` (expose `./notificationAnswers`), so core holds no MFE writes.
+ */
+export type NotificationAnswers = Partial<Record<NotificationType, { accept: NotificationAnswer; decline: NotificationAnswer }>>;

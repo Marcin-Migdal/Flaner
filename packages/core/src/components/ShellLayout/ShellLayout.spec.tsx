@@ -87,6 +87,13 @@ vi.mock("../notifications/NotificationsPopover", () => ({
   NotificationsPopover: () => <div data-testid="notifications-popover" />,
 }));
 
+vi.mock("../notifications/NotificationsSheet", () => ({
+  NotificationsSheet: () => <div data-testid="notifications-sheet" />,
+}));
+
+// The notifications listener (Firestore) is covered by its own specs
+vi.mock("../../hooks/useNotificationCenter", () => ({ useNotificationCenter: () => ({}) }));
+
 describe("ShellLayout", () => {
   const i18n = createTestI18n({
     en: {

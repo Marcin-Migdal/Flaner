@@ -57,10 +57,30 @@ export class AppShellPage {
     await this.toast(text).getByRole("button", { name: /^dismiss$/i }).click();
   }
 
-  /** Opens the notifications popover and clicks the notification whose text matches `text`. */
-  async openNotification(text: RegExp) {
+  /** The notifications list: a popover next to the menu on desktop, a bottom sheet on a phone. */
+  get notificationsList(): Locator {
+    return this.page.getByRole("dialog", { name: /^(notifications|powiadomienia)$/i });
+  }
+
+  /** Opens the notifications list (on a phone through the menu, which then closes). */
+  async openNotifications() {
+    // Below `md` the menu slides in from the top bar's menu button; on desktop the sidebar is always there
+    if ((this.page.viewportSize()?.width ?? 1280) < 768) await this.sidebarTrigger.click();
     await this.notificationsButton.click();
-    await this.page.getByRole("dialog").getByRole("button", { name: text }).click();
+    await expect(this.notificationsList).toBeVisible();
+  }
+
+  /** Opens the notifications list and clicks the notification whose text matches `text`. */
+  async openNotification(text: RegExp) {
+    await this.openNotifications();
+    await this.notificationsList.getByRole("button", { name: text }).click();
+  }
+
+  /** Accepts or declines an invitation in the notifications list; `name` is its group, or else its sender. */
+  async answerNotification(name: string, answer: "accept" | "decline") {
+    const label = answer === "accept" ? "(accept|akceptuj)" : "(decline|odrzuć)";
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await this.notificationsList.getByRole("button", { name: new RegExp(`^${label}: ${escaped}$`, "i") }).click();
   }
 
   private async chooseFromUserMenu(submenu: RegExp, option: RegExp) {

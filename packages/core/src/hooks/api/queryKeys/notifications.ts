@@ -4,6 +4,8 @@ export const notificationKeys = {
   read: (uid: string) => ["notifications", "read", uid],
   /** Where each notification type links to, from the MFEs (not user data, loaded once). */
   targets: () => ["notifications", "targets"],
+  /** How invitations are answered in place, from the MFEs (not user data, loaded once). */
+  answers: () => ["notifications", "answers"],
 };
 
 /** Keys made stale by a notification write. */
