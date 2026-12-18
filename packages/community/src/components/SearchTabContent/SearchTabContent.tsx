@@ -1,4 +1,4 @@
-import { Avatar, Button, Input, TabsContent } from "@flaner/ui-components";
+import { Avatar, Button, IconTextField, TabsContent } from "@flaner/ui-components";
 import { Loader2, Search, UserCheck, UserPlus, X } from "lucide-react";
 import { useState } from "react";
 import { useAcceptFriendRequestMutation, useCancelFriendRequestMutation, useFriendStatus, useSearchUsersQuery, useSendFriendRequestMutation } from "../../hooks";
@@ -23,22 +23,18 @@ export function SearchTabContent() {
   return (
     <TabsContent value="search" className="space-y-3 outline-none">
       <div className="relative w-full max-w-md">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-        <Input
-          type="text"
+        <IconTextField
+          type="search"
+          size="lg"
+          alwaysOpen
+          icon={<Search aria-hidden="true" />}
+          aria-label={t("searchTab.placeholder")}
           placeholder={t("searchTab.placeholder")}
+          isClearable
+          onClear={() => setSearchText("")}
           value={searchText}
           onChange={(e) => setSearchText(e.target.value)}
-          className="pl-10 h-10 rounded-xl bg-card border-border shadow-sm"
         />
-        {searchText && (
-          <button
-            onClick={() => setSearchText("")}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <X className="size-4" />
-          </button>
-        )}
       </div>
 
       {searchingUsers ? (

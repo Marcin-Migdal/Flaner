@@ -192,7 +192,7 @@ export const BudgetRecurringSuggestions = ({
       <header className={styles.header}>
         <h3 className={styles.title}>{t("budget.recurring.suggestions.title")}</h3>
         {suggestions && (
-          <Badge variant="brand" shape="count" size="md">
+          <Badge variant="solid-danger" shape="count" size="md">
             {suggestions.length}
           </Badge>
         )}

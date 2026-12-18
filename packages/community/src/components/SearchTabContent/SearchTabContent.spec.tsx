@@ -113,12 +113,8 @@ describe("SearchTabContent component", () => {
     );
 
     // Clear search text
-    const clearBtn = input.parentElement?.querySelector("button");
-    expect(clearBtn).not.toBeNull();
-    if (clearBtn) {
-      await user.click(clearBtn);
-      expect(input).toHaveValue("");
-    }
+    await user.click(screen.getByRole("button", { name: /clear/ }));
+    expect(input).toHaveValue("");
   });
 
   it("handles empty username with ?? fallback initials", async () => {

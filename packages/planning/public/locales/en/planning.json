@@ -869,7 +869,7 @@
         "description": "Generate a new recovery key. The old one stops working.",
         "action": "New recovery key",
         "actionShort": "Generate",
-        "dialogTitle": "New recovery key",
+        "dialogTitle": "Replace recovery key",
         "dialogDescription": "Save this key somewhere safe. Once you confirm, your old recovery key stops working.",
         "passphraseLabel": "Budget passphrase",
         "submit": "Replace recovery key"

@@ -875,7 +875,7 @@
         "description": "Wygeneruj nowy klucz odzyskiwania. Stary przestanie działać.",
         "action": "Nowy klucz odzyskiwania",
         "actionShort": "Wygeneruj",
-        "dialogTitle": "Nowy klucz odzyskiwania",
+        "dialogTitle": "Zastąp klucz odzyskiwania",
         "dialogDescription": "Zapisz ten klucz w bezpiecznym miejscu. Po potwierdzeniu stary klucz odzyskiwania przestanie działać.",
         "passphraseLabel": "Hasło budżetu",
         "submit": "Zastąp klucz odzyskiwania"
