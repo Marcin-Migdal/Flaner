@@ -1,4 +1,5 @@
 import { FormImagePicker, FormSwitch, FormTextArea, FormTextField } from "@flaner/ui-components";
+import { useIsMobile } from "@flaner/shared/hooks";
 import { cn, ONE_MB } from "@flaner/shared/utils";
 import { Check, Globe, Lock } from "lucide-react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
@@ -20,18 +21,22 @@ type GroupFormFieldsProps = {
 export function GroupFormFields({ disabled }: GroupFormFieldsProps) {
   const { t } = useCommunityTranslations();
   const { control } = useFormContext<GroupSchema>();
-  const groupType = useWatch({ control, name: "type" });
+  const isPhone = useIsMobile();
+  const [groupType, groupName] = useWatch({ control, name: ["type", "name"] });
 
   return (
     <div className={styles.root}>
       <FormImagePicker
         control={control}
         name="avatarUrl"
-        label={t("groupForm.avatarLabel")}
+        variant={isPhone ? "row" : "boxes"}
+        label={t(isPhone ? "groupForm.photoLabel" : "groupForm.avatarLabel")}
+        description={isPhone ? t("groupForm.photoDesc") : undefined}
+        fallback={groupName.trim().slice(0, 2).toUpperCase() || "?"}
         disabled={disabled}
         maxSize={ONE_MB}
         cropShape="round"
-        containerClassName={styles.picker}
+        containerClassName={isPhone ? undefined : styles.picker}
       />
 
       <FormTextField

@@ -29,13 +29,19 @@ vi.mock("@flaner/ui-components", async (importOriginal) => ({
   FormImagePicker: ({ name }: { name: string }) => {
     const { setValue } = useFormContext();
     return (
-      <button
-        type="button"
-        data-testid="set-manage-avatar-file"
-        onClick={() => setValue(name, new File(["avatar"], "avatar.png", { type: "image/png" }), { shouldDirty: true })}
-      >
-        Set File Avatar
-      </button>
+      <>
+        <button
+          type="button"
+          data-testid="set-manage-avatar-file"
+          onClick={() => setValue(name, new File(["avatar"], "avatar.png", { type: "image/png" }), { shouldDirty: true })}
+        >
+          Set File Avatar
+        </button>
+        {/* The real picker reports a removed photo as null */}
+        <button type="button" data-testid="remove-manage-avatar" onClick={() => setValue(name, null, { shouldDirty: true })}>
+          Remove Avatar
+        </button>
+      </>
     );
   },
 }));
@@ -232,6 +238,22 @@ describe("ManageGroupSheet component", () => {
     expect(mockCompressImage).toHaveBeenCalled();
     expect(updateGroupMutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ avatarUrl: "https://cloudinary.com/uploaded.png" }) }),
+    );
+  });
+
+  it("clears the saved photo when it was removed", async () => {
+    const user = userEvent.setup();
+    updateGroupMutateAsync.mockResolvedValueOnce(undefined);
+    vi.mocked(hooks.useGetGroupQuery).mockReturnValue({
+      data: mockGroup({ avatarUrl: "https://cloudinary.com/old.png" }),
+    } as unknown as ReturnType<typeof hooks.useGetGroupQuery>);
+    renderAs("user-owner");
+
+    await user.click(screen.getByTestId("remove-manage-avatar"));
+    await user.click(screen.getByRole("button", { name: "manageGroupSheet.saveChanges" }));
+
+    expect(updateGroupMutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ avatarUrl: null }) }),
     );
   });
 

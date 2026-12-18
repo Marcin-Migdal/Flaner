@@ -24,6 +24,9 @@ vi.mock("../../hooks/useUiTranslations", () => ({
         "imagePicker.networkImageDefaultName": "Network Image",
         "imagePicker.compressing": "Compressing image...",
         "imagePicker.editCropTooltip": "Edit crop",
+        "imagePicker.choose": "Choose",
+        "imagePicker.change": "Change",
+        "imagePicker.remove": "Remove photo",
         "imagePicker.externalAvatarCropDisabledTooltip": "Crop disabled for external image",
       };
       return translations[key] ?? key;
@@ -653,5 +656,79 @@ describe("ImagePicker component", () => {
       expect(screen.getByText(/File is too large/)).toBeInTheDocument();
     });
   });
-});
 
+  describe("row variant", () => {
+    const cloudPhoto = "https://res.cloudinary.com/demo/image/upload/sample.jpg";
+    const png = () => new File(["img"], "pic.png", { type: "image/png" });
+
+    it("shows the fallback, title and description, and picks a photo with one button", () => {
+      const onChange = vi.fn();
+      render(
+        <ImagePicker variant="row" label="Group photo" description="JPG up to 1 MB" fallback="WY" onChange={onChange} />
+      );
+
+      expect(screen.getByText("WY")).toBeInTheDocument();
+      expect(screen.getByText("JPG up to 1 MB")).toBeInTheDocument();
+      expect(screen.queryByText("No image selected")).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+
+      const input = screen.getByLabelText("Group photo", { selector: "input" });
+      const clickSpy = vi.spyOn(input, "click");
+      fireEvent.click(screen.getByRole("button", { name: "Choose: Group photo" }));
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+
+      const file = png();
+      fireEvent.change(input, { target: { files: [file] } });
+      expect(onChange).toHaveBeenCalledWith(file);
+    });
+
+    it("changes, crops and removes the photo that is set", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <ImagePicker variant="row" label="Group photo" fallback="WY" value={cloudPhoto} cropShape="round" onChange={onChange} />
+      );
+
+      expect(screen.getByRole("img")).toHaveAttribute("src", cloudPhoto);
+      expect(screen.queryByText("WY")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Change: Group photo" })).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Edit crop" }));
+      await user.click(screen.getByTestId("complete-crop-btn"));
+      expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ name: "cropped.webp" }));
+
+      await user.click(screen.getByRole("button", { name: "Remove photo" }));
+      expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it("takes a dropped photo and shows the error of a wrong file", () => {
+      const onChange = vi.fn();
+      render(<ImagePicker variant="row" label="Group photo" description="JPG up to 1 MB" onChange={onChange} />);
+      const title = screen.getByText("Group photo");
+
+      fireEvent.dragOver(title);
+      expect(screen.getByText("Drop image here")).toBeInTheDocument();
+
+      fireEvent.drop(title, { dataTransfer: { files: [new File(["x"], "doc.pdf", { type: "application/pdf" })] } });
+      expect(screen.getByText("Invalid file type")).toBeInTheDocument();
+      expect(screen.getByText("JPG up to 1 MB")).toBeInTheDocument();
+      expect(onChange).not.toHaveBeenCalled();
+
+      const file = png();
+      fireEvent.drop(title, { dataTransfer: { files: [file] } });
+      expect(onChange).toHaveBeenCalledWith(file);
+      expect(screen.queryByText("Invalid file type")).not.toBeInTheDocument();
+    });
+
+    it("blocks every action when disabled", () => {
+      const onChange = vi.fn();
+      render(<ImagePicker variant="row" label="Group photo" value={cloudPhoto} cropShape="round" onChange={onChange} disabled />);
+
+      for (const button of screen.getAllByRole("button")) expect(button).toBeDisabled();
+      expect(screen.getByLabelText("Group photo", { selector: "input" })).toBeDisabled();
+
+      fireEvent.drop(screen.getByText("Group photo"), { dataTransfer: { files: [png()] } });
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+});

@@ -8,7 +8,7 @@ export const getGroupSchema = (t: TranslateFn) =>
     description: z.string().max(255, t("validation.descriptionMax")).optional(),
     type: z.enum(["public", "private"]),
     requiresApproval: z.boolean(),
-    avatarUrl: z.union([z.custom<File>((val) => val instanceof File, t("validation.avatarFile")), z.string()]).optional(),
+    avatarUrl: z.union([z.custom<File>((val) => val instanceof File, t("validation.avatarFile")), z.string()]).nullish(),
   });
 
 export type GroupSchema = z.infer<ReturnType<typeof getGroupSchema>>;

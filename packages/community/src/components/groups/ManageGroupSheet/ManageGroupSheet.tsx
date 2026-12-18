@@ -162,13 +162,13 @@ function GroupInfoForm({ groupId, group, canDelete, isOpen, onCancel }: GroupInf
   const onSaveGroup = async (data: GroupSchema) => {
     try {
       setIsUploading(true);
-      let finalAvatarUrl: string | null = group?.avatarUrl || null;
+      let finalAvatarUrl: string | null = null;
 
       if (data.avatarUrl instanceof File) {
         const compressed = await compressImage(data.avatarUrl, ONE_MB);
         finalAvatarUrl = await uploadToCloudinary(compressed);
-      } else if (typeof data.avatarUrl === "string") {
-        finalAvatarUrl = data.avatarUrl || null;
+      } else if (data.avatarUrl) {
+        finalAvatarUrl = data.avatarUrl;
       }
 
       const payload = {
