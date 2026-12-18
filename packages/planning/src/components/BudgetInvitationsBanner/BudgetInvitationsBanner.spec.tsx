@@ -58,8 +58,9 @@ const openInvitation = async (mainCurrency: string) => {
     { i18nInstance: i18n, user: createMockUser({ uid: "user-1" }) },
   );
   const events = userEvent.setup();
-  expect(await screen.findByText("Tomek invites you to the shared account Household")).toBeInTheDocument();
-  await events.click(screen.getByRole("button", { name: "Review invitation" }));
+  expect(await screen.findByText("Received · 1")).toBeInTheDocument();
+  expect(screen.getByText(/^from Tomek · /)).toBeInTheDocument();
+  await events.click(screen.getByRole("button", { name: "invitations.review" }));
   return { events, dialog: await screen.findByRole("dialog") };
 };
 

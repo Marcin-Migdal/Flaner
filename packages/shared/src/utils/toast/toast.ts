@@ -8,14 +8,17 @@ export type ToastOptions = {
 }
 
 export const toast = {
+  // `id: message`: the same message again (e.g. "Accept all" over many items) replaces the toast instead of stacking
   success: (message: string, options?: ToastOptions) => {
     sonnerToast.success(message, {
+      id: message,
       description: options?.description,
       duration: options?.duration,
     });
   },
   failure: (message: string, options?: ToastOptions) => {
     sonnerToast.error(message, {
+      id: message,
       description: options?.description,
       duration: options?.duration,
       action: options?.action,

@@ -96,5 +96,15 @@
     "edit": "Edytuj słowo kluczowe {{keyword}}",
     "remove": "Usuń słowo kluczowe {{keyword}}",
     "invalid": "Wpisz słowo, a nie same cyfry lub symbole."
+  },
+  "invitations": {
+    "acceptAll": "Akceptuj wszystkie",
+    "accept": "Akceptuj",
+    "decline": "Odrzuć",
+    "cancel": "Anuluj zaproszenie",
+    "review": "Sprawdź",
+    "acceptOf": "Akceptuj: {{name}}",
+    "declineOf": "Odrzuć: {{name}}",
+    "cancelOf": "Anuluj zaproszenie: {{name}}"
   }
 }

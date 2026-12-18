@@ -26,6 +26,7 @@ export * from "./components/FormTextField";
 export * from "./components/GoogleIcon";
 export * from "./components/HelpTooltip";
 export * from "./components/OverflowTooltip";
+export * from "./components/InvitationList";
 export * from "./components/IconTextField";
 export * from "./components/ImagePicker";
 export * from "./components/ImageCropperModal";

@@ -1,5 +1,17 @@
-import { Avatar, Badge, Button, ListItem, Separator, Sheet, SheetTrigger, SidePanel } from "@flaner/ui-components";
-import { Inbox, Loader2, Send } from "lucide-react";
+import {
+  Avatar,
+  Badge,
+  Button,
+  EmptyState,
+  InvitationList,
+  InvitationRow,
+  LoadingFallback,
+  Sheet,
+  SheetTrigger,
+  SidePanel,
+} from "@flaner/ui-components";
+import { Inbox, Send } from "lucide-react";
+import { useState } from "react";
 import {
   useAcceptFriendRequestMutation,
   useCancelFriendRequestMutation,
@@ -11,7 +23,7 @@ import { useCommunityTranslations } from "../../hooks/useCommunityTranslations";
 import { useSheet } from "@flaner/shared/hooks";
 
 export function InvitationsSheet() {
-  const { t } = useCommunityTranslations();
+  const { t, i18n } = useCommunityTranslations();
   const [open, { setOpen }] = useSheet({ hashTarget: "#friend-requests" });
 
   // Queries
@@ -24,6 +36,19 @@ export function InvitationsSheet() {
   const cancelRequest = useCancelFriendRequestMutation();
 
   const pendingCount = receivedRequests.length;
+  const formatDate = (timestamp: number) => new Date(timestamp).toLocaleDateString(i18n.language);
+
+  const [acceptingAll, setAcceptingAll] = useState(false);
+  const acceptAll = async () => {
+    setAcceptingAll(true);
+    for (const req of receivedRequests) {
+      // A failure shows its toast and stays on the list; the others are still accepted
+      await acceptRequest
+        .mutateAsync({ uid: req.senderUid, username: req.senderUsername, avatarUrl: req.senderAvatarUrl })
+        .catch(() => undefined);
+    }
+    setAcceptingAll(false);
+  };
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -50,97 +75,63 @@ export function InvitationsSheet() {
       </SheetTrigger>
 
       <SidePanel title={t("invitations.title")} description={t("invitations.desc")}>
-        {/* Received Requests */}
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-foreground/80 flex items-center gap-2">
-            <Inbox className="size-4 text-brand-text" />
-            {t("invitations.received")} ({receivedRequests.length})
-          </h3>
-          {loadingReceived ? (
-            <div className="flex justify-center py-4">
-              <Loader2 className="size-5 animate-spin text-brand-text" />
-            </div>
-          ) : receivedRequests.length === 0 ? (
-            <p className="text-xs text-muted-foreground italic py-2 pl-2">{t("invitations.emptyReceived")}</p>
-          ) : (
-            <div className="space-y-2">
-              {receivedRequests.map((req) => {
-                const isAccepting = acceptRequest.isPending && acceptRequest.variables?.uid === req.senderUid;
-                const isRejecting = rejectRequest.isPending && rejectRequest.variables?.uid === req.senderUid;
-                const sender = { uid: req.senderUid, username: req.senderUsername, avatarUrl: req.senderAvatarUrl };
+        {loadingReceived ? (
+          <LoadingFallback text={false} />
+        ) : (
+          <InvitationList
+            label={t("invitations.receivedCount", { count: receivedRequests.length })}
+            count={receivedRequests.length}
+            empty={<EmptyState variant="card" size="sm" icon={<Inbox />} title={t("invitations.emptyReceived")} />}
+            acceptAll={{
+              onConfirm: () => void acceptAll(),
+              isBusy: acceptingAll,
+              title: t("invitations.acceptAllTitle", { count: receivedRequests.length }),
+              description: t("invitations.acceptAllDesc"),
+              confirmLabel: t("invitations.acceptAllConfirm"),
+            }}
+          >
+            {receivedRequests.map((req) => {
+              const sender = { uid: req.senderUid, username: req.senderUsername, avatarUrl: req.senderAvatarUrl };
+              const isAccepting = acceptRequest.isPending && acceptRequest.variables?.uid === req.senderUid;
+              const isRejecting = rejectRequest.isPending && rejectRequest.variables?.uid === req.senderUid;
+              return (
+                <InvitationRow
+                  key={req.id}
+                  kind="respond"
+                  name={req.senderUsername}
+                  meta={formatDate(req.createdAt)}
+                  leading={<Avatar name={req.senderUsername} src={req.senderAvatarUrl} />}
+                  busy={isAccepting ? "accept" : isRejecting ? "decline" : undefined}
+                  disabled={acceptingAll}
+                  onAccept={() => acceptRequest.mutate(sender)}
+                  onDecline={() => rejectRequest.mutate(sender)}
+                />
+              );
+            })}
+          </InvitationList>
+        )}
 
-                return (
-                  <ListItem
-                    key={req.id}
-                    leading={<Avatar variant="brand" name={req.senderUsername} src={req.senderAvatarUrl} />}
-                    title={req.senderUsername}
-                    trailing={
-                      <>
-                        <Button
-                          variant="brand"
-                          isBusy={isAccepting}
-                          disabled={isRejecting}
-                          onClick={() => acceptRequest.mutate(sender)}
-                        >
-                          {t("invitations.accept")}
-                        </Button>
-                        <Button
-                          variant="destructive"
-                          isBusy={isRejecting}
-                          disabled={isAccepting}
-                          onClick={() => rejectRequest.mutate(sender)}
-                        >
-                          {t("invitations.reject")}
-                        </Button>
-                      </>
-                    }
-                  />
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <Separator className="bg-border/60" />
-
-        {/* Sent Requests */}
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-foreground/80 flex items-center gap-2">
-            <Send className="size-4 text-brand-text" />
-            {t("invitations.sent")} ({sentRequests.length})
-          </h3>
-          {loadingSent ? (
-            <div className="flex justify-center py-4">
-              <Loader2 className="size-5 animate-spin text-brand-text" />
-            </div>
-          ) : sentRequests.length === 0 ? (
-            <p className="text-xs text-muted-foreground italic py-2 pl-2">{t("invitations.emptySent")}</p>
-          ) : (
-            <div className="space-y-2">
-              {sentRequests.map((req) => {
-                const isCanceling = cancelRequest.isPending && cancelRequest.variables === req.receiverUid;
-
-                return (
-                  <ListItem
-                    key={req.id}
-                    leading={<Avatar variant="brand" name={req.receiverUsername} src={req.receiverAvatarUrl} />}
-                    title={req.receiverUsername}
-                    trailing={
-                      <Button
-                        variant="outline"
-                        isBusy={isCanceling}
-                        onClick={() => cancelRequest.mutate(req.receiverUid)}
-                        className="hover:border-danger/30 hover:bg-danger-subtle hover:text-danger-text"
-                      >
-                        {t("invitations.cancel")}
-                      </Button>
-                    }
-                  />
-                );
-              })}
-            </div>
-          )}
-        </div>
+        {loadingSent ? (
+          <LoadingFallback text={false} />
+        ) : (
+          <InvitationList
+            label={t("invitations.sentCount", { count: sentRequests.length })}
+            count={sentRequests.length}
+            empty={<EmptyState variant="card" size="sm" icon={<Send />} title={t("invitations.emptySent")} />}
+          >
+            {sentRequests.map((req) => (
+              <InvitationRow
+                key={req.id}
+                kind="sent"
+                name={req.receiverUsername}
+                meta={t("invitations.sentOn", { date: formatDate(req.createdAt) })}
+                leading={<Avatar name={req.receiverUsername} src={req.receiverAvatarUrl} />}
+                busy={cancelRequest.isPending && cancelRequest.variables === req.receiverUid ? "decline" : undefined}
+                onDecline={() => cancelRequest.mutate(req.receiverUid)}
+              />
+            ))}
+          </InvitationList>
+        )}
       </SidePanel>
     </Sheet>
   );

@@ -49,7 +49,16 @@
     "emptySent": "Brak wysłanych zaproszeń.",
     "accept": "Akceptuj",
     "reject": "Odrzuć",
-    "cancel": "Cofnij"
+    "cancel": "Cofnij",
+    "receivedCount": "Otrzymane · {{count}}",
+    "sentCount": "Wysłane · {{count}}",
+    "sentOn": "wysłano {{date}}",
+    "acceptAllTitle_one": "Przyjąć {{count}} zaproszenie?",
+    "acceptAllTitle_few": "Przyjąć {{count}} zaproszenia?",
+    "acceptAllTitle_many": "Przyjąć {{count}} zaproszeń?",
+    "acceptAllTitle_other": "Przyjąć {{count}} zaproszenia?",
+    "acceptAllDesc": "Wszystkie osoby z listy zostaną Twoimi znajomymi i dostaną powiadomienie.",
+    "acceptAllConfirm": "Tak, przyjmij"
   },
   "friendsList": {
     "deletedAccount": "Konto usunięte",
@@ -213,7 +222,15 @@
     "loading": "Ładowanie...",
     "someone": "Ktoś",
     "joining": "Dołączanie...",
-    "rejecting": "Odrzucanie..."
+    "rejecting": "Odrzucanie...",
+    "receivedCount": "Otrzymane · {{count}}",
+    "meta": "zaprasza {{name}} · {{date}}",
+    "acceptAllTitle_one": "Dołączyć do {{count}} grupy?",
+    "acceptAllTitle_few": "Dołączyć do {{count}} grup?",
+    "acceptAllTitle_many": "Dołączyć do {{count}} grup?",
+    "acceptAllTitle_other": "Dołączyć do {{count}} grupy?",
+    "acceptAllDesc": "Dołączysz do wszystkich grup z listy.",
+    "acceptAllConfirm": "Tak, dołącz"
   },
   "inviteToGroup": {
     "title": "Zaproś użytkowników",

@@ -1962,12 +1962,9 @@
       "you": "{{name}} (Ty)",
       "roles": {
         "owner": "Właściciel konta",
-        "coOwner": "Współwłaściciel",
-        "invited": "Zaproszony"
+        "coOwner": "Współwłaściciel"
       },
       "invitedOn": "Zaproszono {{date}} · bez odpowiedzi",
-      "cancelInvitation": "Anuluj zaproszenie",
-      "cancelInvitationFor": "Anuluj zaproszenie dla {{name}}",
       "places": "Zajęte miejsca: {{count}} z {{max}} · zaproszeni też się liczą",
       "invite": {
         "action": "Zaproś znajomego",
@@ -2008,11 +2005,10 @@
         "removeConfirm": "Usuń"
       },
       "actionsFor": "Więcej akcji: {{name}}",
-      "sharedSubtitle": "Wspólne konto · {{currency}}"
+      "sharedSubtitle": "Wspólne konto · {{currency}}",
+      "invitedCount": "Wysłane zaproszenia · {{count}}"
     },
     "invitation": {
-      "banner": "{{inviter}} zaprasza Cię do wspólnego konta {{name}}",
-      "review": "Zobacz zaproszenie",
       "title": "Zaproszenie do wspólnego konta",
       "meta": "{{inviter}} zaprasza Cię do konta {{name}} · otrzymano {{date}}",
       "account": "Konto",
@@ -2025,7 +2021,10 @@
       "mismatchTitle": "Nie możesz przyjąć tego zaproszenia.",
       "mismatch": "Członkowie konta {{name}} mają walutę główną {{currency}}, a Twoja to {{own}}. Wszyscy we wspólnym koncie muszą mieć tę samą walutę główną. Nadal możesz je odrzucić.",
       "accept": "Akceptuj",
-      "reject": "Odrzuć"
+      "reject": "Odrzuć",
+      "listLabel": "Otrzymane · {{count}}",
+      "listMeta": "zaprasza {{inviter}} · {{date}}",
+      "reviewHint": "Konto ma walutę, współwłaścicieli i historię do sprawdzenia, więc przyjmuje się je dopiero w oknie ze szczegółami."
     },
     "sharedAccount": {
       "otherMembers": "Pozostali członkowie",

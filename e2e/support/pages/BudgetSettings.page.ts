@@ -129,7 +129,7 @@ export class BudgetSettingsPage {
   /** The owner cancels a pending invitation from the open Members sheet. */
   async cancelInvitation(members: Locator, invitee: string) {
     await members
-      .getByRole("button", { name: new RegExp(`^(cancel the invitation of|anuluj zaproszenie dla) ${invitee}$`, "i") })
+      .getByRole("button", { name: new RegExp(`^(cancel invitation|anuluj zaproszenie): ${invitee}$`, "i") })
       .click();
   }
 
@@ -167,9 +167,9 @@ export class BudgetSettingsPage {
     return members.getByRole("listitem").filter({ hasText: username });
   }
 
-  /** The Review button of the pending Account invitation banner on a Budget page. */
+  /** The Check button of the pending Account invitation list on a Budget page. */
   get reviewInvitationButton(): Locator {
-    return this.page.getByRole("main").getByRole("button", { name: /^(review invitation|zobacz zaproszenie)$/i });
+    return this.page.getByRole("main").getByRole("button", { name: /^(check|sprawdź)$/i });
   }
 
   /** Accepts the only pending Account invitation from the banner of a Budget page. */

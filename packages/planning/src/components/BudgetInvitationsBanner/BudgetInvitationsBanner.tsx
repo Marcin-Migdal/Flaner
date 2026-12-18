@@ -1,32 +1,40 @@
-import { Alert, AlertDescription, AlertTitle, Button } from "@flaner/ui-components";
-import { ArrowRight, Users } from "lucide-react";
+import { InvitationList, InvitationRow } from "@flaner/ui-components";
+import { PiggyBank } from "lucide-react";
 import { useState } from "react";
 import { useGetBudgetInvitationsQuery } from "../../hooks/api/query";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { BudgetInvitationDialog } from "../BudgetInvitationDialog";
 import { budgetInvitationsBannerStyles as styles } from "./BudgetInvitationsBanner.styles";
 
-/** One banner per pending Account invitation, under each Budget page's header; Review opens the invitation dialog. */
+/** Pending Account invitations under each Budget page's header; "Check" opens the terms first, so there is no "Accept all". */
 export const BudgetInvitationsBanner = () => {
-  const { t } = usePlanningTranslations();
+  const { t, i18n } = usePlanningTranslations();
   const { data: invitations = [] } = useGetBudgetInvitationsQuery();
   const [reviewingId, setReviewingId] = useState<string | null>(null);
 
   if (invitations.length === 0) return null;
   return (
     <div className={styles.root}>
-      {invitations.map(({ accountId, name, inviter }) => (
-        <Alert key={accountId} role="status" className={styles.banner}>
-          <Users aria-hidden="true" />
-          <AlertTitle>{t("budget.invitation.banner", { inviter: inviter.username, name })}</AlertTitle>
-          <AlertDescription className={styles.action}>
-            <Button variant="outline" size="sm" onClick={() => setReviewingId(accountId)}>
-              {t("budget.invitation.review")}
-              <ArrowRight aria-hidden="true" />
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ))}
+      <InvitationList label={t("budget.invitation.listLabel", { count: invitations.length })} count={invitations.length}>
+        {invitations.map(({ accountId, name, inviter, createdAt }) => (
+          <InvitationRow
+            key={accountId}
+            kind="review"
+            name={name}
+            meta={t("budget.invitation.listMeta", {
+              inviter: inviter.username,
+              date: new Date(createdAt).toLocaleDateString(i18n.language),
+            })}
+            leading={
+              <span className={styles.tile}>
+                <PiggyBank aria-hidden="true" />
+              </span>
+            }
+            onReview={() => setReviewingId(accountId)}
+          />
+        ))}
+      </InvitationList>
+      <p className={styles.hint}>{t("budget.invitation.reviewHint")}</p>
       <BudgetInvitationDialog
         invitation={invitations.find(({ accountId }) => accountId === reviewingId) ?? null}
         onClose={() => setReviewingId(null)}

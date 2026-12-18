@@ -312,9 +312,9 @@ describe("BudgetAccountsSection", () => {
 
       expect(await within(panel).findByText("Me (you)")).toBeInTheDocument();
       expect(within(panel).getByText("Account owner")).toBeInTheDocument();
-      expect(within(panel).getByText("Invited")).toBeInTheDocument();
+      expect(within(panel).getByText("Sent invitations · 1")).toBeInTheDocument();
       expect(within(panel).getByText("2 of 6 places taken · invited friends count")).toBeInTheDocument();
-      await events.click(within(panel).getByRole("button", { name: "Cancel the invitation of Ana" }));
+      await events.click(within(panel).getByRole("button", { name: "invitations.cancelOf" }));
       await waitFor(() => expect(budgetApi.cancelBudgetInvitation).toHaveBeenCalledWith(budget, "cash", "ana"));
     });
 

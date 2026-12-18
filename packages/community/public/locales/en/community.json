@@ -49,7 +49,14 @@
     "emptySent": "No sent invitations.",
     "accept": "Accept",
     "reject": "Decline",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "receivedCount": "Received · {{count}}",
+    "sentCount": "Sent · {{count}}",
+    "sentOn": "sent {{date}}",
+    "acceptAllTitle_one": "Accept {{count}} invitation?",
+    "acceptAllTitle_other": "Accept {{count}} invitations?",
+    "acceptAllDesc": "Everyone on the list becomes your friend and gets a notification.",
+    "acceptAllConfirm": "Yes, accept"
   },
   "friendsList": {
     "deletedAccount": "Deleted account",
@@ -222,7 +229,13 @@
     "loading": "Loading...",
     "someone": "Someone",
     "joining": "Joining...",
-    "rejecting": "Rejecting..."
+    "rejecting": "Rejecting...",
+    "receivedCount": "Received · {{count}}",
+    "meta": "from {{name}} · {{date}}",
+    "acceptAllTitle_one": "Join {{count}} group?",
+    "acceptAllTitle_other": "Join {{count}} groups?",
+    "acceptAllDesc": "You will join every group on the list.",
+    "acceptAllConfirm": "Yes, join"
   },
   "inviteToGroup": {
     "title": "Invite Users",

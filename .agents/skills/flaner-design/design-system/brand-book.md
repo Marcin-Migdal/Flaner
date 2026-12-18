@@ -21,6 +21,9 @@ Flaner is a personal planning app for friends and small groups: plan events and 
 - `on-media` (white) and `scrim` (black) are fixed in both themes: text on photos / user-chosen colours, and modal backdrops (`scrim` at 40%).
 - Data-viz uses `chart-1`…`chart-8` in order, `chart-muted` for a remainder ("Others"); balances use `chart-positive` / `chart-negative`.
 - Domain sets (`vote-*`, `medal-*`, `event-*`) belong to their screens (planning, scheduler) only.
+- **Dialogs and sheets** sit on the page `background` in the light theme (`popover` in dark); everything inside that could blend into it is white: form fields (`card` fill), cards, lists, choice tiles, fact boxes (`card` + `border`, never `muted` / `surface-subtle` / `secondary` boxes). Menus, popovers, select lists and tooltips stay white.
+- **Counters** of things waiting for the user (invitations, join requests, payments to confirm, unread in a list) are red: `Badge variant=solid-danger shape=count`. The notifications counter is the exception and stays `brand`.
+- **Selected chip / filter**: `brand-subtle` fill with a `brand` border, never `surface-inverse`.
 - Design every screen in **both themes**. Light mode separates surfaces by tone and borders (`border`), dark mode by lighter alpha fills (`surface-subtle` = white at 5%).
 
 ### Type
@@ -61,15 +64,17 @@ Use these before inventing anything. Names are the real component names.
 | Nothing to show | `EmptyState` | `icon`, `title`, `description`, `action`; `variant` plain / card |
 | Loading | `Skeleton` | same size as the content |
 | Status / counter | `Badge` | `variant` neutral / outline / brand / success / warning / danger / info / solid / solid-danger; `shape` pill / tag / count |
-| Actions | `Button` | `variant` brand (main CTA) / primary / outline / secondary / ghost / destructive / link; `size` xs–xl, icon sizes; `isBusy` spinner |
-| Sections of one view | `Tabs` (`TabsList`, `TabsTrigger`, `TabsContent`) | segmented control look, full width on phones |
+| Actions | `Button` | `variant` brand (default, the main action — there are no black buttons) / outline / secondary / ghost / destructive / link; `size` xs–xl, icon sizes; `isBusy` spinner. "Cancel" in a dialog is always `outline` |
+| Sections of one view | `Tabs` (`TabsList`, `TabsTrigger`, `TabsContent`) | strong segmented look: the list on `surface-strong`, the active tab white; full width on phones |
 | Secondary panel / collection | `Sheet` | members, invitations, filters on mobile |
 | Side panel layout | `SidePanel` | inside `Sheet` (caller keeps `SheetTrigger`): `title`, `description`, scrollable body; invitations, requests |
-| Short focused task | `Dialog` | create, edit, settle up |
+| Short focused task | `Dialog` | create, edit, settle up. `DialogHeader` has a line under it and holds the close button, `DialogFooter` has a line above it; both stay visible while the body scrolls. On a phone every dialog is a bottom sheet as tall as its content (at most the screen minus 40px), buttons side by side on the right; centred on desktop. The title names the action and matches the main button ("Add …" / "Create …", never "New …") |
+| Invitations and requests | `InvitationList` + `InvitationRow` (+ `InvitationActions`) | **every** invitation or request in Flaner, including new kinds: a strip with what is waiting and how many, "Accept all" from two rows (after a confirmation); rows with an avatar or a group / app tile, name, one meta line, ✕ then ✓ (`kind` respond), only ✕ (`sent`), or "Check" that opens the details (`review`, no "Accept all"); `busy` spins the pressed button and disables the other |
+| Clipped text | `OverflowTooltip` | wraps a truncating element: the full text in a tooltip only while it is cut off (hover, keyboard focus, tap) |
 | Destructive confirm | `ConfirmationPopup` | `variant` destructive |
 | Menus | `DropdownMenu`, `Popover`, `Tooltip` | |
-| Person | `Avatar` | `name` + `src`: photo, else two-letter initials worked out by the avatar (`??` when empty); people use `variant=brand` — initials on the brand gradient (`brand` → `brand-dark`) in `brand-foreground`; `neutral` (default, `muted`) for placeholders; `children` replace the initials (icon); `singleLetterInitial` for dense avatars (grids, vote stacks) |
-| Search | `SearchBar`, `IconTextField` | leading search icon, clear button |
+| Person | `Avatar` | `name` + `src`: photo, else two-letter initials worked out by the avatar (`??` when empty); without a photo always the brand fallback (`variant=brand`, the default) — initials on the brand gradient (`brand` → `brand-dark`) in `brand-foreground`; `neutral` only for a fallback that carries its own colour (votes); `children` replace the initials (icon); `singleLetterInitial` for dense avatars (grids, vote stacks) |
+| Search | `SearchBar`, `IconTextField` | the **one** search field of the app (filters and search-with-results too): leading icon with no line after it, clear button; collapsible to an icon or `alwaysOpen`. Never an `Input` with a search icon |
 | Forms | `TextField`, `TextArea`, `Select`, `DatePicker`, `MoneyInput`, `Switch`, `Checkbox`, `ColorPickerField`, `ImagePicker`, `Field` (+ `Form*` variants bound to react-hook-form) | label above, helper / error below (`Field`, `FieldLabel`, `FieldError`) |
 | List of keywords | `KeywordListField` (+ `FormKeywordListField`) | chips in a bordered box: click one to edit it, × removes it, an outline "+" opens an inline field; `normalize` cleans typed text (an empty result is rejected), `help` adds a `HelpTooltip`, dashed border with `emptyText` while empty |
 | Explain a field | `HelpTooltip` | ghost "?" right after a label; `label` names the button, `text` is the tooltip. For how something works, never for errors or required steps |
@@ -91,8 +96,8 @@ Use these before inventing anything. Names are the real component names.
 - **Page**: `PageHeader` → (optional `Tabs`) → content. Primary action sits in `PageHeader` `actions` (a `brand` button) or as the `EmptyState` action when the list is empty.
 - **List of people / items**: `ListItem` rows inside a `Card`, or a grid of row cards (`grid-cols-1 md:grid-cols-2 gap-4`); filter input above the list; row actions trailing (`outline` / `ghost` small buttons, icon + label).
 - **Sheet vs. dialog**: `Sheet` with a `SidePanel` (slides in from the right, 75% wide on phones, max 384px from `sm`) for browsing or managing a collection; `Dialog` for a short task that is completed or cancelled; `ConfirmationPopup` for anything destructive.
-- **Forms**: one column on phones, label above field, helper text below, primary submit bottom-right (full width on phones), cancel as `ghost` / `outline`.
-- **Counts**: a `Badge shape=count variant=solid` on the trigger (e.g. pending invitations on the Invitations button).
+- **Forms**: one column on phones, label above field, helper text below, buttons bottom-right side by side (`DialogFooter`), main action `brand`, cancel `outline`.
+- **Counts**: a `Badge shape=count variant=solid-danger` on the trigger for things waiting for the user (e.g. pending invitations on the Invitations button); `brand` only for notifications.
 
 ## Iconography
 

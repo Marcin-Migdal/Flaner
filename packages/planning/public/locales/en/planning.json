@@ -1882,12 +1882,9 @@
       "you": "{{name}} (you)",
       "roles": {
         "owner": "Account owner",
-        "coOwner": "Co-owner",
-        "invited": "Invited"
+        "coOwner": "Co-owner"
       },
       "invitedOn": "Invited {{date}} · no answer yet",
-      "cancelInvitation": "Cancel invitation",
-      "cancelInvitationFor": "Cancel the invitation of {{name}}",
       "places": "{{count}} of {{max}} places taken · invited friends count",
       "invite": {
         "action": "Invite a friend",
@@ -1928,11 +1925,10 @@
         "removeConfirm": "Remove"
       },
       "actionsFor": "More actions for {{name}}",
-      "sharedSubtitle": "Shared account · {{currency}}"
+      "sharedSubtitle": "Shared account · {{currency}}",
+      "invitedCount": "Sent invitations · {{count}}"
     },
     "invitation": {
-      "banner": "{{inviter}} invites you to the shared account {{name}}",
-      "review": "Review invitation",
       "title": "Invitation to a shared account",
       "meta": "{{inviter}} invites you to join {{name}} · received {{date}}",
       "account": "Account",
@@ -1945,7 +1941,10 @@
       "mismatchTitle": "You can't accept this invitation.",
       "mismatch": "Members of {{name}} use {{currency}} as their main currency and yours is {{own}}. Everyone in a shared account needs the same main currency. You can still reject it.",
       "accept": "Accept",
-      "reject": "Reject"
+      "reject": "Reject",
+      "listLabel": "Received · {{count}}",
+      "listMeta": "from {{inviter}} · {{date}}",
+      "reviewHint": "An account has a currency, co-owners and a history to check, so it is accepted only in the details window."
     },
     "sharedAccount": {
       "otherMembers": "Other members",
