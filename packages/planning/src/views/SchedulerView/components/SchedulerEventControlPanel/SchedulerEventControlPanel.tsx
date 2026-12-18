@@ -198,7 +198,7 @@ export const SchedulerEventControlPanel = ({
         cancelLabel={t("actions.cancel")}
         onConfirm={handleConfirmReopen}
         isConfirming={isUnfinalizingEvent}
-        variant="primary"
+        variant="brand"
       />
 
       <ConfirmationPopup

@@ -5,6 +5,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   FormMoneyInput,
@@ -118,7 +119,7 @@ export const RefundLinkDialog = ({ open, onOpenChange, purchase, splitOff, accou
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={styles.content}>
-        <DialogHeader className={styles.header}>
+        <DialogHeader>
           <div className={styles.titleLine}>
             <DialogTitle>{t("budget.refundLink.title")}</DialogTitle>
             <SharedAccountMarker account={accounts.find(({ id }) => id === purchase.accountId)} tip="refund" />
@@ -161,14 +162,14 @@ export const RefundLinkDialog = ({ open, onOpenChange, purchase, splitOff, accou
                 ))}
             </div>
 
-            <div className={styles.footer}>
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
                 {t("budget.transactionForm.cancel")}
               </Button>
               <Button type="submit" variant="brand" isBusy={isPending} disabled={saveDisabled || !picked}>
                 {t("budget.refundLink.save")}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </FormProvider>
       </DialogContent>

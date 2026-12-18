@@ -154,10 +154,10 @@ export const BudgetTransactionFilters = ({
         {accountsMenu}
         {categoriesMenu}
         {segments}
-        <DialogFooter className={styles.footer}>
+        <DialogFooter>
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             disabled={activeCount === 0}
             onClick={() => onChange({ ...DEFAULT_TRANSACTION_FILTERS, search: filters.search })}
           >

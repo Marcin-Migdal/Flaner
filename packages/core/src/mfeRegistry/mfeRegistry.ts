@@ -15,17 +15,17 @@ type MfeConfig = {
   url: string;
   /** `routes`: mounts the `./routes` expose; `app`: mounts `./App` (it adds providers / layout around the routes) */
   mount: "routes" | "app";
-  /** Has a tiles page at `/<name>` */
-  tiles: boolean;
+  /** A navigation section only: `/<name>` has no page of its own and redirects to Start (#364) */
+  section: boolean;
 };
 
 // Env vars are read literally so Vite replaces them at build time; their names must match the Vercel project.
 const CONFIG: Record<MfeName, MfeConfig> = {
-  settings: { url: import.meta.env.VITE_MFE_SETTINGS_URL || `http://${devHost}:4201`, mount: "app", tiles: false },
-  community: { url: import.meta.env.VITE_MFE_COMMUNITY_URL || `http://${devHost}:4202`, mount: "routes", tiles: true },
-  shopping: { url: import.meta.env.VITE_MFE_SHOPPING_URL || `http://${devHost}:4203`, mount: "app", tiles: true },
-  planning: { url: import.meta.env.VITE_MFE_PLANNING_URL || `http://${devHost}:4204`, mount: "app", tiles: true },
-  tools: { url: import.meta.env.VITE_MFE_TOOLS_URL || `http://${devHost}:4205`, mount: "app", tiles: true },
+  settings: { url: import.meta.env.VITE_MFE_SETTINGS_URL || `http://${devHost}:4201`, mount: "app", section: false },
+  community: { url: import.meta.env.VITE_MFE_COMMUNITY_URL || `http://${devHost}:4202`, mount: "routes", section: true },
+  shopping: { url: import.meta.env.VITE_MFE_SHOPPING_URL || `http://${devHost}:4203`, mount: "app", section: false },
+  planning: { url: import.meta.env.VITE_MFE_PLANNING_URL || `http://${devHost}:4204`, mount: "app", section: true },
+  tools: { url: import.meta.env.VITE_MFE_TOOLS_URL || `http://${devHost}:4205`, mount: "app", section: true },
 };
 
 export type MfeEntry = MfeConfig & {
@@ -34,6 +34,9 @@ export type MfeEntry = MfeConfig & {
 };
 
 /** The only list of MFEs in core: remotes (`mf.ts`), translations (`i18n.ts`) and routes (`router.tsx`) read it. */
+/** Apps in the sidebar, in this order (Settings lives in the account menu). */
+export const NAV_ORDER: MfeName[] = [MFE_NAMES.SHOPPING, MFE_NAMES.PLANNING, MFE_NAMES.COMMUNITY, MFE_NAMES.TOOLS];
+
 export const MFE_REGISTRY: MfeEntry[] = Object.values(MFE_NAMES).map((name) => ({ name, ...CONFIG[name] }));
 
 /** Base URL of the MFE serving the namespace, or `undefined` for host namespaces. */

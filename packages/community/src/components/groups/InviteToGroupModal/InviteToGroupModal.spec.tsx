@@ -117,12 +117,8 @@ describe("InviteToGroupModal component", () => {
     await user.type(searchInput, "Fresh");
     expect(searchInput).toHaveValue("Fresh");
 
-    const clearBtn = searchInput.parentElement?.querySelector("button");
-    expect(clearBtn).not.toBeNull();
-    if (clearBtn) {
-      await user.click(clearBtn);
-      expect(searchInput).toHaveValue("");
-    }
+    await user.click(screen.getByRole("button", { name: /clear/ }));
+    expect(searchInput).toHaveValue("");
   });
 
   it("does not invite when user is unauthenticated", async () => {

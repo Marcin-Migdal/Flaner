@@ -93,7 +93,7 @@ test.describe("Mobile Render Stability", () => {
     const panel = page.getByRole("dialog");
 
     await expect(panel.getByText(sender.username, { exact: true })).toBeVisible();
-    await expect(panel.getByRole("button", { name: /^decline$/i })).toBeVisible();
+    await expect(panel.getByRole("button", { name: `Decline: ${sender.username}` })).toBeVisible();
     await expectNoHorizontalScroll(page);
   });
 });

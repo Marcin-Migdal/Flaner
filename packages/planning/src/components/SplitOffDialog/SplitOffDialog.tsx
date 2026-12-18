@@ -5,6 +5,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   FormMoneyInput,
@@ -100,7 +101,7 @@ export const SplitOffDialog = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={styles.content}>
-        <DialogHeader className={styles.header}>
+        <DialogHeader>
           <DialogTitle>{t(splitOff ? "budget.splitOff.editTitle" : "budget.splitOff.title")}</DialogTitle>
           <DialogDescription>
             {t("budget.splitOff.description", {
@@ -151,14 +152,14 @@ export const SplitOffDialog = ({
               />
             </div>
 
-            <div className={styles.footer}>
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
                 {t("budget.transactionForm.cancel")}
               </Button>
               <Button type="submit" variant="brand" isBusy={isPending} disabled={saveDisabled}>
                 {t(splitOff ? "budget.splitOff.saveEdit" : "budget.splitOff.save")}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </FormProvider>
       </DialogContent>

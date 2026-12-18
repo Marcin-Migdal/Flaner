@@ -21,6 +21,7 @@ describe("toast utility", () => {
   it("calls sonnerToast.success with message and options", () => {
     toast.success("Success!", { description: "Item saved", duration: 3000 });
     expect(sonnerToast.success).toHaveBeenCalledWith("Success!", {
+      id: "Success!",
       description: "Item saved",
       duration: 3000,
     });

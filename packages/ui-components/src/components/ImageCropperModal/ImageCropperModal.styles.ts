@@ -2,7 +2,7 @@ import { cn } from "@flaner/shared/utils";
 
 export const imageCropperModalStyles = {
   dialogContent: cn(
-    "sm:max-w-[500px] w-full p-6 gap-5 bg-card/95 backdrop-blur-md border border-border/80 shadow-2xl rounded-2xl overflow-hidden flex flex-col"
+    "sm:max-w-[500px] gap-5"
   ),
   cropperWrapper: cn(
     "relative w-full h-[300px] sm:h-[340px] bg-scrim rounded-xl overflow-hidden border border-border/60 shadow-inner"
@@ -18,8 +18,5 @@ export const imageCropperModalStyles = {
   ),
   actionsRow: cn(
     "flex items-center justify-between gap-3 pt-1 border-t border-border/40"
-  ),
-  footer: cn(
-    "-mx-6 -mb-6 mt-2 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 p-4 bg-muted/40 border-t border-border/50"
   ),
 };

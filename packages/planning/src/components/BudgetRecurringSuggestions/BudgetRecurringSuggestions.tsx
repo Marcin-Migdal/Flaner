@@ -7,7 +7,7 @@ import { useState } from "react";
 import type { BudgetAccount, BudgetCategoryTree } from "../../api/budget";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { useRepeatRuleText } from "../../hooks/useRepeatRuleText";
-import { OverflowTooltip } from "../OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../utils/budgetCategoryIcons";
 import { resolveTransactionCategory, signedAmount } from "../../utils/monthLedger";
 import { SUGGESTION_AMOUNT_TOLERANCE, type RecurringSuggestion } from "../../utils/recurringSuggestions";
@@ -192,7 +192,7 @@ export const BudgetRecurringSuggestions = ({
       <header className={styles.header}>
         <h3 className={styles.title}>{t("budget.recurring.suggestions.title")}</h3>
         {suggestions && (
-          <Badge variant="brand" shape="count" size="md">
+          <Badge variant="solid-danger" shape="count" size="md">
             {suggestions.length}
           </Badge>
         )}

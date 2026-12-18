@@ -4,7 +4,7 @@ import { memo } from "react";
 import type { BudgetCategoryTree, BudgetRule, BudgetRuleChanges } from "../../../../../../api/budget";
 import { CategoryPicker } from "../../../../../../components/CategoryPicker";
 import { InlineEdit } from "../../../../../../components/InlineEdit";
-import { OverflowTooltip } from "../../../../../../components/OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import { usePlanningTranslations } from "../../../../../../hooks/usePlanningTranslations";
 import { letterWords, maskAccountNumber } from "../../../../../../utils/categorizationRules";
 import { labelOf, sameRule } from "./ruleRowUtils";

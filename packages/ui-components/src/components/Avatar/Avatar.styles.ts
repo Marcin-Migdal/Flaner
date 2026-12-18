@@ -10,7 +10,8 @@ export const avatarVariants = cva("", {
     },
   },
   defaultVariants: {
-    variant: "neutral",
+    // Without a photo every avatar shows the brand initials; `neutral` only for fallbacks that carry their own colour (votes)
+    variant: "brand",
   },
 });
 

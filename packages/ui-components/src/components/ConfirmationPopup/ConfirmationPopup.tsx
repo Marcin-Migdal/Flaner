@@ -22,7 +22,7 @@ export interface ConfirmationPopupProps {
   onConfirm: () => void;
   onCancel?: () => void;
   isConfirming?: boolean;
-  variant?: "primary" | "destructive" | "brand" | "warning";
+  variant?: "destructive" | "brand" | "warning";
   confirmClassName?: string;
 }
 
@@ -36,7 +36,7 @@ export function ConfirmationPopup({
   onConfirm,
   onCancel,
   isConfirming = false,
-  variant = "primary",
+  variant = "brand",
   confirmClassName,
 }: ConfirmationPopupProps) {
   const { t } = useUiTranslations();
@@ -52,7 +52,7 @@ export function ConfirmationPopup({
   };
 
   const isWarning = variant === "warning";
-  const buttonVariant = isWarning ? "primary" : variant;
+  const buttonVariant = isWarning ? "brand" : variant;
 
   return (
     <Dialog open={open} onOpenChange={isConfirming ? undefined : onOpenChange}>

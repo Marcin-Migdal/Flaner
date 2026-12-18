@@ -1,10 +1,7 @@
 import React from "react";
-import { Outlet } from "react-router";
+import { Navigate, Outlet } from "react-router";
 import type { AppRouteObject } from "@flaner/shared/types";
-import { withTilesIndex } from "@flaner/shared/utils";
 
-// Tiles index of every labelled route with children (`withTilesIndex` below)
-const RouteTilesView = React.lazy(() => import("./views/RouteTilesView"));
 const SchedulerView = React.lazy(() => import("./views/SchedulerView"));
 const SplitsView = React.lazy(() => import("./views/SplitsView"));
 // Budget views stay lazy so their heavy dependencies (charts, CSV parser) load only on Budget pages
@@ -43,8 +40,8 @@ export const routes: AppRouteObject[] = [
     path: "",
     element: <Outlet />,
     handle: { label: "nav.planning", icon: "calendar" },
-    // Each labelled route with children below gets a tiles index page; `/planning` itself is core's PageTilesView
-    children: withTilesIndex([
+    // `/planning` itself redirects to Start (core router)
+    children: [
       {
         path: "scheduling",
         element: <SchedulerView />,
@@ -69,8 +66,9 @@ export const routes: AppRouteObject[] = [
           </BudgetGate>
         ),
         handle: { label: "planning:nav.budget", icon: "piggy-bank" },
-        children: budgetViews,
+        // `/planning/budget` opens the summary
+        children: [{ index: true, element: <Navigate to="summary" replace /> }, ...budgetViews],
       },
-    ], (tiles) => <RouteTilesView {...tiles} />),
+    ],
   },
 ];

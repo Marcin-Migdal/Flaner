@@ -5,7 +5,7 @@ import { Avatar } from "./Avatar";
 const meta = {
   title: "Components/Avatar",
   component: Avatar,
-  args: { variant: "neutral" },
+  args: { variant: "brand" },
   argTypes: { variant: { control: "inline-radio", options: ["neutral", "brand"] } },
   render: (args) => (
     <Avatar {...args}>

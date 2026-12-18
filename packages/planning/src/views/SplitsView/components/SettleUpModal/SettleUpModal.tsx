@@ -3,6 +3,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   FormDatePicker,
@@ -156,7 +157,7 @@ export const SettleUpModal = ({ draft, onClose, group, members, settlements }: S
       }}
     >
       <DialogContent className={styles.content}>
-        <DialogHeader className={styles.header}>
+        <DialogHeader>
           <DialogTitle>{t("splits.settleModal.title")}</DialogTitle>
           <DialogDescription>{t("splits.settleModal.description")}</DialogDescription>
         </DialogHeader>
@@ -208,14 +209,14 @@ export const SettleUpModal = ({ draft, onClose, group, members, settlements }: S
               <FormTextField name="note" label={t("splits.fields.note")} placeholder={t("splits.fields.note")} />
             </div>
 
-            <div className={styles.footer}>
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
                 {t("splits.actions.cancel")}
               </Button>
               <Button type="submit" variant="brand" isBusy={isPending || methods.formState.isSubmitting}>
                 {t("splits.actions.save")}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </FormProvider>
       </DialogContent>

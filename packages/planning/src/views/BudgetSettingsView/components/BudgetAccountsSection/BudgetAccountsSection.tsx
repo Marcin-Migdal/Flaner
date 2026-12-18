@@ -19,7 +19,7 @@ import {
 } from "@flaner/ui-components";
 import { Coins, Eye, EyeOff, Lock, MoreHorizontal, Pencil, Plus, Star, Trash2, Users, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
-import { OverflowTooltip } from "../../../../components/OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import type { BudgetAccount } from "../../../../api/budget";
 import {
   useSetBudgetMainCurrencyMutation,

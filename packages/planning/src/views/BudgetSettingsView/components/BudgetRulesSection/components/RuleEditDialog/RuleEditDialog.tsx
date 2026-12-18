@@ -3,6 +3,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   FieldLabel,
@@ -98,7 +99,7 @@ export const RuleEditDialog = ({ rule, tree, onClose, saveDisabled, onDelete }: 
           }
         }}
       >
-        <DialogHeader className={styles.header}>
+        <DialogHeader>
           <DialogTitle>{t("budget.rules.edit.title")}</DialogTitle>
           <DialogDescription>
             {rule.payee ? t("budget.rules.edit.learnedFrom", { type: typeLabel, payee: rule.payee }) : typeLabel}
@@ -165,7 +166,7 @@ export const RuleEditDialog = ({ rule, tree, onClose, saveDisabled, onDelete }: 
               />
             </div>
 
-            <div className={styles.footer}>
+            <DialogFooter>
               {onDelete && (
                 <Button
                   type="button"
@@ -187,7 +188,7 @@ export const RuleEditDialog = ({ rule, tree, onClose, saveDisabled, onDelete }: 
               <Button type="submit" variant="brand" isBusy={isPending} disabled={saveDisabled}>
                 {t("budget.rules.edit.save")}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </FormProvider>
       </DialogContent>

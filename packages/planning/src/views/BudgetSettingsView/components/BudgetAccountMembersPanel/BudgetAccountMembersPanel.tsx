@@ -9,6 +9,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   EmptyState,
+  InvitationList,
+  InvitationRow,
   ListItem,
   LoadingFallback,
   Sheet,
@@ -16,7 +18,7 @@ import {
 } from "@flaner/ui-components";
 import { Crown, LogOut, MoreHorizontal, ShieldCheck, UserMinus, UserPlus } from "lucide-react";
 import { useState } from "react";
-import { OverflowTooltip } from "../../../../components/OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import { MAX_BUDGET_ACCOUNT_MEMBERS, type BudgetAccount, type BudgetPerson } from "../../../../api/budget";
 import { useCancelBudgetInvitationMutation } from "../../../../hooks/api/mutation";
 import { useGetBudgetAccountMembersQuery } from "../../../../hooks/api/query";
@@ -156,42 +158,24 @@ export const BudgetAccountMembersPanel = ({ account, onClose, actionsDisabled }:
               <li />
             </ListItem>
           ))}
+        </ul>
+        <InvitationList label={t("budget.members.invitedCount", { count: invitations.length })} count={invitations.length}>
           {invitations.map((invitation) => (
-            <ListItem
+            <InvitationRow
               key={invitation.uid}
-              asChild
-              variant="plain"
-              leading={avatarOf(invitation)}
-              title={
-                <span className={styles.nameLine}>
-                  <OverflowTooltip content={invitation.username}>
-                    <span className={styles.name}>{invitation.username}</span>
-                  </OverflowTooltip>
-                  <Badge variant="warning">{t("budget.members.roles.invited")}</Badge>
-                </span>
-              }
-              description={t("budget.members.invitedOn", {
+              kind="sent"
+              name={invitation.username}
+              meta={t("budget.members.invitedOn", {
                 date: new Date(invitation.createdAt).toLocaleDateString(i18n.language),
               })}
-              trailing={
-                isOwner && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    isBusy={cancellingId === invitation.uid}
-                    disabled={actionsDisabled || cancellingId !== null}
-                    aria-label={t("budget.members.cancelInvitationFor", { name: invitation.username })}
-                    onClick={() => void cancel(target.id, invitation.uid)}
-                  >
-                    {t("budget.members.cancelInvitation")}
-                  </Button>
-                )
-              }
-            >
-              <li />
-            </ListItem>
+              leading={avatarOf(invitation)}
+              busy={cancellingId === invitation.uid ? "decline" : undefined}
+              disabled={actionsDisabled || cancellingId !== null}
+              // Only the Account owner cancels (rules I1)
+              onDecline={isOwner ? () => void cancel(target.id, invitation.uid) : undefined}
+            />
           ))}
-        </ul>
+        </InvitationList>
         <div className={styles.footer}>
           {isOwner && (
             <Button

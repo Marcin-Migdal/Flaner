@@ -5,6 +5,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   FormMoneyInput,
@@ -85,7 +86,7 @@ export const AddPlanAmountDialog = ({
   return (
     <Dialog open={preset !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className={styles.content}>
-        <DialogHeader className={styles.header}>
+        <DialogHeader>
           <DialogTitle>{t("budget.planner.dialog.limitTitle")}</DialogTitle>
           <DialogDescription>{t("budget.planner.dialog.description", { month: monthLabel })}</DialogDescription>
         </DialogHeader>
@@ -109,14 +110,14 @@ export const AddPlanAmountDialog = ({
                 currencyDisabled
               />
             </div>
-            <div className={styles.footer}>
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
                 {t("budget.planner.dialog.cancel")}
               </Button>
               <Button type="submit" variant="brand" isBusy={isSaving} disabled={saveDisabled}>
                 {t("budget.planner.dialog.save")}
               </Button>
-            </div>
+            </DialogFooter>
           </form>
         </FormProvider>
       </DialogContent>

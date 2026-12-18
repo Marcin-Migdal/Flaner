@@ -6,7 +6,7 @@ import { Button } from "./button";
 type ButtonVariant = ComponentProps<typeof Button>["variant"];
 type ButtonSize = ComponentProps<typeof Button>["size"];
 
-const VARIANTS: ButtonVariant[] = ["primary", "brand", "outline", "secondary", "ghost", "destructive", "link"];
+const VARIANTS: ButtonVariant[] = ["brand", "outline", "secondary", "ghost", "destructive", "link"];
 const SIZES: ButtonSize[] = ["xs", "sm", "md", "lg", "xl"];
 
 const meta = {
@@ -14,7 +14,7 @@ const meta = {
   component: Button,
   args: { children: "Save changes" },
   argTypes: {
-    variant: { control: "select", options: ["primary", "outline", "brand", "secondary", "ghost", "destructive", "link"] },
+    variant: { control: "select", options: ["brand", "outline", "secondary", "ghost", "destructive", "link"] },
     size: { control: "select", options: ["xs", "sm", "md", "lg", "xl", "icon", "icon-xs", "icon-sm", "icon-lg"] },
   },
 } satisfies Meta<typeof Button>;

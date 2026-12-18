@@ -27,7 +27,7 @@ export const CloneSpoolPromptModal: React.FC<CloneSpoolPromptModalProps> = ({
       description={t("spooler.spools.emptyTriggerBody")}
       confirmLabel={t("spooler.spools.cloneConfirm")}
       cancelLabel={t("spooler.spools.cloneDismiss")}
-      variant="primary"
+      variant="brand"
     />
   );
 };

@@ -4,13 +4,13 @@ import {
   Card,
   ConfirmationPopup,
   EmptyState,
-  Input,
+  IconTextField,
   ListItem,
   Skeleton,
   TabsContent,
 } from "@flaner/ui-components";
 import { cn } from "@flaner/shared/utils";
-import { Search, UserMinus, Users, X } from "lucide-react";
+import { Search, UserMinus, Users } from "lucide-react";
 import { useState } from "react";
 import { useGetFriendsListRealtimeQuery, useGetUsersRealtimeQuery, useRemoveFriendMutation } from "../../hooks";
 import { useCommunityTranslations } from "../../hooks/useCommunityTranslations";
@@ -54,20 +54,19 @@ export function FriendsTabContent() {
     <TabsContent value="friends" className={styles.root}>
       {/* Local filter input (always rendered to prevent layout shifts) */}
       <div className={styles.filter}>
-        <Search className={styles.filterIcon} />
-        <Input
-          type="text"
+        <IconTextField
+          type="search"
+          size="lg"
+          alwaysOpen
+          icon={<Search aria-hidden="true" />}
+          aria-label={t("friendsList.placeholder")}
           placeholder={t("friendsList.placeholder")}
+          isClearable
+          onClear={() => setFilterQuery("")}
           value={filterQuery}
           onChange={(e) => setFilterQuery(e.target.value)}
           disabled={friends.length === 0}
-          className={styles.filterInput}
         />
-        {filterQuery && (
-          <button onClick={() => setFilterQuery("")} className={styles.clearButton}>
-            <X className="size-4" />
-          </button>
-        )}
       </div>
 
       {loadingFriends || loadingProfiles ? (

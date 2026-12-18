@@ -4,6 +4,7 @@ import { Check, CheckCircle2, Trophy } from "lucide-react";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogDescription,
@@ -53,8 +54,8 @@ export const FinalizeEventModal = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[562px] w-full max-h-[85vh] flex flex-col p-0 gap-0 overflow-hidden bg-card/95 backdrop-blur-xl border border-border shadow-2xl">
-        <DialogHeader className="p-5 pb-3 border-b border-border/40">
+      <DialogContent className="sm:max-w-[562px]">
+        <DialogHeader>
           <div className="flex items-center gap-2 text-primary font-semibold text-xs tracking-wider uppercase">
             <CheckCircle2 className="w-4 h-4 text-primary" />
             <span>{t("finalizeModal.eyebrow")}</span>
@@ -67,7 +68,7 @@ export const FinalizeEventModal = ({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-2.5">
+        <div className="space-y-2.5">
           {ranked.map((item) => {
             const slotKey = getSlotKey(item.slot);
             const isSelected = selectedSlotKey === slotKey;
@@ -101,7 +102,7 @@ export const FinalizeEventModal = ({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <div className="px-2 py-0.5 rounded-md bg-muted/60 text-xs font-semibold text-foreground flex items-center gap-1">
+                      <div className="px-2 py-0.5 rounded-md bg-card border text-xs font-semibold text-foreground flex items-center gap-1">
                         <span className="text-success-text font-bold">✓ {item.tally.yes.length}</span>
                         {item.tally.maybe.length > 0 && (
                           <span className="text-warning-text font-medium">? {item.tally.maybe.length}</span>
@@ -126,7 +127,7 @@ export const FinalizeEventModal = ({
           })}
         </div>
 
-        <div className="p-4 border-t border-border/40 bg-muted/20 flex flex-row items-center justify-end gap-2.5">
+        <DialogFooter>
           <Button
             type="button"
             variant="outline"
@@ -138,7 +139,7 @@ export const FinalizeEventModal = ({
           </Button>
           <Button
             type="button"
-            variant="primary"
+            variant="brand"
             size="md"
             onClick={handleConfirm}
             disabled={isPending || !selectedSlotKey}
@@ -148,7 +149,7 @@ export const FinalizeEventModal = ({
             <Check className="w-4 h-4 stroke-[2.5]" />
             {isPending ? t("actions.saving") : t("finalizeModal.confirmButton")}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

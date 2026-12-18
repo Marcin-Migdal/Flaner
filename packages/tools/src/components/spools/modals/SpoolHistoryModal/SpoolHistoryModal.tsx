@@ -102,13 +102,13 @@ export const SpoolHistoryModal: React.FC<SpoolHistoryModalProps> = ({
                   <p className="text-xs text-muted-foreground">{t("spooler.spools.loadingHistory")}</p>
                 </div>
               ) : prints.length === 0 ? (
-                <div className="bg-card/40 border border-dashed border-border rounded-xl py-10 px-4 text-center">
+                <div className="bg-card border border-dashed border-border rounded-xl py-10 px-4 text-center">
                   <Archive className="size-8 text-muted-foreground mx-auto mb-2 opacity-50" />
                   <p className="text-muted-foreground text-xs">{t("spooler.spools.noHistory")}</p>
                 </div>
               ) : (
-                <div className="border border-border rounded-xl overflow-hidden divide-y divide-border bg-card/20">
-                  <div className="grid grid-cols-2 px-4 py-2 text-xs font-semibold text-muted-foreground bg-muted/30 text-left">
+                <div className="border border-border rounded-xl overflow-hidden divide-y divide-border bg-card">
+                  <div className="grid grid-cols-2 px-4 py-2 text-xs font-semibold text-muted-foreground text-left">
                     <span className="flex items-center gap-1.5">
                       <Calendar className="size-3.5" />
                       {t("spooler.spools.date")}
@@ -152,7 +152,7 @@ export const SpoolHistoryModal: React.FC<SpoolHistoryModalProps> = ({
               )}
             </div>
 
-            <DialogFooter className="pt-2">
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>
                 {t("spooler.common.close")}
               </Button>

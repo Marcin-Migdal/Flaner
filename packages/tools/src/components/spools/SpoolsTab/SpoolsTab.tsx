@@ -210,7 +210,7 @@ export const SpoolsTab: React.FC<SpoolsTabProps> = ({
         description={t("spooler.spools.undoLastConfirmMessage")}
         confirmLabel={t("spooler.spools.undoLastPrint")}
         cancelLabel={t("spooler.common.cancel")}
-        variant="primary"
+        variant="brand"
         isConfirming={undoLastPrintMutation.isPending}
       />
 
@@ -225,7 +225,7 @@ export const SpoolsTab: React.FC<SpoolsTabProps> = ({
         description={t("spooler.spools.markFinishedDesc")}
         confirmLabel={t("spooler.spools.markFinished")}
         cancelLabel={t("spooler.common.cancel")}
-        variant="primary"
+        variant="brand"
         isConfirming={markAsFinishedMutation.isPending}
       />
     </div>

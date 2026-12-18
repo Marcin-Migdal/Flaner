@@ -3,6 +3,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@flaner/ui-components";
@@ -36,7 +37,7 @@ export const ImportCategoryDialog = ({ open, onOpenChange, types, categories, on
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
       <DialogContent className={styles.content}>
-        <DialogHeader className={styles.header}>
+        <DialogHeader>
           <DialogTitle>{t("budget.import.categoryDialog.title")}</DialogTitle>
           <DialogDescription>{t("budget.import.categoryDialog.description")}</DialogDescription>
         </DialogHeader>
@@ -58,7 +59,7 @@ export const ImportCategoryDialog = ({ open, onOpenChange, types, categories, on
             />
           ))}
         </div>
-        <div className={styles.footer}>
+        <DialogFooter>
           <Button type="button" variant="outline" onClick={close}>
             {t("budget.actions.cancel")}
           </Button>
@@ -73,7 +74,7 @@ export const ImportCategoryDialog = ({ open, onOpenChange, types, categories, on
           >
             {t("budget.import.categoryDialog.apply")}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

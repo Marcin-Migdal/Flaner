@@ -282,13 +282,13 @@ export const EventModal = ({
       )}
       <DialogContent
         className={cn(
-          "p-0 gap-0 overflow-hidden bg-background",
+          "p-0 gap-0 overflow-hidden",
           isFinalizedEdit
             ? "sm:max-w-lg"
             : "w-[calc(100vw-0.5rem)] max-w-[calc(100vw-0.5rem)] max-md:h-[calc(100dvh-0.5rem)] max-md:max-h-[calc(100dvh-0.5rem)] sm:max-w-[1000px] md:max-w-[1200px] lg:max-w-[1640px] md:w-[95vw]",
         )}
       >
-        <DialogHeader className="px-4 py-4 md:px-6 md:pt-6 md:pb-4 border-b">
+        <DialogHeader className="m-0 px-4 py-4 md:px-6 md:pt-6 md:pb-4">
           <DialogTitle>{eventToEdit ? t("edit.title") : t("create.title")}</DialogTitle>
         </DialogHeader>
 
@@ -355,7 +355,7 @@ export const EventModal = ({
                     </p>
                   )}
                   <div className="flex justify-end">
-                    <Button type="submit" disabled={isSaving || methods.formState.isSubmitting} className="w-full sm:w-auto">
+                    <Button type="submit" variant="brand" disabled={isSaving || methods.formState.isSubmitting} className="w-full sm:w-auto">
                       {isSaving ? t("actions.saving") : eventToEdit ? t("actions.save") : t("actions.add")}
                     </Button>
                   </div>
@@ -406,7 +406,7 @@ export const EventModal = ({
                     </p>
                   )}
                   <div className="flex justify-end">
-                    <Button type="submit" disabled={isSaving || methods.formState.isSubmitting} className="w-full sm:w-auto">
+                    <Button type="submit" variant="brand" disabled={isSaving || methods.formState.isSubmitting} className="w-full sm:w-auto">
                       {isSaving ? t("actions.saving") : eventToEdit ? t("actions.save") : t("actions.add")}
                     </Button>
                   </div>

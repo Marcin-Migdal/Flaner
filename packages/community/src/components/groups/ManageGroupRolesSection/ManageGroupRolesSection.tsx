@@ -119,7 +119,7 @@ export function ManageGroupRolesSection({ groupId, group }: ManageGroupRolesSect
           return (
             <div key={key} className={manageGroupRolesSectionStyles.permissionCard}>
               <div className="flex items-start gap-2.5 flex-1 min-w-0">
-                <div className="p-1.5 rounded-lg bg-muted/60 text-muted-foreground shrink-0 mt-0.5">
+                <div className="p-1.5 rounded-lg border bg-card text-muted-foreground shrink-0 mt-0.5">
                   <Icon className="size-3.5" />
                 </div>
                 <div className={manageGroupRolesSectionStyles.permissionInfo}>

@@ -33,7 +33,7 @@ export function RequestsSheet({ groupId }: RequestsSheetProps) {
           <UserPlus className="size-3.5 sm:size-4 shrink-0" />
           <span>{t("requestsSheet.btnTitle")}</span>
           {requests.length > 0 && (
-            <Badge shape="count" size="sm" variant="solid" className="absolute -top-1.5 -right-1.5">
+            <Badge shape="count" size="sm" variant="solid-danger" className="absolute -top-1.5 -right-1.5">
               {requests.length}
             </Badge>
           )}

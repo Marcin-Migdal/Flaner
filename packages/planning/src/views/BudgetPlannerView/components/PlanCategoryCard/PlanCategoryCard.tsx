@@ -9,7 +9,7 @@ import {
   PlanProgressBar,
 } from "@flaner/ui-components";
 import { PanelRightOpen, Repeat } from "lucide-react";
-import { OverflowTooltip } from "../../../../components/OverflowTooltip";
+import { OverflowTooltip } from "@flaner/ui-components";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS } from "../../../../utils/budgetCategoryIcons";
 import type { PlanCard } from "../../../../utils/plannerMonth";

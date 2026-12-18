@@ -4,7 +4,7 @@ export const listItemVariants = cva("flex w-full min-w-0 flex-wrap items-center 
   variants: {
     variant: {
       plain: "py-2",
-      card: "rounded-xl border border-border-subtle bg-surface-subtle p-3",
+      card: "rounded-xl border bg-card p-3",
     },
     interactive: {
       true: "cursor-pointer transition-colors duration-150 hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

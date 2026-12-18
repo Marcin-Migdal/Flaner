@@ -1,5 +1,5 @@
-import { Avatar, Badge, Button, Sheet, SheetTrigger, SidePanel } from "@flaner/ui-components";
-import { Check, Loader2, Mail, X } from "lucide-react";
+import { Avatar, Badge, Button, InvitationList, InvitationRow, LoadingFallback, Sheet, SheetTrigger, SidePanel } from "@flaner/ui-components";
+import { Mail } from "lucide-react";
 import { useAuth } from "@flaner/shared/context";
 import { useCommunityTranslations } from "../../../hooks/useCommunityTranslations";
 import { useSheet } from "@flaner/shared/hooks";
@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useAcceptGroupInvitationMutation, useGetUserGroupInvitationsQuery, useGetUsersQuery, useRejectGroupInvitationMutation } from "../../../hooks";
 
 export function GroupInvitationsSheet() {
-  const { t } = useCommunityTranslations();
+  const { t, i18n } = useCommunityTranslations();
   const { user } = useAuth();
   const [open, { setOpen }] = useSheet({ hashTarget: "#group-invitations" });
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -50,6 +50,16 @@ export function GroupInvitationsSheet() {
     }
   };
 
+  const acceptAll = async () => {
+    if (!user || processingId) return;
+    setProcessingId("all");
+    for (const inv of invitations) {
+      // A failure shows its toast and stays on the list; the others are still accepted
+      await acceptMutation.mutateAsync({ groupId: inv.groupId, userId: user.uid }).catch(() => undefined);
+    }
+    setProcessingId(null);
+  };
+
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
@@ -74,74 +84,42 @@ export function GroupInvitationsSheet() {
       </SheetTrigger>
       <SidePanel title={t("groupInvitations.title")} description={t("groupInvitations.desc")}>
         {isLoading ? (
-          <div className="flex justify-center items-center py-8 text-muted-foreground gap-2">
-            <Loader2 className="size-4 animate-spin text-brand-text" />
-            <span>{t("groupInvitations.loading")}</span>
-          </div>
+          <LoadingFallback text={false} />
         ) : (
-          <div className="space-y-3">
+          <InvitationList
+            label={t("groupInvitations.receivedCount", { count: invitations.length })}
+            count={invitations.length}
+            acceptAll={{
+              onConfirm: () => void acceptAll(),
+              isBusy: processingId === "all",
+              title: t("groupInvitations.acceptAllTitle", { count: invitations.length }),
+              description: t("groupInvitations.acceptAllDesc"),
+              confirmLabel: t("groupInvitations.acceptAllConfirm"),
+            }}
+          >
             {invitations.map((inv) => {
-              const invitor = invitorProfiles?.find(p => p.uid === inv.invitedByUserId);
+              const invitor = invitorProfiles?.find((p) => p.uid === inv.invitedByUserId);
               const invitorName = invitor?.username || t("groupInvitations.someone");
-              const isAccepting = processingId === `accept-${inv.groupId}`;
-              const isRejecting = processingId === `reject-${inv.groupId}`;
-              const isBusy = !!processingId;
-              
+              const busy =
+                processingId === `accept-${inv.groupId}` ? "accept" : processingId === `reject-${inv.groupId}` ? "decline" : undefined;
               return (
-                <div key={inv.groupId} className="p-4 rounded-xl border border-border bg-card shadow-sm flex flex-col gap-3">
-                  <div className="flex items-center gap-3">
-                    <Avatar
-                      name={inv.groupName}
-                      src={inv.groupAvatarUrl}
-                      className="size-12 border border-border shrink-0"
-                      fallbackClassName="bg-brand/20 text-brand-text font-bold"
-                    />
-                    <div className="overflow-hidden">
-                      <div className="font-semibold text-base truncate" title={inv.groupName}>{inv.groupName}</div>
-                      <div className="text-xs text-muted-foreground truncate" title={invitorName}>
-                        {t("groupInvitations.invitedBy")} <span className="font-medium text-foreground">{invitorName}</span>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-2 pt-1 mt-1 border-t border-border/50">
-                    <Button
-                      variant="primary"
-                      className="flex-1 rounded-lg h-9"
-                      disabled={isBusy}
-                      isBusy={isAccepting}
-                      onClick={() => handleAccept(inv.groupId)}
-                    >
-                      {isAccepting ? (
-                        <span>{t("groupInvitations.joining")}</span>
-                      ) : (
-                        <>
-                          <Check className="size-4" />
-                          <span>{t("groupInvitations.accept")}</span>
-                        </>
-                      )}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      className="flex-1 rounded-lg h-9 text-destructive hover:text-destructive hover:bg-destructive/10"
-                      disabled={isBusy}
-                      isBusy={isRejecting}
-                      onClick={() => handleReject(inv.groupId)}
-                    >
-                      {isRejecting ? (
-                        <span>{t("groupInvitations.rejecting")}</span>
-                      ) : (
-                        <>
-                          <X className="size-4" />
-                          <span>{t("groupInvitations.reject")}</span>
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </div>
+                <InvitationRow
+                  key={inv.groupId}
+                  kind="respond"
+                  name={inv.groupName}
+                  meta={t("groupInvitations.meta", {
+                    name: invitorName,
+                    date: new Date(inv.invitedAt).toLocaleDateString(i18n.language),
+                  })}
+                  leading={<Avatar name={inv.groupName} src={inv.groupAvatarUrl} className="rounded-xl" fallbackClassName="rounded-xl" />}
+                  busy={busy}
+                  disabled={!!processingId && !busy}
+                  onAccept={() => void handleAccept(inv.groupId)}
+                  onDecline={() => void handleReject(inv.groupId)}
+                />
               );
             })}
-          </div>
+          </InvitationList>
         )}
       </SidePanel>
     </Sheet>

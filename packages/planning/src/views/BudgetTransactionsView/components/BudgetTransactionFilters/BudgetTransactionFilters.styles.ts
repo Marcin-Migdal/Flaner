@@ -8,7 +8,6 @@ export const budgetTransactionFiltersStyles = {
   fieldLabel: "text-sm font-medium",
   segments: "w-full",
   segment: "text-xs",
-  footer: "flex-row justify-end bg-transparent",
   help: "grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2.5",
   key: "rounded-sm border border-current/30 px-1.5 py-0.5 font-sans font-semibold",
 };

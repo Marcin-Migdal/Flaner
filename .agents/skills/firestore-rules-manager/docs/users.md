@@ -16,6 +16,7 @@ User profiles (doc id == Firebase Auth uid). Only the profile module `shared/src
 | `darkMode` | boolean | ✓ | |
 | `language` | `'pl' \| 'en'` | ✓ | |
 | `startupWaste` | number | – | Spooler setting (grams) |
+| `navCollapsed` | list of strings | – | Folded navigation sections (keys such as `planning`), at most 20; missing = all unfolded, unknown keys ignored by the app (#364). A UI preference, public like `darkMode` |
 
 **TS type:** `packages/shared/src/types/index.ts#UserProfile`
 
@@ -28,7 +29,7 @@ No other fields are accepted (the whitelist applies to the whole document). Lega
 | First Google sign-in | `createUserProfileWithFreeUsername` via `signInWithGoogleUser`, `onAuthStateChanged` (AuthContext) | set `users/{me}` + set `usernames/{lower}` (display name, random suffix on collision) | ✅ batch |
 | Edit profile | `updateUserProfile` (Settings) | merge-set `users/{me}`, set new `usernames/*` when free + delete own old one | ✅ batch |
 | Legacy backfill | `scripts/backfill-usernames.mjs` (Admin SDK, bypasses rules) | reserve missing names, rename colliding profiles, delete stale reservations | ✅ batch per user |
-| Theme / language | `updateUserProfile` (via `useUpdateUserPreferencesMutation`, `ShellLayout`) | merge-set `darkMode` / `language` | – |
+| Theme / language / folded navigation sections | `updateUserProfile` (via `useUpdateUserPreferencesMutation`, `ShellLayout`) | merge-set `darkMode` / `language` / `navCollapsed` | – |
 | Spooler startup waste | `updateUserProfile` (via `updateStartupWaste`, `tools/src/api/settings`) | merge-set `startupWaste` | – |
 
 ## Queries
@@ -54,8 +55,14 @@ match /users/{userId} {
   // Profiles are public to signed-in users: only whitelisted, non-private fields (no email)
   function hasAllowedFields() {
     return request.resource.data.keys().hasOnly([
-      'uid', 'username', 'usernameLower', 'avatarUrl', 'darkMode', 'language', 'startupWaste'
+      'uid', 'username', 'usernameLower', 'avatarUrl', 'darkMode', 'language', 'startupWaste', 'navCollapsed'
     ]);
+  }
+
+  // Folded navigation sections: a short list (section keys), or no field at all
+  function hasValidNavCollapsed() {
+    return !('navCollapsed' in request.resource.data) ||
+      (request.resource.data.navCollapsed is list && request.resource.data.navCollapsed.size() <= 20);
   }
 
   // I3: the (new) username is reserved by this user after the batch
@@ -67,9 +74,9 @@ match /users/{userId} {
 
   allow read: if isAuthenticated();
   allow create: if isAuthenticated() && request.auth.uid == userId &&
-    hasAllowedFields() && hasOwnUsernameReservation();
+    hasAllowedFields() && hasValidNavCollapsed() && hasOwnUsernameReservation();
   allow update: if isAuthenticated() && request.auth.uid == userId &&
-    hasAllowedFields() && (
+    hasAllowedFields() && hasValidNavCollapsed() && (
       !request.resource.data.diff(resource.data).affectedKeys().hasAny(['username', 'usernameLower']) ||
       hasOwnUsernameReservation()
     );
@@ -80,7 +87,7 @@ match /users/{userId} {
 ```
 
 ## Tests
-- `firestore-tests/users/users.spec.ts` — profile reads, own writes, search queries, sign-up, Google and profile-edit batches, profiles / renames without a reservation denied, private / unknown fields denied.
+- `firestore-tests/users/users.spec.ts` — profile reads, own writes, search queries, sign-up, Google and profile-edit batches, profiles / renames without a reservation denied, private / unknown fields denied, folded navigation sections saved (a non-list or an over-long list denied).
 - `packages/shared/src/api/users/endpoints.emu.spec.ts` (`npm run test:emulator`) — the profile module against the real rules: reservation on sign-up / Google / rename, batch lookup, prefix search.
 
 ---

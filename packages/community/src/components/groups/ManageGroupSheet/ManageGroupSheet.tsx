@@ -388,7 +388,7 @@ export function ManageGroupSheet({ groupId }: ManageGroupSheetProps) {
                                 <div className="font-medium text-sm flex items-center gap-1.5">
                                   {displayName}
                                   {member.userId === user?.uid && (
-                                    <span className="text-3xs text-muted-foreground bg-muted px-1.5 py-0.5 rounded-sm ml-1">
+                                    <span className="text-3xs text-muted-foreground border bg-card px-1.5 py-0.5 rounded-sm ml-1">
                                       {t("manageGroupSheet.you")}
                                     </span>
                                   )}

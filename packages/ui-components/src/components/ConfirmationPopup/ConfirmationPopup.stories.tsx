@@ -14,7 +14,7 @@ const meta = {
     confirmLabel: "Delete",
     variant: "destructive",
   },
-  argTypes: { variant: { control: "inline-radio", options: ["primary", "destructive", "brand", "warning"] } },
+  argTypes: { variant: { control: "inline-radio", options: ["brand", "destructive", "warning"] } },
 } satisfies Meta<typeof ConfirmationPopup>;
 
 export default meta;

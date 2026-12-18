@@ -22,7 +22,7 @@ vi.mock("../../../hooks", () => ({
 
 vi.mock("../../../hooks/useCommunityTranslations", () => ({
   useCommunityTranslations: () => ({
-    t: (key: string) => key,
+    t: (key: string, options?: Record<string, unknown>) => (options ? `${key} ${JSON.stringify(options)}` : key),
     i18n: { language: "en" },
   }),
 }));
@@ -33,8 +33,25 @@ describe("GroupInvitationsSheet component", () => {
   const acceptMutateAsync = vi.fn();
   const rejectMutateAsync = vi.fn();
 
+  const invitation = (groupId: string, invitedByUserId = "invitor-1") => ({
+    groupId,
+    groupName: `Group ${groupId}`,
+    groupAvatarUrl: null,
+    userId: "user-123",
+    invitedByUserId,
+    invitedAt: 1000,
+  });
+
+  const mockInvitations = (data: ReturnType<typeof invitation>[], isLoading = false) =>
+    vi.mocked(hooks.useGetUserGroupInvitationsQuery).mockReturnValue({
+      data,
+      isLoading,
+    } as unknown as ReturnType<typeof hooks.useGetUserGroupInvitationsQuery>);
+
   beforeEach(() => {
     vi.clearAllMocks();
+    acceptMutateAsync.mockResolvedValue(undefined);
+    rejectMutateAsync.mockResolvedValue(undefined);
     vi.mocked(hooks.useAcceptGroupInvitationMutation).mockReturnValue({
       mutateAsync: acceptMutateAsync,
       isPending: false,
@@ -52,223 +69,73 @@ describe("GroupInvitationsSheet component", () => {
   });
 
   it("returns null when there are no invitations", () => {
-    vi.mocked(hooks.useGetUserGroupInvitationsQuery).mockReturnValue({
-      data: [],
-      isLoading: false,
-    } as unknown as ReturnType<typeof hooks.useGetUserGroupInvitationsQuery>);
+    mockInvitations([]);
 
     const { container } = renderWithProviders(<GroupInvitationsSheet />, { user: signedInUser });
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders invitations and handles accept action", async () => {
+  it("shows each group with who invited and accepts one", async () => {
     const user = userEvent.setup();
-    const mockInvs = [
-      {
-        groupId: "g-1",
-        groupName: "Hikers Club",
-        userId: "user-123",
-        invitedByUserId: "invitor-1",
-        invitedAt: 1000,
-      },
-    ];
-
-    vi.mocked(hooks.useGetUserGroupInvitationsQuery).mockReturnValue({
-      data: mockInvs,
-      isLoading: false,
-    } as unknown as ReturnType<typeof hooks.useGetUserGroupInvitationsQuery>);
-
-    acceptMutateAsync.mockResolvedValueOnce(undefined);
+    mockInvitations([invitation("g-1")]);
 
     renderWithProviders(<GroupInvitationsSheet />, { user: signedInUser });
 
-    expect(screen.getByText("Hikers Club")).toBeInTheDocument();
-    expect(screen.getByText("Anna")).toBeInTheDocument();
+    expect(screen.getByText("Group g-1")).toBeInTheDocument();
+    expect(screen.getByText(/groupInvitations\.meta .*"name":"Anna"/)).toBeInTheDocument();
 
-    const acceptBtn = screen.getByRole("button", { name: "groupInvitations.accept" });
-    await user.click(acceptBtn);
+    await user.click(screen.getByRole("button", { name: "invitations.acceptOf" }));
     expect(acceptMutateAsync).toHaveBeenCalledWith({ groupId: "g-1", userId: "user-123" });
   });
 
-  it("handles reject action", async () => {
+  it("declines an invitation", async () => {
     const user = userEvent.setup();
-    const mockInvs = [
-      {
-        groupId: "g-1",
-        groupName: "Hikers Club",
-        userId: "user-123",
-        invitedByUserId: "invitor-1",
-        invitedAt: 1000,
-      },
-    ];
-
-    vi.mocked(hooks.useGetUserGroupInvitationsQuery).mockReturnValue({
-      data: mockInvs,
-      isLoading: false,
-    } as unknown as ReturnType<typeof hooks.useGetUserGroupInvitationsQuery>);
-
-    rejectMutateAsync.mockResolvedValueOnce(undefined);
+    mockInvitations([invitation("g-1")]);
 
     renderWithProviders(<GroupInvitationsSheet />, { user: signedInUser });
+    await user.click(screen.getByRole("button", { name: "invitations.declineOf" }));
 
-    const rejectBtn = screen.getByRole("button", { name: "groupInvitations.reject" });
-    await user.click(rejectBtn);
     expect(rejectMutateAsync).toHaveBeenCalledWith({ groupId: "g-1", userId: "user-123" });
   });
 
-  it("does not trigger accept or reject when user is null", async () => {
+  it("names an unknown invitor", () => {
+    mockInvitations([invitation("g-1", "nobody")]);
+
+    renderWithProviders(<GroupInvitationsSheet />, { user: signedInUser });
+
+    expect(screen.getByText(/"name":"groupInvitations\.someone"/)).toBeInTheDocument();
+  });
+
+  it("accepts all after the confirmation and goes on past a failure", async () => {
     const user = userEvent.setup();
-    const mockInvs = [
-      {
-        groupId: "g-1",
-        groupName: "Hikers Club",
-        userId: "user-123",
-        invitedByUserId: "invitor-1",
-        invitedAt: 1000,
-      },
-    ];
+    mockInvitations([invitation("g-1"), invitation("g-2"), invitation("g-3")]);
+    acceptMutateAsync.mockRejectedValueOnce(new Error("permission-denied"));
 
-    vi.mocked(hooks.useGetUserGroupInvitationsQuery).mockReturnValue({
-      data: mockInvs,
-      isLoading: false,
-    } as unknown as ReturnType<typeof hooks.useGetUserGroupInvitationsQuery>);
-
-    renderWithProviders(<GroupInvitationsSheet />, { user: null });
-
-    const acceptBtn = screen.getByRole("button", { name: "groupInvitations.accept" });
-    await user.click(acceptBtn);
+    renderWithProviders(<GroupInvitationsSheet />, { user: signedInUser });
+    await user.click(screen.getByRole("button", { name: "invitations.acceptAll" }));
     expect(acceptMutateAsync).not.toHaveBeenCalled();
 
-    const rejectBtn = screen.getByRole("button", { name: "groupInvitations.reject" });
-    await user.click(rejectBtn);
-    expect(rejectMutateAsync).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "groupInvitations.acceptAllConfirm" }));
+
+    expect(acceptMutateAsync).toHaveBeenCalledTimes(3);
+    expect(acceptMutateAsync).toHaveBeenLastCalledWith({ groupId: "g-3", userId: "user-123" });
   });
 
-  it("handles multiple invitations, unknown invitor fallback, and group avatar image", async () => {
+  it("shows no rows while loading", () => {
+    mockInvitations([invitation("g-1")], true);
+
+    renderWithProviders(<GroupInvitationsSheet />, { user: signedInUser });
+
+    expect(screen.queryByText("Group g-1")).not.toBeInTheDocument();
+  });
+
+  it("does nothing when signed out", async () => {
     const user = userEvent.setup();
-    const mockInvs = [
-      {
-        groupId: "g-1",
-        groupName: "Hikers Club",
-        groupAvatarUrl: "https://example.com/avatar.png",
-        userId: "user-123",
-        invitedByUserId: "unknown-invitor",
-        invitedAt: 1000,
-      },
-      {
-        groupId: "g-2",
-        groupName: "Climbing Club",
-        userId: "user-123",
-        invitedByUserId: "invitor-1",
-        invitedAt: 2000,
-      },
-    ];
+    mockInvitations([invitation("g-1")]);
 
-    vi.mocked(hooks.useGetUserGroupInvitationsQuery).mockReturnValue({
-      data: mockInvs,
-      isLoading: false,
-    } as unknown as ReturnType<typeof hooks.useGetUserGroupInvitationsQuery>);
+    renderWithProviders(<GroupInvitationsSheet />, { user: null });
+    await user.click(screen.getByRole("button", { name: "invitations.acceptOf" }));
 
-    acceptMutateAsync.mockResolvedValueOnce(undefined);
-
-    renderWithProviders(<GroupInvitationsSheet />, { user: signedInUser });
-
-    expect(screen.getByText("groupInvitations.someone")).toBeInTheDocument();
-    expect(screen.getByText("HI")).toBeInTheDocument();
-
-    const acceptButtons = screen.getAllByRole("button", { name: "groupInvitations.accept" });
-    await user.click(acceptButtons[0]);
-    expect(acceptMutateAsync).toHaveBeenCalledWith({ groupId: "g-1", userId: "user-123" });
-  });
-
-  it("shows 99+ badge when invitations exceed 99", () => {
-    const manyInvs = Array.from({ length: 102 }, (_, i) => ({
-      groupId: `g-${i}`,
-      groupName: `Group ${i}`,
-      userId: "user-123",
-      invitedByUserId: "invitor-1",
-      invitedAt: 1000,
-    }));
-
-    vi.mocked(hooks.useGetUserGroupInvitationsQuery).mockReturnValue({
-      data: manyInvs,
-      isLoading: false,
-    } as unknown as ReturnType<typeof hooks.useGetUserGroupInvitationsQuery>);
-
-    renderWithProviders(<GroupInvitationsSheet />, { user: signedInUser });
-
-    expect(screen.getByText("99+")).toBeInTheDocument();
-  });
-
-  it("handles mutation failure gracefully", async () => {
-    const user = userEvent.setup();
-    const mockInvs = [
-      {
-        groupId: "g-1",
-        groupName: "Hikers Club",
-        userId: "user-123",
-        invitedByUserId: "invitor-1",
-        invitedAt: 1000,
-      },
-    ];
-
-    vi.mocked(hooks.useGetUserGroupInvitationsQuery).mockReturnValue({
-      data: mockInvs,
-      isLoading: false,
-    } as unknown as ReturnType<typeof hooks.useGetUserGroupInvitationsQuery>);
-
-    acceptMutateAsync.mockRejectedValueOnce(new Error("Accept failed"));
-
-    renderWithProviders(<GroupInvitationsSheet />, { user: signedInUser });
-
-    const acceptBtn = screen.getByRole("button", { name: "groupInvitations.accept" });
-    await user.click(acceptBtn);
-
-    expect(acceptMutateAsync).toHaveBeenCalled();
-  });
-
-  it("renders loader when invitations are loading", () => {
-    vi.mocked(hooks.useGetUserGroupInvitationsQuery).mockReturnValue({
-      data: [{ groupId: "g-1", groupName: "Club", userId: "u-1", invitedByUserId: "inv-1", invitedAt: 10 }],
-      isLoading: true,
-    } as unknown as ReturnType<typeof hooks.useGetUserGroupInvitationsQuery>);
-
-    renderWithProviders(<GroupInvitationsSheet />, { user: signedInUser });
-    expect(screen.getByText("groupInvitations.loading")).toBeInTheDocument();
-  });
-
-  it("handles reject when multiple invitations exist without closing", async () => {
-    const user = userEvent.setup();
-    const mockInvs = [
-      { groupId: "g-1", groupName: "Hikers", userId: "user-123", invitedByUserId: "inv-1", invitedAt: 100 },
-      { groupId: "g-2", groupName: "Bikers", userId: "user-123", invitedByUserId: "inv-1", invitedAt: 200 },
-    ];
-    vi.mocked(hooks.useGetUserGroupInvitationsQuery).mockReturnValue({
-      data: mockInvs,
-      isLoading: false,
-    } as unknown as ReturnType<typeof hooks.useGetUserGroupInvitationsQuery>);
-    rejectMutateAsync.mockResolvedValueOnce(undefined);
-
-    renderWithProviders(<GroupInvitationsSheet />, { user: signedInUser });
-    const rejectButtons = screen.getAllByRole("button", { name: "groupInvitations.reject" });
-    await user.click(rejectButtons[0]);
-
-    expect(rejectMutateAsync).toHaveBeenCalledWith({ groupId: "g-1", userId: "user-123" });
-  });
-
-  it("keeps the reject label translated and busy while the rejection is pending", async () => {
-    const user = userEvent.setup();
-    vi.mocked(hooks.useGetUserGroupInvitationsQuery).mockReturnValue({
-      data: [{ groupId: "g-1", groupName: "Hikers", userId: "user-123", invitedByUserId: "inv-1", invitedAt: 100 }],
-      isLoading: false,
-    } as unknown as ReturnType<typeof hooks.useGetUserGroupInvitationsQuery>);
-    rejectMutateAsync.mockReturnValueOnce(new Promise(() => {}));
-
-    renderWithProviders(<GroupInvitationsSheet />, { user: signedInUser });
-    await user.click(screen.getByRole("button", { name: "groupInvitations.reject" }));
-
-    const busyBtn = screen.getByRole("button", { name: "groupInvitations.rejecting" });
-    expect(busyBtn).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("button", { name: "groupInvitations.accept" })).toBeDisabled();
+    expect(acceptMutateAsync).not.toHaveBeenCalled();
   });
 });

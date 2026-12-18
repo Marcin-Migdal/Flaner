@@ -207,12 +207,8 @@ describe("FriendsTabContent component", () => {
     await user.type(input, "something");
     expect(input).toHaveValue("something");
 
-    const clearBtn = input.parentElement?.querySelector("button");
-    expect(clearBtn).not.toBeNull();
-    if (clearBtn) {
-      await user.click(clearBtn);
-      expect(input).toHaveValue("");
-    }
+    await user.click(screen.getByRole("button", { name: /clear/ }));
+    expect(input).toHaveValue("");
 
     // Open remove dialog and cancel it
     const removeBtn = screen.getByRole("button", { name: "friendsList.remove" });

@@ -26,10 +26,10 @@ export class GroupInvitationsSheet {
 
   // Rows have no landmark of their own: specs answer a single pending invitation
   async accept() {
-    await this.sheet.getByRole("button", { name: /^(accept|akceptuj)$/i }).click();
+    await this.sheet.getByRole("button", { name: /^(accept|akceptuj): /i }).click();
   }
 
   async reject() {
-    await this.sheet.getByRole("button", { name: /^(reject|odrzuć)$/i }).click();
+    await this.sheet.getByRole("button", { name: /^(decline|odrzuć): /i }).click();
   }
 }

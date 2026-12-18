@@ -28,9 +28,9 @@
     "friends": "Friends",
     "groups": "Groups",
     "toggleSidebar": "Toggle Sidebar",
-    "toggleSection": "Expand or collapse {{label}}",
     "profile": "Profile",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "containsCurrentPage": "(the current page is here)"
   },
   "community": {
     "friends": "Friends",

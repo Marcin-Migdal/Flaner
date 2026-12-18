@@ -94,21 +94,21 @@ describe("InvitationsSheet component", () => {
     expect(screen.getByText("Bob")).toBeInTheDocument();
 
     // Accept received
-    const acceptBtn = screen.getByRole("button", { name: "invitations.accept" });
+    const acceptBtn = screen.getByRole("button", { name: "invitations.acceptOf" });
     await user.click(acceptBtn);
     expect(acceptMutateMock).toHaveBeenCalledWith(
       expect.objectContaining({ uid: "u-alice", username: "Alice" })
     );
 
     // Reject received
-    const rejectBtn = screen.getByRole("button", { name: "invitations.reject" });
+    const rejectBtn = screen.getByRole("button", { name: "invitations.declineOf" });
     await user.click(rejectBtn);
     expect(rejectMutateMock).toHaveBeenCalledWith(
       expect.objectContaining({ uid: "u-alice", username: "Alice" })
     );
 
     // Cancel sent
-    const cancelBtn = screen.getByRole("button", { name: "invitations.cancel" });
+    const cancelBtn = screen.getByRole("button", { name: "invitations.cancelOf" });
     await user.click(cancelBtn);
     expect(cancelMutateMock).toHaveBeenCalledWith("u-bob");
   });
@@ -246,7 +246,7 @@ describe("InvitationsSheet component", () => {
     renderWithProviders(<InvitationsSheet />);
 
     // Cancel button keeps its label, shows the busy spinner and is disabled
-    const cancelBtn = screen.getByRole("button", { name: "invitations.cancel" });
+    const cancelBtn = screen.getByRole("button", { name: "invitations.cancelOf" });
     expect(cancelBtn).toHaveAttribute("aria-busy", "true");
     expect(cancelBtn).toBeDisabled();
   });
@@ -281,8 +281,8 @@ describe("InvitationsSheet component", () => {
 
     const { unmount } = renderWithProviders(<InvitationsSheet />);
     expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "invitations.accept" })).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("button", { name: "invitations.reject" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "invitations.acceptOf" })).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "invitations.declineOf" })).toBeDisabled();
     unmount();
 
     vi.mocked(hooks.useAcceptFriendRequestMutation).mockReturnValue({
@@ -297,8 +297,42 @@ describe("InvitationsSheet component", () => {
 
     renderWithProviders(<InvitationsSheet />);
     expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "invitations.reject" })).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("button", { name: "invitations.accept" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "invitations.declineOf" })).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "invitations.acceptOf" })).toBeDisabled();
+  });
+  it("accepts every received request after the confirmation", async () => {
+    const user = userEvent.setup();
+    const mutateAsync = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(undefined);
+    vi.mocked(hooks.useAcceptFriendRequestMutation).mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync,
+      isPending: false,
+    } as unknown as ReturnType<typeof hooks.useAcceptFriendRequestMutation>);
+    vi.mocked(hooks.useGetReceivedFriendRequestRealtimeQuery).mockReturnValue({
+      data: ["alice", "bob"].map((name) => ({
+        id: `rec-${name}`,
+        senderUid: `u-${name}`,
+        senderUsername: name,
+        senderAvatarUrl: "",
+        receiverUid: "me",
+        receiverUsername: "me",
+        receiverAvatarUrl: "",
+        status: "pending",
+        createdAt: 100,
+      })),
+      isLoading: false,
+    } as unknown as ReturnType<typeof hooks.useGetReceivedFriendRequestRealtimeQuery>);
+    vi.mocked(hooks.useGetSentFriendRequestRealtimeQuery).mockReturnValue({
+      data: [],
+      isLoading: false,
+    } as unknown as ReturnType<typeof hooks.useGetSentFriendRequestRealtimeQuery>);
+
+    renderWithProviders(<InvitationsSheet />);
+    await user.click(screen.getByRole("button", { name: "invitations.acceptAll" }));
+    await user.click(screen.getByRole("button", { name: "invitations.acceptAllConfirm" }));
+
+    // The first one fails, the second one is still accepted
+    expect(mutateAsync).toHaveBeenCalledTimes(2);
+    expect(mutateAsync).toHaveBeenLastCalledWith({ uid: "u-bob", username: "bob", avatarUrl: "" });
   });
 });
-

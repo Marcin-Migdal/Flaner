@@ -33,9 +33,10 @@ export class AppShellPage {
     return this.page.getByRole("link", { name, exact: true });
   }
 
-  /** The chevron that expands / collapses a sidebar item with children. */
-  navToggle(label: string): Locator {
-    return this.page.getByRole("button", { name: `Expand or collapse ${label}`, exact: true });
+  /** A sidebar section name (Planning, Community, Tools): it folds and unfolds the section (`aria-expanded`). */
+  navSection(label: string): Locator {
+    // A folded section holding the current page adds a hidden note to its name
+    return this.page.getByRole("button", { name: new RegExp(`^${label}( \\(|$)`) });
   }
 
   /** The document theme: the app toggles `dark` on `<html>`. */
