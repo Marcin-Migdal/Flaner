@@ -154,10 +154,11 @@ export const deleteSchedulerEvent = async (eventId: string): Promise<void> => {
 const FINALIZED_EDITABLE_FIELDS = new Set(["name", "description"]);
 
 /**
- * Edits the event. Votes of slots the edit removes are deleted; participants removed lose their unread event notifications.
+ * Edits the event. Votes of slots the edit removes are deleted; participants removed lose their unread event notifications,
+ * participants added get an `event_invitation` from `sender` (the creator).
  * A finalized event takes only `name` and `description`, so its winning slot can never disappear.
  */
-export const updateSchedulerEvent = async (eventId: string, data: SchedulerEventEdit): Promise<void> => {
+export const updateSchedulerEvent = async (eventId: string, data: SchedulerEventEdit, sender: UserType): Promise<void> => {
   const changes = Object.fromEntries(
     Object.entries({ ...data, proposedDates: data.proposedDates && withoutSlotVotes(data.proposedDates) }).filter(
       ([_, v]) => v !== undefined,
@@ -182,6 +183,12 @@ export const updateSchedulerEvent = async (eventId: string, data: SchedulerEvent
     updatedAt: Date.now(),
   });
   staleNotifications.forEach((ref) => batch.delete(ref));
+  nextParticipants
+    ?.filter((uid) => uid !== sender.uid && !event.participants.includes(uid))
+    .forEach((uid) => {
+      const notification = eventNotification(uid, "event_invitation", sender, { id: eventId, name: data.name ?? event.name });
+      batch.set(notification.ref, notification.data);
+    });
   await batch.commit();
 };
 

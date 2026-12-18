@@ -307,7 +307,7 @@ describe("EventModal", () => {
     const addSlotBtn = screen.getByTestId("mock-add-slot-1");
     await user.click(addSlotBtn);
 
-    const submitBtn = screen.getAllByRole("button", { name: /actions\.add/i })[0];
+    const submitBtn = screen.getAllByRole("button", { name: /create\.submit/i })[0];
     await user.click(submitBtn);
 
     expect(mockCreateEvent).toHaveBeenCalledWith(
@@ -459,7 +459,7 @@ describe("EventModal", () => {
     const user = userEvent.setup();
     render(<EventModal isOpen={true} onOpenChange={vi.fn()} />, null);
 
-    const submitBtn = screen.getAllByRole("button", { name: /actions\.add/i })[0];
+    const submitBtn = screen.getAllByRole("button", { name: /create\.submit/i })[0];
     await user.click(submitBtn);
     expect(mockCreateEvent).not.toHaveBeenCalled();
   });

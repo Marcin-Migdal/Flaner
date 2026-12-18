@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMockUser, renderWithProviders } from "@flaner/test-utils";
 import type { SchedulerEvent } from "../../../../api/events/types";
@@ -124,6 +124,11 @@ vi.mock("../../../../components/FinalizeEventModal", () => ({
   },
 }));
 
+const chooseFromMenu = async (user: ReturnType<typeof userEvent.setup>, triggerTitle: string, item: string) => {
+  await user.click(screen.getByTitle(triggerTitle));
+  await user.click(await screen.findByRole("menuitem", { name: item }));
+};
+
 describe("SchedulerEventControlPanel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -136,21 +141,28 @@ describe("SchedulerEventControlPanel", () => {
     { id: "user-2", name: "Bob", avatarUrl: "", type: "user", username: "bob", usernameLower: "bob" },
   ];
 
-  it("renders active event header and participants list", () => {
+  it("renders the event header and opens its people and votes", async () => {
+    const user = userEvent.setup();
     renderWithProviders(
       <SchedulerEventControlPanel
         events={[mockEvent]}
         isEventsLoading={false}
         activeEvent={mockEvent}
         participants={mockParticipants}
-        isParticipantsLoading={false}
       />,
       { user: mockUser },
     );
 
     expect(screen.getByText("Product Kickoff")).toBeInTheDocument();
-    expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.getByText("Bob")).toBeInTheDocument();
+    // Bob has not voted on any date
+    expect(screen.getByText("scheduler.people.notVoting")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /scheduler\.people\.count/ }));
+
+    const panel = await screen.findByRole("dialog");
+    expect(within(panel).getByText("scheduler.panel.title")).toBeInTheDocument();
+    expect(within(panel).getByText("Alice")).toBeInTheDocument();
+    expect(within(panel).getByText("Bob")).toBeInTheDocument();
   });
 
   it("opens create event modal, handles success navigation, and handles close", async () => {
@@ -162,7 +174,6 @@ describe("SchedulerEventControlPanel", () => {
         isEventsLoading={false}
         activeEvent={mockEvent}
         participants={mockParticipants}
-        isParticipantsLoading={false}
       />,
       { user: mockUser },
     );
@@ -193,13 +204,11 @@ describe("SchedulerEventControlPanel", () => {
         isEventsLoading={false}
         activeEvent={mockEvent}
         participants={mockParticipants}
-        isParticipantsLoading={false}
       />,
       { user: mockUser },
     );
 
-    const editBtn = screen.getByTitle("actions.edit");
-    await user.click(editBtn);
+    await chooseFromMenu(user, "scheduler.moreActions", "actions.edit");
 
     expect(screen.getByText("edit-mode")).toBeInTheDocument();
   });
@@ -213,35 +222,29 @@ describe("SchedulerEventControlPanel", () => {
         isEventsLoading={false}
         activeEvent={mockEvent}
         participants={mockParticipants}
-        isParticipantsLoading={false}
       />,
       { user: mockUser },
     );
 
-    const combobox = screen.getByRole("combobox");
-    fireEvent.keyDown(combobox, { key: "ArrowDown" });
-
-    const secondOption = await screen.findByText("Sprint Planning");
-    await user.click(secondOption);
+    await chooseFromMenu(user, "scheduler.switchEvent", "Sprint Planning");
 
     expect(mockNavigate).toHaveBeenCalledWith({ hash: "evt-2" });
   });
 
   it("handles event deletion confirmation when remaining events exist and when no remaining events", async () => {
+    const user = userEvent.setup();
     const { rerender } = renderWithProviders(
       <SchedulerEventControlPanel
         events={[mockEvent, secondEvent]}
         isEventsLoading={false}
         activeEvent={mockEvent}
         participants={mockParticipants}
-        isParticipantsLoading={false}
       />,
       { user: mockUser },
     );
 
     // Delete with remaining events
-    const deleteBtn = screen.getByTitle("actions.delete");
-    fireEvent.click(deleteBtn);
+    await chooseFromMenu(user, "scheduler.moreActions", "actions.delete");
 
     expect(screen.getByText("deleteModal.title")).toBeInTheDocument();
 
@@ -258,19 +261,17 @@ describe("SchedulerEventControlPanel", () => {
         isEventsLoading={false}
         activeEvent={mockEvent}
         participants={mockParticipants}
-        isParticipantsLoading={false}
       />,
     );
 
-    const deleteBtn2 = screen.getByTitle("actions.delete");
-    fireEvent.click(deleteBtn2);
+    await chooseFromMenu(user, "scheduler.moreActions", "actions.delete");
 
     const cancelBtn = screen.getByRole("button", { name: "actions.cancel" });
     fireEvent.click(cancelBtn);
     expect(screen.queryByText("deleteModal.title")).not.toBeInTheDocument();
 
     // Confirm delete with no remaining events
-    fireEvent.click(deleteBtn2);
+    await chooseFromMenu(user, "scheduler.moreActions", "actions.delete");
     const confirmDeleteBtn2 = screen.getByRole("button", { name: "actions.delete" });
     fireEvent.click(confirmDeleteBtn2);
     expect(mockNavigate).toHaveBeenCalledWith({ hash: "" }, { replace: true });
@@ -289,7 +290,6 @@ describe("SchedulerEventControlPanel", () => {
         isEventsLoading={false}
         activeEvent={finalizedEvent}
         participants={mockParticipants}
-        isParticipantsLoading={false}
       />,
       { user: mockUser },
     );
@@ -325,7 +325,6 @@ describe("SchedulerEventControlPanel", () => {
         isEventsLoading={false}
         activeEvent={eventWithUnvoted}
         participants={mockParticipants}
-        isParticipantsLoading={false}
       />,
       { user: mockUser },
     );
@@ -358,13 +357,11 @@ describe("SchedulerEventControlPanel", () => {
         isEventsLoading={false}
         activeEvent={mockEvent}
         participants={mockParticipants}
-        isParticipantsLoading={false}
       />,
       { user: mockUser },
     );
 
-    const finalizeBtn = screen.getByTitle("actions.finalizeEvent");
-    await user.click(finalizeBtn);
+    await user.click(screen.getByRole("button", { name: "scheduler.finalize" }));
 
     expect(screen.getByTestId("mock-finalize-modal")).toBeInTheDocument();
 
@@ -381,7 +378,6 @@ describe("SchedulerEventControlPanel", () => {
       <SchedulerEventControlPanel
         events={[mockEvent]}
         isEventsLoading={false}
-        isParticipantsLoading={false}
         activeEvent={mockEvent}
       />,
       { user: mockUser },
@@ -404,15 +400,13 @@ describe("SchedulerEventControlPanel", () => {
       <SchedulerEventControlPanel
         events={[mockEvent, secondEvent]}
         isEventsLoading={false}
-        isParticipantsLoading={false}
         activeEvent={mockEvent}
         participants={mockParticipants}
       />,
       { user: mockUser },
     );
 
-    const deleteBtn = screen.getByTitle("actions.delete");
-    await user.click(deleteBtn);
+    await chooseFromMenu(user, "scheduler.moreActions", "actions.delete");
 
     const cancelBtn = screen.getByRole("button", { name: "actions.cancel" });
     await user.click(cancelBtn);

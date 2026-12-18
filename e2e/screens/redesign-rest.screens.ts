@@ -395,8 +395,12 @@ for (const theme of ["light", "dark"] as const) {
       "calendar-edit",
       scheduling,
       main("Weekend w górach"),
-      click(/^edytuj$/i),
+      async (p) => {
+        await click(/więcej akcji/i)(p);
+        await p.getByRole("menuitem", { name: /^edytuj$/i }).click();
+      },
     );
+    await shoot("calendar-people", scheduling, main("Weekend w górach"), click(/osoby i głosy|osób|osoby/i));
     const splits = `/planning/splits#${split.id}`;
     await shoot(
       "splits-list",

@@ -298,45 +298,49 @@ export const EventModal = ({
             className={cn(
               "grid grid-cols-1",
               !isFinalizedEdit &&
-                "md:grid-cols-[360px_1fr] lg:grid-cols-[420px_1fr] md:h-[850px] lg:h-[950px] max-md:h-[calc(100dvh-5rem)] max-h-[95vh]",
+                // Never taller than the window (minus the header): the submit stays on screen at 1280x720 and on a phone
+                "md:grid-cols-[360px_1fr] lg:grid-cols-[420px_1fr] md:grid-rows-[minmax(0,1fr)] md:h-[min(850px,calc(100dvh-6rem))] lg:h-[min(950px,calc(100dvh-6rem))] max-md:h-[calc(100dvh-6.5rem)]",
             )}
           >
             <div
               className={cn(
-                "p-3 md:p-6 overflow-y-auto flex-col gap-6",
+                "min-h-0 flex-col",
                 !isFinalizedEdit && "border-r",
                 showMobileCalendar ? "hidden md:flex" : "flex",
               )}
             >
-              <div className="space-y-4">
-                <FormTextField name="name" label={t("fields.name")} placeholder={t("fields.name")} />
-                <FormTextArea
-                  name="description"
-                  label={t("fields.description")}
-                  placeholder={t("fields.description")}
-                  style={{ resize: "none" }}
-                />
-                {isFinalizedEdit ? (
-                  <p className="text-sm text-muted-foreground">{t("edit.finalizedNotice")}</p>
-                ) : (
-                  <FormDatePicker name="endDate" label={t("fields.endDate")} />
-                )}
-                {!eventToEdit && (
-                  <FormCheckbox
-                    name="autoVoteProposedDates"
-                    label={t("create.autoVoteProposedDates")}
+              {/* The fields scroll; the buttons below them stay */}
+              <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-3 md:p-6">
+                <div className="space-y-4">
+                  <FormTextField name="name" label={t("fields.name")} placeholder={t("fields.name")} />
+                  {isFinalizedEdit ? (
+                    <p className="text-sm text-muted-foreground">{t("edit.finalizedNotice")}</p>
+                  ) : (
+                    <FormDatePicker name="endDate" label={t("fields.endDate")} />
+                  )}
+                  <FormTextArea
+                    name="description"
+                    label={t("fields.description")}
+                    placeholder={t("fields.description")}
+                    style={{ resize: "none" }}
+                  />
+                  {!eventToEdit && (
+                    <FormCheckbox
+                      name="autoVoteProposedDates"
+                      label={t("create.autoVoteProposedDates")}
+                    />
+                  )}
+                </div>
+
+                {!isFinalizedEdit && (
+                  <ParticipantSelect
+                    creatorId={eventToEdit ? eventToEdit.creatorId : user?.uid}
+                    initialParticipantIds={eventToEdit?.participants}
                   />
                 )}
               </div>
 
-              {!isFinalizedEdit && (
-                <ParticipantSelect
-                  creatorId={eventToEdit ? eventToEdit.creatorId : user?.uid}
-                  initialParticipantIds={eventToEdit?.participants}
-                />
-              )}
-
-              <div className="mt-auto pt-6 flex flex-col gap-4">
+              <div className="flex shrink-0 flex-col gap-2 px-3 pt-2 pb-3 md:px-6 md:pb-6">
                 {!showMobileCalendar && !isFinalizedEdit && (
                   <Button
                     type="button"
@@ -356,7 +360,7 @@ export const EventModal = ({
                   )}
                   <div className="flex justify-end">
                     <Button type="submit" variant="brand" disabled={isSaving || methods.formState.isSubmitting} className="w-full sm:w-auto">
-                      {isSaving ? t("actions.saving") : eventToEdit ? t("actions.save") : t("actions.add")}
+                      {isSaving ? t("actions.saving") : eventToEdit ? t("actions.save") : t("create.submit")}
                     </Button>
                   </div>
                 </div>
@@ -407,7 +411,7 @@ export const EventModal = ({
                   )}
                   <div className="flex justify-end">
                     <Button type="submit" variant="brand" disabled={isSaving || methods.formState.isSubmitting} className="w-full sm:w-auto">
-                      {isSaving ? t("actions.saving") : eventToEdit ? t("actions.save") : t("actions.add")}
+                      {isSaving ? t("actions.saving") : eventToEdit ? t("actions.save") : t("create.submit")}
                     </Button>
                   </div>
                 </div>

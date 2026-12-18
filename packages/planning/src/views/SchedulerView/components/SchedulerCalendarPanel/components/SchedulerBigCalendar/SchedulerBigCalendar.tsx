@@ -10,14 +10,15 @@ import { SlotEventComponent } from "../../../../../../components/SlotEventCompon
 import { SlotMoreEventsPopover } from "../../../../../../components/SlotMoreEventsPopover";
 import { usePlanningTranslations } from "../../../../../../hooks/usePlanningTranslations";
 import { getSlotColorValue } from "../../../../../../utils/slotColors";
+import { SchedulerViewSwitch, type SchedulerCalendarView } from "../SchedulerViewSwitch";
 
 export type SchedulerBigCalendarProps = {
   activeEvent: SchedulerEvent;
   participants: ParticipantResult[];
   currentUserId?: string;
   topVotedSlotIndices: Set<number>;
-  currentCalendarView: string;
-  onViewChange: (view: string) => void;
+  currentCalendarView: SchedulerCalendarView;
+  onViewChange: (view: SchedulerCalendarView) => void;
   onVoteSlot: (slotIndex: number, newVote: VoteType | null) => Promise<void>;
   onSlotClick: (slotIndex: number) => void;
   onOpenRankedSheet: () => void;
@@ -53,38 +54,43 @@ export const SchedulerBigCalendar = ({
 
   const maxEventsPerDay = isMobile ? 2 : isTabletHeight ? 3 : 4;
 
+  const toolbar = (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="size-8 sm:size-9"
+        onClick={onOpenRankedSheet}
+        title={t("ranking.title")}
+        aria-label={t("ranking.title")}
+      >
+        <ListSortDescending className="size-4" />
+      </Button>
+      <SchedulerViewSwitch view={currentCalendarView} onViewChange={onViewChange} />
+    </>
+  );
+
+  // Availability has no months to page through, so it is not a calendar view: its own header, the same switch
+  if (currentCalendarView === "grid") {
+    return (
+      <AvailabilityGridView
+        event={activeEvent}
+        participantsProfiles={participants}
+        currentUserId={currentUserId}
+        onVoteSlot={onVoteSlot}
+        toolbar={toolbar}
+      />
+    );
+  }
+
   return (
     <BigCalendar
       fitContainer
-      view={currentCalendarView}
-      onViewChange={onViewChange}
+      view="month"
       views={["month"]}
       slotSize="lg"
-      headerRightContent={
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="h-8 w-8 sm:h-9 sm:w-9 bg-background hover:bg-accent rounded-lg border border-border shadow-sm text-foreground"
-          onClick={onOpenRankedSheet}
-          title={t("ranking.title")}
-        >
-          <ListSortDescending className="h-4 w-4 text-foreground" />
-        </Button>
-      }
-      customViews={{
-        grid: {
-          label: t("views.grid"),
-          render: () => (
-            <AvailabilityGridView
-              event={activeEvent}
-              participantsProfiles={participants}
-              currentUserId={currentUserId}
-              onVoteSlot={onVoteSlot}
-            />
-          ),
-        },
-      }}
+      headerRightContent={toolbar}
       events={activeEvent.proposedDates.map((d, index) => ({
         id: index.toString(),
         title: activeEvent.name,

@@ -1,17 +1,10 @@
 import { cn } from "@flaner/shared/utils";
 
-/**
- * Główne style układu responsywnego dla widoku SchedulerView
- */
+/** The event's controls on top, the calendar below them at full width */
 export const schedulerViewStyles = {
   root: cn(
-    // Base (Mobile)
-    "flex flex-col h-auto w-full max-w-[1920px] mx-auto p-0 gap-3 overflow-y-auto bg-background text-foreground",
-    // Tablet (SM / MD)
-    "sm:p-4 md:p-6 sm:gap-4",
-    // Desktop (min-1200px)
-    "split:flex-row split:h-[calc(100vh-6rem)] split:overflow-hidden split:gap-6",
+    "mx-auto flex w-full max-w-screen-2xl flex-col gap-4 bg-background text-foreground",
+    // Desktop: the calendar fills the window below the controls (the shell's main pads 4rem on top, 2rem below)
+    "md:h-[calc(100dvh-6rem)] md:min-h-[36rem]",
   ),
-  calendarPanelWrapper: "flex-1 flex flex-col relative z-10 min-w-0 min-h-[500px] split:min-h-0",
-  controlPanelWrapper: "w-full split:w-[350px] relative shrink-0 rounded-3xl flex flex-col shadow-drawer",
 };

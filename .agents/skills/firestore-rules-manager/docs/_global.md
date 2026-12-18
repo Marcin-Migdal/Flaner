@@ -92,7 +92,7 @@ function roleHasPermission(groupId, role, permission) {
 ```
 
 ## Collection-group rules
-Used by `getUserGroups` / `searchParticipants` (`collectionGroup("members")`) and `getUserGroupInvitations` (`collectionGroup("invitations")`).
+Used by `getUserGroups` / `searchParticipants` / `getParticipantCandidates` (`collectionGroup("members")`) and `getUserGroupInvitations` (`collectionGroup("invitations")`).
 
 ```rules
 // ==========================================

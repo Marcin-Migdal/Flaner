@@ -1,119 +1,86 @@
 import { useIsMobile } from "@flaner/shared/hooks";
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { SchedulerEvent, VoteType } from "../../api/events/types";
+import { enUS, pl } from "date-fns/locale";
+import { useMemo, type ReactNode } from "react";
+import { getSlotKey, type SchedulerEvent, type VoteType } from "../../api/events/types";
 import type { ParticipantResult } from "../../api/participants";
-import {
-  AvailabilityGridFooter,
-  AvailabilityGridHeader,
-  AvailabilityGridParticipant,
-  AvailabilityGridWinnerHeader,
-} from "./components";
+import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { rankSlots } from "../../utils/slotRanking";
-import { gridFrameVariants } from "./AvailabilityGridView.styles";
+import { slotLabel } from "../../utils/slotLabel";
+import { availabilityGridViewStyles as styles } from "./AvailabilityGridView.styles";
+import { AvailabilitySlotBlocks, AvailabilityTable } from "./components";
+import type { AvailabilityPerson, AvailabilitySlot } from "./types";
 
 export type AvailabilityGridViewProps = {
   event: SchedulerEvent;
   participantsProfiles?: ParticipantResult[];
   currentUserId?: string;
   onVoteSlot?: (slotIndex: number, newVote: VoteType | null) => Promise<void>;
+  /** The view switch and the ranking button, on the right of the header */
+  toolbar?: ReactNode;
 };
 
+/** "Availability": every date against every person; a table on desktop, one block per date on a phone */
 export const AvailabilityGridView = ({
   event,
   participantsProfiles = [],
   currentUserId,
   onVoteSlot,
+  toolbar,
 }: AvailabilityGridViewProps) => {
+  const { t, i18n } = usePlanningTranslations();
   const isMobile = useIsMobile();
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [hasHorizontalScroll, setHasHorizontalScroll] = useState(false);
+  const locale = i18n.language?.startsWith("pl") ? pl : enUS;
 
-  useEffect(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
+  const slots = useMemo((): AvailabilitySlot[] => {
+    // `slots` keeps the event's order: column N is `proposedDates[N]`, which the vote cells rely on
+    const { slots: inSlotOrder, topSlotIndices } = rankSlots(event);
+    return inSlotOrder.map(({ slot, slotIndex, tally }) => ({
+      index: slotIndex,
+      slot,
+      label: slotLabel(slot, locale),
+      tally,
+      isLeading: event.isFinalized ? event.finalizedSlotKey === getSlotKey(slot) : topSlotIndices.has(slotIndex),
+    }));
+  }, [event, locale]);
 
-    const checkScroll = () => {
-      setHasHorizontalScroll(el.scrollWidth > el.clientWidth);
-    };
-
-    checkScroll();
-    const resizeObserver = new ResizeObserver(checkScroll);
-    resizeObserver.observe(el);
-
-    return () => resizeObserver.disconnect();
-  }, [event.proposedDates.length, event.participants.length]);
-
-  const participantMap = useMemo(() => {
-    const map = new Map<string, ParticipantResult>();
-    participantsProfiles.forEach((p) => {
-      map.set(p.id, p);
+  const people = useMemo((): AvailabilityPerson[] => {
+    const profiles = new Map(participantsProfiles.map((profile) => [profile.id, profile]));
+    const rows = event.participants.map((uid) => {
+      const votes = event.proposedDates.map((slot) => slot.votes?.[uid]);
+      return {
+        uid,
+        name: profiles.get(uid)?.name ?? uid,
+        avatarUrl: profiles.get(uid)?.avatarUrl,
+        isMe: uid === currentUserId,
+        hasVoted: votes.some(Boolean),
+        votes,
+      };
     });
-    return map;
-  }, [participantsProfiles]);
+    return [...rows.filter((row) => row.isMe), ...rows.filter((row) => !row.isMe)];
+  }, [event, participantsProfiles, currentUserId]);
 
-  const { slots: slotStats } = useMemo(() => rankSlots(event), [event]);
+  const missing = event.isFinalized ? 0 : (people.find((person) => person.isMe)?.votes.filter((vote) => !vote).length ?? 0);
 
-  const userColWidth = isMobile ? "150px" : "200px";
-  const gridTemplateColumns = `${userColWidth} repeat(${event.proposedDates.length}, minmax(105px, 1fr))`;
-
-  const handleVoteClick = async (slotIndex: number, clickedVote: VoteType, currentVote?: VoteType) => {
-    if (!onVoteSlot) return;
-    const nextVote: VoteType | null = currentVote === clickedVote ? null : clickedVote;
-    await onVoteSlot(slotIndex, nextVote);
+  const handleVote = (slotIndex: number, vote: VoteType | null) => {
+    void onVoteSlot?.(slotIndex, vote);
   };
 
   return (
-    <div className="w-full h-full overflow-auto p-3 sm:p-5 bg-background/50 flex flex-col gap-4">
-      {/* Frame Container with Dynamic Corner Radius */}
-      <div className={gridFrameVariants({ hasHorizontalScroll })}>
-        <div ref={scrollContainerRef} className="w-full overflow-x-auto">
-          <div className="min-w-full w-max">
-            {/* Dedicated Status / Finalized Winner Row in Header */}
-            {event.isFinalized && (
-              <AvailabilityGridWinnerHeader
-                proposedDates={event.proposedDates}
-                finalizedSlotKey={event.finalizedSlotKey}
-                gridTemplateColumns={gridTemplateColumns}
-              />
-            )}
-
-            {/* Header Row: Participant column + Slot columns */}
-            <AvailabilityGridHeader
-              proposedDates={event.proposedDates}
-              participantsCount={event.participants.length}
-              slotStats={slotStats}
-              isFinalized={event.isFinalized}
-              finalizedSlotKey={event.finalizedSlotKey}
-              gridTemplateColumns={gridTemplateColumns}
-            />
-
-            {/* Rows: One per participant */}
-            <div className="divide-y divide-border/40">
-              {event.participants.map((uid) => (
-                <AvailabilityGridParticipant
-                  key={uid}
-                  uid={uid}
-                  profile={participantMap.get(uid)}
-                  isCurrentUser={uid === currentUserId}
-                  isCreator={uid === event.creatorId}
-                  proposedDates={event.proposedDates}
-                  isFinalized={event.isFinalized}
-                  gridTemplateColumns={gridTemplateColumns}
-                  onVoteClick={handleVoteClick}
-                />
-              ))}
-            </div>
-
-            {/* Footer Row: Summary & Match Percentage */}
-            <AvailabilityGridFooter
-              proposedDates={event.proposedDates}
-              slotStats={slotStats}
-              participantsCount={event.participants.length}
-              gridTemplateColumns={gridTemplateColumns}
-            />
-          </div>
-        </div>
+    <section className={styles.root} aria-label={t("scheduler.views.grid")}>
+      <div className={styles.header}>
+        <p className={styles.heading}>
+          <span className={styles.title}>{t("scheduler.grid.title", { count: slots.length })}</span>
+          {missing > 0 &&
+            ` · ${isMobile ? t("scheduler.grid.missingShort", { count: missing }) : t("scheduler.grid.missingMine", { count: missing })}`}
+        </p>
+        <div className={styles.toolbar}>{toolbar}</div>
       </div>
-    </div>
+
+      {isMobile ? (
+        <AvailabilitySlotBlocks slots={slots} people={people} isFinalized={event.isFinalized} onVote={handleVote} />
+      ) : (
+        <AvailabilityTable slots={slots} people={people} isFinalized={event.isFinalized} onVote={handleVote} />
+      )}
+    </section>
   );
 };

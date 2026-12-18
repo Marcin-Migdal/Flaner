@@ -13,22 +13,20 @@ import {
 } from "../../../../hooks/api/mutation";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { SchedulerEventHeader } from "./components/SchedulerEventHeader";
-import { SchedulerParticipantsList } from "./components/SchedulerParticipantsList";
+import { SchedulerPeoplePanel } from "./components/SchedulerPeoplePanel";
 
 export type SchedulerEventControlPanelProps = {
   events?: SchedulerEvent[];
   isEventsLoading: boolean;
   activeEvent: SchedulerEvent | null;
   participants?: ParticipantResult[];
-  isParticipantsLoading: boolean;
 };
 
 export const SchedulerEventControlPanel = ({
   events,
   isEventsLoading,
   activeEvent,
-  participants,
-  isParticipantsLoading,
+  participants = [],
 }: SchedulerEventControlPanelProps) => {
   const { t } = usePlanningTranslations();
   const { user } = useAuth();
@@ -44,6 +42,7 @@ export const SchedulerEventControlPanel = ({
   const [isReopenConfirmOpen, setIsReopenConfirmOpen] = useState(false);
   const [isFinalizeModalOpen, setIsFinalizeModalOpen] = useState(false);
   const [isRejectConfirmOpen, setIsRejectConfirmOpen] = useState(false);
+  const [isPeopleOpen, setIsPeopleOpen] = useState(false);
 
   const isOwner = !activeEvent?.creatorId || activeEvent.creatorId === user?.uid;
 
@@ -53,6 +52,11 @@ export const SchedulerEventControlPanel = ({
       (slot) => !slot.votes || slot.votes[user.uid] === undefined,
     ).length;
   }, [activeEvent, user]);
+
+  const notVotingCount = useMemo(() => {
+    if (!activeEvent || activeEvent.isFinalized) return 0;
+    return activeEvent.participants.filter((uid) => !activeEvent.proposedDates.some((slot) => slot.votes?.[uid])).length;
+  }, [activeEvent]);
 
   const handleRejectUnvoted = async () => {
     if (!activeEvent || !user?.uid) return;
@@ -70,9 +74,7 @@ export const SchedulerEventControlPanel = ({
     );
   };
 
-  const handleEditEvent = (event: SchedulerEvent, e: React.MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
+  const handleEditEvent = (event: SchedulerEvent) => {
     setEventToEdit(event);
     setIsEventModalOpen(true);
   };
@@ -117,38 +119,36 @@ export const SchedulerEventControlPanel = ({
   };
 
   return (
-    <div className="w-full split:w-[350px] split:h-full relative shrink-0 rounded-3xl flex flex-col shadow-drawer">
-      {/* Ambient Glow Background - only for left panel */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none z-0 rounded-3xl">
-        <div className="absolute -top-[20%] -left-[10%] w-[80%] h-[60%] rounded-full bg-brand/15 blur-[100px]" />
-        <div className="absolute -bottom-[20%] -right-[10%] w-[80%] h-[60%] rounded-full bg-success/10 blur-[100px]" />
-      </div>
+    <div>
+      <SchedulerEventHeader
+        events={events}
+        isEventsLoading={isEventsLoading}
+        activeEvent={activeEvent}
+        participants={participants}
+        isOwner={isOwner}
+        unvotedCount={unvotedCount}
+        notVotingCount={notVotingCount}
+        onRejectUnvoted={() => setIsRejectConfirmOpen(true)}
+        isBatchVoting={isBatchVoting}
+        onSelectEvent={handleSelectEvent}
+        onEditEvent={handleEditEvent}
+        onDeleteEvent={setEventToDelete}
+        onCreateEventClick={handleCreateEvent}
+        onFinalizeClick={() => setIsFinalizeModalOpen(true)}
+        onReopenClick={() => setIsReopenConfirmOpen(true)}
+        onOpenPeople={() => setIsPeopleOpen(true)}
+      />
 
-      {/* Panel Glass Container */}
-      <div className="relative z-10 w-full h-full flex flex-col rounded-3xl bg-card/60 backdrop-blur-2xl border border-border dark:border-border-subtle overflow-hidden">
-        <SchedulerEventHeader
-          events={events}
-          isEventsLoading={isEventsLoading}
-          activeEvent={activeEvent}
+      {activeEvent && (
+        <SchedulerPeoplePanel
+          open={isPeopleOpen}
+          onOpenChange={setIsPeopleOpen}
+          event={activeEvent}
+          participants={participants}
           currentUserId={user?.uid}
           isOwner={isOwner}
-          unvotedCount={unvotedCount}
-          onRejectUnvoted={() => setIsRejectConfirmOpen(true)}
-          isBatchVoting={isBatchVoting}
-          onSelectEvent={handleSelectEvent}
-          onEditEvent={handleEditEvent}
-          onDeleteEvent={setEventToDelete}
-          onCreateEventClick={handleCreateEvent}
-          onFinalizeClick={() => setIsFinalizeModalOpen(true)}
-          onReopenClick={() => setIsReopenConfirmOpen(true)}
         />
-
-        <SchedulerParticipantsList
-          participants={participants}
-          isParticipantsLoading={isParticipantsLoading}
-          activeEvent={activeEvent}
-        />
-      </div>
+      )}
 
       <EventModal
         eventToEdit={eventToEdit}
@@ -170,7 +170,7 @@ export const SchedulerEventControlPanel = ({
           open={isFinalizeModalOpen}
           onOpenChange={setIsFinalizeModalOpen}
           event={activeEvent}
-          participantsProfiles={participants || []}
+          participantsProfiles={participants}
           currentUserId={user?.uid}
         />
       )}

@@ -11,8 +11,8 @@ export const useUpdateEventMutation = (options?: UseMutationOptions<void, Error,
   useUserMutation<void, UpdateEventParams>(
     {
       mutationKey: ["updateEvent"],
-      mutationFn: async ({ eventId, data }) => {
-        await updateSchedulerEvent(eventId, data);
+      mutationFn: async ({ eventId, data }, user) => {
+        await updateSchedulerEvent(eventId, data, user);
       },
       meta: {
         successMessageKey: "planning:toasts.events.updateSuccess",

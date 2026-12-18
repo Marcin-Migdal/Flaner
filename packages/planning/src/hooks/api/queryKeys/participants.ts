@@ -5,4 +5,5 @@ export const participantKeys = {
   profiles: (userIds: string[]) => ["participants", "profiles", [...userIds].sort().join(",")],
   search: (searchQuery: string, currentUserId?: string) => ["participants", "search", searchQuery, currentUserId],
   groupMembers: (groupId: string) => ["participants", "groupMembers", groupId],
+  candidates: (uid: string) => ["participants", "candidates", uid],
 };

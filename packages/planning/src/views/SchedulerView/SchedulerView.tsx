@@ -26,7 +26,7 @@ export const SchedulerView = () => {
     }
   }, [events, location.hash, activeEvent, navigate]);
 
-  const { data: participants = [], isLoading: isParticipantsLoading } = useGetEventParticipantsProfilesQuery(
+  const { data: participants = [] } = useGetEventParticipantsProfilesQuery(
     activeEvent?.participants || [],
   );
 
@@ -37,7 +37,6 @@ export const SchedulerView = () => {
         isEventsLoading={isEventsLoading}
         activeEvent={activeEvent}
         participants={participants}
-        isParticipantsLoading={isParticipantsLoading}
       />
 
       <SchedulerCalendarPanel
