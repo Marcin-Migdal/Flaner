@@ -7,11 +7,13 @@ const i18nInstance = createTestI18n({
   en: {
     auth: {
       "preferences.language": "Language: {{language}}. Change",
+      "preferences.languageName": "English",
+      "preferences.languageCode": "EN",
       "preferences.lightTheme": "Light theme",
       "preferences.darkTheme": "Dark theme",
     },
   },
-  pl: { auth: {} },
+  pl: { auth: { "preferences.language": "Język: {{language}}. Zmień", "preferences.languageName": "Polski", "preferences.languageCode": "PL" } },
 });
 
 describe("AuthPreferences", () => {
@@ -24,7 +26,7 @@ describe("AuthPreferences", () => {
     await user.click(screen.getByRole("button", { name: "Language: English. Change" }));
     expect(i18nInstance.language).toBe("pl");
 
-    await user.click(screen.getByRole("button", { name: /Polski/ }));
+    await user.click(screen.getByRole("button", { name: "Język: Polski. Zmień" }));
     expect(i18nInstance.language).toBe("en");
   });
 

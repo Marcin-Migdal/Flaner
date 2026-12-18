@@ -15,6 +15,8 @@ import { getLoginSchema, getSignUpSchema, type LoginFormData, type SignUpFormDat
 
 export function AuthView() {
   const [isSignUp, setIsSignUp] = useState(false);
+  // Sign-up sends the verification email: the card then counts down before the next one
+  const [emailJustSent, setEmailJustSent] = useState(false);
   const { signInWithGoogleUser, signInWithEmailUser, signUpWithEmailUser, unverifiedEmail } = useAuth();
   const { t, i18n } = useTranslation("auth");
   // New accounts and the verification email use the language the login page is shown in
@@ -65,9 +67,12 @@ export function AuthView() {
   };
 
   const onSignUp = async (data: SignUpFormData) => {
+    // Set before the call: the card replaces the form as soon as the account exists
+    setEmailJustSent(true);
     try {
       await signUpWithEmailUser(data.email, data.password, data.username, language);
     } catch (err) {
+      setEmailJustSent(false);
       // Expected auth errors map to form errors; anything else is reported (global window error handler)
       if (!(err instanceof FirebaseError)) {
         reportError(err);
@@ -121,7 +126,7 @@ export function AuthView() {
 
         <main className={styles.content}>
           {unverifiedEmail ? (
-            <VerifyEmailCard email={unverifiedEmail} language={language} />
+            <VerifyEmailCard email={unverifiedEmail} language={language} justSent={emailJustSent} />
           ) : (
             <>
               <div className={styles.header}>
@@ -211,8 +216,8 @@ function AuthPitch() {
             <li key={key} className={styles.feature}>
               <span className={styles.featureIcon}>{icon}</span>
               <span>
-                <span className={cn("block", styles.featureTitle)}>{t(`pitch.${key}.title`)}</span>
-                <span className={cn("block", styles.featureDescription)}>{t(`pitch.${key}.description`)}</span>
+                <span className={styles.featureTitle}>{t(`pitch.${key}.title`)}</span>
+                <span className={styles.featureDescription}>{t(`pitch.${key}.description`)}</span>
               </span>
             </li>
           ))}

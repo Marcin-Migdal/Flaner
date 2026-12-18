@@ -79,7 +79,8 @@ export class AppShellPage {
   /** Accepts or declines an invitation in the notifications list; `name` is its group, or else its sender. */
   async answerNotification(name: string, answer: "accept" | "decline") {
     const label = answer === "accept" ? "(accept|akceptuj)" : "(decline|odrzuć)";
-    await this.notificationsList.getByRole("button", { name: new RegExp(`^${label}: ${name}$`, "i") }).click();
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await this.notificationsList.getByRole("button", { name: new RegExp(`^${label}: ${escaped}$`, "i") }).click();
   }
 
   private async chooseFromUserMenu(submenu: RegExp, option: RegExp) {

@@ -13,13 +13,14 @@ export const RESEND_COOLDOWN_SECONDS = 60;
 type VerifyEmailCardProps = {
   email: string;
   language: LanguageType;
+  /** An email has just been sent (right after sign-up): the resend button starts counting down. */
+  justSent?: boolean;
 };
 
-export function VerifyEmailCard({ email, language }: VerifyEmailCardProps) {
+export function VerifyEmailCard({ email, language, justSent = false }: VerifyEmailCardProps) {
   const { resendVerificationEmail, confirmEmailVerification, signOutUser } = useAuth();
   const { t } = useTranslation("auth");
-  // The sign-up (or the sign-in that showed this card) has just sent an email: the next one waits
-  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
+  const [cooldown, setCooldown] = useState(justSent ? RESEND_COOLDOWN_SECONDS : 0);
   const [isConfirming, setIsConfirming] = useState(false);
   const [isResending, setIsResending] = useState(false);
 

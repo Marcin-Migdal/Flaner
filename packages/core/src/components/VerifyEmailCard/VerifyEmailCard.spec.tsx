@@ -31,7 +31,7 @@ const i18n = createTestI18n({
   },
 });
 
-const renderCard = () => renderWithProviders(<VerifyEmailCard email="late@flaner.app" language="pl" />, {
+const renderCard = (justSent = false) => renderWithProviders(<VerifyEmailCard email="late@flaner.app" language="pl" justSent={justSent} />, {
     i18nInstance: i18n,
     user: null,
     auth: { resendVerificationEmail: mockResend, confirmEmailVerification: mockConfirm, signOutUser: mockSignOut },
@@ -49,31 +49,19 @@ describe("VerifyEmailCard", () => {
     vi.restoreAllMocks();
   });
 
-  /** The card opens with the cooldown running; waits it out so "Resend email" can be pressed. */
-  const renderCardAfterCooldown = () => {
-    vi.useFakeTimers();
-    renderCard();
-    for (let second = 0; second < RESEND_COOLDOWN_SECONDS; second++) {
-      act(() => {
-        vi.advanceTimersByTime(1000);
-      });
-    }
-    vi.useRealTimers();
-  };
-
   it("shows the address the link was sent to", () => {
     renderCard();
     expect(screen.getByRole("region", { name: "Confirm your email" })).toHaveTextContent("We sent a link to late@flaner.app.");
   });
 
-  it("starts with the resend button counting down: the email has just been sent", () => {
-    renderCard();
+  it("starts with the resend button counting down right after sign-up sent the email", () => {
+    renderCard(true);
     expect(screen.getByRole("button", { name: `Resend in ${RESEND_COOLDOWN_SECONDS} s` })).toBeDisabled();
   });
 
   it("re-sends the email in the page language and then blocks the button for the cooldown", async () => {
-    renderCardAfterCooldown();
     vi.useFakeTimers();
+    renderCard();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Resend email" }));
@@ -92,7 +80,7 @@ describe("VerifyEmailCard", () => {
   it("reports a rate-limited resend and keeps the button available", async () => {
     mockResend.mockRejectedValueOnce(new FirebaseError("auth/too-many-requests", "slow down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
-    renderCardAfterCooldown();
+    renderCard();
 
     fireEvent.click(screen.getByRole("button", { name: "Resend email" }));
 

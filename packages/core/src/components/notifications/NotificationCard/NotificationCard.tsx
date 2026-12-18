@@ -1,9 +1,7 @@
 import type { AppNotification, NotificationType } from "@flaner/shared/api";
-import { useAuth } from "@flaner/shared/context";
-import { toast } from "@flaner/shared/utils";
 import { InvitationActions } from "@flaner/ui-components";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useAnswerNotificationMutation } from "../../../hooks/api/mutation";
 import { useNotificationAnswers } from "../../../hooks/useNotificationAnswers";
 import { useOpenNotification } from "../../../hooks/useOpenNotification";
 import { NotificationContent } from "../NotificationContent";
@@ -15,37 +13,26 @@ const REVIEW_FIRST: NotificationType[] = ["budget_invitation"];
 type NotificationCardProps = {
   notification: AppNotification;
   onRead: (id: string) => void;
-  onClosePopover: () => void;
+  /** Closes the list (popover or sheet) when the notification opens its target. */
+  onClose: () => void;
 };
 
 /**
  * One notification in the list (an `InvitationList` row). The text opens its target; an unread invitation is
  * answered in place with ✕ / ✓ (answering removes the notification), a Budget one is checked first.
  */
-export function NotificationCard({ notification, onRead, onClosePopover }: NotificationCardProps) {
+export function NotificationCard({ notification, onRead, onClose }: NotificationCardProps) {
   const { t } = useTranslation("common");
-  const { user } = useAuth();
   const openNotification = useOpenNotification();
   const answer = useNotificationAnswers()[notification.type];
-  const [busy, setBusy] = useState<"accept" | "decline">();
+  // Answering removes the notification (the listener drops the row); a failure shows the global error toast
+  const { mutate, isPending, variables } = useAnswerNotificationMutation();
+  const busy = isPending ? (variables?.answer === answer?.accept ? "accept" : "decline") : undefined;
 
   const open = () => {
     if (!notification.read) onRead(notification.id);
-    onClosePopover();
+    onClose();
     void openNotification(notification);
-  };
-
-  const respond = async (choice: "accept" | "decline") => {
-    if (!answer || !user) return;
-    setBusy(choice);
-    try {
-      await answer[choice](notification, { uid: user.uid, username: user.username, avatarUrl: user.avatarUrl });
-    } catch (error) {
-      reportError(error);
-      toast.failure(t("notifications.answerFailed"));
-    } finally {
-      setBusy(undefined);
-    }
   };
 
   // What the buttons name: the group for a group invitation, otherwise the sender
@@ -59,8 +46,8 @@ export function NotificationCard({ notification, onRead, onClosePopover }: Notif
           kind="respond"
           name={subject}
           busy={busy}
-          onAccept={() => respond("accept")}
-          onDecline={() => respond("decline")}
+          onAccept={() => mutate({ notification, answer: answer.accept })}
+          onDecline={() => mutate({ notification, answer: answer.decline })}
         />
       );
     }

@@ -109,14 +109,14 @@
     "today": "Today",
     "earlier": "Earlier",
     "unread": "Unread",
-    "loading": "Loading…",
-    "answerFailed": "Couldn't answer the invitation. Please try again."
+    "loading": "Loading…"
   },
   "errors": {
     "fetchError": "An error occurred while fetching data.",
     "mutationError": "An error occurred while performing the operation.",
     "permissionDenied": "Permission denied. Your role might have changed.",
-    "userNotAuthenticated": "User is not authenticated."
+    "userNotAuthenticated": "User is not authenticated.",
+    "answerNotification": "Couldn't answer the invitation. Please try again."
   },
   "success": {
     "mutationSuccess": "Operation completed successfully."

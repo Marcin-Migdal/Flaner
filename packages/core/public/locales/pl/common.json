@@ -109,14 +109,14 @@
     "today": "Dzisiaj",
     "earlier": "Wcześniej",
     "unread": "Nieprzeczytane",
-    "loading": "Wczytywanie…",
-    "answerFailed": "Nie udało się odpowiedzieć na zaproszenie. Spróbuj ponownie."
+    "loading": "Wczytywanie…"
   },
   "errors": {
     "fetchError": "Wystąpił błąd podczas pobierania danych.",
     "mutationError": "Wystąpił błąd podczas wykonywania operacji.",
     "permissionDenied": "Odmowa dostępu. Twoje uprawnienia mogły ulec zmianie.",
-    "userNotAuthenticated": "Użytkownik nie jest uwierzytelniony."
+    "userNotAuthenticated": "Użytkownik nie jest uwierzytelniony.",
+    "answerNotification": "Nie udało się odpowiedzieć na zaproszenie. Spróbuj ponownie."
   },
   "success": {
     "mutationSuccess": "Operacja zakończona sukcesem."

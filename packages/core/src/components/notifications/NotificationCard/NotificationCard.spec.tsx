@@ -2,7 +2,6 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createMockNotification, createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
-import { toast } from "@flaner/shared/utils";
 import type { AppNotification } from "@flaner/shared/api";
 import { InvitationList } from "@flaner/ui-components";
 import { NotificationCard } from "./NotificationCard";
@@ -28,15 +27,10 @@ vi.mock("react-router", async () => ({
   useNavigate: () => mockNavigate,
 }));
 
-vi.mock("@flaner/shared/utils", async () => ({
-  ...(await vi.importActual("@flaner/shared/utils")),
-  toast: { failure: vi.fn() },
-}));
-
 const me = createMockUser({ uid: "me", username: "marta", avatarUrl: "" });
 
 const renderCard = (overrides: Partial<AppNotification> = {}, i18nInstance = createTestI18n()) => {
-  const handlers = { onRead: vi.fn(), onClosePopover: vi.fn() };
+  const handlers = { onRead: vi.fn(), onClose: vi.fn() };
   renderWithProviders(
     // Rows always sit in an `InvitationList` (its tooltips need the provider it holds)
     <InvitationList label="Today" count={1}>
@@ -76,12 +70,12 @@ describe("NotificationCard", () => {
 
   it("marks it read, opens its target and closes the list when clicked", async () => {
     const user = userEvent.setup();
-    const { onRead, onClosePopover } = renderCard({ type: "friend_request_accepted" });
+    const { onRead, onClose } = renderCard({ type: "friend_request_accepted" });
 
     await user.click(screen.getByRole("button", { name: /kasia_m/ }));
 
     expect(onRead).toHaveBeenCalledWith("notif-1");
-    expect(onClosePopover).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/community/friends"));
   });
 
@@ -97,11 +91,11 @@ describe("NotificationCard", () => {
 
   it("does not navigate when no MFE declares a target for the type", async () => {
     const user = userEvent.setup();
-    const { onClosePopover } = renderCard({ type: "group_deleted", groupName: "Hikers" });
+    const { onClose } = renderCard({ type: "group_deleted", groupName: "Hikers" });
 
     await user.click(screen.getByRole("button", { name: /kasia_m/ }));
 
-    await waitFor(() => expect(onClosePopover).toHaveBeenCalled());
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
@@ -125,16 +119,19 @@ describe("NotificationCard", () => {
     expect(screen.queryByText("notifications.unread")).not.toBeInTheDocument();
   });
 
-  it("tells the user when an answer fails and lets them try again", async () => {
+  it("lets the user try again after a failed answer", async () => {
     const user = userEvent.setup();
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    mockAccept.mockRejectedValueOnce(new Error("offline"));
+    let fail: (error: Error) => void = () => {};
+    mockAccept.mockImplementationOnce(() => new Promise((_, reject) => {
+      fail = reject;
+    }));
     renderCard({ type: "friend_request" });
 
     await user.click(await screen.findByRole("button", { name: "invitations.acceptOf" }));
+    expect(screen.getByRole("button", { name: "invitations.declineOf" })).toBeDisabled();
 
-    await waitFor(() => expect(toast.failure).toHaveBeenCalledWith("notifications.answerFailed"));
-    expect(screen.getByRole("button", { name: "invitations.acceptOf" })).toBeEnabled();
+    fail(new Error("offline"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "invitations.acceptOf" })).toBeEnabled());
   });
 
   it("has no answers on a read invitation (it may be answered already)", async () => {

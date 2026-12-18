@@ -12,7 +12,8 @@ i18n
     fallbackLng: 'en',
     // Before sign-in the device language wins ("pl-PL" -> "pl"); a signed-in user's own language is set by the shell
     supportedLngs: ['en', 'pl'],
-    detection: { convertDetectedLanguage: (lng: string) => lng.split('-')[0] },
+    // Not cached on the device: signed out, the page follows the device every time
+    detection: { order: ['querystring', 'navigator'], caches: [], convertDetectedLanguage: (lng: string) => lng.split('-')[0] },
     defaultNS: 'common',
     // Only eagerly load core namespaces served by the host.
     // MFE namespaces (settings, community, shopping, planning) are loaded

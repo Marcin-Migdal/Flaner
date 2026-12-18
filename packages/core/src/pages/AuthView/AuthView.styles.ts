@@ -7,8 +7,8 @@ export const authViewStyles = {
   features: "flex flex-col gap-6",
   feature: "flex items-start gap-4",
   featureIcon: "flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-subtle text-brand-text [&_svg]:size-5",
-  featureTitle: "text-base font-semibold",
-  featureDescription: "text-sm text-muted-foreground",
+  featureTitle: "block text-base font-semibold",
+  featureDescription: "block text-sm text-muted-foreground",
   // The form half; on a phone the whole screen. Scrolls when the content is taller than the screen.
   main: "flex min-h-dvh min-w-0 flex-1 flex-col px-5 py-4 md:px-10 md:py-8",
   topBar: "flex items-center justify-between gap-2 md:justify-end",

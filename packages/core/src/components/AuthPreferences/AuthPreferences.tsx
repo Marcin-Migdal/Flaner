@@ -17,11 +17,11 @@ export function AuthPreferences() {
       <Button
         variant="ghost"
         size="sm"
-        aria-label={t("preferences.language", { language: isPolish ? "Polski" : "English" })}
+        aria-label={t("preferences.language", { language: t("preferences.languageName") })}
         onClick={() => i18n.changeLanguage(isPolish ? "en" : "pl")}
       >
         <Globe aria-hidden="true" />
-        {isPolish ? "PL" : "EN"}
+        {t("preferences.languageCode")}
       </Button>
       <Button
         variant="ghost"

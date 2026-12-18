@@ -45,7 +45,7 @@ export function NotificationsPanel({ center }: NotificationsPanelProps) {
             key={notification.id}
             notification={notification}
             onRead={markAsRead}
-            onClosePopover={() => setOpen(false)}
+            onClose={() => setOpen(false)}
           />
         ))}
       </InvitationList>
