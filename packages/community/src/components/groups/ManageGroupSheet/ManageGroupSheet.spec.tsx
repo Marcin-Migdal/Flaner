@@ -196,6 +196,20 @@ describe("ManageGroupSheet component", () => {
     });
   });
 
+  it("keeps an unsaved edit when switching tabs and back", async () => {
+    const user = userEvent.setup();
+    renderAs("user-owner");
+
+    const nameInput = screen.getByLabelText("groupForm.nameLabel");
+    await user.clear(nameInput);
+    await user.type(nameInput, "Draft name");
+    await user.click(screen.getByRole("tab", { name: "manageGroupSheet.tab_permissions" }));
+    await user.click(screen.getByRole("tab", { name: "manageGroupSheet.tab_group" }));
+
+    expect(screen.getByLabelText("groupForm.nameLabel")).toHaveValue("Draft name");
+    expect(screen.getByRole("button", { name: "manageGroupSheet.saveChanges" })).toBeEnabled();
+  });
+
   it("shows the approval switch only for a public group", async () => {
     const user = userEvent.setup();
     renderAs("user-owner");

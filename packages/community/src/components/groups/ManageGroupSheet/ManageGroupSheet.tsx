@@ -102,13 +102,13 @@ export function ManageGroupSheet({ groupId, triggerClassName }: ManageGroupSheet
           )}
 
           {auth.canEditGroup && (
-            <TabsContent value="group" className={styles.tabContent}>
+            <TabsContent value="group" forceMount className={styles.tabContent}>
               <GroupInfoForm groupId={groupId} group={group} canDelete={auth.canDeleteGroup} onCancel={close} isOpen={isOpen} />
             </TabsContent>
           )}
 
           {auth.canManageMembers && (
-            <TabsContent value="people" className={styles.tabContent}>
+            <TabsContent value="people" forceMount className={styles.tabContent}>
               <div className={styles.body}>
                 <ManageGroupMembersList groupId={groupId} members={members} auth={auth} />
               </div>
@@ -116,7 +116,7 @@ export function ManageGroupSheet({ groupId, triggerClassName }: ManageGroupSheet
           )}
 
           {auth.canManageRolePermissions && (
-            <TabsContent value="permissions" className={styles.tabContent}>
+            <TabsContent value="permissions" forceMount className={styles.tabContent}>
               {/* Remounts after a save, so the saved permissions become the new starting point */}
               <ManageGroupRolesSection key={`${groupId}-${group?.updatedAt ?? 0}`} groupId={groupId} group={group} onCancel={close} />
             </TabsContent>

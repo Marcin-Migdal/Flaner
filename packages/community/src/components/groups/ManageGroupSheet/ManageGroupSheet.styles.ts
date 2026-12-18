@@ -9,7 +9,8 @@ export const manageGroupSheetStyles = {
   title: "pr-8 text-xl font-bold font-heading",
   tabs: "min-h-0 flex-1 gap-0",
   tabsList: "mx-5 mt-4 h-10! w-auto shrink-0",
-  tabContent: "flex min-h-0 flex-col",
+  // Every tab stays mounted (forceMount), so a draft survives switching tabs; the inactive ones are only hidden
+  tabContent: "flex min-h-0 flex-col data-[state=inactive]:hidden",
   form: "flex min-h-0 flex-1 flex-col",
   body: "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-4",
   danger: "border-t pt-4",
