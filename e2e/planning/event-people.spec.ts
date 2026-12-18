@@ -32,18 +32,18 @@ test("the organiser adds a friend and a group from the people panel, undoes one 
   const scheduler = new SchedulerPage(page);
   await scheduler.goto();
   await scheduler.openPeople();
-  await scheduler.dialog.getByRole("button", { name: /^add people$/i }).click();
+  await scheduler.openAddPeople();
 
-  await scheduler.dialog.getByRole("button", { name: `Add ${friend.username}` }).click();
+  await scheduler.addToEvent(friend.username);
   await expect.poll(stored).toMatchObject({ participants: [organiser.uid, friend.uid] } satisfies Partial<SchedulerEvent>);
 
-  await scheduler.dialog.getByRole("button", { name: `Add ${other.username}` }).click();
+  await scheduler.addToEvent(other.username);
   await expect.poll(stored).toMatchObject({ participants: [organiser.uid, friend.uid, other.uid] } satisfies Partial<SchedulerEvent>);
-  await scheduler.dialog.getByRole("button", { name: `Undo adding ${other.username}` }).click();
+  await scheduler.undoAdd(other.username);
   await expect.poll(stored).toMatchObject({ participants: [organiser.uid, friend.uid] } satisfies Partial<SchedulerEvent>);
 
   // The group adds only its member who is not in the event yet
-  await scheduler.dialog.getByRole("button", { name: "Add E2E climbers" }).click();
+  await scheduler.addToEvent("E2E climbers");
   await expect
     .poll(stored)
     .toMatchObject({ participants: [organiser.uid, friend.uid, member.uid] } satisfies Partial<SchedulerEvent>);
@@ -52,9 +52,9 @@ test("the organiser adds a friend and a group from the people panel, undoes one 
     .poll(async () => (await readNotifications(friend)).map(({ type }) => type))
     .toEqual(["event_invitation"]);
 
-  await scheduler.dialog.getByRole("button", { name: /^done$/i }).click();
-  await expect(scheduler.dialog.getByText(friend.username)).toBeVisible();
-  await expect(scheduler.dialog.getByText(member.username)).toBeVisible();
+  await scheduler.finishAdding();
+  await expect(scheduler.personInPanel(friend.username)).toBeVisible();
+  await expect(scheduler.personInPanel(member.username)).toBeVisible();
 });
 
 test("a participant sees the people and votes without adding or removing anyone", async ({ page }) => {
@@ -70,7 +70,7 @@ test("a participant sees the people and votes without adding or removing anyone"
   await scheduler.goto();
   await scheduler.openPeople();
 
-  await expect(scheduler.dialog.getByText(organiser.username)).toBeVisible();
-  await expect(scheduler.dialog.getByRole("button", { name: /^add people$/i })).toHaveCount(0);
-  await expect(scheduler.dialog.getByRole("button", { name: /remove .* from the event/i })).toHaveCount(0);
+  await expect(scheduler.personInPanel(organiser.username)).toBeVisible();
+  await expect(scheduler.addPeopleButton).toHaveCount(0);
+  await expect(scheduler.removePersonButtons).toHaveCount(0);
 });

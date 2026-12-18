@@ -196,7 +196,7 @@ Shared accounts (#149, ADR 0003): `budgetAccountId` and the `budget_invitation` 
 | Join request accepted / rejected | `acceptJoinRequest`, `rejectJoinRequest` (community) | create in the requester's inbox, in the resolve batch |
 | Ownership transferred | `transferGroupOwnership` (community) | create in the new owner's inbox, in the transfer batch |
 | Group deleted | `deleteGroup` (community) | create per member (not the owner), in batches after the group is deleted |
-| Event invitation / reopened | `createSchedulerEvent`, `unfinalizeSchedulerEvent` (planning) | create per participant, in the event batch |
+| Event invitation / reopened | `createSchedulerEvent`, `updateSchedulerEvent` (participants an edit adds), `unfinalizeSchedulerEvent` (planning) | create per participant, in the event batch |
 | Split group invitation | `createSplitGroup`, `addParticipantToGroup` (planning) | create per new participant, in the group batch / transaction |
 | Pending settlement | `createSettlement` (planning) | create in receiver's inbox, in the transaction |
 | Budget account invitation | `inviteToBudgetAccount` (planning) | create in the invitee's inbox, in the invitation batch (see `budget_invitations.md`) |

@@ -2077,8 +2077,10 @@
       "count_few": "{{count}} osoby",
       "count_many": "{{count}} osób",
       "count_other": "{{count}} osoby",
-      "notVoting": "{{count}} nie głosuje",
-      "open": "Osoby i głosy"
+      "notVoting_one": "{{count}} nie głosuje",
+      "notVoting_few": "{{count}} nie głosują",
+      "notVoting_many": "{{count}} nie głosuje",
+      "notVoting_other": "{{count}} nie głosuje"
     },
     "panel": {
       "title": "Osoby i głosy",
@@ -2140,7 +2142,8 @@
       "canCome": "Może przyjść",
       "ofTotal": "{{yes}} z {{total}}",
       "mayCome": "może {{yes}} z {{total}}",
-      "voteOf": "{{name}}: {{vote}}"
+      "voteOf": "{{name}}: {{vote}}",
+      "summary": "Mogę: {{yes}}, ewentualnie: {{maybe}}, nie mogę: {{no}}, bez głosu: {{none}}"
     }
   }
 }

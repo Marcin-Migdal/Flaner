@@ -19,7 +19,7 @@ test("a participant's votes are saved in their own entry, next to the creator's 
   await signIn(page, participant);
   const scheduler = new SchedulerPage(page);
   await scheduler.goto();
-  // The creator's vote is read back onto the slot
+  // The participant has not voted on any date yet (the creator's vote does not count for them)
   await expect(scheduler.notVoted).toBeVisible();
   await scheduler.markRemainingAsNo(1);
 

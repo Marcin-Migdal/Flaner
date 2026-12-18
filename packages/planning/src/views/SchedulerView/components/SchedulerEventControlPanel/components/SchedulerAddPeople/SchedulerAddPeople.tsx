@@ -1,4 +1,4 @@
-import { Avatar, Button, IconTextField, OverflowTooltip, Skeleton } from "@flaner/ui-components";
+import { Avatar, Button, IconTextField, ListItem, OverflowTooltip, Skeleton } from "@flaner/ui-components";
 import { Check, Plus, Search, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { CandidateGroup, UserParticipant } from "../../../../../../api/participants";
@@ -24,7 +24,7 @@ const groupKey = (id: string) => `group:${id}`;
  */
 export const SchedulerAddPeople = ({ participants, currentUserId, onChangeParticipants, onDone }: SchedulerAddPeopleProps) => {
   const { t } = usePlanningTranslations();
-  const candidates = useGetParticipantCandidatesQuery(true);
+  const candidates = useGetParticipantCandidatesQuery();
   const [search, setSearch] = useState("");
   // What each "Add" of this visit added (the ids an undo takes out again)
   const [added, setAdded] = useState<Map<string, string[]>>(new Map());
@@ -64,7 +64,10 @@ export const SchedulerAddPeople = ({ participants, currentUserId, onChangePartic
 
   const query = search.trim().toLowerCase();
   const matches = ({ name }: { name: string }) => name.toLowerCase().includes(query);
-  const friends = (candidates.data?.friends ?? []).filter(matches);
+  // Friends who can still be added first, those already in the event last (each part by name)
+  const friends = (candidates.data?.friends ?? [])
+    .filter(matches)
+    .sort((a, b) => Number(inEvent.has(a.id) && !added.has(friendKey(a.id))) - Number(inEvent.has(b.id) && !added.has(friendKey(b.id))));
   const groups = (candidates.data?.groups ?? []).filter(matches);
 
   const addedState = (key: string, name: string) => (
@@ -103,16 +106,22 @@ export const SchedulerAddPeople = ({ participants, currentUserId, onChangePartic
   );
 
   const row = (key: string, avatar: ReactNode, name: string, meta: ReactNode, action: ReactNode) => (
-    <li key={key} className={styles.row}>
-      {avatar}
-      <div className={styles.text}>
+    <ListItem
+      key={key}
+      asChild
+      variant="plain"
+      className={styles.row}
+      leading={avatar}
+      title={
         <OverflowTooltip content={name}>
           <span className={styles.name}>{name}</span>
         </OverflowTooltip>
-        {meta && <span className={styles.meta}>{meta}</span>}
-      </div>
-      {action}
-    </li>
+      }
+      description={meta || undefined}
+      trailing={action || undefined}
+    >
+      <li />
+    </ListItem>
   );
 
   const friendRow = (friend: UserParticipant) => {
@@ -136,7 +145,6 @@ export const SchedulerAddPeople = ({ participants, currentUserId, onChangePartic
       .join(", ");
     const avatar = (
       <Avatar
-        variant="neutral"
         className={styles.groupAvatar}
         fallbackClassName={styles.groupFallback}
         name={group.name}

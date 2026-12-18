@@ -4,8 +4,8 @@ import { useAuth } from "@flaner/shared/context";
 import { getParticipantCandidates, type ParticipantCandidates } from "../../../../api/participants";
 import { participantKeys } from "../../queryKeys";
 
-/** The friends and groups an event's "Add people" step offers; fetched fresh each time the step opens (`enabled`). */
-export const useGetParticipantCandidatesQuery = (enabled: boolean) => {
+/** The friends and groups an event's "Add people" step offers; fetched fresh each time the step mounts. */
+export const useGetParticipantCandidatesQuery = () => {
   const { user } = useAuth();
   const uid = user?.uid ?? "";
 
@@ -13,7 +13,7 @@ export const useGetParticipantCandidatesQuery = (enabled: boolean) => {
     meta: reactQueryMeta.fetch,
     queryKey: participantKeys.candidates(uid),
     queryFn: () => getParticipantCandidates(uid),
-    enabled: enabled && uid !== "",
+    enabled: uid !== "",
     staleTime: 0,
   });
 };

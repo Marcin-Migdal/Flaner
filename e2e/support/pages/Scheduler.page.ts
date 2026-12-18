@@ -41,6 +41,41 @@ export class SchedulerPage {
     await this.page.getByRole("menuitem", { name: /^edit$/i }).click();
   }
 
+  /** "People and votes": its organiser-only "Add people" button. */
+  get addPeopleButton(): Locator {
+    return this.dialog.getByRole("button", { name: /^add people$/i });
+  }
+
+  /** "People and votes": the organiser's remove buttons, one per other person. */
+  get removePersonButtons(): Locator {
+    return this.dialog.getByRole("button", { name: /remove .* from the event/i });
+  }
+
+  /** A person (or a group) shown in the open panel, by name. */
+  personInPanel(name: string): Locator {
+    return this.dialog.getByText(name, { exact: true });
+  }
+
+  /** Organiser: opens the "Add people" step of the open panel. */
+  async openAddPeople() {
+    await this.addPeopleButton.click();
+  }
+
+  /** "Add people": adds a friend or a group (each add is saved at once). */
+  async addToEvent(name: string) {
+    await this.dialog.getByRole("button", { name: `Add ${name}` }).click();
+  }
+
+  /** "Add people": takes back what the add of this friend or group added. */
+  async undoAdd(name: string) {
+    await this.dialog.getByRole("button", { name: `Undo adding ${name}` }).click();
+  }
+
+  /** "Add people": back to the list with "Done". */
+  async finishAdding() {
+    await this.dialog.getByRole("button", { name: /^done$/i }).click();
+  }
+
   /** Opens "People and votes" from the header's people button. */
   async openPeople() {
     await this.page.getByRole("button", { name: /\d+ (person|people)/i }).click();

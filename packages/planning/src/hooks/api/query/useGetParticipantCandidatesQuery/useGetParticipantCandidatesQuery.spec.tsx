@@ -6,20 +6,23 @@ import { useGetParticipantCandidatesQuery } from "./useGetParticipantCandidatesQ
 vi.mock("../../../../api/participants", () => ({ getParticipantCandidates: vi.fn() }));
 
 describe("useGetParticipantCandidatesQuery", () => {
-  it("fetches the signed-in user's candidates only while enabled", async () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("fetches the signed-in user's candidates", async () => {
     const candidates = { friends: [], groups: [] };
     vi.mocked(participantsApi.getParticipantCandidates).mockResolvedValue(candidates);
-    const user = createMockUser({ uid: "user-1" });
 
-    const { result, rerender } = renderHookWithProviders(
-      ({ enabled }: { enabled: boolean }) => useGetParticipantCandidatesQuery(enabled),
-      { user, initialProps: { enabled: false } },
-    );
-    expect(participantsApi.getParticipantCandidates).not.toHaveBeenCalled();
-
-    rerender({ enabled: true });
+    const { result } = renderHookWithProviders(() => useGetParticipantCandidatesQuery(), {
+      user: createMockUser({ uid: "user-1" }),
+    });
 
     await waitFor(() => expect(result.current.data).toEqual(candidates));
     expect(participantsApi.getParticipantCandidates).toHaveBeenCalledWith("user-1");
+  });
+
+  it("does not fetch without a signed-in user", () => {
+    renderHookWithProviders(() => useGetParticipantCandidatesQuery(), { user: null });
+
+    expect(participantsApi.getParticipantCandidates).not.toHaveBeenCalled();
   });
 });

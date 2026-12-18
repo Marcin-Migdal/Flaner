@@ -177,7 +177,9 @@ export const SchedulerEventHeader = ({
         <DropdownMenuContent align="start">
           {otherEvents.map((event) => (
             <DropdownMenuItem key={event.id} onSelect={() => onSelectEvent(event.id)}>
-              <span className={styles.menuItemText}>{event.name}</span>
+              <OverflowTooltip content={event.name}>
+                <span className={styles.menuItemText}>{event.name}</span>
+              </OverflowTooltip>
               {event.id === activeEvent.id && <Check aria-hidden="true" className={styles.activeMark} />}
             </DropdownMenuItem>
           ))}

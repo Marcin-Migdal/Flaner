@@ -44,10 +44,14 @@ export const SchedulerPeoplePanel = ({ open, onOpenChange, event, participants, 
 
   const handleRemove = async () => {
     if (!toRemove) return;
-    await updateEvent(
-      { eventId: event.id, data: { participants: event.participants.filter((uid) => uid !== toRemove.id) } },
-      { onSuccess: () => setToRemove(null) },
-    );
+    try {
+      await updateEvent(
+        { eventId: event.id, data: { participants: event.participants.filter((uid) => uid !== toRemove.id) } },
+        { onSuccess: () => setToRemove(null) },
+      );
+    } catch {
+      // The failure is toasted by the mutation; the confirmation stays open for another try
+    }
   };
 
   return (

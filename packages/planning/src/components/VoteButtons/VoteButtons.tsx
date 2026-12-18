@@ -12,7 +12,7 @@ const BUTTONS = [
 export type VoteButtonsProps = {
   /** The signed-in user's vote on this date */
   vote?: VoteType;
-  /** The date the buttons vote on, for their accessible names */
+  /** The date the buttons vote on: the name of their group */
   dateLabel: string;
   disabled?: boolean;
   /** The clicked vote, or `null` when the user clicks their current vote (withdraws it) */
@@ -31,7 +31,7 @@ export const VoteButtons = ({ vote, dateLabel, disabled, onVote }: VoteButtonsPr
           type="button"
           disabled={disabled}
           aria-pressed={vote === option}
-          aria-label={`${t(labelKey)}: ${dateLabel}`}
+          aria-label={t(labelKey)}
           title={vote === option ? t("voting.retractVote") : t(labelKey)}
           className={voteButtonVariants({ vote: option, active: vote === option })}
           onClick={() => onVote(vote === option ? null : option)}

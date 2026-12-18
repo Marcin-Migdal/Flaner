@@ -17,12 +17,12 @@ export const VoteSummaryBar = ({ tally, participantsCount }: VoteSummaryBarProps
     { vote: "no", count: tally.no.length },
     { vote: "none", count: none },
   ] as const;
-  const label = [
-    `${t("voting.yes")}: ${tally.yes.length}`,
-    `${t("voting.maybe")}: ${tally.maybe.length}`,
-    `${t("voting.no")}: ${tally.no.length}`,
-    `${t("voting.unvoted")}: ${none}`,
-  ].join(", ");
+  const label = t("scheduler.grid.summary", {
+    yes: tally.yes.length,
+    maybe: tally.maybe.length,
+    no: tally.no.length,
+    none,
+  });
 
   return (
     <div role="img" aria-label={label} className={styles.root}>

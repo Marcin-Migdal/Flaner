@@ -32,8 +32,9 @@ export const AvailabilityGridView = ({
   const locale = i18n.language?.startsWith("pl") ? pl : enUS;
 
   const slots = useMemo((): AvailabilitySlot[] => {
-    const { slots: ranked, topSlotIndices } = rankSlots(event);
-    return ranked.map(({ slot, slotIndex, tally }) => ({
+    // `slots` keeps the event's order: column N is `proposedDates[N]`, which the vote cells rely on
+    const { slots: inSlotOrder, topSlotIndices } = rankSlots(event);
+    return inSlotOrder.map(({ slot, slotIndex, tally }) => ({
       index: slotIndex,
       slot,
       label: slotLabel(slot, locale),
