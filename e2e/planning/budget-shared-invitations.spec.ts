@@ -63,7 +63,7 @@ test.describe("Budget account invitations", () => {
     await expect(friendSettings.accountRows).toHaveCount(2);
     await ownerToldOf("budget_invitation_accepted");
     await ownerPage.goto("/planning/budget/transactions");
-    await new AppShellPage(ownerPage, ownerUser).openNotification(/accepted your invitation|zaakceptował/i);
+    await new AppShellPage(ownerPage, ownerUser).openNotification(/accepts your invitation|przyjmuje twoje zaproszenie/i);
     await expect(ownerPage).toHaveURL(/\/planning\/budget\/settings$/);
   });
 

@@ -1,23 +1,26 @@
 import { useAuth } from "@flaner/shared/context";
 import type { LanguageType } from "@flaner/shared/types";
 import { toast } from "@flaner/shared/utils";
-import { Alert, AlertDescription, AlertTitle, Button } from "@flaner/ui-components";
+import { Button } from "@flaner/ui-components";
 import { FirebaseError } from "firebase/app";
 import { MailCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { verifyEmailCardStyles as styles } from "./VerifyEmailCard.styles";
 
 export const RESEND_COOLDOWN_SECONDS = 60;
 
 type VerifyEmailCardProps = {
   email: string;
   language: LanguageType;
+  /** An email has just been sent (right after sign-up): the resend button starts counting down. */
+  justSent?: boolean;
 };
 
-export function VerifyEmailCard({ email, language }: VerifyEmailCardProps) {
+export function VerifyEmailCard({ email, language, justSent = false }: VerifyEmailCardProps) {
   const { resendVerificationEmail, confirmEmailVerification, signOutUser } = useAuth();
   const { t } = useTranslation("auth");
-  const [cooldown, setCooldown] = useState(0);
+  const [cooldown, setCooldown] = useState(justSent ? RESEND_COOLDOWN_SECONDS : 0);
   const [isConfirming, setIsConfirming] = useState(false);
   const [isResending, setIsResending] = useState(false);
 
@@ -65,16 +68,18 @@ export function VerifyEmailCard({ email, language }: VerifyEmailCardProps) {
   };
 
   return (
-    <div className="space-y-4">
-      <Alert>
-        <MailCheck />
-        <AlertTitle>{t("verifyEmail.title")}</AlertTitle>
-        <AlertDescription>
-          <p>{t("verifyEmail.description", { email })}</p>
-        </AlertDescription>
-      </Alert>
+    <section aria-labelledby="verify-email-title" className={styles.root}>
+      <span className={styles.icon}>
+        <MailCheck aria-hidden="true" />
+      </span>
+      <div className={styles.header}>
+        <h1 id="verify-email-title" className={styles.title}>
+          {t("verifyEmail.title")}
+        </h1>
+        <p className={styles.description}>{t("verifyEmail.description", { email })}</p>
+      </div>
 
-      <Button type="button" size="xl" variant="brand" className="w-full" onClick={onConfirm} isBusy={isConfirming}>
+      <Button type="button" size="xl" className="w-full" onClick={onConfirm} isBusy={isConfirming}>
         {t("verifyEmail.confirmButton")}
       </Button>
 
@@ -90,16 +95,10 @@ export function VerifyEmailCard({ email, language }: VerifyEmailCardProps) {
         {cooldown > 0 ? t("verifyEmail.resendCooldown", { seconds: cooldown }) : t("verifyEmail.resendButton")}
       </Button>
 
-      <div className="text-center text-sm">
-        <button
-          type="button"
-          onClick={signOutUser}
-          className="text-brand-text hover:underline font-semibold focus:outline-none cursor-pointer"
-        >
-          {t("verifyEmail.useAnotherAccount")}
-        </button>
-      </div>
-    </div>
+      <button type="button" onClick={signOutUser} className={styles.useAnother}>
+        {t("verifyEmail.useAnotherAccount")}
+      </button>
+    </section>
   );
 }
 

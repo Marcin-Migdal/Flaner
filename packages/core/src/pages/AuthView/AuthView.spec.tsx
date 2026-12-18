@@ -31,7 +31,9 @@ describe("AuthView", () => {
   const i18n = createTestI18n({
     en: {
       auth: {
+        signInTitle: "Zaloguj się",
         signInSubtitle: "Zaloguj się, aby kontynuować",
+        signUpTitle: "Załóż konto",
         signUpSubtitle: "Utwórz konto w Flaner",
         googleButton: "Kontynuuj z Google",
         or: "lub",
@@ -70,7 +72,7 @@ describe("AuthView", () => {
     const user = userEvent.setup();
     renderWithProviders(<AuthView />, { i18nInstance: i18n, user: null, auth });
 
-    expect(screen.getByText("FLANER")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Zaloguj się" })).toBeInTheDocument();
     expect(screen.getByText("Zaloguj się, aby kontynuować")).toBeInTheDocument();
 
     const googleBtn = screen.getByRole("button", { name: /kontynuuj z google/i });
@@ -125,6 +127,7 @@ describe("AuthView", () => {
     const toggleBtn = screen.getByRole("button", { name: "Zarejestruj się" });
     await user.click(toggleBtn);
 
+    expect(screen.getByRole("heading", { level: 1, name: "Załóż konto" })).toBeInTheDocument();
     expect(screen.getByText("Utwórz konto w Flaner")).toBeInTheDocument();
 
     const usernameInput = screen.getByLabelText(/nazwa użytkownika/i);
@@ -142,6 +145,22 @@ describe("AuthView", () => {
     await waitFor(() => {
       expect(mockSignUpWithEmailUser).toHaveBeenCalledWith("new@flaner.app", "strongpassword123", "NewUser", "en");
     });
+  });
+
+  it("shows every sign-up error under its own field at once", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AuthView />, { i18nInstance: i18n, user: null, auth });
+
+    await user.click(screen.getByRole("button", { name: "Zarejestruj się" }));
+    await user.type(screen.getByLabelText(/nazwa użytkownika/i), "ab");
+    await user.type(screen.getByLabelText(/adres e-mail/i), "marta@example");
+    await user.type(screen.getByLabelText(/hasło/i), "1234");
+    await user.click(screen.getByRole("button", { name: "Zarejestruj się" }));
+
+    expect(await screen.findByText("Nazwa musi mieć co najmniej 3 znaki")).toBeInTheDocument();
+    expect(screen.getByText("Niepoprawny format e-mail")).toBeInTheDocument();
+    expect(screen.getByText("Hasło musi mieć co najmniej 6 znaków")).toBeInTheDocument();
+    expect(mockSignUpWithEmailUser).not.toHaveBeenCalled();
   });
 
   it("handles signup error with username in use", async () => {
@@ -280,7 +299,7 @@ describe("AuthView", () => {
   it("shows the verification card instead of the forms for an unverified account", () => {
     renderWithProviders(<AuthView />, { i18nInstance: i18n, user: null, auth: { ...auth, unverifiedEmail: "late@flaner.app" } });
 
-    expect(screen.getByRole("alert")).toHaveTextContent("verifyEmail.title");
+    expect(screen.getByRole("region", { name: "verifyEmail.title" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /kontynuuj z google/i })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/hasło/i)).not.toBeInTheDocument();
   });
