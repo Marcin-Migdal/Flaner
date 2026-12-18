@@ -34,6 +34,9 @@ export type MfeEntry = MfeConfig & {
 };
 
 /** The only list of MFEs in core: remotes (`mf.ts`), translations (`i18n.ts`) and routes (`router.tsx`) read it. */
+/** Apps in the sidebar, in this order (Settings lives in the account menu). */
+export const NAV_ORDER: MfeName[] = [MFE_NAMES.SHOPPING, MFE_NAMES.PLANNING, MFE_NAMES.COMMUNITY, MFE_NAMES.TOOLS];
+
 export const MFE_REGISTRY: MfeEntry[] = Object.values(MFE_NAMES).map((name) => ({ name, ...CONFIG[name] }));
 
 /** Base URL of the MFE serving the namespace, or `undefined` for host namespaces. */

@@ -16,7 +16,7 @@ export function FriendsView() {
       <PageHeader icon={<Users />} title={t("friends")} actions={<InvitationsSheet />} />
 
       <Tabs defaultValue="friends" className="w-full">
-        <TabsList className="grid grid-cols-2 w-full max-w-md h-10 group-data-horizontal/tabs:h-10 bg-muted/40 border border-border/50 p-1 rounded-xl mb-1">
+        <TabsList className="grid grid-cols-2 w-full max-w-md h-10 group-data-horizontal/tabs:h-10 p-1 rounded-xl mb-1">
           <TabsTrigger value="friends" className="rounded-lg h-7 font-medium text-sm transition-all">
             {t("tabs.friendsList")} ({friends.length})
           </TabsTrigger>

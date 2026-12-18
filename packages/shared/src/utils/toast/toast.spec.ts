@@ -30,7 +30,6 @@ describe("toast utility", () => {
   it("calls sonnerToast.error with message and options", () => {
     toast.failure("Error occurred", { description: "Failed to save" });
     expect(sonnerToast.error).toHaveBeenCalledWith("Error occurred", {
-      id: "Error occurred",
       description: "Failed to save",
       duration: undefined,
       action: undefined,

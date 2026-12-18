@@ -163,7 +163,11 @@ export function InvitationRow({ leading, meta, ...actions }: InvitationRowProps)
         <OverflowTooltip content={actions.name}>
           <span className={styles.name}>{actions.name}</span>
         </OverflowTooltip>
-        {meta ? <span className={styles.meta}>{meta}</span> : null}
+        {meta ? (
+          <OverflowTooltip content={meta}>
+            <span className={styles.meta}>{meta}</span>
+          </OverflowTooltip>
+        ) : null}
       </span>
       <InvitationActions {...actions} />
     </li>

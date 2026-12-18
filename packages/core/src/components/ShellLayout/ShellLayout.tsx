@@ -35,13 +35,12 @@ import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation, useNavigation } from "react-router";
 import { loadMfeNavigation } from "../../mf";
+import { NAV_ORDER } from "../../mfeRegistry";
 import { NotificationsPopover } from "../notifications/NotificationsPopover";
 import { useUpdateUserPreferencesMutation } from "../../hooks";
 
 const HOME_NAV_ITEM: NavigationItem = { path: "/", labelKey: "nav.home", icon: "home" };
 
-/** Apps in the sidebar, in this order (Settings lives in the account menu). */
-const NAV_ORDER = [MFE_NAMES.SHOPPING, MFE_NAMES.PLANNING, MFE_NAMES.COMMUNITY, MFE_NAMES.TOOLS];
 
 /** Namespaces named by `ns:key` labels (e.g. `planning:nav.budget`), so the sidebar can load and render them. */
 const getNavNamespaces = (items: NavigationItem[]): string[] => {
