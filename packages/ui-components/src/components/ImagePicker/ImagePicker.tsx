@@ -1,5 +1,5 @@
 import React, { useId, useRef, useState, useEffect } from "react";
-import { Image as ImageIcon, UploadCloud, Trash2, Loader2, Crop } from "lucide-react";
+import { Image as ImageIcon, ImageUp, UploadCloud, Trash2, Loader2, Crop } from "lucide-react";
 import { cn, ONE_KB, ONE_MB } from "@flaner/shared/utils";
 import { 
   Field, 
@@ -16,6 +16,7 @@ import {
   AttachmentActions,
   AttachmentAction,
 } from "../ui/attachment";
+import { Button } from "../ui/button";
 import { useUiTranslations } from "../../hooks/useUiTranslations";
 import { ImageCropperModal } from "../ImageCropperModal";
 import {
@@ -24,9 +25,14 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "../ui/tooltip";
+import { imagePickerStyles as styles } from "./ImagePicker.styles";
 
 export type ImagePickerProps = {
   id?: string;
+  /** `boxes` (default): preview box + drop zone. `row`: one compact row with a button, for phones. */
+  variant?: "boxes" | "row";
+  /** Shown in the `row` tile while no photo is set, e.g. the group's initials; an image icon by default. */
+  fallback?: React.ReactNode;
   value?: File | string | null;
   onChange?: (value: File | null) => void;
   minResolution?: { width: number; height: number };
@@ -152,6 +158,8 @@ export const ImagePicker = React.forwardRef<HTMLInputElement, ImagePickerProps>(
   (
     {
       id: customId,
+      variant = "boxes",
+      fallback,
       value,
       onChange,
       minResolution,
@@ -394,144 +402,218 @@ export const ImagePicker = React.forwardRef<HTMLInputElement, ImagePickerProps>(
     };
 
     const meta = getAttachmentMetadata();
+    const isRow = variant === "row";
+    const canCropPhoto = isInternalEditableImage(previewUrl);
+    const actionSize = isRow ? "size-10" : "size-7";
+    const actionIconSize = isRow ? "size-4" : "size-3.5";
+
+    const fileInput = (
+      <input
+        type="file"
+        ref={(node) => {
+          fileInputRef.current = node;
+          if (typeof ref === "function") ref(node);
+          else if (ref) ref.current = node;
+        }}
+        onChange={handleFileChange}
+        onClick={(e) => e.stopPropagation()}
+        accept="image/*"
+        disabled={disabled}
+        className="hidden"
+        id={inputId}
+      />
+    );
+
+    const photoActions = (
+      <>
+        {shouldCrop && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <AttachmentAction
+                  variant="ghost"
+                  size="icon"
+                  type="button"
+                  aria-label={t("imagePicker.editCropTooltip")}
+                  onClick={canCropPhoto ? handleOpenCropper : undefined}
+                  aria-disabled={!canCropPhoto}
+                  disabled={isCompressing || disabled}
+                  className={cn(
+                    "rounded-lg transition-colors",
+                    actionSize,
+                    canCropPhoto
+                      ? "hover:bg-accent/60 text-muted-foreground hover:text-foreground cursor-pointer"
+                      : "opacity-40 cursor-not-allowed text-muted-foreground hover:bg-transparent"
+                  )}
+                >
+                  <Crop className={actionIconSize} />
+                </AttachmentAction>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-[240px] text-center text-xs">
+                {canCropPhoto
+                  ? t("imagePicker.editCropTooltip")
+                  : t("imagePicker.externalAvatarCropDisabledTooltip")}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+        <AttachmentAction
+          variant="ghost"
+          size="icon"
+          type="button"
+          aria-label={t("imagePicker.remove")}
+          onClick={handleRemove}
+          disabled={isCompressing || disabled}
+          className={cn(
+            "hover:bg-destructive/10 hover:text-destructive text-muted-foreground cursor-pointer rounded-lg transition-colors",
+            actionSize
+          )}
+        >
+          <Trash2 className={actionIconSize} />
+        </AttachmentAction>
+      </>
+    );
+
+    const getRowDescription = () => {
+      if (isCompressing) return t("imagePicker.compressing");
+      if (isDragging) return t("imagePicker.dropzoneActiveText");
+      return description ?? t("imagePicker.acceptedFormatsDesc");
+    };
+
+    const chooseLabel = t(previewUrl ? "imagePicker.change" : "imagePicker.choose");
+
+    const row = (
+      <div
+        className={cn(styles.row, isDragging && styles.rowDragging)}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        {fileInput}
+        <div className={styles.rowTile}>
+          {previewUrl ? (
+            <img src={previewUrl} alt={label ?? ""} className={styles.rowPhoto} />
+          ) : (
+            (fallback ?? <ImageIcon aria-hidden="true" className="size-6" />)
+          )}
+        </div>
+        <div className={styles.rowBody}>
+          <div className={cn(styles.rowText, previewUrl && styles.rowTextWithPhoto)}>
+            {label && (
+              <FieldLabel htmlFor={inputId} className={labelClassName}>
+                {label}
+              </FieldLabel>
+            )}
+            <span className={styles.rowDescription}>{getRowDescription()}</span>
+          </div>
+          <div className={styles.rowActions}>
+            <Button
+              type="button"
+              variant="outline"
+              className={styles.rowButton}
+              aria-label={label ? `${chooseLabel}: ${label}` : undefined}
+              isBusy={isCompressing}
+              disabled={disabled}
+              onClick={triggerFileSelect}
+            >
+              <ImageUp aria-hidden="true" />
+              {chooseLabel}
+            </Button>
+            {previewUrl && photoActions}
+          </div>
+        </div>
+      </div>
+    );
 
     return (
       <Field className={containerClassName}>
-        {label && (
-          <FieldLabel htmlFor={inputId} className={labelClassName}>
-            {label}
-          </FieldLabel>
+        {isRow ? (
+          row
+        ) : (
+          <>
+            {label && (
+              <FieldLabel htmlFor={inputId} className={labelClassName}>
+                {label}
+              </FieldLabel>
+            )}
+
+            <div className="flex flex-col sm:flex-row gap-4 w-full">
+              {/* Left Column: Preview / Current state Card */}
+              <div className="flex-1 w-full min-w-[200px]">
+                {previewUrl ? (
+                  <Attachment state="done" className="w-full flex items-center justify-between border-solid p-2.5 h-full">
+                    <AttachmentMedia variant="image" className="relative group h-16! w-16! sm:h-20! sm:w-20! shrink-0">
+                      <img src={previewUrl} alt="Thumbnail Preview" className="h-full w-full object-cover rounded-lg" />
+                    </AttachmentMedia>
+                    <AttachmentContent className="ml-2 select-none min-w-0 flex-1">
+                      <AttachmentTitle className="text-foreground max-w-full truncate">{meta.title}</AttachmentTitle>
+                      <AttachmentDescription className="text-muted-foreground truncate">{meta.desc}</AttachmentDescription>
+                    </AttachmentContent>
+
+                    <AttachmentActions className="flex flex-col gap-1 shrink-0 self-center justify-center ml-2">
+                      {photoActions}
+                    </AttachmentActions>
+                  </Attachment>
+                ) : (
+                  <Attachment state="idle" className="w-full flex items-center justify-between p-2.5 h-full border-dashed">
+                    <AttachmentMedia variant="icon" className="bg-accent/40 text-muted-foreground">
+                      <ImageIcon className="size-4" />
+                    </AttachmentMedia>
+                    <AttachmentContent className="ml-1 select-none">
+                      <AttachmentTitle className="text-muted-foreground">{meta.title}</AttachmentTitle>
+                      <AttachmentDescription>{meta.desc}</AttachmentDescription>
+                    </AttachmentContent>
+                  </Attachment>
+                )}
+              </div>
+
+              {/* Right Column: Dropzone */}
+              <div
+                role="button"
+                tabIndex={disabled ? -1 : 0}
+                aria-disabled={disabled}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                onClick={triggerFileSelect}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    triggerFileSelect();
+                  }
+                }}
+                className={cn(
+                  "flex-1 w-full border-2 border-dashed border-border bg-card/10 hover:bg-card/30 hover:border-accent rounded-xl flex flex-col items-center justify-center p-6 cursor-pointer transition-all duration-200 text-center select-none min-h-[96px]",
+                  isDragging && "border-brand bg-brand/5 scale-[1.01]",
+                  isCompressing && "opacity-70 cursor-wait pointer-events-none",
+                  disabled && "opacity-50 cursor-not-allowed pointer-events-none"
+                )}
+              >
+                {fileInput}
+                {isCompressing ? (
+                  <>
+                    <Loader2 className="size-6 text-brand-text animate-spin mb-2" />
+                    <span className="text-xs font-semibold text-foreground/80">
+                      {t("imagePicker.compressing")}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <UploadCloud className={cn("size-6 text-muted-foreground mb-2 transition-colors", isDragging && "text-brand-text")} />
+                    <span className="text-xs font-semibold text-foreground/80">
+                      {isDragging ? t("imagePicker.dropzoneActiveText") : t("imagePicker.dropzoneIdleText")}
+                    </span>
+                    <span className="text-3xs text-muted-foreground mt-0.5">
+                      {t("imagePicker.acceptedFormatsDesc")}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {description && <FieldDescription>{description}</FieldDescription>}
+          </>
         )}
-
-        <div className="flex flex-col sm:flex-row gap-4 w-full">
-          {/* Left Column: Preview / Current state Card */}
-          <div className="flex-1 w-full min-w-[200px]">
-            {previewUrl ? (
-              <Attachment state="done" className="w-full flex items-center justify-between border-solid p-2.5 h-full">
-                <AttachmentMedia variant="image" className="relative group h-16! w-16! sm:h-20! sm:w-20! shrink-0">
-                  <img src={previewUrl} alt="Thumbnail Preview" className="h-full w-full object-cover rounded-lg" />
-                </AttachmentMedia>
-                <AttachmentContent className="ml-2 select-none min-w-0 flex-1">
-                  <AttachmentTitle className="text-foreground max-w-full truncate">{meta.title}</AttachmentTitle>
-                  <AttachmentDescription className="text-muted-foreground truncate">{meta.desc}</AttachmentDescription>
-                </AttachmentContent>
-
-                <AttachmentActions className="flex flex-col gap-1 shrink-0 self-center justify-center ml-2">
-                  {shouldCrop && previewUrl && (() => {
-                    const isEditable = isInternalEditableImage(previewUrl);
-                    return (
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <AttachmentAction 
-                              variant="ghost" 
-                              size="icon" 
-                              type="button"
-                              onClick={isEditable ? handleOpenCropper : undefined}
-                              aria-disabled={!isEditable}
-                              disabled={isCompressing || disabled}
-                              className={cn(
-                                "size-7 rounded-lg transition-colors",
-                                isEditable
-                                  ? "hover:bg-accent/60 text-muted-foreground hover:text-foreground cursor-pointer"
-                                  : "opacity-40 cursor-not-allowed text-muted-foreground hover:bg-transparent"
-                              )}
-                            >
-                              <Crop className="size-3.5" />
-                            </AttachmentAction>
-                          </TooltipTrigger>
-                          <TooltipContent className="max-w-[240px] text-center text-xs">
-                            {isEditable
-                              ? t("imagePicker.editCropTooltip")
-                              : t("imagePicker.externalAvatarCropDisabledTooltip")}
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    );
-                  })()}
-                  <AttachmentAction 
-                    variant="ghost" 
-                    size="icon" 
-                    type="button"
-                    onClick={handleRemove}
-                    disabled={isCompressing || disabled}
-                    className="hover:bg-destructive/10 hover:text-destructive text-muted-foreground cursor-pointer rounded-lg size-7 transition-colors"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </AttachmentAction>
-                </AttachmentActions>
-              </Attachment>
-            ) : (
-              <Attachment state="idle" className="w-full flex items-center justify-between p-2.5 h-full border-dashed">
-                <AttachmentMedia variant="icon" className="bg-accent/40 text-muted-foreground">
-                  <ImageIcon className="size-4" />
-                </AttachmentMedia>
-                <AttachmentContent className="ml-1 select-none">
-                  <AttachmentTitle className="text-muted-foreground">{meta.title}</AttachmentTitle>
-                  <AttachmentDescription>{meta.desc}</AttachmentDescription>
-                </AttachmentContent>
-              </Attachment>
-            )}
-          </div>
-
-          {/* Right Column: Dropzone */}
-          <div
-            role="button"
-            tabIndex={disabled ? -1 : 0}
-            aria-disabled={disabled}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            onClick={triggerFileSelect}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                triggerFileSelect();
-              }
-            }}
-            className={cn(
-              "flex-1 w-full border-2 border-dashed border-border bg-card/10 hover:bg-card/30 hover:border-accent rounded-xl flex flex-col items-center justify-center p-6 cursor-pointer transition-all duration-200 text-center select-none min-h-[96px]",
-              isDragging && "border-brand bg-brand/5 scale-[1.01]",
-              isCompressing && "opacity-70 cursor-wait pointer-events-none",
-              disabled && "opacity-50 cursor-not-allowed pointer-events-none"
-            )}
-          >
-            <input
-              type="file"
-              ref={(node) => {
-                fileInputRef.current = node;
-                if (typeof ref === "function") ref(node);
-                else if (ref) ref.current = node;
-              }}
-              onChange={handleFileChange}
-              onClick={(e) => e.stopPropagation()}
-              accept="image/*"
-              disabled={disabled}
-              className="hidden"
-              id={inputId}
-            />
-            {isCompressing ? (
-              <>
-                <Loader2 className="size-6 text-brand-text animate-spin mb-2" />
-                <span className="text-xs font-semibold text-foreground/80">
-                  {t("imagePicker.compressing")}
-                </span>
-              </>
-            ) : (
-              <>
-                <UploadCloud className={cn("size-6 text-muted-foreground mb-2 transition-colors", isDragging && "text-brand-text")} />
-                <span className="text-xs font-semibold text-foreground/80">
-                  {isDragging ? t("imagePicker.dropzoneActiveText") : t("imagePicker.dropzoneIdleText")}
-                </span>
-                <span className="text-3xs text-muted-foreground mt-0.5">
-                  {t("imagePicker.acceptedFormatsDesc")}
-                </span>
-              </>
-            )}
-          </div>
-        </div>
-
-        {description && <FieldDescription>{description}</FieldDescription>}
         {activeError && <FieldError>{activeError}</FieldError>}
 
         {shouldCrop && (

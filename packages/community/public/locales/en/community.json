@@ -266,6 +266,8 @@
   },
   "groupForm": {
     "avatarLabel": "Group avatar (optional)",
+    "photoLabel": "Group photo",
+    "photoDesc": "JPG, PNG or WEBP, up to 1 MB",
     "nameLabel": "Group name",
     "namePlaceholder": "e.g. Mountain trip",
     "descLabel": "Description (optional)",

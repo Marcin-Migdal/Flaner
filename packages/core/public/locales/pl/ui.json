@@ -22,6 +22,9 @@
     "dropzoneActiveText": "Upuść plik tutaj...",
     "dropzoneIdleText": "Kliknij, aby wybrać lub przeciągnij plik",
     "acceptedFormatsDesc": "JPG, PNG, GIF lub WEBP",
+    "choose": "Wybierz",
+    "change": "Zmień",
+    "remove": "Usuń zdjęcie",
     "editCropTooltip": "Dostosuj kadr obrazu",
     "externalAvatarCropDisabledTooltip": "Zewnętrzne zdjęcia profilowe nie pozwalają na kadrowanie. Wgraj plik z urządzenia, aby móc go edytować.",
     "compressing": "Kompresowanie obrazu..."

@@ -1,6 +1,6 @@
 export const groupFormFieldsStyles = {
   root: "flex flex-col gap-4",
-  // Today's two-box picker, kept low so the form fits a sheet
+  // The desktop two-box picker, kept low so the form fits a sheet
   picker:
     "[&_[role=button]]:h-24! [&_[role=button]]:min-h-24! [&_[role=button]]:p-2! [&_[role=button]]:gap-0.5 [&_[role=button]_svg]:size-5! [&_[role=button]_svg]:mb-0.5! [&_[data-slot=attachment]]:h-24! [&_[data-slot=attachment]]:min-h-24! [&_[data-slot=attachment]]:p-2! [&_[data-slot=attachment-media]]:h-14! [&_[data-slot=attachment-media]]:w-14!",
   visibility: "flex flex-col gap-2 border-0 p-0",
