@@ -68,12 +68,17 @@ function IconAction({
   label,
   tooltip,
   className,
+  isBusy,
+  children,
   ...props
 }: React.ComponentProps<typeof Button> & { label: string; tooltip: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button size="icon-lg" aria-label={label} className={className} {...props} />
+        {/* Busy: the spinner takes the icon's place */}
+        <Button size="icon-lg" aria-label={label} className={className} isBusy={isBusy} {...props}>
+          {!isBusy && children}
+        </Button>
       </TooltipTrigger>
       <TooltipContent>{tooltip}</TooltipContent>
     </Tooltip>
