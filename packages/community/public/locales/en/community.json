@@ -9,35 +9,58 @@
     "searchUsers": "Find Friends"
   },
   "manageGroupSheet": {
-    "title": "Manage Members",
-    "desc": "Manage roles and permissions in the group.",
-    "you": "(You)",
+    "title": "Manage group",
+    "desc": "Group details, people and role permissions.",
+    "saveChanges": "Save changes",
     "role_owner": "Owner",
     "role_admin": "Admin",
     "role_moderator": "Moderator",
     "role_member": "Member",
-    "actions": "Actions",
-    "makeAdmin": "Promote to Admin",
-    "makeModerator": "Promote to Moderator",
-    "makeMember": "Demote to Member",
-    "promoteToAdmin": "Promote to Admin",
-    "promoteToModerator": "Promote to Moderator",
-    "demoteToModerator": "Demote to Moderator",
-    "demoteToMember": "Demote to Member",
-    "transferOwnership": "Transfer Ownership",
+    "transferOwnership": "Transfer ownership",
     "removeMember": "Remove from group",
-    "inviteFriends": "Invite",
-    "transferConfirmTitle": "Transfer Ownership",
-    "transferConfirmDesc": "Are you sure you want to transfer ownership of this group? You will become an admin and lose full management rights.",
+    "deleteGroupBtn": "Delete group",
+    "transferConfirmTitle": "Transfer Group Ownership",
+    "transferConfirmDesc": "Are you sure you want to transfer ownership of this group? You will lose owner privileges.",
     "transferConfirmBtn": "Yes, transfer",
     "removeConfirmTitle": "Remove Member",
     "removeConfirmDesc": "Are you sure you want to remove this user from the group?",
     "removeConfirmBtn": "Yes, remove",
-    "dangerZoneTitle": "Danger Zone",
-    "deleteGroupBtn": "Delete group",
     "deleteConfirmTitle": "Delete Group",
     "deleteConfirmDesc": "Are you sure you want to permanently delete this group? All members will lose access and group data will be erased.",
-    "deleteConfirmBtn": "Yes, delete group"
+    "deleteConfirmBtn": "Yes, delete group",
+    "permissions": {
+      "editGroup": {
+        "title": "Edit group",
+        "desc": "name, description, photo"
+      },
+      "manageMembers": {
+        "title": "People",
+        "desc": "roles and removal"
+      },
+      "manageRequests": {
+        "title": "Requests",
+        "desc": "accepting and declining"
+      },
+      "inviteMembers": {
+        "title": "Invitations",
+        "desc": "inviting friends"
+      }
+    },
+    "tab_group": "Group",
+    "tab_people": "People",
+    "tab_permissions": "Permissions",
+    "roleOf": "Role: {{name}}",
+    "moreFor": "More options: {{name}}",
+    "menuHint": "In the “⋮” menu: remove from the group.",
+    "menuHintOwner": "In the “⋮” menu: remove from the group, hand over ownership.",
+    "noMatchTitle": "No such person in the group",
+    "noMatchDesc": "Check the spelling or invite them from the group view.",
+    "ownerCanAll": "The owner can always do everything.",
+    "permissionColumn": "Permission",
+    "roleShort_admin": "Admin",
+    "roleShort_moderator": "Mod.",
+    "roleShort_member": "Member",
+    "permissionFor": "{{permission}}: {{role}}"
   },
   "invitations": {
     "button": "Invitations",
@@ -91,15 +114,19 @@
     "removeError": "Failed to remove friend.",
     "notAuthenticated": "You must be logged in.",
     "manageGroupSheet": {
+      "updateSuccess": "Group information updated successfully.",
+      "updateError": "Failed to update group.",
+      "roleUpdateSuccess": "Role updated successfully.",
+      "permissionDenied": "Permission denied. Your role might have changed.",
+      "roleUpdateError": "Failed to update role.",
       "transferSuccess": "Ownership transferred successfully.",
       "transferError": "Failed to transfer ownership.",
-      "roleUpdateSuccess": "Role updated successfully.",
-      "roleUpdateError": "Failed to update role.",
       "removeSuccess": "User removed from group.",
       "removeError": "Failed to remove user.",
-      "permissionDenied": "Permission denied. Your role might have changed.",
       "deleteSuccess": "Group deleted successfully.",
-      "deleteError": "Failed to delete group."
+      "deleteError": "Failed to delete group.",
+      "permissionsUpdateSuccess": "Role permissions updated successfully.",
+      "permissionsUpdateError": "Failed to update role permissions."
     },
     "groupsView": {
       "createModal": {
@@ -125,21 +152,6 @@
       "rejectSuccess": "Invitation rejected",
       "rejectError": "Failed to reject invitation."
     },
-    "manageGroupSheet": {
-      "updateSuccess": "Group information updated successfully.",
-      "updateError": "Failed to update group.",
-      "roleUpdateSuccess": "Role updated successfully.",
-      "permissionDenied": "Permission denied. Your role might have changed.",
-      "roleUpdateError": "Failed to update role.",
-      "transferSuccess": "Ownership transferred successfully.",
-      "transferError": "Failed to transfer ownership.",
-      "removeSuccess": "User removed from group.",
-      "removeError": "Failed to remove user.",
-      "deleteSuccess": "Group deleted successfully.",
-      "deleteError": "Failed to delete group.",
-      "permissionsUpdateSuccess": "Role permissions updated successfully.",
-      "permissionsUpdateError": "Failed to update role permissions."
-    },
     "inviteToGroup": {
       "inviteSuccess": "Invitation sent",
       "inviteError": "Failed to send invitation."
@@ -162,16 +174,6 @@
     },
     "createModal": {
       "title": "Create a group",
-      "avatarLabel": "Group avatar (optional)",
-      "nameLabel": "Group name",
-      "namePlaceholder": "Enter name",
-      "descLabel": "Description (optional)",
-      "descPlaceholder": "What is this group about?",
-      "typeLabel": "Group type",
-      "typePrivate": "Private (invite-only)",
-      "typePublic": "Public (visible to everyone)",
-      "requiresApprovalLabel": "Requires member approval",
-      "requiresApprovalDesc": "If enabled, new members will need to be approved by an admin.",
       "cancel": "Cancel",
       "submit": "Create group"
     }
@@ -187,7 +189,6 @@
     "copyLinkBtn": "Copy link",
     "inviteFriends": "Invite",
     "manageBtn": "Manage",
-    "membersTitle": "Members",
     "loadingMembers": "Loading members...",
     "accessDenied": "Access Denied. You are not a member of this private group.",
     "requestPending": "Pending approval",
@@ -201,18 +202,17 @@
     "moreOptions": "More options",
     "isFriend": "Friend",
     "addFriend": "Add",
-    "cancelRequest": "Cancel",
-    "acceptRequest": "Accept"
-  },
-  "requestsSheet": {
-    "btnTitle": "Requests",
-    "btnTitlePending": "Requests ({{count}})",
-    "title": "Join requests",
-    "desc": "Manage group join requests.",
-    "empty": "No pending requests.",
-    "accept": "Accept",
-    "reject": "Decline",
-    "rejectSuccess": "Request declined."
+    "peopleTitle": "People",
+    "searchMember": "Search members",
+    "leadersGroup": "Running the group · {{count}}",
+    "membersGroup": "Members · {{count}}",
+    "you": "(you)",
+    "roleInvitesYou": "{{role}} · invites you",
+    "invited": "Invited",
+    "showMore": "Show {{count}} more",
+    "noMatchTitle": "No such person in the group",
+    "noMatchDesc": "Check the spelling.",
+    "approvalBadge": "Join by approval"
   },
   "hybridSearchbar": {
     "placeholder": "Find your group or search public ones...",
@@ -231,7 +231,7 @@
     "acceptAllConfirm": "Yes, join"
   },
   "inviteToGroup": {
-    "title": "Invite Users",
+    "title": "Invite to group",
     "desc": "Invite users to this group.",
     "search": "Search users by username...",
     "inviteBtn": "Invite",
@@ -242,67 +242,6 @@
     "emptyTitle": "No users found",
     "empty": "No users match your search criteria."
   },
-  "manageGroupSheet": {
-    "title": "Manage Group",
-    "desc": "Manage group information, permissions, and members.",
-    "inviteFriends": "Invite",
-    "editGroupSection": "Group Information",
-    "avatarLabel": "Group avatar (optional)",
-    "nameLabel": "Group name",
-    "namePlaceholder": "Enter name",
-    "descLabel": "Group description",
-    "descPlaceholder": "What is this group about?",
-    "typeLabel": "Group type",
-    "typePrivate": "Private (invite-only)",
-    "typePublic": "Public (visible to everyone)",
-    "requiresApprovalLabel": "Requires member approval",
-    "requiresApprovalDesc": "If enabled, new members will need to be approved by an admin.",
-    "saveChanges": "Save changes",
-    "membersSection": "Group Members",
-    "you": "You",
-    "role_owner": "Owner",
-    "role_admin": "Admin",
-    "role_moderator": "Moderator",
-    "role_member": "Member",
-    "promoteToAdmin": "Promote to Admin",
-    "promoteToModerator": "Promote to Moderator",
-    "demoteToModerator": "Demote to Moderator",
-    "demoteToMember": "Demote to Member",
-    "transferOwnership": "Transfer ownership",
-    "removeMember": "Remove from group",
-    "dangerZoneTitle": "Danger Zone",
-    "deleteGroupBtn": "Delete group",
-    "transferConfirmTitle": "Transfer Group Ownership",
-    "transferConfirmDesc": "Are you sure you want to transfer ownership of this group? You will lose owner privileges.",
-    "transferConfirmBtn": "Yes, transfer",
-    "removeConfirmTitle": "Remove Member",
-    "removeConfirmDesc": "Are you sure you want to remove this user from the group?",
-    "removeConfirmBtn": "Yes, remove",
-    "deleteConfirmTitle": "Delete Group",
-    "deleteConfirmDesc": "Are you sure you want to permanently delete this group? All members will lose access and group data will be erased.",
-    "deleteConfirmBtn": "Yes, delete group",
-    "rolesSection": "Role Management",
-    "rolesDesc": "Customize permissions for roles in the group.",
-    "savePermissions": "Save permissions",
-    "permissions": {
-      "editGroup": {
-        "title": "Edit group information",
-        "desc": "Allows changing group name, description, type, and avatar."
-      },
-      "manageMembers": {
-        "title": "Manage members",
-        "desc": "Allows changing roles and removing lower-ranking members."
-      },
-      "manageRequests": {
-        "title": "Manage requests",
-        "desc": "Allows accepting and rejecting join requests."
-      },
-      "inviteMembers": {
-        "title": "Invite members",
-        "desc": "Allows sending invitations to friends."
-      }
-    }
-  },
   "errors": {
     "notGroupMember": "You are not a member of this group, so you cannot send invitations."
   },
@@ -311,5 +250,32 @@
     "groupNameMax": "Group name can be at most 50 characters.",
     "descriptionMax": "Description can be at most 255 characters.",
     "avatarFile": "Choose an image file."
+  },
+  "joinRequests": {
+    "title": "Join requests",
+    "countLabel_one": "{{count}} request waiting",
+    "countLabel_other": "{{count}} requests waiting",
+    "waiting_one": "{{count}} person waiting",
+    "waiting_other": "{{count}} people waiting",
+    "emptyTitle": "No requests",
+    "emptyDesc": "When someone asks to join, you will see it here.",
+    "showAll": "Show all ({{count}})",
+    "acceptAllTitle": "Accept all requests ({{count}})?",
+    "acceptAllDesc": "All these people will join the group.",
+    "acceptAllConfirm": "Accept all"
+  },
+  "groupForm": {
+    "avatarLabel": "Group avatar (optional)",
+    "nameLabel": "Group name",
+    "namePlaceholder": "e.g. Mountain trip",
+    "descLabel": "Description (optional)",
+    "descPlaceholder": "What is this group about?",
+    "visibilityLabel": "Who sees the group",
+    "private": "Private",
+    "privateDesc": "By invitation only",
+    "public": "Public",
+    "publicDesc": "Anyone can find it",
+    "approvalLabel": "Join by approval",
+    "approvalDesc": "Requests go to the people running the group"
   }
 }

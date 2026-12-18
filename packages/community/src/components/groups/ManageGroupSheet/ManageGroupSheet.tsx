@@ -1,110 +1,162 @@
 import { useAuth } from "@flaner/shared/context";
-import { useSheet } from "@flaner/shared/hooks";
+import { useIsMobile, useSheet } from "@flaner/shared/hooks";
 import { compressImage, ONE_MB, uploadToCloudinary } from "@flaner/shared/utils";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-  Avatar,
   Button,
   ConfirmationPopup,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  FormImagePicker,
-  FormSelect,
-  FormSwitch,
-  FormTextArea,
-  FormTextField,
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
 } from "@flaner/ui-components";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Crown, MoreVertical, Settings, Shield, ShieldAlert, ShieldCheck, Trash2, UserMinus } from "lucide-react";
+import { Settings, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { FormProvider, useForm, useWatch } from "react-hook-form";
+import { FormProvider, useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
-import { getGroupAuthorization, isRolePromotion, type GroupMember, type GroupRole } from "../../../api/groups";
-import {
-  useDeleteGroupMutation,
-  useGetGroupMembersQuery,
-  useGetGroupQuery,
-  useGetUsersQuery,
-  useRemoveGroupMemberMutation,
-  useTransferGroupOwnershipMutation,
-  useUpdateGroupMemberRoleMutation,
-  useUpdateGroupMutation,
-} from "../../../hooks";
+import { getGroupAuthorization, type Group } from "../../../api/groups";
+import { useDeleteGroupMutation, useGetGroupMembersQuery, useGetGroupQuery, useUpdateGroupMutation } from "../../../hooks";
 import { useCommunityTranslations } from "../../../hooks/useCommunityTranslations";
 import { getGroupSchema, type GroupSchema } from "../../../utils/schemas/groups";
+import { GroupFormFields } from "../GroupFormFields";
+import { ManageGroupMembersList } from "../ManageGroupMembersList";
 import { ManageGroupRolesSection } from "../ManageGroupRolesSection";
-import { manageGroupSheetStyles } from "./ManageGroupSheet.styles";
+import { manageGroupSheetStyles as styles } from "./ManageGroupSheet.styles";
+import { ManageGroupSheetFooter } from "./ManageGroupSheetFooter";
 
-interface ManageGroupSheetProps {
+type ManageTab = "group" | "people" | "permissions";
+
+const toFormValues = (group: Group | null | undefined): GroupSchema => ({
+  name: group?.name || "",
+  description: group?.description || "",
+  type: group?.type || "private",
+  requiresApproval: group?.requiresApproval || false,
+  avatarUrl: group?.avatarUrl || "",
+});
+
+type ManageGroupSheetProps = {
   groupId: string;
-}
+  triggerClassName?: string;
+};
 
-export function ManageGroupSheet({ groupId }: ManageGroupSheetProps) {
+export function ManageGroupSheet({ groupId, triggerClassName }: ManageGroupSheetProps) {
   const { t } = useCommunityTranslations();
   const { user } = useAuth();
+  const isPhone = useIsMobile();
   const [isOpen, { setOpen }] = useSheet();
 
   const { data: group } = useGetGroupQuery(groupId);
-  const { data: members = [], isLoading: membersLoading } = useGetGroupMembersQuery(groupId);
-  const memberUserIds = members.map((m) => m.userId);
-  const { data: membersProfiles, isLoading: profilesLoading } = useGetUsersQuery(memberUserIds);
+  const { data: members = [] } = useGetGroupMembersQuery(groupId);
+  const auth = getGroupAuthorization({ group, members, userId: user?.uid });
 
+  const tabs: ManageTab[] = [
+    ...(auth.canEditGroup ? (["group"] as const) : []),
+    ...(auth.canManageMembers ? (["people"] as const) : []),
+    ...(auth.canManageRolePermissions ? (["permissions"] as const) : []),
+  ];
+  const [tab, setTab] = useState<ManageTab>(tabs[0] ?? "people");
+
+  const close = () => setOpen(false);
+
+  return (
+    <Sheet
+      open={isOpen}
+      onOpenChange={(open) => {
+        // Every opening starts on the first tab
+        if (open) setTab(tabs[0] ?? "people");
+        setOpen(open);
+      }}
+    >
+      <SheetTrigger asChild>
+        <Button variant="outline" className={triggerClassName}>
+          <Settings aria-hidden="true" />
+          {t("groupDetails.manageBtn")}
+        </Button>
+      </SheetTrigger>
+      <SheetContent side={isPhone ? "bottom" : "right"} className={styles.content}>
+        <SheetHeader className={styles.header}>
+          <SheetTitle className={styles.title}>{t("manageGroupSheet.title")}</SheetTitle>
+          <SheetDescription className="sr-only">{t("manageGroupSheet.desc")}</SheetDescription>
+        </SheetHeader>
+
+        <Tabs
+          value={tab}
+          onValueChange={(value) => setTab(tabs.find((candidate) => candidate === value) ?? tab)}
+          className={styles.tabs}
+        >
+          {/* Someone who may only manage people sees the list without tabs */}
+          {tabs.length > 1 && (
+            <TabsList className={styles.tabsList}>
+              {tabs.map((value) => (
+                <TabsTrigger key={value} value={value}>
+                  {t(`manageGroupSheet.tab_${value}`)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          )}
+
+          {auth.canEditGroup && (
+            <TabsContent value="group" forceMount className={styles.tabContent}>
+              <GroupInfoForm groupId={groupId} group={group} canDelete={auth.canDeleteGroup} onCancel={close} isOpen={isOpen} />
+            </TabsContent>
+          )}
+
+          {auth.canManageMembers && (
+            <TabsContent value="people" forceMount className={styles.tabContent}>
+              <div className={styles.body}>
+                <ManageGroupMembersList groupId={groupId} members={members} auth={auth} />
+              </div>
+            </TabsContent>
+          )}
+
+          {auth.canManageRolePermissions && (
+            <TabsContent value="permissions" forceMount className={styles.tabContent}>
+              {/* Remounts after a save, so the saved permissions become the new starting point */}
+              <ManageGroupRolesSection key={`${groupId}-${group?.updatedAt ?? 0}`} groupId={groupId} group={group} onCancel={close} />
+            </TabsContent>
+          )}
+        </Tabs>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+type GroupInfoFormProps = {
+  groupId: string;
+  group: Group | null | undefined;
+  canDelete: boolean;
+  isOpen: boolean;
+  onCancel: () => void;
+};
+
+/** "Group" tab: the group's photo, name, description, visibility and approval, then "Delete group" for the owner. */
+function GroupInfoForm({ groupId, group, canDelete, isOpen, onCancel }: GroupInfoFormProps) {
+  const { t } = useCommunityTranslations();
   const navigate = useNavigate();
   const updateGroupMutation = useUpdateGroupMutation();
-  const updateRoleMutation = useUpdateGroupMemberRoleMutation();
-  const transferOwnershipMutation = useTransferGroupOwnershipMutation();
-  const removeMemberMutation = useRemoveGroupMemberMutation();
   const deleteGroupMutation = useDeleteGroupMutation();
-
-  const [confirmTransferUserId, setConfirmTransferUserId] = useState<string | null>(null);
-  const [confirmRemoveUserId, setConfirmRemoveUserId] = useState<string | null>(null);
-  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const isUpdatingGroup = updateGroupMutation.isPending || isUploading;
-  const auth = getGroupAuthorization({ group, members, userId: user?.uid });
-  const { canEditGroup } = auth;
 
   const methods = useForm<GroupSchema>({
     resolver: zodResolver(getGroupSchema(t)),
-    defaultValues: {
-      name: group?.name || "",
-      description: group?.description || "",
-      type: group?.type || "private",
-      requiresApproval: group?.requiresApproval || false,
-      avatarUrl: group?.avatarUrl || "",
-    },
+    defaultValues: toFormValues(group),
   });
-
   const {
     handleSubmit,
     reset,
-    control,
     formState: { isDirty, isSubmitting },
   } = methods;
-  const groupType = useWatch({ control, name: "type" });
 
   useEffect(() => {
-    if (group && isOpen) {
-      reset({
-        name: group.name,
-        description: group.description || "",
-        type: group.type,
-        requiresApproval: group.requiresApproval || false,
-        avatarUrl: group.avatarUrl || "",
-      });
-    }
+    if (group && isOpen) reset(toFormValues(group));
   }, [group, isOpen, reset]);
 
   const onSaveGroup = async (data: GroupSchema) => {
@@ -127,86 +179,13 @@ export function ManageGroupSheet({ groupId }: ManageGroupSheetProps) {
         avatarUrl: finalAvatarUrl,
       };
 
-      await updateGroupMutation.mutateAsync({
-        groupId,
-        data: payload,
-      });
-
-      reset({
-        name: payload.name,
-        description: payload.description,
-        type: payload.type,
-        requiresApproval: payload.requiresApproval || false,
-        avatarUrl: payload.avatarUrl || "",
-      });
+      await updateGroupMutation.mutateAsync({ groupId, data: payload });
+      reset({ ...payload, requiresApproval: payload.requiresApproval || false, avatarUrl: payload.avatarUrl || "" });
     } catch (error) {
       // Reports a failed upload; a failed mutation is already logged and toasted globally (logError skips the repeat)
       reportError(error);
     } finally {
       setIsUploading(false);
-    }
-  };
-
-  // Helpers
-  const getRoleOption = (targetMember: GroupMember, roleToAssign: GroupRole) => {
-    const isPromotion = isRolePromotion(targetMember.role, roleToAssign);
-
-    if (roleToAssign === "admin") {
-      return {
-        label: t("manageGroupSheet.promoteToAdmin"),
-        icon: <ShieldCheck className="size-4 mr-2 text-info-text" />,
-      };
-    }
-
-    if (roleToAssign === "moderator") {
-      return {
-        label: isPromotion ? t("manageGroupSheet.promoteToModerator") : t("manageGroupSheet.demoteToModerator"),
-        icon: <ShieldAlert className="size-4 mr-2 text-warning-text" />,
-      };
-    }
-
-    if (roleToAssign === "member") {
-      return {
-        label: t("manageGroupSheet.demoteToMember"),
-        icon: <Shield className="size-4 mr-2 text-muted-foreground" />,
-      };
-    }
-
-    /* v8 ignore next */
-    return null;
-  };
-
-  const handleUpdateRole = async (targetUserId: string, newRole: GroupRole) => {
-    try {
-      await updateRoleMutation.mutateAsync({ groupId, userId: targetUserId, role: newRole });
-    } catch {
-      // Handled globally
-    }
-  };
-
-  const handleTransferOwnership = async () => {
-    /* v8 ignore next */
-    if (!user || !confirmTransferUserId) return;
-    try {
-      await transferOwnershipMutation.mutateAsync({
-        groupId,
-        currentOwnerId: user.uid,
-        newOwnerId: confirmTransferUserId,
-      });
-      setConfirmTransferUserId(null);
-    } catch {
-      // Handled globally
-    }
-  };
-
-  const handleRemoveMember = async () => {
-    /* v8 ignore next */
-    if (!confirmRemoveUserId) return;
-    try {
-      await removeMemberMutation.mutateAsync({ groupId, userId: confirmRemoveUserId });
-      setConfirmRemoveUserId(null);
-    } catch {
-      // Handled globally
     }
   };
 
@@ -220,283 +199,30 @@ export function ManageGroupSheet({ groupId }: ManageGroupSheetProps) {
     }
   };
 
-  const getRoleIcon = (role: GroupRole) => {
-    switch (role) {
-      case "owner":
-        return <Crown className="size-4 text-brand-text" />;
-      case "admin":
-        return <ShieldCheck className="size-4 text-info-text" />;
-      case "moderator":
-        return <ShieldAlert className="size-4 text-warning-text" />;
-      default:
-        return <Shield className="size-4 text-muted-foreground" />;
-    }
-  };
-
-  const getRoleTranslation = (role: GroupRole) => {
-    return t(`manageGroupSheet.role_${role}`) || role;
-  };
-
   return (
-    <>
-      <Sheet open={isOpen} onOpenChange={setOpen}>
-        <SheetTrigger asChild>
-          <Button variant="outline" className="rounded-xl h-9 sm:h-10 px-2.5 sm:px-4 text-xs sm:text-sm font-semibold flex-1 lg:flex-none flex items-center justify-center gap-1.5 cursor-pointer transition-all">
-            <Settings className="size-3.5 sm:size-4 shrink-0" />
-            <span>{t("groupDetails.manageBtn")}</span>
-          </Button>
-        </SheetTrigger>
-        <SheetContent className={manageGroupSheetStyles.sheetContent}>
-          <SheetHeader className={manageGroupSheetStyles.sheetHeader}>
-            <SheetTitle className="text-xl font-bold font-heading">{t("manageGroupSheet.title")}</SheetTitle>
-            <SheetDescription className="text-xs text-muted-foreground mt-1">
-              {t("manageGroupSheet.desc")}
-            </SheetDescription>
-          </SheetHeader>
+    <FormProvider {...methods}>
+      <form onSubmit={handleSubmit(onSaveGroup)} className={styles.form}>
+        <div className={styles.body}>
+          <GroupFormFields disabled={isUpdatingGroup} />
 
-          <div className={manageGroupSheetStyles.bodyContainer}>
-            <Accordion
-              type="multiple"
-              defaultValue={canEditGroup ? ["group-info"] : ["members"]}
-              className={manageGroupSheetStyles.accordion}
-            >
-              {/* Edit Group Section - Owner or role with editGroup permission */}
-              {canEditGroup && (
-                <AccordionItem value="group-info" className={manageGroupSheetStyles.accordionItem}>
-                  <AccordionTrigger className={manageGroupSheetStyles.accordionTrigger}>
-                    <span>{t("manageGroupSheet.editGroupSection")}</span>
-                  </AccordionTrigger>
-                  <AccordionContent className={manageGroupSheetStyles.accordionContent}>
-                    <FormProvider {...methods}>
-                      <form onSubmit={handleSubmit(onSaveGroup)} className={manageGroupSheetStyles.editForm}>
-                        <FormImagePicker
-                          control={control}
-                          name="avatarUrl"
-                          label={t("manageGroupSheet.avatarLabel")}
-                          disabled={isUpdatingGroup}
-                          maxSize={ONE_MB}
-                          cropShape="round"
-                          containerClassName="[&_[role=button]]:h-24! [&_[role=button]]:min-h-[6rem]! [&_[role=button]]:p-2! [&_[role=button]]:gap-0.5 [&_[role=button]_svg]:size-5! [&_[role=button]_svg]:mb-0.5! [&_[data-slot=attachment]]:h-24! [&_[data-slot=attachment]]:min-h-[6rem]! [&_[data-slot=attachment]]:p-2! [&_[data-slot=attachment-media]]:h-14! [&_[data-slot=attachment-media]]:w-14!"
-                        />
-
-                        <FormTextField
-                          control={control}
-                          name="name"
-                          label={t("manageGroupSheet.nameLabel")}
-                          placeholder={t("manageGroupSheet.namePlaceholder")}
-                          disabled={isUpdatingGroup}
-                        />
-
-                        <FormTextArea
-                          control={control}
-                          name="description"
-                          label={t("manageGroupSheet.descLabel")}
-                          placeholder={t("manageGroupSheet.descPlaceholder")}
-                          disabled={isUpdatingGroup}
-                          rows={2}
-                        />
-
-                        <FormSelect
-                          control={control}
-                          name="type"
-                          label={t("manageGroupSheet.typeLabel")}
-                          options={[
-                            { label: t("manageGroupSheet.typePrivate"), value: "private" },
-                            { label: t("manageGroupSheet.typePublic"), value: "public" },
-                          ]}
-                          isSearchable={false}
-                          disabled={isUpdatingGroup}
-                        />
-
-                        {groupType === "public" && (
-                          <div className="pt-1">
-                            <FormSwitch
-                              control={control}
-                              name="requiresApproval"
-                              label={t("manageGroupSheet.requiresApprovalLabel")}
-                              description={t("manageGroupSheet.requiresApprovalDesc")}
-                              disabled={isUpdatingGroup}
-                            />
-                          </div>
-                        )}
-
-                        <Button
-                          type="submit"
-                          variant="brand"
-                          isBusy={isUpdatingGroup || isSubmitting}
-                          disabled={!isDirty}
-                          className="w-full rounded-xl h-10 font-semibold"
-                        >
-                          {t("manageGroupSheet.saveChanges")}
-                        </Button>
-                      </form>
-                    </FormProvider>
-                  </AccordionContent>
-                </AccordionItem>
-              )}
-
-              {/* Roles Section - Owner only */}
-              {auth.canManageRolePermissions && (
-                <AccordionItem value="roles" className={manageGroupSheetStyles.accordionItem}>
-                  <AccordionTrigger className={manageGroupSheetStyles.accordionTrigger}>
-                    <span>{t("manageGroupSheet.rolesSection")}</span>
-                  </AccordionTrigger>
-                  <AccordionContent className={manageGroupSheetStyles.accordionContent}>
-                    <ManageGroupRolesSection
-                      key={`${groupId}-${group?.updatedAt ?? 0}`}
-                      groupId={groupId}
-                      group={group}
-                    />
-                  </AccordionContent>
-                </AccordionItem>
-              )}
-
-              {/* Members Section */}
-              <AccordionItem value="members" className={manageGroupSheetStyles.accordionItem}>
-                <AccordionTrigger className={manageGroupSheetStyles.accordionTrigger}>
-                  <div className="flex items-center gap-1.5">
-                    <span>{t("manageGroupSheet.membersSection")}</span>
-                    <span className="text-2xs font-normal lowercase">({members.length})</span>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className={manageGroupSheetStyles.accordionContent}>
-                  {membersLoading || profilesLoading ? (
-                    <div className="flex justify-center py-4 shrink-0">
-                      <div className="text-center text-muted-foreground">{t("groupDetails.loading")}</div>
-                    </div>
-                  ) : (
-                    <div className={manageGroupSheetStyles.membersList}>
-                      {members.map((member: GroupMember) => {
-                        const profile = membersProfiles?.find((p) => p.uid === member.userId);
-                        const displayName = profile?.username || member.userId;
-
-                        const canManage = auth.canManageMember(member);
-
-                        return (
-                          <div
-                            key={member.userId}
-                            className={manageGroupSheetStyles.memberItem}
-                          >
-                            <div className="flex items-center gap-3">
-                              <Avatar
-                                variant="brand"
-                                name={displayName}
-                                src={profile?.avatarUrl}
-                                className="size-10 border border-border text-sm"
-                              />
-                              <div>
-                                <div className="font-medium text-sm flex items-center gap-1.5">
-                                  {displayName}
-                                  {member.userId === user?.uid && (
-                                    <span className="text-3xs text-muted-foreground border bg-card px-1.5 py-0.5 rounded-sm ml-1">
-                                      {t("manageGroupSheet.you")}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                                  {getRoleIcon(member.role)}
-                                  {getRoleTranslation(member.role)}
-                                </div>
-                              </div>
-                            </div>
-
-                            {canManage && (
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon" className="size-8 rounded-full">
-                                    <MoreVertical className="size-4 text-muted-foreground" />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-48">
-                                  {auth.getAssignableRoles(member).map((roleToAssign) => {
-                                    const option = getRoleOption(member, roleToAssign);
-                                    /* v8 ignore next */
-                                    if (!option) return null;
-
-                                    return (
-                                      <DropdownMenuItem
-                                        key={roleToAssign}
-                                        onClick={() => handleUpdateRole(member.userId, roleToAssign)}
-                                      >
-                                        {option.icon}
-                                        {option.label}
-                                      </DropdownMenuItem>
-                                    );
-                                  })}
-
-                                  {auth.canTransferOwnership(member) && (
-                                    <DropdownMenuItem
-                                      className="text-warning-text focus:text-warning-text"
-                                      onClick={() => setConfirmTransferUserId(member.userId)}
-                                    >
-                                      <Crown className="size-4 mr-2" />
-                                      {t("manageGroupSheet.transferOwnership")}
-                                    </DropdownMenuItem>
-                                  )}
-
-                                  <DropdownMenuItem
-                                    className="text-destructive focus:text-destructive"
-                                    onClick={() => setConfirmRemoveUserId(member.userId)}
-                                  >
-                                    <UserMinus className="size-4 mr-2" />
-                                    {t("manageGroupSheet.removeMember")}
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </div>
-
-          {/* Footer - Danger Zone (always visible) */}
-          {auth.canDeleteGroup && (
-            <div className={manageGroupSheetStyles.dangerZone}>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-destructive mb-2 px-0.5">
-                {t("manageGroupSheet.dangerZoneTitle")}
-              </h4>
+          {canDelete && (
+            <div className={styles.danger}>
               <Button
+                type="button"
                 variant="outline"
                 isBusy={deleteGroupMutation.isPending}
-                className={manageGroupSheetStyles.deleteButton}
+                className={styles.deleteButton}
                 onClick={() => setIsDeleteConfirmOpen(true)}
               >
-                <Trash2 className="size-4" />
+                <Trash2 aria-hidden="true" />
                 {t("manageGroupSheet.deleteGroupBtn")}
               </Button>
             </div>
           )}
-        </SheetContent>
-      </Sheet>
+        </div>
 
-      <ConfirmationPopup
-        open={!!confirmTransferUserId}
-        onOpenChange={(isOpen) => !isOpen && setConfirmTransferUserId(null)}
-        title={t("manageGroupSheet.transferConfirmTitle")}
-        description={t("manageGroupSheet.transferConfirmDesc")}
-        confirmLabel={t("manageGroupSheet.transferConfirmBtn")}
-        cancelLabel={t("groupDetails.cancelBtn")}
-        variant="destructive"
-        isConfirming={transferOwnershipMutation.isPending}
-        onConfirm={handleTransferOwnership}
-      />
-
-      <ConfirmationPopup
-        open={!!confirmRemoveUserId}
-        onOpenChange={(isOpen) => !isOpen && setConfirmRemoveUserId(null)}
-        title={t("manageGroupSheet.removeConfirmTitle")}
-        description={t("manageGroupSheet.removeConfirmDesc")}
-        confirmLabel={t("manageGroupSheet.removeConfirmBtn")}
-        cancelLabel={t("groupDetails.cancelBtn")}
-        variant="destructive"
-        isConfirming={removeMemberMutation.isPending}
-        onConfirm={handleRemoveMember}
-      />
+        <ManageGroupSheetFooter onCancel={onCancel} isBusy={isUpdatingGroup || isSubmitting} disabled={!isDirty} />
+      </form>
 
       <ConfirmationPopup
         open={isDeleteConfirmOpen}
@@ -509,9 +235,8 @@ export function ManageGroupSheet({ groupId }: ManageGroupSheetProps) {
         isConfirming={deleteGroupMutation.isPending}
         onConfirm={handleDeleteGroup}
       />
-    </>
+    </FormProvider>
   );
 }
 
 export default ManageGroupSheet;
-

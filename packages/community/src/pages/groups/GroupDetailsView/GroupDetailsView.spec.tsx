@@ -6,7 +6,6 @@ import { renderWithProviders, createMockGroup, createMockUser } from "@flaner/te
 import { GroupDetailsView } from "./GroupDetailsView";
 import * as hooks from "../../../hooks";
 import type { Group } from "../../../api/groups";
-import type { FriendStatus } from "../../../hooks";
 
 const mockNavigate = vi.fn();
 
@@ -30,23 +29,24 @@ vi.mock("../../../components/groups/ManageGroupSheet", () => ({
   ManageGroupSheet: () => <div data-testid="manage-group-sheet" />,
 }));
 
-vi.mock("../../../components/groups/RequestsSheet", () => ({
-  RequestsSheet: () => <div data-testid="requests-sheet" />,
+vi.mock("../../../components/groups/JoinRequestsPanel", () => ({
+  JoinRequestsPanel: () => <div data-testid="join-requests-panel" />,
+}));
+
+vi.mock("../../../components/groups/GroupMembersSection", () => ({
+  GroupMembersSection: ({ members }: { members: { userId: string }[] }) => (
+    <div data-testid="members-section">{members.map((m) => m.userId).join(",")}</div>
+  ),
 }));
 
 vi.mock("../../../hooks", () => ({
   useGetUserGroupsQuery: vi.fn(),
   useGetGroupQuery: vi.fn(),
   useGetGroupMembersQuery: vi.fn(),
-  useGetUsersQuery: vi.fn(),
   useGetUserGroupRequestQuery: vi.fn(),
-  useFriendStatus: vi.fn(),
   useAddGroupMemberMutation: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useRequestJoinGroupMutation: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useRemoveGroupMemberMutation: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
-  useSendFriendRequestMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
-  useCancelFriendRequestMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
-  useAcceptFriendRequestMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
 }));
 
 vi.mock("../../../hooks/useCommunityTranslations", () => ({
@@ -61,9 +61,6 @@ vi.mock("../../../hooks/useCommunityTranslations", () => ({
 
 const currentUser = createMockUser({ uid: "user-123", username: "currentuser" });
 
-const mockFriendStatuses = (statuses: Record<string, FriendStatus>) =>
-  vi.mocked(hooks.useFriendStatus).mockReturnValue((uid) => (uid === currentUser.uid ? "self" : (statuses[uid] ?? "none")));
-
 describe("GroupDetailsView page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -72,17 +69,10 @@ describe("GroupDetailsView page", () => {
       data: null,
     } as unknown as ReturnType<typeof hooks.useGetUserGroupRequestQuery>);
 
-    mockFriendStatuses({});
-
     vi.mocked(hooks.useGetGroupMembersQuery).mockReturnValue({
       data: [],
       isLoading: false,
     } as unknown as ReturnType<typeof hooks.useGetGroupMembersQuery>);
-
-    vi.mocked(hooks.useGetUsersQuery).mockReturnValue({
-      data: [],
-      isLoading: false,
-    } as unknown as ReturnType<typeof hooks.useGetUsersQuery>);
   });
 
   it("renders loading state when group data is loading", () => {
@@ -137,16 +127,12 @@ describe("GroupDetailsView page", () => {
       isLoading: false,
     } as unknown as ReturnType<typeof hooks.useGetGroupMembersQuery>);
 
-    vi.mocked(hooks.useGetUsersQuery).mockReturnValue({
-      data: [{ uid: "user-123", username: "ClimberOwner" } as never],
-      isLoading: false,
-    } as unknown as ReturnType<typeof hooks.useGetUsersQuery>);
-
     renderWithProviders(<GroupDetailsView />, { user: currentUser });
 
     expect(screen.getByText("Mountain Hikers")).toBeInTheDocument();
     expect(screen.getByText("Hikes and trails")).toBeInTheDocument();
-    expect(screen.getByText("ClimberOwner")).toBeInTheDocument();
+    expect(screen.getByTestId("members-section")).toHaveTextContent("user-123");
+    expect(screen.getByText("manageGroupSheet.role_owner")).toBeInTheDocument();
     expect(screen.getByTestId("manage-group-sheet")).toBeInTheDocument();
     expect(screen.getByText(/groupDetails\.membersCount/)).toBeInTheDocument();
   });
@@ -302,89 +288,15 @@ describe("GroupDetailsView page", () => {
     expect(writeTextMock).toHaveBeenCalled();
   });
 
-  it("renders friend request actions on other member cards", async () => {
-    const user = userEvent.setup();
-    const sendFriendMock = vi.fn();
-    const cancelFriendMock = vi.fn();
-    const acceptFriendMock = vi.fn();
-
-    vi.mocked(hooks.useSendFriendRequestMutation).mockReturnValue({
-      mutate: sendFriendMock,
-      isPending: false,
-    } as never);
-    vi.mocked(hooks.useCancelFriendRequestMutation).mockReturnValue({
-      mutate: cancelFriendMock,
-      isPending: false,
-    } as never);
-    vi.mocked(hooks.useAcceptFriendRequestMutation).mockReturnValue({
-      mutate: acceptFriendMock,
-      isPending: false,
-    } as never);
-
-    const mockGroup: Group = createMockGroup({ id: "grp-1" });
-    vi.mocked(hooks.useGetUserGroupsQuery).mockReturnValue({ data: [mockGroup] } as never);
-    vi.mocked(hooks.useGetGroupQuery).mockReturnValue({ data: mockGroup, isLoading: false } as never);
-    vi.mocked(hooks.useGetGroupMembersQuery).mockReturnValue({
-      data: [
-        { userId: "user-123", role: "owner", joinedAt: 100 },
-        { userId: "user-add", role: "member", joinedAt: 200 },
-        { userId: "user-sent", role: "member", joinedAt: 200 },
-        { userId: "user-recv", role: "member", joinedAt: 200 },
-      ],
-      isLoading: false,
-    } as never);
-
-    vi.mocked(hooks.useGetUsersQuery).mockReturnValue({
-      data: [
-        { uid: "user-123", username: "currentuser" } as never,
-        { uid: "user-add", username: "AddUser" } as never,
-        { uid: "user-sent", username: "SentUser" } as never,
-        { uid: "user-recv", username: "RecvUser" } as never,
-      ],
-      isLoading: false,
-    } as never);
-
-    mockFriendStatuses({ "user-sent": "outgoing", "user-recv": "incoming" });
-
-    renderWithProviders(<GroupDetailsView />, { user: currentUser });
-
-    // Add friend
-    const addFriendBtn = screen.getByRole("button", { name: "groupDetails.addFriend" });
-    await user.click(addFriendBtn);
-    expect(sendFriendMock).toHaveBeenCalledWith(
-      expect.objectContaining({ uid: "user-add", username: "AddUser" })
-    );
-
-    // Cancel friend request
-    const cancelFriendBtn = screen.getByRole("button", { name: "groupDetails.cancelRequest" });
-    await user.click(cancelFriendBtn);
-    expect(cancelFriendMock).toHaveBeenCalledWith("user-sent");
-
-    // Accept friend request
-    const acceptFriendBtn = screen.getByRole("button", { name: "groupDetails.acceptRequest" });
-    await user.click(acceptFriendBtn);
-    expect(acceptFriendMock).toHaveBeenCalledWith(
-      expect.objectContaining({ uid: "user-recv", username: "RecvUser" })
-    );
-  });
-
-  it("identifies existing friends and opens invite friends modal", async () => {
+  it("goes back to the list and opens the invite modal", async () => {
     const user = userEvent.setup();
     const mockGroup: Group = createMockGroup({ id: "grp-1", ownerId: "user-123" });
     vi.mocked(hooks.useGetUserGroupsQuery).mockReturnValue({ data: [mockGroup] } as never);
     vi.mocked(hooks.useGetGroupQuery).mockReturnValue({ data: mockGroup, isLoading: false } as never);
-    mockFriendStatuses({ "user-already-friend": "friend" });
     vi.mocked(hooks.useGetGroupMembersQuery).mockReturnValue({
       data: [
         { userId: "user-123", role: "owner", joinedAt: 100 },
         { userId: "user-already-friend", role: "member", joinedAt: 200 },
-      ],
-      isLoading: false,
-    } as never);
-    vi.mocked(hooks.useGetUsersQuery).mockReturnValue({
-      data: [
-        { uid: "user-123", username: "currentuser" } as never,
-        { uid: "user-already-friend", username: "AlreadyFriend" } as never,
       ],
       isLoading: false,
     } as never);
@@ -400,7 +312,7 @@ describe("GroupDetailsView page", () => {
     }
 
     // Check invite friends button opens invite modal
-    const inviteBtn = screen.getByRole("button", { name: /manageGroupSheet\.inviteFriends/i });
+    const inviteBtn = screen.getByRole("button", { name: "groupDetails.inviteFriends" });
     await user.click(inviteBtn);
     expect(screen.getByTestId("invite-modal")).toBeInTheDocument();
   });
@@ -472,92 +384,40 @@ describe("GroupDetailsView page", () => {
     mockGroupId = "grp-1";
   });
 
-  it("renders pending loaders when friend request mutations are pending", () => {
-    const mockGroup: Group = createMockGroup({ id: "grp-1" });
-    vi.mocked(hooks.useGetUserGroupsQuery).mockReturnValue({ data: [mockGroup] } as never);
-    vi.mocked(hooks.useGetGroupQuery).mockReturnValue({ data: mockGroup, isLoading: false } as never);
-    vi.mocked(hooks.useGetGroupMembersQuery).mockReturnValue({
-      data: [
-        { userId: "user-123", role: "owner", joinedAt: 100 },
-        { userId: "user-sent", role: "member", joinedAt: 200 },
-        { userId: "user-recv", role: "member", joinedAt: 200 },
-        { userId: "user-add", role: "member", joinedAt: 200 },
-      ],
-      isLoading: false,
-    } as never);
+  describe("join requests panel", () => {
+    const showAs = (role: "owner" | "moderator", group: Partial<Group>) => {
+      const mockGroup = createMockGroup({ id: "grp-1", ...group }) as unknown as Group;
+      vi.mocked(hooks.useGetUserGroupsQuery).mockReturnValue({ data: [mockGroup] } as never);
+      vi.mocked(hooks.useGetGroupQuery).mockReturnValue({ data: mockGroup, isLoading: false } as never);
+      vi.mocked(hooks.useGetGroupMembersQuery).mockReturnValue({
+        data: [{ userId: "user-123", role, joinedAt: 100 }],
+        isLoading: false,
+      } as never);
+      renderWithProviders(<GroupDetailsView />, { user: currentUser });
+    };
 
-    vi.mocked(hooks.useGetUsersQuery).mockReturnValue({
-      data: [
-        { uid: "user-sent", username: "SentUser" } as never,
-        { uid: "user-recv", username: "RecvUser" } as never,
-        { uid: "user-add", username: "AddUser" } as never,
-      ],
-      isLoading: false,
-    } as never);
+    it("shows the panel and the approval badge in a public group with approval", () => {
+      showAs("owner", { type: "public", requiresApproval: true });
+      expect(screen.getByTestId("join-requests-panel")).toBeInTheDocument();
+      expect(screen.getByText("groupDetails.approvalBadge")).toBeInTheDocument();
+    });
 
-    mockFriendStatuses({ "user-sent": "outgoing", "user-recv": "incoming" });
+    it("hides it without the permission", () => {
+      // Default permissions: moderators do not answer requests
+      showAs("moderator", { type: "public", requiresApproval: true });
+      expect(screen.queryByTestId("join-requests-panel")).not.toBeInTheDocument();
+      expect(screen.getByTestId("members-section")).toBeInTheDocument();
+    });
 
-    vi.mocked(hooks.useCancelFriendRequestMutation).mockReturnValue({
-      mutate: vi.fn(),
-      isPending: true,
-      variables: "user-sent",
-    } as never);
+    it("hides it in a public group without approval", () => {
+      showAs("owner", { type: "public", requiresApproval: false });
+      expect(screen.queryByTestId("join-requests-panel")).not.toBeInTheDocument();
+      expect(screen.queryByText("groupDetails.approvalBadge")).not.toBeInTheDocument();
+    });
 
-    vi.mocked(hooks.useAcceptFriendRequestMutation).mockReturnValue({
-      mutate: vi.fn(),
-      isPending: true,
-      variables: { uid: "user-recv" },
-    } as never);
-
-    vi.mocked(hooks.useSendFriendRequestMutation).mockReturnValue({
-      mutate: vi.fn(),
-      isPending: true,
-      variables: { uid: "user-add" },
-    } as never);
-
-    renderWithProviders(<GroupDetailsView />, { user: currentUser });
-
-    const loaders = document.querySelectorAll(".animate-spin");
-    expect(loaders.length).toBeGreaterThanOrEqual(3);
-  });
-
-  it("renders loadingMembers when members are loading, and handles member avatar and unknown role", () => {
-    const mockGroup = createMockGroup({ id: "grp-1", name: "Hikers" }) as unknown as Group;
-    vi.mocked(hooks.useGetUserGroupsQuery).mockReturnValue({
-      data: [mockGroup],
-      isLoading: false,
-    } as never);
-    vi.mocked(hooks.useGetGroupQuery).mockReturnValue({
-      data: mockGroup,
-      isLoading: false,
-    } as never);
-
-    // 1. Profiles loading (with members loaded)
-    vi.mocked(hooks.useGetGroupMembersQuery).mockReturnValue({
-      data: [{ userId: "user-123", role: "owner", joinedAt: 100 }],
-      isLoading: false,
-    } as never);
-    vi.mocked(hooks.useGetUsersQuery).mockReturnValue({
-      data: undefined,
-      isLoading: true,
-    } as never);
-
-    const { unmount } = renderWithProviders(<GroupDetailsView />, { user: currentUser });
-    expect(screen.getByText("groupDetails.loadingMembers")).toBeInTheDocument();
-    unmount();
-
-    // 2. Member with avatarUrl and custom role
-    vi.mocked(hooks.useGetGroupMembersQuery).mockReturnValue({
-      data: [{ userId: "user-custom", role: "elder" as never, joinedAt: 100 }],
-      isLoading: false,
-    } as never);
-    vi.mocked(hooks.useGetUsersQuery).mockReturnValue({
-      data: [{ uid: "user-custom", username: "ElderSage", avatarUrl: "https://example.com/sage.png" } as never],
-      isLoading: false,
-    } as never);
-
-    renderWithProviders(<GroupDetailsView />, { user: currentUser });
-    expect(screen.getByText("ElderSage")).toBeInTheDocument();
+    it("hides it in a private group even with approval stored", () => {
+      showAs("owner", { type: "private", requiresApproval: true });
+      expect(screen.queryByTestId("join-requests-panel")).not.toBeInTheDocument();
+    });
   });
 });
-
