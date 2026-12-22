@@ -24,6 +24,7 @@ vi.mock("../../../../hooks", () => ({
       if (opt?.weight) return `${key}:${opt.weight}`;
       return key;
     },
+    i18n: { language: "en" },
   }),
   useGetStartupWasteQuery: () => ({
     data: 1.5,
@@ -68,6 +69,25 @@ describe("QuickUsageModal", () => {
 
     expect(screen.getByText("Spool 1")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("spooler.spools.modelWeightPlaceholder")).toBeInTheDocument();
+  });
+
+  it("shows what the print takes and what stays on the spool", async () => {
+    render(<QuickUsageModal isOpen={true} onClose={vi.fn()} spool={mockSpool} />);
+
+    await userEvent.type(screen.getByLabelText("spooler.spools.modelWeight"), "24.5");
+
+    expect(screen.getByText("24.5 g")).toBeInTheDocument();
+    expect(screen.getByText("1.5 g")).toBeInTheDocument();
+    // 500 g − 24.5 g − 1.5 g
+    expect(screen.getByText("474 g")).toBeInTheDocument();
+  });
+
+  it("never shows less than an empty spool left", async () => {
+    render(<QuickUsageModal isOpen={true} onClose={vi.fn()} spool={mockSpool} />);
+
+    await userEvent.type(screen.getByLabelText("spooler.spools.modelWeight"), "600");
+
+    expect(screen.getByText("0 g")).toBeInTheDocument();
   });
 
   it("submits usage and calls mutate with modelWeight + startupWaste", async () => {

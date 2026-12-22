@@ -1,20 +1,28 @@
 import React, { useState } from "react";
-import { Archive, Calendar, Loader2, Scale, Trash2 } from "lucide-react";
+import { Printer, RotateCcw } from "lucide-react";
 import {
   Button,
+  Card,
   ConfirmationPopup,
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
+  EmptyState,
+  ListItem,
+  Skeleton,
 } from "@flaner/ui-components";
-import type { FilamentSpool } from "../../../../api/spools";
+import type { FilamentSpool, SpoolPrint } from "../../../../api/spools";
+import { resolveColorHex } from "../../../../utils/filamentCatalog";
+import { formatGrams } from "../../../../utils/weight";
 import {
   useGetSpoolPrintsQuery,
   useUndoLastPrintMutation,
   useToolsTranslations,
 } from "../../../../hooks";
+import { ListPanel } from "../../../ListPanel";
+import { SpoolSummary } from "../../SpoolSummary";
+import { spoolHistoryModalStyles as styles } from "./SpoolHistoryModal.styles";
 
 type SpoolHistoryModalProps = {
   isOpen: boolean;
@@ -28,9 +36,11 @@ export const SpoolHistoryModal: React.FC<SpoolHistoryModalProps> = ({
   spool,
 }) => {
   const { t, i18n } = useToolsTranslations();
-  const [confirmUndoPrint, setConfirmUndoPrint] = useState<{ id: string; usedWeight: number } | null>(null);
+  const [confirmUndoPrint, setConfirmUndoPrint] = useState<SpoolPrint | null>(null);
 
-  const { data: prints = [], isLoading } = useGetSpoolPrintsQuery(isOpen ? spool.id : undefined);
+  // Newest first
+  const { data: prints = [], isLoading, isError } = useGetSpoolPrintsQuery(isOpen ? spool.id : undefined);
+  const totalUsed = prints.reduce((sum, print) => sum + print.usedWeight, 0);
 
   const undoPrintMutation = useUndoLastPrintMutation({
     onSuccess: () => {
@@ -38,20 +48,14 @@ export const SpoolHistoryModal: React.FC<SpoolHistoryModalProps> = ({
     },
   });
 
+  const grams = (value: number) => formatGrams(value, i18n.language);
+
   const formatDate = (createdAt: number) => {
     const date = new Date(createdAt);
-    const locale = i18n.language === "pl" ? "pl-PL" : "en-US";
-    return {
-      dateStr: date.toLocaleDateString(locale, {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      }),
-      timeStr: date.toLocaleTimeString(locale, {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    };
+    if (date.toDateString() !== new Date().toDateString()) return date.toLocaleDateString(i18n.language);
+    return t("spooler.history.today", {
+      time: date.toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" }),
+    });
   };
 
   const handleConfirmUndo = () => {
@@ -63,6 +67,53 @@ export const SpoolHistoryModal: React.FC<SpoolHistoryModalProps> = ({
     }
   };
 
+  const renderPrints = () => {
+    if (isLoading) return <Skeleton className={styles.skeleton} />;
+    if (isError) return <EmptyState size="sm" title={t("errors.fetchError", { ns: "common" })} />;
+    if (prints.length === 0) {
+      return (
+        <Card padding="none">
+          <EmptyState size="sm" icon={<Printer />} title={t("spooler.history.empty")} />
+        </Card>
+      );
+    }
+    return (
+      <ListPanel
+        title={`${t("spooler.history.prints")} · ${prints.length} · ${t("spooler.history.total", { weight: grams(totalUsed) })}`}
+      >
+        {prints.map((print, index) => (
+          <li key={print.id}>
+            <ListItem
+              variant="plain"
+              className={styles.row}
+              leading={
+                <div className={styles.icon}>
+                  <Printer />
+                </div>
+              }
+              title={`−${grams(print.usedWeight)}`}
+              description={formatDate(print.createdAt)}
+              trailing={
+                // Only the last print can be undone
+                index === 0 && (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    disabled={undoPrintMutation.isPending}
+                    onClick={() => setConfirmUndoPrint(print)}
+                  >
+                    <RotateCcw />
+                    {t("spooler.history.undo")}
+                  </Button>
+                )
+              }
+            />
+          </li>
+        ))}
+      </ListPanel>
+    );
+  };
+
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -71,93 +122,18 @@ export const SpoolHistoryModal: React.FC<SpoolHistoryModalProps> = ({
             <DialogTitle>{t("spooler.spools.printHistory")}</DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-4 pt-2">
-            {/* Header / Spool overview */}
-            <div className="bg-card border border-border rounded-xl p-4 flex items-center justify-between text-left shadow-xs">
-              <div className="flex items-center gap-3">
-                <div
-                  className="size-7 rounded-full border border-border/60 flex-shrink-0 shadow-xs"
-                  style={{ backgroundColor: spool.colorHex }}
-                />
-                <div>
-                  <h4 className="font-bold text-foreground text-sm truncate max-w-[200px]" title={spool.name}>
-                    {spool.name}
-                  </h4>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {spool.material} {spool.type} • {spool.colorName}
-                  </p>
-                </div>
-              </div>
-              <div className="text-right">
-                <span className="text-xs text-muted-foreground block">{t("spooler.spools.remainingWeight")}:</span>
-                <span className="font-bold text-sm text-foreground">{spool.currentWeight}g</span>
-              </div>
-            </div>
+          <SpoolSummary
+            name={spool.name}
+            description={t("spooler.spools.remainingOf", {
+              weight: grams(spool.currentWeight),
+              total: grams(spool.initialWeight),
+            })}
+            colorHex={resolveColorHex(spool)}
+            currentWeight={spool.currentWeight}
+            initialWeight={spool.initialWeight}
+          />
 
-            {/* Prints List */}
-            <div>
-              {isLoading ? (
-                <div className="flex flex-col items-center justify-center py-10 gap-2">
-                  <Loader2 className="size-6 text-brand-text animate-spin" />
-                  <p className="text-xs text-muted-foreground">{t("spooler.spools.loadingHistory")}</p>
-                </div>
-              ) : prints.length === 0 ? (
-                <div className="bg-card border border-dashed border-border rounded-xl py-10 px-4 text-center">
-                  <Archive className="size-8 text-muted-foreground mx-auto mb-2 opacity-50" />
-                  <p className="text-muted-foreground text-xs">{t("spooler.spools.noHistory")}</p>
-                </div>
-              ) : (
-                <div className="border border-border rounded-xl overflow-hidden divide-y divide-border bg-card">
-                  <div className="grid grid-cols-2 px-4 py-2 text-xs font-semibold text-muted-foreground text-left">
-                    <span className="flex items-center gap-1.5">
-                      <Calendar className="size-3.5" />
-                      {t("spooler.spools.date")}
-                    </span>
-                    <span className="flex items-center gap-1.5 justify-end">
-                      <Scale className="size-3.5" />
-                      {t("spooler.spools.usedFilament")}
-                    </span>
-                  </div>
-
-                  <div className="max-h-[300px] overflow-y-auto divide-y divide-border">
-                    {prints.map((print) => {
-                      const formatted = formatDate(print.createdAt);
-                      return (
-                        <div
-                          key={print.id}
-                          className="grid grid-cols-2 px-4 py-3 text-sm hover:bg-muted/20 transition-all text-left"
-                        >
-                          <div className="flex flex-col">
-                            <span className="font-medium text-foreground text-xs">{formatted.dateStr}</span>
-                            <span className="text-3xs text-muted-foreground">{formatted.timeStr}</span>
-                          </div>
-                          <div className="flex items-center justify-end font-semibold text-brand-text gap-2">
-                            <span>-{print.usedWeight}g</span>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setConfirmUndoPrint({ id: print.id, usedWeight: print.usedWeight })}
-                              disabled={undoPrintMutation.isPending}
-                              className="size-7 p-0 text-muted-foreground hover:text-destructive"
-                              title={t("spooler.spools.undoLastPrint")}
-                            >
-                              <Trash2 className="size-3.5" />
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>
-                {t("spooler.common.close")}
-              </Button>
-            </DialogFooter>
-          </div>
+          {renderPrints()}
         </DialogContent>
       </Dialog>
 
@@ -168,12 +144,12 @@ export const SpoolHistoryModal: React.FC<SpoolHistoryModalProps> = ({
         title={t("spooler.spools.undoConfirmTitle")}
         description={
           confirmUndoPrint
-            ? t("spooler.spools.undoConfirmMessage", { weight: confirmUndoPrint.usedWeight })
+            ? t("spooler.spools.undoConfirmMessage", { weight: grams(confirmUndoPrint.usedWeight) })
             : ""
         }
         confirmLabel={t("spooler.spools.undoLastPrint")}
         cancelLabel={t("spooler.common.cancel")}
-        variant="destructive"
+        variant="brand"
         isConfirming={undoPrintMutation.isPending}
       />
     </>

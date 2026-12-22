@@ -2,9 +2,7 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { TooltipProvider } from "@flaner/ui-components";
 import { SpoolsTab } from "./SpoolsTab";
-import type { FilamentTemplate } from "../../../api/templates";
 import type { FilamentSpool, RecordUsageResult } from "../../../api/spools";
 
 const mockSpools: FilamentSpool[] = [
@@ -40,16 +38,9 @@ const mockSpools: FilamentSpool[] = [
   },
 ];
 
-let queryState = {
-  data: mockSpools,
-  isLoading: false,
-};
-
 const markAsFinishedMutateMock = vi.fn();
 const undoLastPrintMutateMock = vi.fn();
 const deleteSpoolMutateMock = vi.fn();
-const addSpoolMutateMock = vi.fn();
-const editSpoolMutateMock = vi.fn();
 
 let mockRecordUsageSuccessIsFinished = false;
 
@@ -61,7 +52,6 @@ vi.mock("../../../hooks", () => ({
     },
     i18n: { language: "en" },
   }),
-  useGetSpoolsQuery: () => queryState,
   useMarkSpoolAsFinishedMutation: (opts?: { onSuccess?: () => void }) => ({
     mutate: (vars: unknown) => {
       markAsFinishedMutateMock(vars);
@@ -83,8 +73,6 @@ vi.mock("../../../hooks", () => ({
     },
     isPending: false,
   }),
-  useAddSpoolMutation: () => ({ mutate: addSpoolMutateMock, isPending: false }),
-  useEditSpoolMutation: () => ({ mutate: editSpoolMutateMock, isPending: false }),
   useGetStartupWasteQuery: () => ({ data: 1.5, isLoading: false }),
   useRecordSpoolUsageMutation: (opts?: { onSuccess?: (result: RecordUsageResult) => void }) => ({
     mutate: () => {
@@ -100,404 +88,160 @@ vi.mock("../../../hooks", () => ({
   useGetLastSpoolPrintQuery: () => ({ data: { id: "print-1", usedWeight: 10, createdAt: null } }),
 }));
 
-const mockTemplates: FilamentTemplate[] = [
-  {
-    createdAt: 1700000000000,
-    id: "tmpl-1",
-    userId: "user-1",
-    material: "PLA",
-    type: "Basic",
-    colorName: "Jade White",
-    colorHex: "#ffffff",
-    defaultWeight: 1000,
-  },
-];
+const onOpenForm = vi.fn();
+const onAddTemplate = vi.fn();
 
-const renderWithTooltip = (ui: React.ReactElement) => {
-  return render(<TooltipProvider>{ui}</TooltipProvider>);
+const tab = (props: Partial<React.ComponentProps<typeof SpoolsTab>> = {}) => (
+  <SpoolsTab
+    spools={mockSpools}
+    material={null}
+    hasTemplates
+    onOpenForm={onOpenForm}
+    onAddTemplate={onAddTemplate}
+    {...props}
+  />
+);
+
+const card = () => screen.getByRole("article", { name: "Spool Alpha" });
+const finishedRow = () => within(screen.getByRole("list", { name: "spooler.spools.finishedSpools · 1" })).getByRole("listitem");
+
+const chooseInMenu = async (container: HTMLElement, item: string) => {
+  await userEvent.click(within(container).getByRole("button", { name: "spooler.common.moreOptions" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+};
+
+const recordPrint = async (weight: string) => {
+  await userEvent.click(within(card()).getByRole("button", { name: /recordPrint/ }));
+  const dialog = screen.getByRole("dialog", { name: "spooler.spools.recordPrint" });
+  await userEvent.type(within(dialog).getByLabelText("spooler.spools.modelWeight"), weight);
+  await userEvent.click(within(dialog).getByRole("button", { name: "spooler.spools.recordPrint" }));
 };
 
 describe("SpoolsTab", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    queryState = {
-      data: mockSpools,
-      isLoading: false,
-    };
+    mockRecordUsageSuccessIsFinished = false;
   });
 
-  it("renders active and finished spools", () => {
-    renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
+  it("puts active spools on the shelf and finished ones in the list below", () => {
+    render(tab());
 
-    expect(screen.getByText("Spool Alpha")).toBeInTheDocument();
-    expect(screen.getByText("Spool Beta")).toBeInTheDocument();
+    expect(card()).toBeInTheDocument();
+    expect(finishedRow()).toHaveTextContent("Spool Beta");
+    expect(screen.queryByRole("article", { name: "Spool Beta" })).not.toBeInTheDocument();
   });
 
-  it("prompts to create template first when templates array is empty", async () => {
-    const user = userEvent.setup();
-    const onNavigateToTemplates = vi.fn();
+  it("hides the finished section when it is empty", () => {
+    render(tab({ spools: [mockSpools[0]] }));
 
-    renderWithTooltip(
-      <SpoolsTab
-        templates={[]}
-        onNavigateToTemplates={onNavigateToTemplates}
-      />
-    );
-
-    expect(screen.getByText("spooler.spools.createTemplateFirst")).toBeInTheDocument();
-
-    const navigateBtn = screen.getByRole("button", { name: "spooler.tabs.templates" });
-    await user.click(navigateBtn);
-
-    expect(onNavigateToTemplates).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/finishedSpools/)).not.toBeInTheDocument();
   });
 
-  it("renders loading spinner when spools are loading", () => {
-    queryState = {
-      data: [],
-      isLoading: true,
-    };
+  it("filters the shelf by material and leaves the finished spools alone", () => {
+    const petg = { ...mockSpools[0], id: "spool-3", name: "Spool Gamma", material: "PETG" };
+    render(tab({ spools: [...mockSpools, petg], material: "petg" }));
 
-    const { container } = renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
-
-    expect(container.querySelector(".animate-spin")).toBeInTheDocument();
+    expect(screen.getByRole("article")).toHaveAccessibleName("Spool Gamma");
+    expect(finishedRow()).toHaveTextContent("Spool Beta");
   });
 
-  it("renders empty state messages when there are no active or finished spools", () => {
-    queryState = {
-      data: [],
-      isLoading: false,
-    };
+  it("offers to add a spool when the shelf is empty", async () => {
+    render(tab({ spools: [mockSpools[1]] }));
 
-    renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
+    expect(screen.getByRole("heading", { name: "spooler.spools.emptyShelfTitle" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "spooler.spools.addSpool" }));
 
-    expect(screen.getByText("spooler.spools.noActiveSpools")).toBeInTheDocument();
-    expect(screen.getByText("spooler.spools.noFinishedSpools")).toBeInTheDocument();
+    expect(onOpenForm).toHaveBeenCalledWith({ mode: "add" });
   });
 
-  it("opens add spool modal when clicking add spool button", async () => {
-    const user = userEvent.setup();
-    renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
+  it("asks for a template first when the shelf is empty and there is none", async () => {
+    render(tab({ spools: [mockSpools[1]], hasTemplates: false }));
 
-    const addBtn = screen.getByRole("button", { name: "spooler.spools.addSpool" });
-    await user.click(addBtn);
+    await userEvent.click(screen.getByRole("button", { name: "spooler.templates.addTemplate" }));
 
-    expect(screen.getByRole("heading", { name: "spooler.spools.addSpool" })).toBeInTheDocument();
+    expect(onAddTemplate).toHaveBeenCalledTimes(1);
   });
 
-  it("opens QuickUsageModal when clicking record print on active spool", async () => {
-    const user = userEvent.setup();
-    renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
+  it("opens the edit form from the menu", async () => {
+    render(tab());
 
-    const recordBtn = screen.getByRole("button", { name: "spooler.spools.recordPrint" });
-    await user.click(recordBtn);
+    await chooseInMenu(card(), "spooler.spools.editSpool");
 
-    expect(screen.getByRole("heading", { name: "spooler.spools.recordUsage" })).toBeInTheDocument();
+    expect(onOpenForm).toHaveBeenCalledWith({ mode: "edit", spool: mockSpools[0] });
   });
 
-  it("opens edit modal when clicking edit in dropdown on active spool", async () => {
-    const user = userEvent.setup();
-    const { container } = renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
+  it.each([
+    ["spooler.spools.markFinished", markAsFinishedMutateMock, "spool-1"],
+    ["spooler.spools.deleteSpool", deleteSpoolMutateMock, "spool-1"],
+    ["spooler.spools.undoLastPrint", undoLastPrintMutateMock, { spoolId: "spool-1" }],
+  ])("asks before %s", async (action, mutate, variables) => {
+    render(tab());
 
-    const moreBtn = container.querySelector("button[aria-haspopup='menu']");
-    expect(moreBtn).toBeTruthy();
-    if (moreBtn) await user.click(moreBtn);
+    await chooseInMenu(card(), action);
+    await userEvent.click(screen.getByRole("button", { name: "spooler.common.cancel" }));
+    expect(mutate).not.toHaveBeenCalled();
 
-    const editMenuItem = await screen.findByText("spooler.spools.editSpool");
-    await user.click(editMenuItem);
-
-    expect(screen.getByRole("heading", { name: "spooler.spools.editSpool" })).toBeInTheDocument();
-  });
-
-  it("opens confirmation and triggers mark as finished on active spool", async () => {
-    const user = userEvent.setup();
-    const { container } = renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
-
-    const moreBtn = container.querySelector("button[aria-haspopup='menu']");
-    expect(moreBtn).toBeTruthy();
-    if (moreBtn) await user.click(moreBtn);
-
-    const finishMenuItem = await screen.findByText("spooler.spools.markFinished");
-    await user.click(finishMenuItem);
-
-    const confirmBtn = screen.getByRole("button", { name: "spooler.spools.markFinished" });
-    await user.click(confirmBtn);
-
-    expect(markAsFinishedMutateMock).toHaveBeenCalledWith("spool-1");
-  });
-
-  it("opens confirmation and triggers delete on active spool", async () => {
-    const user = userEvent.setup();
-    const { container } = renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
-
-    const moreBtn = container.querySelector("button[aria-haspopup='menu']");
-    expect(moreBtn).toBeTruthy();
-    if (moreBtn) await user.click(moreBtn);
-
-    const deleteMenuItem = await screen.findByText("spooler.spools.deleteSpool");
-    await user.click(deleteMenuItem);
-
-    const confirmBtn = screen.getByRole("button", { name: "spooler.spools.deleteSpool" });
-    await user.click(confirmBtn);
-
-    expect(deleteSpoolMutateMock).toHaveBeenCalledWith("spool-1");
-  });
-
-  it("opens history modal when clicking view history in dropdown", async () => {
-    const user = userEvent.setup();
-    const { container } = renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
-
-    const moreBtn = container.querySelector("button[aria-haspopup='menu']");
-    expect(moreBtn).toBeTruthy();
-    if (moreBtn) await user.click(moreBtn);
-
-    const historyMenuItem = await screen.findByText("spooler.spools.printHistory");
-    await user.click(historyMenuItem);
-
-    expect(screen.getByRole("heading", { name: "spooler.spools.printHistory" })).toBeInTheDocument();
+    await chooseInMenu(card(), action);
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: action }));
+    expect(mutate).toHaveBeenCalledWith(variables);
   });
 
   it("shows the live spool weight in the open history modal (#106)", async () => {
-    const user = userEvent.setup();
-    const { container, rerender } = renderWithTooltip(
-      <SpoolsTab templates={mockTemplates} onNavigateToTemplates={vi.fn()} />
-    );
+    const { rerender } = render(tab());
 
-    const moreBtn = container.querySelector("button[aria-haspopup='menu']");
-    if (moreBtn) await user.click(moreBtn);
-    await user.click(await screen.findByText("spooler.spools.printHistory"));
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("750g")).toBeInTheDocument();
+    await chooseInMenu(card(), "spooler.spools.printHistory");
+    expect(within(screen.getByRole("dialog")).getAllByText("spooler.spools.remainingOf:750 g").length).toBeGreaterThan(0);
 
     // An undo restores the weight: the spools query delivers the updated spool
-    queryState = { ...queryState, data: [{ ...mockSpools[0], currentWeight: 760 }, mockSpools[1]] };
-    rerender(
-      <TooltipProvider>
-        <SpoolsTab templates={mockTemplates} onNavigateToTemplates={vi.fn()} />
-      </TooltipProvider>
-    );
+    rerender(tab({ spools: [{ ...mockSpools[0], currentWeight: 760 }, mockSpools[1]] }));
 
-    expect(within(screen.getByRole("dialog")).getByText("760g")).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).getAllByText("spooler.spools.remainingOf:760 g").length).toBeGreaterThan(0);
   });
 
-  it("opens confirmation and triggers undo last print", async () => {
-    const user = userEvent.setup();
-    renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
+  it("adds the same spool again, full, from a finished one", async () => {
+    render(tab());
 
-    const undoBtn = screen.getByTitle("spooler.spools.undoLastPrint");
-    await user.click(undoBtn);
+    await userEvent.click(within(finishedRow()).getByRole("button", { name: /addSame/ }));
 
-    const confirmBtn = screen.getByRole("button", { name: "spooler.spools.undoLastPrint" });
-    await user.click(confirmBtn);
-
-    expect(undoLastPrintMutateMock).toHaveBeenCalledWith({ spoolId: "spool-1" });
+    expect(onOpenForm).toHaveBeenCalledWith({
+      mode: "clone",
+      prefill: { templateId: "", name: "Spool Beta", initialWeight: 1000, currentWeight: 1000 },
+    });
   });
 
-  it("handles finished spool actions (clone, delete, view history)", async () => {
-    const user = userEvent.setup();
-    renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
+  it("deletes a finished spool and shows its history", async () => {
+    render(tab());
 
-    // Clone finished spool (button has text "spooler.spools.clone")
-    const cloneBtn = screen.getByText("spooler.spools.clone");
-    await user.click(cloneBtn);
-    expect(screen.getByRole("heading", { name: "spooler.spools.addSpool" })).toBeInTheDocument();
-    expect(screen.getByLabelText("spooler.spools.currentWeight")).toHaveValue(1000);
+    await chooseInMenu(finishedRow(), "spooler.spools.printHistory");
+    expect(screen.getByRole("dialog", { name: "spooler.spools.printHistory" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
 
-    // Close form
-    const cancelBtn = screen.getByRole("button", { name: "spooler.common.cancel" });
-    await user.click(cancelBtn);
-
-    // Delete finished spool
-    const finishedDeleteButtons = screen.getAllByTitle("spooler.spools.deleteSpool");
-    const finishedDeleteBtn = finishedDeleteButtons[finishedDeleteButtons.length - 1];
-    await user.click(finishedDeleteBtn);
-
-    const confirmDeleteBtn = screen.getByRole("button", { name: "spooler.spools.deleteSpool" });
-    await user.click(confirmDeleteBtn);
+    await chooseInMenu(finishedRow(), "spooler.spools.deleteSpool");
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "spooler.spools.deleteSpool" }));
     expect(deleteSpoolMutateMock).toHaveBeenCalledWith("spool-2");
   });
 
-  it("handles view history and close on finished spool", async () => {
-    const user = userEvent.setup();
-    renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
-
-    const finishedHistoryButtons = screen.getAllByTitle("spooler.spools.printHistory");
-    const finishedHistoryBtn = finishedHistoryButtons[finishedHistoryButtons.length - 1];
-    await user.click(finishedHistoryBtn);
-
-    expect(screen.getByRole("heading", { name: "spooler.spools.printHistory" })).toBeInTheDocument();
-
-    const closeBtn = screen.getByRole("button", { name: "spooler.common.close" });
-    await user.click(closeBtn);
-  });
-
-  it("handles cancelling quick usage and closing history", async () => {
-    const user = userEvent.setup();
-    renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
-
-    const recordBtn = screen.getByRole("button", { name: "spooler.spools.recordPrint" });
-    await user.click(recordBtn);
-
-    const cancelBtn = screen.getByRole("button", { name: "spooler.common.cancel" });
-    await user.click(cancelBtn);
-  });
-
-  it("handles cancelling confirmation popups (delete, undo, manual finish)", async () => {
-    const user = userEvent.setup();
-    const { container } = renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
-
-    // Cancel undo popup
-    const undoBtn = screen.getByTitle("spooler.spools.undoLastPrint");
-    await user.click(undoBtn);
-    const cancelUndoBtn = screen.getByRole("button", { name: "spooler.common.cancel" });
-    await user.click(cancelUndoBtn);
-
-    // Cancel delete popup
-    const moreBtn = container.querySelector("button[aria-haspopup='menu']");
-    if (moreBtn) await user.click(moreBtn);
-    const deleteMenuItem = await screen.findByText("spooler.spools.deleteSpool");
-    await user.click(deleteMenuItem);
-    const cancelDeleteBtn = screen.getByRole("button", { name: "spooler.common.cancel" });
-    await user.click(cancelDeleteBtn);
-
-    // Cancel manual finish popup
-    if (moreBtn) await user.click(moreBtn);
-    const finishMenuItem = await screen.findByText("spooler.spools.markFinished");
-    await user.click(finishMenuItem);
-    const cancelFinishBtn = screen.getByRole("button", { name: "spooler.common.cancel" });
-    await user.click(cancelFinishBtn);
-  });
-
-  it("opens clone prompt when quick usage finishes spool, handles confirm and clone form", async () => {
+  it("offers the next spool with the carryover from the transaction when a print empties one", async () => {
     mockRecordUsageSuccessIsFinished = true;
-    const user = userEvent.setup();
-    renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
+    render(tab());
 
-    const recordBtn = screen.getByRole("button", { name: "spooler.spools.recordPrint" });
-    await user.click(recordBtn);
+    await recordPrint("500");
+    await userEvent.click(screen.getByRole("button", { name: "spooler.spools.cloneConfirm" }));
 
-    const input = screen.getByPlaceholderText("spooler.spools.modelWeightPlaceholder");
-    await user.type(input, "500");
-
-    const submitRecordBtn = screen.getByRole("button", { name: "spooler.spools.recordPrint" });
-    await user.click(submitRecordBtn);
-
-    // Clone prompt is now open
-    expect(screen.getByRole("heading", { name: "spooler.spools.emptyTriggerTitle" })).toBeInTheDocument();
-
-    const cloneConfirmBtn = screen.getByRole("button", { name: "spooler.spools.cloneConfirm" });
-    await user.click(cloneConfirmBtn);
-
-    // SpoolFormModal is open in clone mode, prefilled with the carryover from the transaction result
-    expect(screen.getByRole("heading", { name: "spooler.spools.addSpool" })).toBeInTheDocument();
-    expect(screen.getByLabelText("spooler.spools.spoolName")).toHaveValue("Spool Alpha");
-    expect(screen.getByLabelText("spooler.spools.currentWeight")).toHaveValue(878.5);
-
-    const cancelFormBtn = screen.getByRole("button", { name: "spooler.common.cancel" });
-    await user.click(cancelFormBtn);
-    mockRecordUsageSuccessIsFinished = false;
+    expect(onOpenForm).toHaveBeenCalledWith({
+      mode: "clone",
+      prefill: { templateId: "", name: "Spool Alpha", initialWeight: 1000, currentWeight: 878.5 },
+    });
   });
 
-  it("closes clone prompt when cancel is clicked in CloneSpoolPromptModal", async () => {
+  it("opens no form when the next spool is declined", async () => {
     mockRecordUsageSuccessIsFinished = true;
-    const user = userEvent.setup();
-    renderWithTooltip(
-      <SpoolsTab
-        templates={mockTemplates}
-        onNavigateToTemplates={vi.fn()}
-      />
-    );
+    render(tab());
 
-    const recordBtn = screen.getByRole("button", { name: "spooler.spools.recordPrint" });
-    await user.click(recordBtn);
+    await recordPrint("500");
+    await userEvent.click(screen.getByRole("button", { name: "spooler.spools.cloneDismiss" }));
 
-    const input = screen.getByPlaceholderText("spooler.spools.modelWeightPlaceholder");
-    await user.type(input, "500");
-
-    const submitRecordBtn = screen.getByRole("button", { name: "spooler.spools.recordPrint" });
-    await user.click(submitRecordBtn);
-
-    expect(screen.getByRole("heading", { name: "spooler.spools.emptyTriggerTitle" })).toBeInTheDocument();
-
-    const cancelPromptBtn = screen.getByRole("button", { name: "spooler.spools.cloneDismiss" });
-    await user.click(cancelPromptBtn);
-
-    expect(screen.queryByRole("heading", { name: "spooler.spools.emptyTriggerTitle" })).not.toBeInTheDocument();
-    mockRecordUsageSuccessIsFinished = false;
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onOpenForm).not.toHaveBeenCalled();
   });
 });

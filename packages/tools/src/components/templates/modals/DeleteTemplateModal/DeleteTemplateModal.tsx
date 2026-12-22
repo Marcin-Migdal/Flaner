@@ -75,7 +75,7 @@ export const DeleteTemplateModal: React.FC<DeleteTemplateModalProps> = ({
             {t("spooler.common.cancel")}
           </Button>
           <Button
-            variant="secondary"
+            variant="outline"
             disabled={isPending}
             onClick={() =>
               deleteMutation.mutate({
