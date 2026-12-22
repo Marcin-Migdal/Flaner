@@ -12,6 +12,7 @@ const editMutationMock = vi.fn();
 vi.mock("../../../../hooks", () => ({
   useToolsTranslations: () => ({
     t: (key: string) => key,
+    i18n: { language: "en" },
   }),
   useAddSpoolMutation: (opts?: { onSuccess?: () => void }) => ({
     mutate: (vars: unknown) => {
@@ -66,7 +67,7 @@ describe("SpoolFormModal", () => {
   it("renders add spool modal heading when no initialData is passed", () => {
     render(
       <SpoolFormModal
-        isOpen={true}
+        target={{ mode: "add" }}
         onClose={vi.fn()}
         templates={mockTemplates}
       />
@@ -81,10 +82,9 @@ describe("SpoolFormModal", () => {
 
     render(
       <SpoolFormModal
-        isOpen={true}
+        target={{ mode: "edit", spool: mockInitialSpool }}
         onClose={onClose}
         templates={mockTemplates}
-        initialData={mockInitialSpool}
       />
     );
 
@@ -103,10 +103,9 @@ describe("SpoolFormModal", () => {
 
     render(
       <SpoolFormModal
-        isOpen={true}
+        target={{ mode: "clone", prefill: { templateId: "tpl-1", name: "Existing Spool", initialWeight: 1000, currentWeight: 900 } }}
         onClose={onClose}
         templates={mockTemplates}
-        clonePrefill={{ templateId: "tpl-1", name: "Existing Spool", initialWeight: 1000, currentWeight: 900 }}
       />
     );
 
@@ -130,7 +129,7 @@ describe("SpoolFormModal", () => {
 
     render(
       <SpoolFormModal
-        isOpen={true}
+        target={{ mode: "add" }}
         onClose={onClose}
         templates={mockTemplates}
       />
@@ -145,7 +144,7 @@ describe("SpoolFormModal", () => {
   it("syncs currentWeight when initialWeight is changed on a new spool", () => {
     render(
       <SpoolFormModal
-        isOpen={true}
+        target={{ mode: "add" }}
         onClose={vi.fn()}
         templates={mockTemplates}
       />
@@ -162,7 +161,7 @@ describe("SpoolFormModal", () => {
     const user = userEvent.setup();
     render(
       <SpoolFormModal
-        isOpen={true}
+        target={{ mode: "add" }}
         onClose={vi.fn()}
         templates={mockTemplates}
       />
@@ -179,11 +178,43 @@ describe("SpoolFormModal", () => {
     }
   });
 
+  it("starts from the template the user came from, and still follows a change of the weight", () => {
+    render(<SpoolFormModal target={{ mode: "add", template: mockTemplates[0] }} onClose={vi.fn()} templates={mockTemplates} />);
+
+    expect(screen.getByLabelText("spooler.spools.spoolName")).toHaveValue("PLA Basic Jade White");
+    expect(screen.getByLabelText("spooler.spools.currentWeight")).toHaveValue(1000);
+    expect(screen.getByText("spooler.spools.fullSpool")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("spooler.spools.initialWeight"), { target: { value: "750" } });
+    expect(screen.getByLabelText("spooler.spools.currentWeight")).toHaveValue(750);
+  });
+
+  it("saves the values of the template unchanged", async () => {
+    render(<SpoolFormModal target={{ mode: "add", template: mockTemplates[0] }} onClose={vi.fn()} templates={mockTemplates} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "spooler.spools.addSpool" }));
+
+    expect(addMutationMock).toHaveBeenCalledWith({
+      data: { templateId: "tpl-1", name: "PLA Basic Jade White", initialWeight: 1000, currentWeight: 1000 },
+      selectedTemplate: mockTemplates[0],
+    });
+  });
+
+  it("asks for a weight when it is cleared", async () => {
+    render(<SpoolFormModal target={{ mode: "add", template: mockTemplates[0] }} onClose={vi.fn()} templates={mockTemplates} />);
+
+    fireEvent.change(screen.getByLabelText("spooler.spools.initialWeight"), { target: { value: "" } });
+    await userEvent.click(screen.getByRole("button", { name: "spooler.spools.addSpool" }));
+
+    expect(await screen.findByText("spooler.spools.validation.initialWeightPositive")).toBeInTheDocument();
+    expect(addMutationMock).not.toHaveBeenCalled();
+  });
+
   it("triggers focus timer in clone mode and cleanups timer", () => {
     vi.useFakeTimers();
     const { rerender, unmount } = render(
       <SpoolFormModal
-        isOpen={true}
+        target={{ mode: "add" }}
         onClose={vi.fn()}
         templates={mockTemplates}
       />
@@ -191,10 +222,9 @@ describe("SpoolFormModal", () => {
 
     rerender(
       <SpoolFormModal
-        isOpen={true}
+        target={{ mode: "clone", prefill: { templateId: "tpl-1", name: "Existing Spool", initialWeight: 1000, currentWeight: 1000 } }}
         onClose={vi.fn()}
         templates={mockTemplates}
-        clonePrefill={{ templateId: "tpl-1", name: "Existing Spool", initialWeight: 1000, currentWeight: 1000 }}
       />
     );
 
@@ -212,7 +242,7 @@ describe("SpoolFormModal", () => {
 
     render(
       <SpoolFormModal
-        isOpen={true}
+        target={{ mode: "add" }}
         onClose={onClose}
         templates={mockTemplates}
       />

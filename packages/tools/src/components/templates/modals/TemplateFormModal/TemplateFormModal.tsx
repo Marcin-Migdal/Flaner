@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle } from "lucide-react";
@@ -24,6 +24,7 @@ import {
   isSameName,
   resolveColorHex,
 } from "../../../../utils/filamentCatalog";
+import { filamentName } from "../../../../utils/filamentNames";
 import {
   useAddLookupColorMutation,
   useAddLookupMaterialMutation,
@@ -212,23 +213,14 @@ export const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
     return buildFilamentOptions(lookupMaterials, lookupTypes, lookupColors);
   }, [lookupMaterials, lookupTypes, lookupColors]);
 
-  const getTranslatedOption = useCallback(
-    (prefix: "materials" | "types" | "colors", name: string): string => {
-      const key = `spooler.filaments.${prefix}.${name}`;
-      const translated = t(key);
-      return translated !== key ? translated : name;
-    },
-    [t],
-  );
-
   const materialOptions = useMemo(() => {
     return mergedFilaments.map((m) => ({
       value: m.name,
-      label: getTranslatedOption("materials", m.name),
+      label: filamentName(t, "materials", m.name),
       id: m.id,
       isCustom: m.isCustom,
     }));
-  }, [mergedFilaments, getTranslatedOption]);
+  }, [mergedFilaments, t]);
 
   const availableTypes = useMemo(() => {
     const selected = mergedFilaments.find((m) => isSameName(m.name, watchMaterial));
@@ -238,12 +230,12 @@ export const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
   const typeOptions = useMemo(() => {
     return availableTypes.map((typ) => ({
       value: typ.name,
-      label: getTranslatedOption("types", typ.name),
+      label: filamentName(t, "types", typ.name),
       id: typ.id,
       isCustom: typ.isCustom,
       materialName: watchMaterial,
     }));
-  }, [availableTypes, getTranslatedOption, watchMaterial]);
+  }, [availableTypes, t, watchMaterial]);
 
   // Custom types only offer colors specifically assigned to that material and type
   const availableColors = useMemo(() => {
@@ -255,14 +247,14 @@ export const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
   const colorOptions = useMemo(() => {
     return availableColors.map((c) => ({
       value: c.name,
-      label: getTranslatedOption("colors", c.name),
+      label: filamentName(t, "colors", c.name),
       hex: c.hex,
       id: c.id,
       isCustom: c.isCustom,
       materialName: watchMaterial,
       typeName: watchType,
     }));
-  }, [availableColors, getTranslatedOption, watchMaterial, watchType]);
+  }, [availableColors, t, watchMaterial, watchType]);
 
   // Any colour that is not in the catalog for this material + type is custom (its hex is editable)
   const isCustomColor =
@@ -498,7 +490,7 @@ export const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
               onSubmit={handleSubmit(onFormSubmit, (errors) => {
                 console.warn("Template form validation errors:", errors);
               })}
-              className="space-y-4 pt-2"
+              className="space-y-4"
             >
               {submitError && (
                 <div

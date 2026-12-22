@@ -1,25 +1,20 @@
 import React, { useMemo } from "react";
-import { useForm } from "react-hook-form";
+import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { HelpCircle } from "lucide-react";
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@flaner/ui-components";
+import { Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@flaner/ui-components";
 import type { FilamentSpool, RecordUsageResult } from "../../../../api/spools";
+import { resolveColorHex } from "../../../../utils/filamentCatalog";
 import { getQuickUsageSchema, type QuickUsageFormData } from "../../../../utils/schemas";
+import { applyPrint } from "../../../../utils/spoolLifecycle";
+import { formatGrams } from "../../../../utils/weight";
 import {
   useRecordSpoolUsageMutation,
   useGetStartupWasteQuery,
   useToolsTranslations,
 } from "../../../../hooks";
+import { GramsField } from "../../../GramsField";
+import { SpoolSummary } from "../../SpoolSummary";
+import { quickUsageModalStyles as styles } from "./QuickUsageModal.styles";
 
 type QuickUsageModalProps = {
   isOpen: boolean;
@@ -35,7 +30,7 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
   spool,
   onRunOut,
 }) => {
-  const { t } = useToolsTranslations();
+  const { t, i18n } = useToolsTranslations();
   const { data: startupWaste = 1.5 } = useGetStartupWasteQuery();
 
   const recordUsageMutation = useRecordSpoolUsageMutation({
@@ -47,21 +42,24 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
 
   const schema = useMemo(() => getQuickUsageSchema(t), [t]);
 
-  const {
-    register,
-    handleSubmit,
-    watch,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<QuickUsageFormData>({
+  const methods = useForm<QuickUsageFormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       modelWeight: undefined,
     },
   });
+  const {
+    handleSubmit,
+    watch,
+    reset,
+    formState: { isSubmitting },
+  } = methods;
 
-  const watchModelWeight = watch("modelWeight") ?? 0;
-  const totalWeight = watchModelWeight > 0 ? (watchModelWeight + startupWaste).toFixed(1) : "0";
+  const totalUsage = (model: number) => model + startupWaste;
+  const modelWeight = watch("modelWeight") ?? 0;
+  const hasModel = modelWeight > 0;
+  const remaining = hasModel ? applyPrint(spool, totalUsage(modelWeight)).state.currentWeight : spool.currentWeight;
+  const grams = (value: number) => formatGrams(value, i18n.language);
 
   const handleClose = () => {
     reset({ modelWeight: undefined });
@@ -69,8 +67,7 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
   };
 
   const onFormSubmit = (data: QuickUsageFormData) => {
-    const totalUsage = data.modelWeight + startupWaste;
-    recordUsageMutation.mutate({ spoolId: spool.id, usage: totalUsage });
+    recordUsageMutation.mutate({ spoolId: spool.id, usage: totalUsage(data.modelWeight) });
     handleClose();
   };
 
@@ -78,85 +75,51 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("spooler.spools.recordUsage")}</DialogTitle>
+          <DialogTitle>{t("spooler.spools.recordPrint")}</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-5 pt-2">
-          <p className="text-sm text-muted-foreground text-left">
-            {t("spooler.spools.spoolLabel")}: <span className="font-semibold text-foreground">{spool.name}</span>{" "}
-            <span className="text-xs text-muted-foreground font-normal">
-              ({t("spooler.spools.remainingLabel", { weight: spool.currentWeight })})
-            </span>
-          </p>
+        <FormProvider {...methods}>
+          <form onSubmit={handleSubmit(onFormSubmit)} className={styles.form}>
+            {/* The drawing already shows the spool after the print */}
+            <SpoolSummary
+              name={spool.name}
+              description={t("spooler.spools.remainingLabel", { weight: grams(spool.currentWeight) })}
+              colorHex={resolveColorHex(spool)}
+              currentWeight={remaining}
+              initialWeight={spool.initialWeight}
+            />
 
-          <div>
-            <label className="block text-sm font-semibold text-foreground mb-2 text-left">
-              {t("spooler.spools.modelWeight")}
-            </label>
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <input
-                  type="number"
-                  step="any"
-                  {...register("modelWeight", { valueAsNumber: true })}
-                  placeholder={t("spooler.spools.modelWeightPlaceholder")}
-                  className="w-full h-10 rounded-xl border border-input-border bg-card dark:bg-input/30 pl-4 pr-36 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-brand-text select-none pointer-events-none">
-                  {t("spooler.spools.startWasteBadge", { weight: startupWaste })}
-                </div>
-              </div>
+            <GramsField
+              name="modelWeight"
+              label={t("spooler.spools.modelWeight")}
+              placeholder={t("spooler.spools.modelWeightPlaceholder")}
+            />
 
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={t("spooler.spools.startWasteTooltip")}
-                    className="size-10 rounded-xl border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground cursor-help"
-                  >
-                    <HelpCircle className="size-4" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p className="max-w-xs">{t("spooler.spools.startWasteTooltip")}</p>
-                </TooltipContent>
-              </Tooltip>
-            </div>
-            {errors.modelWeight && (
-              <p className="mt-1 text-xs text-destructive text-left">{errors.modelWeight.message}</p>
-            )}
-          </div>
+            <dl className={styles.calculation}>
+              <div className={styles.row}>
+                <dt>{t("spooler.spools.model")}</dt>
+                <dd>{hasModel ? grams(modelWeight) : "–"}</dd>
+              </div>
+              <div className={styles.row}>
+                <dt>{t("spooler.spools.startupWaste")}</dt>
+                <dd>{grams(startupWaste)}</dd>
+              </div>
+              <div className={styles.total}>
+                <dt>{t("spooler.spools.remainingAfter")}</dt>
+                <dd>{hasModel ? grams(remaining) : "–"}</dd>
+              </div>
+            </dl>
 
-          {watchModelWeight > 0 && (
-            <div className="bg-card/60 border border-border/80 rounded-xl p-4 text-sm text-muted-foreground space-y-2 text-left">
-              <div className="flex justify-between">
-                <span>{t("spooler.spools.modelWeight")}:</span>
-                <span className="font-medium text-foreground">{watchModelWeight} g</span>
-              </div>
-              <div className="flex justify-between">
-                <span>{t("spooler.spools.startWasteDetail")}</span>
-                <span className="font-medium text-foreground">+{startupWaste} g</span>
-              </div>
-              <div className="h-px bg-border my-1" />
-              <div className="flex justify-between font-semibold text-foreground">
-                <span>{t("spooler.spools.totalSubtracted")}:</span>
-                <span className="text-brand-text font-bold">{totalWeight} g</span>
-              </div>
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={handleClose}>
-              {t("spooler.common.cancel")}
-            </Button>
-            <Button
-              type="submit"
-              disabled={isSubmitting || recordUsageMutation.isPending}
-            >
-              {recordUsageMutation.isPending ? t("spooler.common.saving") : t("spooler.spools.recordPrint")}
-            </Button>
-          </DialogFooter>
-        </form>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={handleClose}>
+                {t("spooler.common.cancel")}
+              </Button>
+              <Button type="submit" disabled={isSubmitting || recordUsageMutation.isPending}>
+                {recordUsageMutation.isPending ? t("spooler.common.saving") : t("spooler.spools.recordPrint")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );

@@ -7,22 +7,24 @@ import type { FilamentSpool, SpoolPrint } from "../../../../api/spools";
 
 const undoMutationMock = vi.fn();
 
+// Newest first, as fetchSpoolPrints returns them
 const mockPrints: SpoolPrint[] = [
+  {
+    id: "print-2",
+    usedWeight: 20.5,
+    createdAt: 1711900000000,
+  },
   {
     id: "print-1",
     usedWeight: 45,
     createdAt: 1711800000000,
-  },
-  {
-    id: "print-2",
-    usedWeight: 20,
-    createdAt: 1711900000000,
   },
 ];
 
 let queryState = {
   data: mockPrints,
   isLoading: false,
+  isError: false,
 };
 
 let mockLanguage = "en";
@@ -31,6 +33,7 @@ vi.mock("../../../../hooks", () => ({
   useToolsTranslations: () => ({
     t: (key: string, opt?: Record<string, unknown>) => {
       if (opt?.weight) return `${key}:${opt.weight}`;
+      if (opt?.time) return `${key}:${opt.time}`;
       return key;
     },
     i18n: {
@@ -71,6 +74,7 @@ describe("SpoolHistoryModal", () => {
     queryState = {
       data: mockPrints,
       isLoading: false,
+      isError: false,
     };
   });
 
@@ -84,31 +88,34 @@ describe("SpoolHistoryModal", () => {
     );
 
     expect(screen.getByText("Spool 1")).toBeInTheDocument();
-    expect(screen.getByText("-45g")).toBeInTheDocument();
-    expect(screen.getByText("-20g")).toBeInTheDocument();
+    expect(screen.getByText("−45 g")).toBeInTheDocument();
+    expect(screen.getByText("−20.5 g")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /· 2 · spooler\.history\.total:65\.5 g/ })).toBeInTheDocument();
   });
 
-  it("renders loading text when isLoading is true", () => {
-    queryState = {
-      data: [],
-      isLoading: true,
-    };
+  it("shows neither prints nor the empty message while loading, and a message when the load fails", () => {
+    queryState = { data: [], isLoading: true, isError: false };
+    const { rerender } = render(<SpoolHistoryModal isOpen={true} onClose={vi.fn()} spool={mockSpool} />);
+    expect(screen.queryByText("spooler.history.empty")).not.toBeInTheDocument();
 
-    render(
-      <SpoolHistoryModal
-        isOpen={true}
-        onClose={vi.fn()}
-        spool={mockSpool}
-      />
-    );
+    queryState = { data: [], isLoading: false, isError: true };
+    rerender(<SpoolHistoryModal isOpen={true} onClose={vi.fn()} spool={mockSpool} />);
+    expect(screen.getByText("errors.fetchError")).toBeInTheDocument();
+    expect(screen.queryByText("spooler.history.empty")).not.toBeInTheDocument();
+  });
 
-    expect(screen.getByText("spooler.spools.loadingHistory")).toBeInTheDocument();
+  it("shows the time of a print recorded today", () => {
+    queryState = { data: [{ id: "print-3", usedWeight: 5, createdAt: Date.now() }], isLoading: false, isError: false };
+    render(<SpoolHistoryModal isOpen={true} onClose={vi.fn()} spool={mockSpool} />);
+
+    expect(screen.getByText(/^spooler\.history\.today:\d{2}:\d{2}/)).toBeInTheDocument();
   });
 
   it("renders empty history message when prints array is empty", () => {
     queryState = {
       data: [],
       isLoading: false,
+      isError: false,
     };
 
     render(
@@ -119,10 +126,10 @@ describe("SpoolHistoryModal", () => {
       />
     );
 
-    expect(screen.getByText("spooler.spools.noHistory")).toBeInTheDocument();
+    expect(screen.getByText("spooler.history.empty")).toBeInTheDocument();
   });
 
-  it("opens confirmation and triggers undo print mutation", async () => {
+  it("offers undo only for the last print and undoes it after a confirmation", async () => {
     const user = userEvent.setup();
 
     render(
@@ -133,15 +140,14 @@ describe("SpoolHistoryModal", () => {
       />
     );
 
-    const deletePrintButtons = screen.getAllByTitle("spooler.spools.undoLastPrint");
-    await user.click(deletePrintButtons[0]);
+    await user.click(screen.getByRole("button", { name: "spooler.history.undo" }));
 
     const confirmBtn = screen.getByRole("button", { name: "spooler.spools.undoLastPrint" });
     await user.click(confirmBtn);
 
     expect(undoMutationMock).toHaveBeenCalledWith({
       spoolId: "spool-1",
-      printId: "print-1",
+      printId: "print-2",
     });
   });
 
@@ -157,7 +163,7 @@ describe("SpoolHistoryModal", () => {
       />
     );
 
-    const closeBtn = screen.getByRole("button", { name: "spooler.common.close" });
+    const closeBtn = screen.getByRole("button", { name: /close/i });
     await user.click(closeBtn);
 
     expect(onClose).toHaveBeenCalled();
@@ -174,8 +180,7 @@ describe("SpoolHistoryModal", () => {
       />
     );
 
-    const deletePrintButtons = screen.getAllByTitle("spooler.spools.undoLastPrint");
-    await user.click(deletePrintButtons[0]);
+    await user.click(screen.getByRole("button", { name: "spooler.history.undo" }));
 
     const cancelBtn = screen.getByRole("button", { name: "spooler.common.cancel" });
     await user.click(cancelBtn);
@@ -199,7 +204,7 @@ describe("SpoolHistoryModal", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("formats dates using pl-PL locale when language is pl", () => {
+  it("formats weights and dates in the language of the app", () => {
     mockLanguage = "pl";
     render(
       <SpoolHistoryModal
@@ -209,7 +214,8 @@ describe("SpoolHistoryModal", () => {
       />
     );
 
-    expect(screen.getByText("Spool 1")).toBeInTheDocument();
+    expect(screen.getByText("−20,5 g")).toBeInTheDocument();
+    expect(screen.getByText("31.03.2024")).toBeInTheDocument();
     mockLanguage = "en";
   });
 
