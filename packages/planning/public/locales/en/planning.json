@@ -30,6 +30,8 @@
     "participants": "Invite participants",
     "searchFriends": "Search friends and groups...",
     "proposeDates": "Propose dates",
+    "pickDates": "Pick in the calendar",
+    "datesPicked": "Dates picked: {{count}}",
     "autoVoteProposedDates": "Mark proposed dates as selected",
     "resultGroup": "Group",
     "resultUser": "Friend",

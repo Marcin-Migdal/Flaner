@@ -1,7 +1,10 @@
 export const recurringRuleDialogStyles = {
-  content: "sm:max-w-lg",
+  // Phone: a fixed height, so switching "new" / "existing" does not resize the sheet
+  content: "sm:max-w-lg max-sm:h-[70dvh] max-sm:grid-rows-[auto_1fr]",
   titleLine: "flex items-center gap-2",
-  body: "flex flex-col gap-5 pb-4",
+  // The body fills a phone sheet of fixed height, so the footer stays at its bottom
+  form: "flex flex-col",
+  body: "flex flex-1 flex-col gap-5 pb-4",
   modeTabs: "w-full",
   frequencyTabs: "w-full",
   frequencyTabsList: "grid w-full grid-cols-3",

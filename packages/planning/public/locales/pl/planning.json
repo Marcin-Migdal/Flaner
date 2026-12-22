@@ -30,6 +30,8 @@
     "participants": "Zaproś uczestników",
     "searchFriends": "Szukaj znajomych i grup...",
     "proposeDates": "Zaproponuj daty",
+    "pickDates": "Wybierz w kalendarzu",
+    "datesPicked": "Wybrane terminy: {{count}}",
     "autoVoteProposedDates": "Zaznacz proponowane daty jako wybrane",
     "resultGroup": "Grupa",
     "resultUser": "Znajomy",

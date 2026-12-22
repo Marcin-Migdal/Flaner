@@ -413,6 +413,16 @@ describe("EventModal", () => {
     }
   });
 
+  it("shows on the phone's dates field how many dates are picked", async () => {
+    const user = userEvent.setup();
+    render(<EventModal isOpen={true} onOpenChange={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "create.proposeDates create.pickDates" })).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("mock-apply-valid-slots"));
+
+    expect(screen.getByRole("button", { name: "create.proposeDates create.datesPicked" })).toBeInTheDocument();
+  });
+
   it("edits only the name and description of a finalized event", async () => {
     const user = userEvent.setup();
     // Past slots and no deadline: the hidden fields must not block the save

@@ -27,7 +27,7 @@ export const availabilityTableStyles = {
 export const availabilityCellVariants = cva("flex items-center bg-card bg-linear-to-b border-b border-border-subtle", {
   variants: {
     part: {
-      header: "sticky top-0 z-20 flex-col justify-end gap-1 px-3 pt-3 pb-2.5 text-center",
+      header: "sticky top-0 z-20 flex-col justify-start gap-1 px-3 pt-3 pb-2.5 text-center",
       body: "justify-center px-3 py-2.5",
       filler: "border-b-0",
       footer: "sticky bottom-0 z-20 flex-col justify-center gap-2 border-t border-b-0 border-t-border px-4 py-3",
