@@ -2,28 +2,38 @@
   "title": "Ustawienia",
   "profile": {
     "sectionTitle": "Szczegóły profilu",
-    "sectionDesc": "Zarządzaj ustawieniami swojego profilu publicznego i pseudonimem.",
+    "sectionDesc": "Zdjęcie i nazwa, które widzą znajomi.",
     "username": "Nazwa użytkownika",
     "usernamePlaceholder": "Wpisz swoją nazwę użytkownika",
     "avatar": "Zdjęcie profilowe",
-    "avatarDesc": "Przeciągnij i upuść lub kliknij, aby wgrać nowe zdjęcie profilowe (maks. 1MB)."
+    "usernameHint": "Co najmniej 3 znaki."
   },
   "preferences": {
     "sectionTitle": "Preferencje aplikacji",
-    "sectionDesc": "Dostosuj działanie aplikacji, język i motyw graficzny.",
-    "darkMode": "Tryb ciemny",
-    "darkModeDesc": "Włącz ciemną kolorystykę interfejsu.",
-    "language": "Język aplikacji",
-    "languageDesc": "Wybierz preferowany język.",
+    "sectionDesc": "Wygląd i język. Zmiana działa od razu.",
+    "theme": "Motyw",
+    "themes": {
+      "light": "Jasny",
+      "dark": "Ciemny"
+    },
+    "language": "Język",
     "langs": {
-      "en": "Angielski",
-      "pl": "Polski"
+      "pl": "Polski",
+      "en": "English"
     }
   },
+  "account": {
+    "sectionTitle": "Konto",
+    "sectionDesc": "Dotyczy tylko tego urządzenia.",
+    "signOut": "Wyloguj się",
+    "signOutAction": "Wyloguj"
+  },
   "actions": {
-    "back": "Wróć",
-    "save": "Zapisz zmiany",
-    "saving": "Zapisywanie..."
+    "undo": "Cofnij",
+    "save": "Zapisz"
+  },
+  "unsavedBar": {
+    "title": "Niezapisane zmiany"
   },
   "unsavedChanges": {
     "title": "Niezapisane zmiany",

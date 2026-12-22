@@ -1,9 +1,10 @@
 import { test, expect } from "@playwright/test";
-import { expectNoHorizontalScroll } from "../support/helpers/viewport";
+import { expectNoHorizontalScroll, expectNothingCutOff } from "../support/helpers/viewport";
 import { signIn, signInAsNewUser } from "../support/helpers/auth";
 import { createUser, seedFriendRequest } from "../support/helpers/emulator";
 import { AppShellPage } from "../support/pages/AppShell.page";
 import { LoginPage } from "../support/pages/LoginPage.page";
+import { SettingsPage } from "../support/pages/Settings.page";
 
 test.describe("Mobile Render Stability", () => {
   test("main landing and navigation have no horizontal overflow on mobile viewport", async ({ page }) => {
@@ -95,5 +96,22 @@ test.describe("Mobile Render Stability", () => {
     await expect(panel.getByText(sender.username, { exact: true })).toBeVisible();
     await expect(panel.getByRole("button", { name: `Decline: ${sender.username}` })).toBeVisible();
     await expectNoHorizontalScroll(page);
+  });
+
+  test("settings with a long name and the save bar fit at 375px (#371)", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await signInAsNewUser(page, { username: `aleksandra.wisniewska-kowalczyk-${Date.now()}`, language: "pl" });
+    const settings = new SettingsPage(page);
+    await settings.goto();
+
+    await settings.usernameInput.fill("ola");
+    // On screen without scrolling to the end of the page
+    await expect(settings.saveButton).toBeInViewport();
+    await expectNothingCutOff(page);
+    await expectNoHorizontalScroll(page);
+
+    // The bar does not cover the last panel
+    await settings.signOutButton.click();
+    await expect(settings.leaveDialog).toBeVisible();
   });
 });

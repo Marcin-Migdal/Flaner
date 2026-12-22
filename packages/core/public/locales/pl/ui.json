@@ -8,7 +8,7 @@
     "create": "Utwórz \"{{value}}\""
   },
   "imagePicker": {
-    "invalidFileType": "Wybrany plik musi być obrazem (JPEG, PNG itp.).",
+    "invalidFileType": "Wybrany plik nie jest obrazem.",
     "fileTooSmall": "Plik jest za mały (minimum {{size}}).",
     "fileTooLarge": "Plik jest za duży (maksimum {{size}}).",
     "resolutionTooSmall": "Rozdzielczość jest za mała (minimum {{res}}).",
@@ -24,6 +24,10 @@
     "acceptedFormatsDesc": "JPG, PNG, GIF lub WEBP",
     "choose": "Wybierz",
     "change": "Zmień",
+    "addPhoto": "Dodaj zdjęcie",
+    "changePhoto": "Zmień zdjęcie",
+    "dropPhotoHint": "lub upuść je tutaj",
+    "dropPhotoActive": "Upuść zdjęcie tutaj",
     "remove": "Usuń zdjęcie",
     "editCropTooltip": "Dostosuj kadr obrazu",
     "externalAvatarCropDisabledTooltip": "Zewnętrzne zdjęcia profilowe nie pozwalają na kadrowanie. Wgraj plik z urządzenia, aby móc go edytować.",
@@ -31,9 +35,9 @@
   },
   "imageCropper": {
     "title": "Dostosuj zdjęcie",
-    "description": "Przesuń i przybliż obraz, aby dopasować kadr.",
+    "description": "Przesuń, przybliż albo obróć.",
     "zoom": "Powiększenie",
-    "rotate": "Obróć o 90°",
+    "rotate": "Obróć",
     "cancel": "Anuluj",
     "apply": "Zastosuj",
     "processing": "Przetwarzanie...",

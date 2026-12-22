@@ -1,26 +1,19 @@
-/**
- * Style układu i komponentów widoku ustawień (SettingsView)
- */
 export const settingsViewStyles = {
-  root: "max-w-4xl mx-auto py-4",
-  backButtonContainer: "flex items-center gap-2 mb-6 group cursor-pointer w-fit",
-  backButton: "rounded-full hover:bg-muted text-muted-foreground group-hover:text-foreground transition-colors",
-  backText: "text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors select-none",
-  title: "text-3xl font-black tracking-tight text-foreground mb-8 font-heading",
-  form: "space-y-8",
-  sectionGrid: "grid grid-cols-1 md:grid-cols-3 gap-6",
-  sectionHeader: "md:col-span-1",
-  sectionTitle: "text-lg font-bold text-foreground/90",
-  sectionDesc: "text-xs text-muted-foreground mt-1",
-  card: "md:col-span-2 bg-card/40 border border-border rounded-xl p-6 shadow-xl space-y-6",
-  avatarWrapper: "flex items-center gap-5",
-  avatar: "size-16 border-2 border-brand/20 shadow-md",
-  avatarFallback: "font-black text-xl",
-  profileInfo: "flex flex-col",
-  profileUsername: "text-sm font-semibold text-foreground/80",
-  profileEmail: "text-xs text-muted-foreground mt-0.5",
-  fieldsSpacing: "space-y-4",
-  separator: "border-border",
-  actionsContainer: "flex justify-end gap-3 pt-4",
-  submitButton: "px-6 h-10 shadow-lg shadow-brand/10",
+  // The bottom padding keeps the last panel clear of the phone's fixed bar
+  root: "mx-auto w-full max-w-4xl space-y-6 px-1 py-1 pb-20 md:space-y-7 md:px-6 md:py-2",
+  section: "grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-6",
+  sectionHeader: "md:col-span-1 md:pt-3",
+  sectionTitle: "text-lg font-bold text-foreground",
+  sectionDesc: "mt-1 text-xs text-muted-foreground",
+  panel: "min-w-0 md:col-span-2",
+  separator: "hidden md:block",
+  rows: "divide-y divide-border",
+  row: "p-4",
+  identityName: "truncate text-base font-semibold text-foreground",
+  identityEmail: "truncate text-sm text-muted-foreground",
+  accountRow: "flex items-center justify-between gap-4 px-4 py-3",
+  accountLabel: "text-sm font-semibold",
+  // The shell's main clips its overflow, so `sticky` has nothing to stick to: fixed on a phone, in the page on desktop
+  bar: "fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-border bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:pb-3 md:rounded-2xl md:border md:shadow-overlay",
+  barTitle: "min-w-0 flex-1 text-sm font-medium",
 };

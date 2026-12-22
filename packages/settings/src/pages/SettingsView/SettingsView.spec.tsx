@@ -1,34 +1,19 @@
-import React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, fireEvent, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FirebaseError } from "firebase/app";
-import { renderWithProviders, createMockUser } from "@flaner/test-utils";
+import { createTestI18n, renderWithProviders, createMockUser } from "@flaner/test-utils";
+import { updateUserProfile } from "@flaner/shared/api";
 import { compressImage, uploadToCloudinary, toast } from "@flaner/shared/utils";
 import { SettingsView } from "./SettingsView";
-import { useUpdateSettingsMutation, useUnsavedChangesWarning } from "../../hooks";
+import { useUnsavedChangesWarning } from "../../hooks";
 
-const mockNavigate = vi.fn();
+vi.mock("@flaner/shared/api", () => ({ updateUserProfile: vi.fn() }));
 
-vi.mock("react-router", async () => {
-  const actual = await vi.importActual("react-router");
-  return {
-    ...actual,
-    useNavigate: () => mockNavigate,
-  };
-});
-
-const mockChangeLanguage = vi.fn();
-
-vi.mock("../../hooks", () => ({
-  useSettingsTranslations: () => ({
-    t: (key: string) => key,
-    i18n: {
-      language: "pl",
-      changeLanguage: mockChangeLanguage,
-    },
-  }),
-  useUpdateSettingsMutation: vi.fn(),
+// `useBlocker` needs a data router; the real hook has its own spec
+vi.mock("../../hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../hooks")>()),
   useUnsavedChangesWarning: vi.fn(),
 }));
 
@@ -37,10 +22,11 @@ vi.mock("@flaner/ui-components", async (importOriginal) => {
   const { useController } = await import("react-hook-form");
   return {
     ...actual,
-    FormImagePicker: ({ name }: { name: string }) => {
+    FormImagePicker: ({ name, children }: { name: string; children?: ReactNode }) => {
       const { field } = useController({ name });
       return (
         <div>
+          {children}
           <input
             type="file"
             aria-label="profile.avatar"
@@ -78,22 +64,21 @@ describe("SettingsView", () => {
     usernameLower: "tester",
     email: "tester@flaner.app",
     avatarUrl: "https://flaner.app/avatar.png",
-    language: "pl",
-    darkMode: true,
+    language: "en",
+    darkMode: false,
   });
 
-  const mockMutate = vi.fn();
-  const mockProceed = vi.fn();
-  const mockReset = vi.fn();
+  const usernameInput = () => screen.getByRole("textbox", { name: "profile.username" });
+  const saveButton = () => screen.getByRole("button", { name: "actions.save" });
+  const querySaveButton = () => screen.queryByRole("button", { name: "actions.save" });
+  const rename = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.clear(usernameInput());
+    await user.type(usernameInput(), name);
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
-
-    vi.mocked(useUpdateSettingsMutation).mockReturnValue({
-      mutate: mockMutate,
-      isPending: false,
-    } as unknown as ReturnType<typeof useUpdateSettingsMutation>);
-
+    vi.mocked(updateUserProfile).mockResolvedValue(undefined);
     vi.mocked(useUnsavedChangesWarning).mockReturnValue({
       state: "unblocked",
       proceed: undefined,
@@ -102,353 +87,292 @@ describe("SettingsView", () => {
     });
   });
 
-  it("renders settings view with user data and avatar preview", () => {
+  afterEach(() => {
+    document.documentElement.classList.remove("dark");
+  });
+
+  it("shows the profile, preferences and account sections, without the save bar", () => {
     renderWithProviders(<SettingsView />, { user: mockUser });
 
     expect(screen.getByRole("heading", { level: 1, name: "title" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "profile.sectionTitle" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "preferences.sectionTitle" })).toBeInTheDocument();
-
-    const usernameInput = screen.getByRole("textbox", { name: "profile.username" });
-    expect(usernameInput).toHaveValue("tester");
+    for (const section of ["profile", "preferences", "account"]) {
+      expect(screen.getByRole("heading", { level: 2, name: `${section}.sectionTitle` })).toBeInTheDocument();
+    }
+    expect(usernameInput()).toHaveValue("tester");
+    expect(screen.getByText("profile.usernameHint")).toBeInTheDocument();
+    expect(screen.getByText("tester")).toBeInTheDocument();
     expect(screen.getByText("tester@flaner.app")).toBeInTheDocument();
-
-    // jsdom never loads images, so the avatar shows its initials fallback
-    expect(screen.getByText("TE")).toBeInTheDocument();
-
-    const saveButton = screen.getByRole("button", { name: "actions.save" });
-    expect(saveButton).toBeDisabled();
+    expect(querySaveButton()).not.toBeInTheDocument();
   });
 
-  it("renders avatar placeholder initials when user has no avatarUrl", () => {
-    renderWithProviders(<SettingsView />, { user: createMockUser({
-        username: "Alex",
-        avatarUrl: "",
-      }) });
-
-    expect(screen.queryByAltText("Avatar Preview")).not.toBeInTheDocument();
-    expect(screen.getByText("AL")).toBeInTheDocument();
-  });
-
-  it("renders default initials 'FL' when user has no username", () => {
-    renderWithProviders(<SettingsView />, { user: createMockUser({
-        username: "",
-        avatarUrl: "",
-      }) });
-
-    expect(screen.getByText("FL")).toBeInTheDocument();
-  });
-
-  it("navigates back to previous route if history has entries", async () => {
-    const user = userEvent.setup();
-    const originalHistory = window.history.state;
-    Object.defineProperty(window.history, "state", {
-      value: { idx: 2 },
-      writable: true,
-      configurable: true,
-    });
-
-    renderWithProviders(<SettingsView />, { user: mockUser });
-
-    const backButton = screen.getByRole("button", { name: "actions.back" });
-    await user.click(backButton);
-
-    expect(mockNavigate).toHaveBeenCalledWith(-1);
-
-    Object.defineProperty(window.history, "state", {
-      value: originalHistory,
-      writable: true,
-      configurable: true,
-    });
-  });
-
-  it("navigates to root if history has no previous entries", async () => {
-    const user = userEvent.setup();
-    const originalHistory = window.history.state;
-    Object.defineProperty(window.history, "state", {
-      value: null,
-      writable: true,
-      configurable: true,
-    });
-
-    renderWithProviders(<SettingsView />, { user: mockUser });
-
-    const backButton = screen.getByRole("button", { name: "actions.back" });
-    await user.click(backButton);
-
-    expect(mockNavigate).toHaveBeenCalledWith("/");
-
-    Object.defineProperty(window.history, "state", {
-      value: originalHistory,
-      writable: true,
-      configurable: true,
-    });
-  });
-
-  it("enables save button on edit and calls mutation with updated data on submit", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<SettingsView />, { user: mockUser });
-
-    const usernameInput = screen.getByRole("textbox", { name: "profile.username" });
-    await user.clear(usernameInput);
-    await user.type(usernameInput, "newname");
-
-    const saveButton = screen.getByRole("button", { name: "actions.save" });
-    await waitFor(() => expect(saveButton).toBeEnabled());
-
-    await user.click(saveButton);
-
-    await waitFor(() => {
-      expect(mockMutate).toHaveBeenCalledTimes(1);
-    });
-
-    const [payload, callbacks] = mockMutate.mock.calls[0];
-    expect(payload).toEqual({
-      username: "newname",
-      language: "pl",
-      darkMode: true,
-      avatarUrl: "https://flaner.app/avatar.png",
-    });
-
-    // Simulate mutation onSuccess
-    callbacks.onSuccess();
-    expect(mockChangeLanguage).toHaveBeenCalledWith("pl");
-
-    // Simulate mutation onError: logging is left to the global MutationCache handler
-    callbacks.onError(new Error("mutation error"));
-    expect(screen.queryByText("validation.usernameInUse")).not.toBeInTheDocument();
-  });
-
-  it("shows a field error when the new username is already taken", async () => {
-    const user = userEvent.setup();
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    mockMutate.mockImplementationOnce((_payload, { onError }) =>
-      onError(new FirebaseError("app/username-already-in-use", "This username is already taken")),
-    );
-    renderWithProviders(<SettingsView />, { user: mockUser });
-
-    const usernameInput = screen.getByRole("textbox", { name: "profile.username" });
-    await user.clear(usernameInput);
-    await user.type(usernameInput, "taken");
-    await user.click(screen.getByRole("button", { name: "actions.save" }));
-
-    expect(await screen.findByText("validation.usernameInUse")).toBeInTheDocument();
-    vi.mocked(console.error).mockRestore();
-  });
-
-  it("handles avatar upload when a File is provided", async () => {
-    const user = userEvent.setup();
-    const mockCompressedFile = new File(["compressed"], "avatar.jpg", { type: "image/jpeg" });
-    vi.mocked(compressImage).mockResolvedValueOnce(mockCompressedFile);
-    vi.mocked(uploadToCloudinary).mockResolvedValueOnce("https://cloudinary.com/new-avatar.jpg");
-
-    renderWithProviders(<SettingsView />, { user: mockUser });
-
-    const fileInput = screen.getByLabelText("profile.avatar");
-    const newFile = new File(["image-bytes"], "photo.png", { type: "image/png" });
-    await user.upload(fileInput, newFile);
-
-    const saveButton = screen.getByRole("button", { name: "actions.save" });
-    await waitFor(() => expect(saveButton).toBeEnabled());
-
-    await user.click(saveButton);
-
-    await waitFor(() => {
-      expect(compressImage).toHaveBeenCalledWith(newFile, 1048576);
-      expect(uploadToCloudinary).toHaveBeenCalledWith(mockCompressedFile);
-      expect(mockMutate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          avatarUrl: "https://cloudinary.com/new-avatar.jpg",
-        }),
-        expect.any(Object)
-      );
-    });
-  });
-
-  it("handles avatar removal when avatar is set to null", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<SettingsView />, { user: mockUser });
-
-    const removeBtn = screen.getByRole("button", { name: "Remove Avatar" });
-    await user.click(removeBtn);
-
-    const saveButton = screen.getByRole("button", { name: "actions.save" });
-    await waitFor(() => expect(saveButton).toBeEnabled());
-
-    await user.click(saveButton);
-
-    await waitFor(() => {
-      expect(mockMutate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          avatarUrl: "",
-        }),
-        expect.any(Object)
-      );
-    });
-  });
-
-  it("handles avatar upload failure gracefully", async () => {
-    const user = userEvent.setup();
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(compressImage).mockRejectedValueOnce(new Error("Compression error"));
-
-    renderWithProviders(<SettingsView />, { user: mockUser });
-
-    const fileInput = screen.getByLabelText("profile.avatar");
-    const newFile = new File(["bad-bytes"], "bad.png", { type: "image/png" });
-    await user.upload(fileInput, newFile);
-
-    const saveButton = screen.getByRole("button", { name: "actions.save" });
-    await waitFor(() => expect(saveButton).toBeEnabled());
-
-    await user.click(saveButton);
-
-    await waitFor(() => {
-      expect(toast.failure).toHaveBeenCalledWith("notifications.avatarError");
-      expect(mockMutate).not.toHaveBeenCalled();
-    });
-
-    consoleErrorSpy.mockRestore();
-  });
-
-  it("shows confirmation dialog when navigation is blocked by unsaved changes", async () => {
-    const user = userEvent.setup();
-
-    vi.mocked(useUnsavedChangesWarning).mockReturnValue({
-      state: "blocked",
-      proceed: mockProceed,
-      reset: mockReset,
-      location: {
-        pathname: "/next-route",
-        search: "",
-        hash: "",
-        state: null,
-        key: "mock-key",
-      },
-    });
-
-    renderWithProviders(<SettingsView />, { user: mockUser });
-
-    expect(screen.getByText("unsavedChanges.title")).toBeInTheDocument();
-    expect(screen.getByText("unsavedChanges.description")).toBeInTheDocument();
-
-    const stayButton = screen.getByRole("button", { name: "unsavedChanges.stay" });
-    await user.click(stayButton);
-    expect(mockReset).toHaveBeenCalled();
-
-    const discardButton = screen.getByRole("button", { name: "unsavedChanges.discard" });
-    await user.click(discardButton);
-    expect(mockProceed).toHaveBeenCalledTimes(1);
-  });
-
-  it("renders FL initials placeholder when user has no avatar and no username", () => {
-    renderWithProviders(<SettingsView />, { user: createMockUser({ uid: "u-anon", username: "", avatarUrl: "" }) });
-    expect(screen.getByText("FL")).toBeInTheDocument();
-  });
-
-  it("handles navigation back to / when history state is absent", async () => {
-    const user = userEvent.setup();
-    const originalHistory = window.history.state;
-    // Set window.history.state to null
-    Object.defineProperty(window, "history", {
-      value: { ...window.history, state: null },
-      writable: true,
-    });
-
-    renderWithProviders(<SettingsView />, { user: mockUser });
-    const backBtn = screen.getByRole("button", { name: "actions.back" });
-    await user.click(backBtn);
-    expect(mockNavigate).toHaveBeenCalledWith("/");
-
-    // Restore
-    Object.defineProperty(window, "history", {
-      value: { ...window.history, state: originalHistory },
-      writable: true,
-    });
-  });
-
-  it("handles mutation onError callback and avatar upload error fallback message", async () => {
-    const user = userEvent.setup();
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    // Avatar error with empty message fallback
-    vi.mocked(compressImage).mockRejectedValueOnce(new Error(""));
-
-    renderWithProviders(<SettingsView />, { user: mockUser });
-
-    const fileInput = screen.getByLabelText("profile.avatar");
-    await user.upload(fileInput, new File(["bytes"], "pic.png", { type: "image/png" }));
-
-    const saveButton = screen.getByRole("button", { name: "actions.save" });
-    await waitFor(() => expect(saveButton).toBeEnabled());
-    await user.click(saveButton);
-
-    await waitFor(() => {
-      expect(toast.failure).toHaveBeenCalledWith("notifications.avatarError");
-    });
-
-    // Test mutation onError callback invocation
-    mockMutate.mockImplementationOnce((_payload, options) => {
-      options?.onError?.(new Error("Mutation fail"));
-    });
-
-    // Make dirty by typing
-    const usernameInput = screen.getByPlaceholderText("profile.usernamePlaceholder");
-    await user.type(usernameInput, "newname");
-    await user.click(saveButton);
-
-    expect(reportError).toHaveBeenCalledWith(new Error(""));
-    expect(mockMutate).toHaveBeenCalled();
-    consoleErrorSpy.mockRestore();
-  });
-
-  it("handles user without language/darkMode and submits with existing string avatar", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<SettingsView />, { user: createMockUser({
-        uid: "u-partial",
-        username: "partial",
-        language: undefined as never,
-        darkMode: undefined as never,
-        avatarUrl: "https://flaner.app/existing.png",
-      }) });
-
-    const input = screen.getByPlaceholderText("profile.usernamePlaceholder");
-    await user.type(input, "123");
-
-    const saveButton = screen.getByRole("button", { name: "actions.save" });
-    await user.click(saveButton);
-
-    await waitFor(() => {
-      expect(mockMutate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          avatarUrl: "https://flaner.app/existing.png",
-          language: "pl",
-          darkMode: true,
-        }),
-        expect.any(Object)
-      );
-    });
-  });
-
-  it("shows FL initials when the photo cannot load and the user has no username, and handles popup cancel", () => {
-    vi.mocked(useUnsavedChangesWarning).mockReturnValue({
-      state: "blocked",
-      proceed: mockProceed,
-      reset: mockReset,
-      location: { pathname: "/test", search: "", hash: "", state: null, key: "k" },
-    });
-
-    renderWithProviders(<SettingsView />, { user: createMockUser({ uid: "u-none", username: "", avatarUrl: "https://bad.url/img.png" }) });
-    expect(screen.getByText("FL")).toBeInTheDocument();
-
-    // Cancel on confirmation popup
-    const stayBtn = screen.getByRole("button", { name: "unsavedChanges.stay" });
-    fireEvent.click(stayBtn);
-    expect(mockReset).toHaveBeenCalled();
-  });
-
-  it("renders with null user gracefully", () => {
+  it("renders without a user", () => {
     renderWithProviders(<SettingsView />, { user: null });
-    expect(screen.getByText("FL")).toBeInTheDocument();
+    expect(usernameInput()).toHaveValue("");
+  });
+
+  describe("theme and language", () => {
+    it("applies the theme at once and saves only the theme", async () => {
+      const user = userEvent.setup();
+      const updateUser = vi.fn();
+      renderWithProviders(<SettingsView />, { user: mockUser, auth: { updateUser } });
+
+      const theme = screen.getByRole("group", { name: "preferences.theme" });
+      expect(within(theme).getByRole("radio", { name: "preferences.themes.light" })).toBeChecked();
+      await user.click(within(theme).getByRole("radio", { name: "preferences.themes.dark" }));
+
+      expect(document.documentElement).toHaveClass("dark");
+      await waitFor(() => expect(within(theme).getByRole("radio", { name: "preferences.themes.dark" })).toBeChecked());
+      expect(updateUserProfile).toHaveBeenCalledWith("user-123", { darkMode: true }, "tester");
+      await waitFor(() => expect(updateUser).toHaveBeenCalledWith({ darkMode: true }));
+      expect(querySaveButton()).not.toBeInTheDocument();
+    });
+
+    it("applies the language at once and saves only the language", async () => {
+      const user = userEvent.setup();
+      const i18nInstance = createTestI18n();
+      renderWithProviders(<SettingsView />, { user: mockUser, i18nInstance });
+
+      await user.click(screen.getByRole("radio", { name: "preferences.langs.pl" }));
+
+      expect(i18nInstance.language).toBe("pl");
+      expect(screen.getByRole("radio", { name: "preferences.langs.pl" })).toBeChecked();
+      expect(updateUserProfile).toHaveBeenCalledWith("user-123", { language: "pl" }, "tester");
+      expect(querySaveButton()).not.toBeInTheDocument();
+    });
+
+    it("goes back to the saved theme and language when the save fails", async () => {
+      const user = userEvent.setup();
+      vi.mocked(updateUserProfile).mockRejectedValue(new Error("denied"));
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await user.click(screen.getByRole("radio", { name: "preferences.themes.dark" }));
+      await waitFor(() => expect(screen.getByRole("radio", { name: "preferences.themes.light" })).toBeChecked());
+      expect(document.documentElement).not.toHaveClass("dark");
+
+      await user.click(screen.getByRole("radio", { name: "preferences.langs.pl" }));
+      await waitFor(() => expect(screen.getByRole("radio", { name: "preferences.langs.en" })).toBeChecked());
+    });
+
+    it("goes back to what is saved when quick changes all fail", async () => {
+      const user = userEvent.setup();
+      const failures: (() => void)[] = [];
+      vi.mocked(updateUserProfile).mockImplementation(
+        () => new Promise((_resolve, reject) => failures.push(() => reject(new Error("denied")))),
+      );
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await user.click(screen.getByRole("radio", { name: "preferences.themes.dark" }));
+      await user.click(screen.getByRole("radio", { name: "preferences.themes.light" }));
+      await user.click(screen.getByRole("radio", { name: "preferences.themes.dark" }));
+      await user.click(screen.getByRole("radio", { name: "preferences.langs.pl" }));
+      await waitFor(() => expect(failures).toHaveLength(4));
+      failures.forEach((fail) => fail());
+
+      await waitFor(() => expect(screen.getByRole("radio", { name: "preferences.themes.light" })).toBeChecked());
+      await waitFor(() => expect(screen.getByRole("radio", { name: "preferences.langs.en" })).toBeChecked());
+    });
+
+    it("keeps an unsaved name while a preference is saved", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await rename(user, "newname");
+      await user.click(screen.getByRole("radio", { name: "preferences.themes.dark" }));
+
+      expect(usernameInput()).toHaveValue("newname");
+      expect(updateUserProfile).toHaveBeenCalledExactlyOnceWith("user-123", { darkMode: true }, "tester");
+      expect(saveButton()).toBeInTheDocument();
+    });
+  });
+
+  describe("name and photo", () => {
+    it("saves a new name with the button in the bar, then hides the bar", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await rename(user, "newname");
+      expect(screen.getByText("unsavedBar.title")).toBeInTheDocument();
+      expect(updateUserProfile).not.toHaveBeenCalled();
+      await user.click(saveButton());
+
+      await waitFor(() => expect(querySaveButton()).not.toBeInTheDocument());
+      expect(updateUserProfile).toHaveBeenCalledExactlyOnceWith(
+        "user-123",
+        { username: "newname", avatarUrl: "https://flaner.app/avatar.png" },
+        "tester",
+      );
+    });
+
+    it("locks the name and the photo while they are being saved", async () => {
+      const user = userEvent.setup();
+      let finish = () => {};
+      vi.mocked(updateUserProfile).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await rename(user, "newname");
+      await user.click(saveButton());
+      const form = usernameInput().closest("form");
+      await waitFor(() => expect(form).toHaveAttribute("inert"));
+
+      finish();
+      await waitFor(() => expect(form).not.toHaveAttribute("inert"));
+    });
+
+    it("undoes the name and the photo", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await rename(user, "newname");
+      await user.click(screen.getByRole("button", { name: "Remove Avatar" }));
+      await user.click(screen.getByRole("button", { name: "actions.undo" }));
+
+      expect(usernameInput()).toHaveValue("tester");
+      expect(querySaveButton()).not.toBeInTheDocument();
+      expect(updateUserProfile).not.toHaveBeenCalled();
+    });
+
+    it("does not save on Enter when nothing changed", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await user.type(usernameInput(), "{Enter}");
+      expect(updateUserProfile).not.toHaveBeenCalled();
+    });
+
+    it("rejects a name that is too short", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await rename(user, "ab");
+      await user.click(saveButton());
+
+      expect(await screen.findByText("validation.usernameMin")).toBeInTheDocument();
+      expect(updateUserProfile).not.toHaveBeenCalled();
+    });
+
+    it("shows a field error when the new username is already taken", async () => {
+      const user = userEvent.setup();
+      vi.mocked(updateUserProfile).mockRejectedValueOnce(
+        new FirebaseError("app/username-already-in-use", "This username is already taken"),
+      );
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await rename(user, "taken");
+      await user.click(saveButton());
+
+      expect(await screen.findByText("validation.usernameInUse")).toBeInTheDocument();
+      expect(saveButton()).toBeInTheDocument();
+    });
+
+    it("keeps the bar when the save fails for another reason", async () => {
+      const user = userEvent.setup();
+      vi.mocked(updateUserProfile).mockRejectedValueOnce(new Error("offline"));
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await rename(user, "newname");
+      await user.click(saveButton());
+
+      await waitFor(() => expect(saveButton()).toBeEnabled());
+      expect(screen.queryByText("validation.usernameInUse")).not.toBeInTheDocument();
+    });
+
+    it("uploads a new photo on save, and notices the next one", async () => {
+      const user = userEvent.setup();
+      const compressed = new File(["compressed"], "avatar.jpg", { type: "image/jpeg" });
+      vi.mocked(compressImage).mockResolvedValue(compressed);
+      vi.mocked(uploadToCloudinary).mockResolvedValue("https://cloudinary.com/new-avatar.jpg");
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      const photo = new File(["image-bytes"], "photo.png", { type: "image/png" });
+      await user.upload(screen.getByLabelText("profile.avatar"), photo);
+      expect(uploadToCloudinary).not.toHaveBeenCalled();
+      await user.click(saveButton());
+
+      await waitFor(() => expect(querySaveButton()).not.toBeInTheDocument());
+      expect(compressImage).toHaveBeenCalledWith(photo, 1048576);
+      expect(uploadToCloudinary).toHaveBeenCalledWith(compressed);
+      expect(updateUserProfile).toHaveBeenCalledWith(
+        "user-123",
+        { username: "tester", avatarUrl: "https://cloudinary.com/new-avatar.jpg" },
+        "tester",
+      );
+
+      await user.upload(screen.getByLabelText("profile.avatar"), new File(["other"], "b.png", { type: "image/png" }));
+      expect(saveButton()).toBeInTheDocument();
+    });
+
+    it("removes the photo on save", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await user.click(screen.getByRole("button", { name: "Remove Avatar" }));
+      await user.click(saveButton());
+
+      await waitFor(() =>
+        expect(updateUserProfile).toHaveBeenCalledWith("user-123", { username: "tester", avatarUrl: "" }, "tester"),
+      );
+    });
+
+    it("saves nothing when the photo upload fails", async () => {
+      const user = userEvent.setup();
+      vi.mocked(compressImage).mockRejectedValueOnce(new Error("Compression error"));
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await user.upload(
+        screen.getByLabelText("profile.avatar"),
+        new File(["bad-bytes"], "bad.png", { type: "image/png" }),
+      );
+      await user.click(saveButton());
+
+      await waitFor(() => expect(toast.failure).toHaveBeenCalledWith("notifications.avatarError"));
+      expect(updateUserProfile).not.toHaveBeenCalled();
+      expect(saveButton()).toBeEnabled();
+    });
+  });
+
+  describe("sign-out", () => {
+    it("signs out at once when nothing is unsaved", async () => {
+      const user = userEvent.setup();
+      const signOutUser = vi.fn();
+      renderWithProviders(<SettingsView />, { user: mockUser, auth: { signOutUser } });
+
+      await user.click(screen.getByRole("button", { name: "account.signOutAction" }));
+      expect(signOutUser).toHaveBeenCalledOnce();
+    });
+
+    it("asks first when there are unsaved changes", async () => {
+      const user = userEvent.setup();
+      const signOutUser = vi.fn();
+      renderWithProviders(<SettingsView />, { user: mockUser, auth: { signOutUser } });
+      await rename(user, "newname");
+
+      await user.click(screen.getByRole("button", { name: "account.signOutAction" }));
+      await user.click(screen.getByRole("button", { name: "unsavedChanges.stay" }));
+      expect(signOutUser).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+      await user.click(screen.getByRole("button", { name: "account.signOutAction" }));
+      await user.click(screen.getByRole("button", { name: "unsavedChanges.discard" }));
+      expect(signOutUser).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("asks before leaving the page with unsaved changes", async () => {
+    const user = userEvent.setup();
+    const proceed = vi.fn();
+    const reset = vi.fn();
+    vi.mocked(useUnsavedChangesWarning).mockReturnValue({
+      state: "blocked",
+      proceed,
+      reset,
+      location: { pathname: "/next-route", search: "", hash: "", state: null, key: "mock-key" },
+    });
+    renderWithProviders(<SettingsView />, { user: mockUser });
+
+    expect(screen.getByText("unsavedChanges.description")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "unsavedChanges.stay" }));
+    expect(reset).toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "unsavedChanges.discard" }));
+    expect(proceed).toHaveBeenCalledOnce();
   });
 });

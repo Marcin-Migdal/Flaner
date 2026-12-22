@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { createEvent, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ImagePicker } from "./ImagePicker";
 import React from "react";
@@ -26,6 +26,10 @@ vi.mock("../../hooks/useUiTranslations", () => ({
         "imagePicker.editCropTooltip": "Edit crop",
         "imagePicker.choose": "Choose",
         "imagePicker.change": "Change",
+        "imagePicker.addPhoto": "Add photo",
+        "imagePicker.changePhoto": "Change photo",
+        "imagePicker.dropPhotoHint": "or drop it here",
+        "imagePicker.dropPhotoActive": "Drop the photo here",
         "imagePicker.remove": "Remove photo",
         "imagePicker.externalAvatarCropDisabledTooltip": "Crop disabled for external image",
       };
@@ -85,6 +89,8 @@ vi.mock("../ImageCropperModal", () => ({
 describe("ImagePicker component", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    // `Image` / `FileReader` fakes of the tests below
+    vi.unstubAllGlobals();
     globalThis.URL.createObjectURL = vi.fn((file: unknown) => {
       const name = file instanceof File ? file.name : "mock";
       return `blob:http://localhost/${name}`;
@@ -731,5 +737,79 @@ describe("ImagePicker component", () => {
       fireEvent.drop(screen.getByText("Group photo"), { dataTransfer: { files: [png()] } });
       expect(onChange).not.toHaveBeenCalled();
     });
+  });
+
+  describe("profile variant", () => {
+    const cloudPhoto = "https://res.cloudinary.com/demo/image/upload/sample.jpg";
+    const png = () => new File(["photo"], "photo.png", { type: "image/png" });
+    const profile = (props: React.ComponentProps<typeof ImagePicker> = {}) => (
+      <ImagePicker variant="profile" label="Profile picture" fallback="MA" cropShape="round" {...props}>
+        <p>marta</p>
+      </ImagePicker>
+    );
+
+    it("shows the initials, the caller's text and one button that opens the file picker", async () => {
+      const user = userEvent.setup();
+      render(profile());
+
+      expect(screen.getByText("MA")).toBeInTheDocument();
+      expect(screen.getByText("marta")).toBeInTheDocument();
+      expect(screen.getByText("or drop it here")).toBeInTheDocument();
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+
+      const clickSpy = vi.spyOn(screen.getByLabelText("Profile picture", { selector: "input" }), "click");
+      await user.click(screen.getByRole("button", { name: "Add photo" }));
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers change, crop and delete once a photo is set", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(profile({ value: cloudPhoto, onChange }));
+
+      expect(screen.getByRole("button", { name: "Change photo" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Edit crop" })).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Remove photo" }));
+      expect(onChange).toHaveBeenCalledWith(null);
+    });
+
+    it("takes a photo dropped anywhere on the row, the text included", () => {
+      render(profile());
+      const text = screen.getByText("marta");
+
+      fireEvent.dragOver(text);
+      expect(screen.getByText("Drop the photo here")).toBeInTheDocument();
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+      // Over another part of the row: still inside
+      const leave = createEvent.dragLeave(text);
+      // jsdom has no DragEvent, so the init option would be dropped
+      Object.defineProperty(leave, "relatedTarget", { value: screen.getByText("MA") });
+      fireEvent(text, leave);
+      expect(screen.getByText("Drop the photo here")).toBeInTheDocument();
+
+      fireEvent.drop(text, { dataTransfer: { files: [png()] } });
+      expect(screen.getByTestId("mock-cropper-modal")).toBeInTheDocument();
+      expect(screen.queryByText("Drop the photo here")).not.toBeInTheDocument();
+    });
+
+    it("shows the error of a wrong file under the row", () => {
+      render(profile());
+      fireEvent.drop(screen.getByText("marta"), {
+        dataTransfer: { files: [new File(["x"], "doc.pdf", { type: "application/pdf" })] },
+      });
+      expect(screen.getByText("Invalid file type")).toBeInTheDocument();
+    });
+  });
+
+  it("lets the same file be picked again", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<ImagePicker label="Photo" onChange={onChange} />);
+    const input = screen.getByLabelText<HTMLInputElement>("Photo", { selector: "input" });
+
+    await user.upload(input, new File(["photo"], "photo.png", { type: "image/png" }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    // The browser reports no change while the input still holds that file
+    expect(input.files).toHaveLength(0);
   });
 });
