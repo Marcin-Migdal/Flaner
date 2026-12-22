@@ -92,7 +92,11 @@ vi.mock("../notifications/NotificationsSheet", () => ({
 }));
 
 // The notifications listener (Firestore) is covered by its own specs
-vi.mock("../../hooks/useNotificationCenter", () => ({ useNotificationCenter: () => ({}) }));
+const mockSetNotificationsOpen = vi.fn();
+let mockUnreadCount = 0;
+vi.mock("../../hooks/useNotificationCenter", () => ({
+  useNotificationCenter: () => ({ unreadCount: mockUnreadCount, setOpen: mockSetNotificationsOpen }),
+}));
 
 describe("ShellLayout", () => {
   const i18n = createTestI18n({
@@ -113,6 +117,7 @@ describe("ShellLayout", () => {
         "nav.planning": "Planowanie",
         "nav.budgeting": "Budżetowanie",
         "nav.toggleSidebar": "Toggle Sidebar",
+        "nav.notifications": "Powiadomienia",
       },
       planning: {
         nav: { budget: "Budżet", budgetSummary: "Podsumowanie", budgetTransactions: "Transakcje" },
@@ -261,6 +266,26 @@ describe("ShellLayout", () => {
     const settingsLink = await screen.findByText("Ustawienia");
     await user.click(settingsLink);
 
+    mockIsMobile = false;
+  });
+
+  it("opens the notifications from the phone top bar and announces the unread count there", async () => {
+    const user = userEvent.setup();
+    mockIsMobile = true;
+    const { rerender } = renderWithProviders(<ShellLayout />, { i18nInstance: i18n, ...signedIn });
+    const topBar = within(screen.getByRole("banner"));
+
+    await user.click(topBar.getByRole("button", { name: "Powiadomienia" }));
+
+    expect(mockSetNotificationsOpen).toHaveBeenCalledWith(true);
+    // The menu stays closed
+    expect(screen.queryByText("Start")).not.toBeInTheDocument();
+
+    mockUnreadCount = 3;
+    rerender(<ShellLayout />);
+    expect(topBar.getByRole("button", { name: "Powiadomienia 3" })).toBeInTheDocument();
+
+    mockUnreadCount = 0;
     mockIsMobile = false;
   });
 

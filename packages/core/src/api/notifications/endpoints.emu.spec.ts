@@ -129,5 +129,19 @@ describe("core notifications endpoints", () => {
 
     const second = await getReadNotificationsPage("user-1", 2, first.nextCursor);
     expect(second.notifications.map((n) => n.id)).toEqual(["r-1"]);
+    expect(second.nextCursor).toBeUndefined();
+  });
+
+  it.each([0, 1, 2])("getReadNotificationsPage gives no cursor when all %i read notifications fit on the page (#378)", async (count) => {
+    await seedInbox(
+      "user-1",
+      Array.from({ length: count }, (_, i) => notification(`r-${i}`, { read: true, createdAt: i })),
+    );
+    await signInAs("user-1");
+
+    const page = await getReadNotificationsPage("user-1", 2);
+
+    expect(page.notifications).toHaveLength(count);
+    expect(page.nextCursor).toBeUndefined();
   });
 });
