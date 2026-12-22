@@ -10,6 +10,7 @@ Scheduler events (MFE `planning`): the creator proposes date slots, participants
 - **I3b** A new event may carry only the creator's own votes (auto-vote on create).
 - **I4** `creatorId` never changes.
 - **I5** A finalized event is settled: the creator may only rename it / change its description, or reopen it. Reopening may only drop slots (the past ones) and their votes, so the winning slot can never point at a slot that is gone.
+- **I6** A participant who is not the creator may leave, while the event is open and when it is finalized: they remove only themselves from `participants`, together with their own `votes[me]`, so the counts never include someone who left. Nothing else changes. The creator cannot leave (I1); they delete the event instead (#378).
 
 ## Schema
 | Field | Type | Required | Notes |
@@ -38,6 +39,7 @@ All endpoints: `packages/planning/src/api/events/endpoints.ts`.
 | Finalize (creator) | `finalizeSchedulerEvent` (`useFinalizeEventMutation`) | update `isFinalized: true`, `finalizedSlotKey` (an existing slot, checked by the endpoint), `updatedAt` | – |
 | Reopen (creator) | `unfinalizeSchedulerEvent` | update `isFinalized: false`, delete `finalizedSlotKey`, prune past slots and delete their votes (other votes stay); `event_reopened_{eventId}` notifications (overwrite the previous one, users.md N5) | ✅ batch |
 | Vote | `voteSchedulerEventSlot`, `batchVoteUnvotedSlots` | update `votes.{me}` (field path), `updatedAt` | – (one field) |
+| Leave (participant, not the creator) | `leaveSchedulerEvent` (`useLeaveEventMutation`) | update `participants` (minus me), delete `votes.{me}`, `updatedAt`; own unread `event_invitation_` / `event_reopened_{eventId}` notifications deleted; the creator is not notified | ✅ batch |
 | Delete (creator) | `deleteSchedulerEvent` | delete event + other participants' unread `event_invitation_` / `event_reopened_{eventId}` notifications | ✅ batch |
 
 ## Queries
@@ -46,11 +48,11 @@ All endpoints: `packages/planning/src/api/events/endpoints.ts`.
 | `participants array-contains me` | `getUserSchedulerEvents`, `subscribeToUserSchedulerEvents` | read: participant |
 
 ## Access matrix
-| Actor \ operation | read | create | vote (not finalized) | vote (finalized) | edit / finalize (not finalized) | rename / reopen (finalized) | other edits (finalized) | delete |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| non-participant | ❌ | ✅ (as creator) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| participant | ✅ | – | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| creator | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| Actor \ operation | read | create | vote (not finalized) | vote (finalized) | edit / finalize (not finalized) | rename / reopen (finalized) | other edits (finalized) | leave (open / finalized) | delete |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| non-participant | ❌ | ✅ (as creator) | ❌ | ❌ | ❌ | ❌ | ❌ | – | ❌ |
+| participant | ✅ | – | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |
+| creator | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ |
 
 ## Known gaps
 None.
@@ -70,6 +72,7 @@ match /events/{eventId} {
   allow update: if isAuthenticated() && (
     (resource.data.creatorId == request.auth.uid &&
       request.resource.data.creatorId == resource.data.creatorId &&
+      request.auth.uid in request.resource.data.participants &&
       (resource.data.get('isFinalized', false) == false ||
         // Finalized (I5): rename / new description, or reopen dropping only slots (and their votes)
         onlyChanges(['name', 'description', 'updatedAt']) ||
@@ -80,6 +83,13 @@ match /events/{eventId} {
     (resource.data.get('isFinalized', false) == false &&
       request.auth.uid in resource.data.participants &&
       onlyChanges(['votes', 'updatedAt']) &&
+      request.resource.data.get('votes', {}).diff(resource.data.get('votes', {})).affectedKeys().hasOnly([request.auth.uid])) ||
+    // A participant leaves (I6): only they disappear from `participants`, their votes with them
+    (resource.data.creatorId != request.auth.uid &&
+      request.auth.uid in resource.data.participants &&
+      onlyChanges(['participants', 'votes', 'updatedAt']) &&
+      request.resource.data.participants == resource.data.participants.removeAll([request.auth.uid]) &&
+      !(request.auth.uid in request.resource.data.get('votes', {})) &&
       request.resource.data.get('votes', {}).diff(resource.data.get('votes', {})).affectedKeys().hasOnly([request.auth.uid]))
   );
   allow delete: if isAuthenticated() && resource.data.creatorId == request.auth.uid;
@@ -87,4 +97,4 @@ match /events/{eventId} {
 ```
 
 ## Tests
-- `firestore-tests/events/events.spec.ts` — create batch (only own votes), query, vote, finalize / reopen (with pruned slots and votes), rename of a finalized event, other edits of a finalized event denied (I5), delete, outsider, participant edits / takeover denied, other participants' votes and slots denied.
+- `firestore-tests/events/events.spec.ts` — create batch (only own votes), query, vote, finalize / reopen (with pruned slots and votes), rename of a finalized event, other edits of a finalized event denied (I5), delete, outsider, participant edits / takeover denied, other participants' votes and slots denied, leaving (open / finalized; the creator, someone else and any other change denied).

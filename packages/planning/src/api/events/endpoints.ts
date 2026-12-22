@@ -5,6 +5,7 @@ import { createNotification, getUnreadNotificationRefs, sourceNotificationRef } 
 import { firestoreConverter } from "@flaner/shared/utils";
 import { isBefore, parseISO, startOfDay } from "date-fns";
 import {
+  arrayRemove,
   collection,
   deleteField,
   doc,
@@ -146,6 +147,24 @@ export const deleteSchedulerEvent = async (eventId: string): Promise<void> => {
 
   const batch = writeBatch(fb.firestore);
   batch.delete(refs.event(eventId));
+  staleNotifications.forEach((ref) => batch.delete(ref));
+  await batch.commit();
+};
+
+/** A participant (never the creator) leaves: their votes and unread event notifications go with them */
+export const leaveSchedulerEvent = async (eventId: string, userId: string): Promise<void> => {
+  const staleNotifications = await getUnreadEventNotifications(eventId, [userId]);
+
+  const batch = writeBatch(fb.firestore);
+  batch.update(
+    refs.event(eventId),
+    "participants",
+    arrayRemove(userId),
+    new FieldPath("votes", userId),
+    deleteField(),
+    "updatedAt",
+    Date.now(),
+  );
   staleNotifications.forEach((ref) => batch.delete(ref));
   await batch.commit();
 };

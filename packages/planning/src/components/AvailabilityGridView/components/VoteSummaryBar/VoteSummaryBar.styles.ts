@@ -10,7 +10,7 @@ export const voteSummarySegmentVariants = cva("h-full rounded-full", {
       yes: "bg-vote-yes",
       maybe: "bg-vote-maybe",
       no: "bg-vote-no",
-      none: "bg-muted",
+      none: "bg-border",
     },
   },
 });

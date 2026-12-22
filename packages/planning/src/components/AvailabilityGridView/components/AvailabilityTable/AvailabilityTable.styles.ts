@@ -2,8 +2,9 @@ import { cva } from "@flaner/shared/utils";
 
 export const availabilityTableStyles = {
   // Scrolls both ways; the header, the names and the summary stay (sticky)
-  scroll: "min-h-0 flex-1 overflow-auto overscroll-contain",
-  table: "grid min-h-full w-max min-w-full",
+  // A grid, so the table stretches to the panel's minimum height
+  scroll: "grid min-h-0 flex-1 overflow-auto overscroll-contain",
+  table: "grid w-max min-w-full",
   row: "contents",
   colorBar: "h-1 w-6 rounded-full",
   dateLabel: "max-w-full truncate text-sm font-semibold text-foreground",

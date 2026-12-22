@@ -64,6 +64,8 @@
       "addError": "Failed to create event",
       "deleteSuccess": "Event deleted successfully",
       "deleteError": "Failed to delete event",
+      "leaveSuccess": "You left the event",
+      "leaveError": "Failed to leave the event",
       "updateSuccess": "Event updated successfully",
       "updateError": "Failed to update event",
       "finalizeSuccess": "Event date has been finalized",
@@ -428,17 +430,18 @@
     "edit": "Edit",
     "finalizeEvent": "Finalize Event Date",
     "finalizeShort": "Finalize",
-    "rejectUnvoted": "Reject rest ({{count}})",
-    "rejectUnvotedFull": "Mark remaining ({{count}}) as No",
     "reopenVoting": "Reopen Voting"
   },
   "reopenConfirm": {
     "title": "Reopen voting on this event?",
     "description": "The selected date will be unlocked, and all participants will receive a notification. Past proposed dates will be automatically removed."
   },
+  "leaveConfirm": {
+    "title": "Leave the event?",
+    "confirm": "Leave"
+  },
   "rejectConfirm": {
-    "title": "Mark remaining dates as 'No'?",
-    "description": "All slots without your vote ({{count}}) will be automatically marked as 'No'.",
+    "title": "Mark the dates without your vote as “No”?",
     "confirm": "Mark as No"
   },
   "roles": {
@@ -1988,7 +1991,8 @@
     "deadline": "voting until {{date}}",
     "confirmedDate": "{{date}}, date confirmed",
     "confirmed": "date confirmed",
-    "rejectUnvoted": "Rest as “no” ({{count}})",
+    "rejectUnvoted": "Mark the remaining dates as “No” ({{count}})",
+    "leave": "Leave event",
     "finalize": "Confirm date",
     "people": {
       "count_one": "{{count}} person",

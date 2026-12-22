@@ -72,6 +72,7 @@ vi.mock("../../hooks/api/query/useGetEventParticipantsProfilesQuery", () => ({
 vi.mock("../../hooks/api/mutation", () => ({
   useDeleteEventMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUnfinalizeEventMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useLeaveEventMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useBatchVoteUnvotedSlotsMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useVoteSlotMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCreateEventMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),

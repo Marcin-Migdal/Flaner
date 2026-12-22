@@ -18,8 +18,8 @@ export const schedulerEventHeaderStyles = {
   confirmedDate: "truncate text-base font-bold text-foreground",
   confirmedNote: "text-xs text-muted-foreground",
   actions: "flex items-center gap-2",
-  phoneAction: "min-w-0 flex-1",
-  actionLabel: "truncate",
+  // Phone: it shares the row with the title, so its icon gives way to the event's name
+  ownerButton: "max-md:px-3 max-md:[&_svg]:hidden",
   iconButton: "size-10",
   description: "line-clamp-2 text-xs text-muted-foreground md:basis-full",
   destructiveItem: "text-destructive focus:bg-destructive/10 focus:text-destructive [&_svg]:text-destructive",
