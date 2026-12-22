@@ -55,9 +55,10 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
     formState: { isSubmitting },
   } = methods;
 
+  const totalUsage = (model: number) => model + startupWaste;
   const modelWeight = watch("modelWeight") ?? 0;
   const hasModel = modelWeight > 0;
-  const remaining = hasModel ? applyPrint(spool, modelWeight + startupWaste).state.currentWeight : spool.currentWeight;
+  const remaining = hasModel ? applyPrint(spool, totalUsage(modelWeight)).state.currentWeight : spool.currentWeight;
   const grams = (value: number) => formatGrams(value, i18n.language);
 
   const handleClose = () => {
@@ -66,8 +67,7 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
   };
 
   const onFormSubmit = (data: QuickUsageFormData) => {
-    const totalUsage = data.modelWeight + startupWaste;
-    recordUsageMutation.mutate({ spoolId: spool.id, usage: totalUsage });
+    recordUsageMutation.mutate({ spoolId: spool.id, usage: totalUsage(data.modelWeight) });
     handleClose();
   };
 

@@ -44,20 +44,22 @@ export const SpoolerView: React.FC = () => {
   const openAddSpool = () => setSpoolForm({ mode: "add" });
   const openAddTemplate = () => setTemplateForm({ template: null });
 
-  const renderContent = () => {
-    if (!spools || !templates) {
-      return isSpoolsError || isTemplatesError ? (
-        <EmptyState title={t("errors.fetchError", { ns: "common" })} />
-      ) : (
-        <div className={styles.skeletonGrid}>
-          {[0, 1, 2, 3].map((index) => (
-            <Skeleton key={index} className={styles.skeletonCard} />
-          ))}
-        </div>
-      );
-    }
+  const renderMissing = (isError: boolean) =>
+    isError ? (
+      <EmptyState title={t("errors.fetchError", { ns: "common" })} />
+    ) : (
+      <div className={styles.skeletonGrid}>
+        {[0, 1, 2, 3].map((index) => (
+          <Skeleton key={index} className={styles.skeletonCard} />
+        ))}
+      </div>
+    );
 
-    if (spools.length === 0 && templates.length === 0) return <StartFromTemplate onAddTemplate={openAddTemplate} />;
+  const renderContent = () => {
+    if (!spools) return renderMissing(isSpoolsError);
+    // Whether this is a new user is known only with both lists; spools alone already make a shelf
+    if (spools.length === 0 && !templates) return renderMissing(isTemplatesError);
+    if (spools.length === 0 && templates?.length === 0) return <StartFromTemplate onAddTemplate={openAddTemplate} />;
 
     return (
       <Tabs value={activeTab} onValueChange={setActiveTab} className={styles.tabs}>
@@ -67,7 +69,8 @@ export const SpoolerView: React.FC = () => {
               {t("spooler.tabs.spools")} ({activeSpools.length})
             </TabsTrigger>
             <TabsTrigger value="templates">
-              {t("spooler.tabs.templates")} ({templates.length})
+              {t("spooler.tabs.templates")}
+              {templates && ` (${templates.length})`}
             </TabsTrigger>
           </TabsList>
           {activeTab === "spools" && materials.length > 1 && (
@@ -79,20 +82,24 @@ export const SpoolerView: React.FC = () => {
           <SpoolsTab
             spools={spools}
             material={material}
-            hasTemplates={templates.length > 0}
+            hasTemplates={templates?.length !== 0}
             onOpenForm={setSpoolForm}
             onAddTemplate={openAddTemplate}
           />
         </TabsContent>
 
         <TabsContent value="templates">
-          <TemplatesTab
-            templates={templates}
-            spools={activeSpools}
-            onAddSpool={(template) => setSpoolForm({ mode: "add", template })}
-            onAddTemplate={openAddTemplate}
-            onEditTemplate={(template) => setTemplateForm({ template })}
-          />
+          {templates ? (
+            <TemplatesTab
+              templates={templates}
+              spools={activeSpools}
+              onAddSpool={(template) => setSpoolForm({ mode: "add", template })}
+              onAddTemplate={openAddTemplate}
+              onEditTemplate={(template) => setTemplateForm({ template })}
+            />
+          ) : (
+            renderMissing(isTemplatesError)
+          )}
         </TabsContent>
       </Tabs>
     );
@@ -147,7 +154,13 @@ export const SpoolerView: React.FC = () => {
 
       {renderContent()}
 
-      <SpoolFormModal target={spoolForm} onClose={() => setSpoolForm(null)} templates={templates ?? []} />
+      <SpoolFormModal
+        target={spoolForm}
+        onClose={() => setSpoolForm(null)}
+        // A filter on another material would hide the new spool
+        onAdded={() => setSelectedMaterial(null)}
+        templates={templates ?? []}
+      />
 
       <TemplateFormModal
         isOpen={!!templateForm}

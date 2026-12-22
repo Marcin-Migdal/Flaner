@@ -1,15 +1,8 @@
 import React from "react";
-import { EllipsisVertical, Plus } from "lucide-react";
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-  ListItem,
-  OverflowTooltip,
-} from "@flaner/ui-components";
+import { Plus } from "lucide-react";
+import { Button, ListItem, OverflowTooltip } from "@flaner/ui-components";
+import { MoreMenu } from "../MoreMenu";
 import { filamentRowStyles as styles } from "./FilamentRow.styles";
-import { useToolsTranslations } from "../../hooks";
 
 type FilamentRowProps = {
   colorHex: string;
@@ -38,8 +31,6 @@ export const FilamentRow: React.FC<FilamentRowProps> = ({
   onAdd,
   menu,
 }) => {
-  const { t } = useToolsTranslations();
-
   return (
     <li>
       <ListItem
@@ -66,16 +57,7 @@ export const FilamentRow: React.FC<FilamentRowProps> = ({
               <span className={styles.wideLabel}>{addLabel}</span>
               <span className={styles.shortLabel}>{addShortLabel}</span>
             </Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon-lg" aria-label={t("spooler.common.moreOptions", { name: subject })}>
-                  <EllipsisVertical />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className={styles.menu}>
-                {menu}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <MoreMenu subject={subject}>{menu}</MoreMenu>
           </div>
         }
       />

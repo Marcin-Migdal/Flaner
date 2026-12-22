@@ -7,6 +7,8 @@ export class ToolsPage {
   readonly templatesTab: Locator;
   readonly settingsButton: Locator;
   readonly loadError: Locator;
+  /** The only thing a new user sees: add the first template. */
+  readonly startHeading: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -14,6 +16,7 @@ export class ToolsPage {
     this.spoolsTab = page.getByRole("tab", { name: /spools|szpule/i });
     this.templatesTab = page.getByRole("tab", { name: /templates|szablony/i });
     this.settingsButton = page.getByRole("button", { name: /^(preferences|preferencje)$/i });
+    this.startHeading = page.getByRole("heading", { name: /start with a template|zacznij od szablonu/i });
     this.loadError = page.getByText(/failed to load/i);
   }
 
@@ -52,6 +55,20 @@ export class ToolsPage {
     await expect(confirm).toHaveCount(0);
   }
 
+  async closeHistory() {
+    await this.page.keyboard.press("Escape");
+  }
+
+  templateRow(name: string): Locator {
+    return this.page.getByRole("listitem").filter({ hasText: name });
+  }
+
+  /** Accepts the empty state's one task and returns the template form. */
+  async startWithTemplate(): Promise<Locator> {
+    await this.page.getByRole("button", { name: /^(add template|dodaj szablon)$/i }).click();
+    return this.page.getByRole("dialog", { name: /^(add template|dodaj szablon)$/i });
+  }
+
   /** A spool in the list of finished spools under the shelf. */
   finishedSpool(name: string): Locator {
     return this.page.getByRole("list", { name: /finished spools|zużyte szpule/i }).getByRole("listitem").filter({ hasText: name });
@@ -60,9 +77,7 @@ export class ToolsPage {
   /** Opens the spool form from a template's row and returns its dialog, filled in from the template. */
   async addSpoolFromTemplate(template: string): Promise<Locator> {
     await this.templatesTab.click();
-    await this.page
-      .getByRole("listitem")
-      .filter({ hasText: template })
+    await this.templateRow(template)
       .getByRole("button", { name: /^(add spool|dodaj szpulę)/i })
       .click();
     return this.page.getByRole("dialog", { name: /^(add spool|dodaj szpulę)$/i });

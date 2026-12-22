@@ -3,7 +3,7 @@ import { Card } from "@flaner/ui-components";
 import { listPanelStyles as styles } from "./ListPanel.styles";
 
 type ListPanelProps = {
-  /** What the list holds and how many, e.g. "Spent spools · 2". */
+  /** What the list holds and how many, e.g. "Finished spools · 2". */
   title: string;
   /** `<li>` rows. */
   children: React.ReactNode;

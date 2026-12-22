@@ -1,13 +1,9 @@
 import React from "react";
 import { OverflowTooltip } from "@flaner/ui-components";
+import type { MaterialCount } from "../../../utils/filamentCatalog";
 import { filamentName } from "../../../utils/filamentNames";
 import { useToolsTranslations } from "../../../hooks";
 import { filterChipVariants, materialFilterStyles as styles } from "./MaterialFilter.styles";
-
-export type MaterialCount = {
-  material: string;
-  count: number;
-};
 
 type MaterialFilterProps = {
   materials: MaterialCount[];

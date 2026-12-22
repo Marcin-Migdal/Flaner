@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { windingRadius } from "./SpoolDrawing.utils";
+import { windingRadius } from "./windingRadius";
 
 describe("windingRadius", () => {
   // Radii drawn in the design (docs/design/redesign-2026-12/spooler)

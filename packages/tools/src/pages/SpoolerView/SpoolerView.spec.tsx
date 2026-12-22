@@ -41,6 +41,7 @@ const mockTemplates: FilamentTemplate[] = [
 let currentTemplates: FilamentTemplate[] | undefined = mockTemplates;
 let currentSpools: FilamentSpool[] | undefined = mockSpools;
 let isError = false;
+let isTemplatesError = false;
 
 vi.mock("../../hooks", () => ({
   useGetAssociatedSpoolsQuery: () => ({ data: [], isLoading: false }),
@@ -52,13 +53,13 @@ vi.mock("../../hooks", () => ({
     i18n: { language: "en" },
   }),
   useGetSpoolsQuery: () => ({ data: currentSpools, isError }),
-  useGetTemplatesQuery: () => ({ data: currentTemplates, isError }),
+  useGetTemplatesQuery: () => ({ data: currentTemplates, isError: isError || isTemplatesError }),
   useGetStartupWasteQuery: () => ({ data: 1.5, isLoading: false }),
   useUpdateStartupWasteMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useMarkSpoolAsFinishedMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useUndoLastPrintMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteSpoolMutation: () => ({ mutate: vi.fn(), isPending: false }),
-  useAddSpoolMutation: () => ({ mutate: vi.fn(), isPending: false }),
+  useAddSpoolMutation: (options: { onSuccess: () => void }) => ({ mutate: () => options.onSuccess(), isPending: false }),
   useEditSpoolMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useRecordSpoolUsageMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useGetSpoolPrintsQuery: () => ({ data: [], isLoading: false }),
@@ -84,6 +85,7 @@ describe("SpoolerView", () => {
     currentTemplates = mockTemplates;
     currentSpools = mockSpools;
     isError = false;
+    isTemplatesError = false;
   });
 
   it("sums the weight of the active spools in the header", () => {
@@ -174,6 +176,29 @@ describe("SpoolerView", () => {
     rerender(<SpoolerView />);
     expect(screen.getAllByRole("article")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "spooler.filter.all" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("shows every material again after adding a spool, so a filter does not hide it", async () => {
+    currentSpools = [...mockSpools, { ...mockSpools[0], id: "spool-2", name: "Spool Beta", material: "PETG" }];
+    render(<SpoolerView />);
+    await userEvent.click(screen.getByRole("button", { name: "PETG · 1" }));
+
+    await userEvent.click(screen.getByRole("tab", { name: "spooler.tabs.templates (1)" }));
+    await userEvent.click(screen.getByRole("button", { name: "spooler.spools.addSpool: PLA Basic · Jade White" }));
+    await userEvent.click(screen.getByRole("button", { name: "spooler.spools.addSpool" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "spooler.tabs.spools (2)" }));
+
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+  });
+
+  it("keeps the shelf usable when only the templates fail to load", async () => {
+    currentTemplates = undefined;
+    isTemplatesError = true;
+    render(<SpoolerView />);
+
+    expect(screen.getByRole("article", { name: "Spool Alpha" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "spooler.tabs.templates" }));
+    expect(screen.getByText("errors.fetchError")).toBeInTheDocument();
   });
 
   it("has no filter with a single material", () => {

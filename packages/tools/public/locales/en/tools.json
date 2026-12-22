@@ -120,7 +120,7 @@
       "remainingOf": "{{weight}} of {{total}} left",
       "recordPrintShort": "Record",
       "model": "Model",
-      "startupWaste": "Printer startup",
+      "startupWaste": "Startup waste",
       "remainingAfter": "Left on the spool",
       "validation": {
         "nameRequired": "Spool name is required",

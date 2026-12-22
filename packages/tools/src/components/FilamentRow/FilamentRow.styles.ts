@@ -6,5 +6,4 @@ export const filamentRowStyles = {
   actions: "flex items-center gap-1",
   wideLabel: "max-sm:hidden",
   shortLabel: "sm:hidden",
-  menu: "w-auto min-w-48",
 };

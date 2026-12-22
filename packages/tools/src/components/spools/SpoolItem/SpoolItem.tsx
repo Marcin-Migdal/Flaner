@@ -1,18 +1,13 @@
 import React from "react";
-import { CheckCircle2, EllipsisVertical, History, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@flaner/ui-components";
+import { CheckCircle2, History, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
+import { Button, DropdownMenuItem } from "@flaner/ui-components";
 import type { FilamentSpool } from "../../../api/spools";
 import { useGetLastSpoolPrintQuery, useToolsTranslations } from "../../../hooks";
 import { resolveColorHex } from "../../../utils/filamentCatalog";
 import { filamentLabel } from "../../../utils/filamentNames";
 import { formatGrams } from "../../../utils/weight";
 import { ClampedText } from "../../ClampedText";
+import { MoreMenu } from "../../MoreMenu";
 import { SpoolDrawing } from "../SpoolDrawing";
 import { spoolItemStyles as styles, spoolWeightVariants } from "./SpoolItem.styles";
 
@@ -52,35 +47,28 @@ export const SpoolItem: React.FC<SpoolItemProps> = ({
       />
 
       <div className={styles.menu}>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-lg" aria-label={t("spooler.common.moreOptions", { name: spool.name })}>
-              <EllipsisVertical />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className={styles.menuContent}>
-            <DropdownMenuItem onClick={onViewHistory}>
-              <History />
-              {t("spooler.spools.printHistory")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={onUndoLastPrint} disabled={!lastPrint}>
-              <RotateCcw />
-              {t("spooler.spools.undoLastPrint")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={onEdit}>
-              <Pencil />
-              {t("spooler.spools.editSpool")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={onMarkFinished}>
-              <CheckCircle2 />
-              {t("spooler.spools.markFinished")}
-            </DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={onDelete}>
-              <Trash2 />
-              {t("spooler.spools.deleteSpool")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <MoreMenu subject={spool.name}>
+          <DropdownMenuItem onClick={onViewHistory}>
+            <History />
+            {t("spooler.spools.printHistory")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onUndoLastPrint} disabled={!lastPrint}>
+            <RotateCcw />
+            {t("spooler.spools.undoLastPrint")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onEdit}>
+            <Pencil />
+            {t("spooler.spools.editSpool")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onMarkFinished}>
+            <CheckCircle2 />
+            {t("spooler.spools.markFinished")}
+          </DropdownMenuItem>
+          <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={onDelete}>
+            <Trash2 />
+            {t("spooler.spools.deleteSpool")}
+          </DropdownMenuItem>
+        </MoreMenu>
       </div>
 
       <span className={spoolWeightVariants({ low: spool.currentWeight < LOW_WEIGHT_GRAMS })}>

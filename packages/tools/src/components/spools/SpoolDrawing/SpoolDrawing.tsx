@@ -1,8 +1,8 @@
 import React from "react";
 import { cn } from "@flaner/shared/utils";
 import { spoolDrawingStyles as styles } from "./SpoolDrawing.styles";
-import { HUB_RADIUS, windingRadius } from "./SpoolDrawing.utils";
 import { formatGrams } from "../../../utils/weight";
+import { HUB_RADIUS, windingRadius } from "../../../utils/windingRadius";
 import { useToolsTranslations } from "../../../hooks";
 
 const TURN_GAP = 5;

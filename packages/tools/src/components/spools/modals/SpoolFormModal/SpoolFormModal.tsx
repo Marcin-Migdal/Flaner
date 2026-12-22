@@ -37,6 +37,8 @@ type SpoolFormModalProps = {
   /** `null`: closed. */
   target: SpoolFormTarget | null;
   onClose: () => void;
+  /** A new spool was saved (not an edit). */
+  onAdded?: () => void;
   templates: FilamentTemplate[];
 };
 
@@ -51,6 +53,7 @@ const templateValues = (template: FilamentTemplate): SpoolFormData => ({
 export const SpoolFormModal: React.FC<SpoolFormModalProps> = ({
   target,
   onClose,
+  onAdded,
   templates,
 }) => {
   const { t, i18n } = useToolsTranslations();
@@ -89,6 +92,7 @@ export const SpoolFormModal: React.FC<SpoolFormModalProps> = ({
 
   const addSpoolMutation = useAddSpoolMutation({
     onSuccess: () => {
+      onAdded?.();
       handleClose();
     },
   });

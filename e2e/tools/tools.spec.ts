@@ -56,7 +56,7 @@ test.describe("Tools Module E2E", () => {
       await expect(history).toContainText("988.5 g of 1000 g left");
       await tools.undoLastPrint(history);
       await expect(history.getByRole("listitem")).toHaveCount(0);
-      await page.keyboard.press("Escape");
+      await tools.closeHistory();
       await expect(card).toContainText("1000 g");
     });
 
@@ -68,7 +68,7 @@ test.describe("Tools Module E2E", () => {
       const form = await tools.addSpoolFromTemplate("PLA Matte");
       await expect(tools.spoolFormCurrentWeight(form)).toHaveValue("750");
       await tools.submitSpoolForm(form);
-      await expect(page.getByRole("listitem").filter({ hasText: "PLA Matte" })).toContainText("1 spool");
+      await expect(tools.templateRow("PLA Matte")).toContainText("1 spool");
 
       await tools.spoolsTab.click();
       await expect(tools.spoolCard("PLA Matte Charcoal")).toContainText("750 g");
@@ -118,10 +118,9 @@ test.describe("Tools Module E2E", () => {
       const tools = new ToolsPage(page);
       await tools.goto();
 
-      await expect(page.getByRole("heading", { name: "Start with a template" })).toBeVisible();
+      await expect(tools.startHeading).toBeVisible();
       await expect(tools.spoolsTab).toHaveCount(0);
-      await page.getByRole("button", { name: "Add Template" }).click();
-      await expect(page.getByRole("dialog", { name: "Add Template" })).toBeVisible();
+      await expect(await tools.startWithTemplate()).toBeVisible();
     });
 
     test("renders spooler view with tabs and header", async ({ page }) => {
