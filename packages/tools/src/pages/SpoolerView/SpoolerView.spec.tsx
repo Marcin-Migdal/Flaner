@@ -1,6 +1,6 @@
 import React from "react";
-import { describe, it, expect, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { beforeEach, describe, it, expect, vi } from "vitest";
+import { screen, within } from "@testing-library/react";
 import { createMockUser, renderWithProviders } from "@flaner/test-utils";
 import userEvent from "@testing-library/user-event";
 import { SpoolerView } from "./SpoolerView";
@@ -38,20 +38,21 @@ const mockTemplates: FilamentTemplate[] = [
   },
 ];
 
-let currentTemplates: FilamentTemplate[] = mockTemplates;
-let currentSpools: FilamentSpool[] = mockSpools;
+let currentTemplates: FilamentTemplate[] | undefined = mockTemplates;
+let currentSpools: FilamentSpool[] | undefined = mockSpools;
+let isError = false;
 
 vi.mock("../../hooks", () => ({
   useGetAssociatedSpoolsQuery: () => ({ data: [], isLoading: false }),
   useToolsTranslations: () => ({
     t: (key: string, opt?: Record<string, unknown>) => {
-      if (opt?.weight) return `${key}:${opt.weight}`;
+      if (opt?.weight) return `${key}:${opt.count}:${opt.weight}`;
       return key;
     },
     i18n: { language: "en" },
   }),
-  useGetSpoolsQuery: () => ({ data: currentSpools, isLoading: false }),
-  useGetTemplatesQuery: () => ({ data: currentTemplates, isLoading: false }),
+  useGetSpoolsQuery: () => ({ data: currentSpools, isError }),
+  useGetTemplatesQuery: () => ({ data: currentTemplates, isError }),
   useGetStartupWasteQuery: () => ({ data: 1.5, isLoading: false }),
   useUpdateStartupWasteMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useMarkSpoolAsFinishedMutation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -81,57 +82,103 @@ const render = (ui: React.ReactElement) => renderWithProviders(ui, { user: creat
 describe("SpoolerView", () => {
   beforeEach(() => {
     currentTemplates = mockTemplates;
+    currentSpools = mockSpools;
+    isError = false;
   });
 
-  it("renders page header and stats correctly", () => {
-    render(<SpoolerView />);
-
-    expect(screen.getByRole("heading", { name: "spooler.title" })).toBeInTheDocument();
-    expect(screen.getByText("750 g")).toBeInTheDocument();
-    expect(screen.getByText("spooler.stats.activeSpools")).toBeInTheDocument();
-  });
-
-  it("opens settings modal when preferences button is clicked", async () => {
-    const user = userEvent.setup();
-    render(<SpoolerView />);
-
-    const settingsBtn = screen.getByRole("button", { name: "spooler.settings.preferences" });
-    await user.click(settingsBtn);
-
-    expect(screen.getByRole("heading", { name: "spooler.settings.title" })).toBeInTheDocument();
-
-    const cancelBtn = screen.getByRole("button", { name: "spooler.common.cancel" });
-    await user.click(cancelBtn);
-  });
-
-  it("switches to templates tab when tab trigger is clicked", async () => {
-    const user = userEvent.setup();
-    render(<SpoolerView />);
-
-    const templatesTabTrigger = screen.getByRole("tab", { name: /spooler\.tabs\.templates/i });
-    await user.click(templatesTabTrigger);
-
-    expect(screen.getByText("spooler.templates.title (1)")).toBeInTheDocument();
-  });
-
-  it("switches to templates tab when onNavigateToTemplates is triggered from SpoolsTab", async () => {
-    currentTemplates = [];
-    const user = userEvent.setup();
-    render(<SpoolerView />);
-
-    const createFirstBtn = screen.getByRole("button", { name: "spooler.tabs.templates" });
-    await user.click(createFirstBtn);
-
-    expect(screen.getByText("spooler.templates.title (0)")).toBeInTheDocument();
-  });
-
-  it("formats total weight in kg when >= 1000g and handles 0 weight", () => {
+  it("sums the weight of the active spools in the header", () => {
     currentSpools = [
-      { ...mockSpools[0], id: "spool-1", currentWeight: 1500 },
-      { ...mockSpools[0], id: "spool-2", currentWeight: 0 },
+      mockSpools[0],
+      { ...mockSpools[0], id: "spool-2", currentWeight: 1455.5 },
+      { ...mockSpools[0], id: "spool-3", currentWeight: 0, isFinished: true },
     ];
     render(<SpoolerView />);
-    expect(screen.getByText("1.50 kg")).toBeInTheDocument();
-    currentSpools = mockSpools;
+
+    expect(screen.getByRole("heading", { level: 1, name: "spooler.title" })).toBeInTheDocument();
+    expect(screen.getByText("spooler.summary:2:2.21 kg")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "spooler.tabs.spools (2)" })).toBeInTheDocument();
+  });
+
+  it("opens the preferences", async () => {
+    render(<SpoolerView />);
+
+    await userEvent.click(screen.getByRole("button", { name: "spooler.settings.preferences" }));
+
+    expect(screen.getByRole("dialog", { name: "spooler.settings.title" })).toBeInTheDocument();
+  });
+
+  it("adds a spool on the shelf and a template on the templates tab", async () => {
+    render(<SpoolerView />);
+
+    await userEvent.click(screen.getByRole("button", { name: "spooler.spools.addSpool" }));
+    expect(screen.getByRole("dialog", { name: "spooler.spools.addSpool" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(screen.getByRole("tab", { name: "spooler.tabs.templates (1)" }));
+    await userEvent.click(screen.getByRole("button", { name: "spooler.templates.addTemplate" }));
+    expect(screen.getByRole("dialog", { name: "spooler.templates.addTemplate" })).toBeInTheDocument();
+  });
+
+  it("opens the spool form filled in from a template's row", async () => {
+    render(<SpoolerView />);
+
+    await userEvent.click(screen.getByRole("tab", { name: "spooler.tabs.templates (1)" }));
+    await userEvent.click(screen.getByRole("button", { name: "spooler.spools.addSpool: PLA Basic · Jade White" }));
+
+    const dialog = screen.getByRole("dialog", { name: "spooler.spools.addSpool" });
+    expect(within(dialog).getByLabelText("spooler.spools.spoolName")).toHaveValue("PLA Basic Jade White");
+    expect(within(dialog).getByLabelText("spooler.spools.currentWeight")).toHaveValue(1000);
+  });
+
+  it("starts with one task, adding a template, when there is nothing yet", async () => {
+    currentSpools = [];
+    currentTemplates = [];
+    render(<SpoolerView />);
+
+    expect(screen.getByRole("heading", { name: "spooler.start.title" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "spooler.templates.addTemplate" }));
+
+    expect(screen.getByRole("dialog", { name: "spooler.templates.addTemplate" })).toBeInTheDocument();
+  });
+
+  it("offers a template instead of a spool when every template is gone", () => {
+    currentTemplates = [];
+    render(<SpoolerView />);
+
+    expect(screen.getByRole("article", { name: "Spool Alpha" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "spooler.templates.addTemplate" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "spooler.spools.addSpool" })).not.toBeInTheDocument();
+  });
+
+  it("does not show the empty state while loading or after a failed load", () => {
+    currentSpools = undefined;
+    const { rerender } = render(<SpoolerView />);
+    expect(screen.queryByRole("heading", { name: "spooler.start.title" })).not.toBeInTheDocument();
+    expect(screen.queryByText("errors.fetchError")).not.toBeInTheDocument();
+
+    isError = true;
+    rerender(<SpoolerView />);
+    expect(screen.getByText("errors.fetchError")).toBeInTheDocument();
+  });
+
+  it("filters the shelf by material, and shows everything again when the material is gone", async () => {
+    currentSpools = [...mockSpools, { ...mockSpools[0], id: "spool-2", name: "Spool Beta", material: "PETG" }];
+    const { rerender } = render(<SpoolerView />);
+
+    await userEvent.click(screen.getByRole("button", { name: "PETG · 1" }));
+    expect(screen.getByRole("button", { name: "PETG · 1" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("article")).toHaveAccessibleName("Spool Beta");
+
+    currentSpools = [...mockSpools, { ...mockSpools[0], id: "spool-3", name: "Spool Gamma", material: "ABS" }];
+    rerender(<SpoolerView />);
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "spooler.filter.all" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("has no filter with a single material", () => {
+    render(<SpoolerView />);
+
+    expect(screen.queryByRole("group", { name: "spooler.filter.label" })).not.toBeInTheDocument();
   });
 });

@@ -30,26 +30,48 @@ test.describe("Tools Module E2E", () => {
       user = await signInAsNewUser(page, { username: "Maker Tools" });
     });
 
-    test("records a print and undoes it; undo is disabled without prints", async ({ page }) => {
+    test("records prints and undoes the last one from the history", async ({ page }) => {
       const spoolName = "E2E Print Spool";
       await seedSpool(user, { name: spoolName, initialWeight: 1000 });
       const tools = new ToolsPage(page);
       await tools.goto();
 
       const card = tools.spoolCard(spoolName);
-      await expect(card).toContainText("1000g");
-      await expect(tools.undoButton(spoolName)).toBeDisabled();
+      await expect(card).toContainText("1000 g");
 
       // Default startup waste: 1.5 g on top of the model weight
       await tools.recordPrint(spoolName, 10);
       await expect(tools.loadError).toHaveCount(0);
-      await expect(card).toContainText("988.5g");
-      await expect(tools.undoButton(spoolName)).toBeEnabled();
+      await expect(card).toContainText("988.5 g");
+      await tools.recordPrint(spoolName, 20);
+      await expect(card).toContainText("967 g");
 
-      await tools.undoLastPrint(spoolName);
-      await expect(card).not.toContainText("988.5g");
-      await expect(card).toContainText("1000g");
-      await expect(tools.undoButton(spoolName)).toBeDisabled();
+      const history = await tools.openHistory(spoolName);
+      await expect(history.getByRole("listitem")).toHaveCount(2);
+      await expect(history.getByRole("listitem").first()).toContainText("−21.5 g");
+      await expect(tools.undoButtons(history)).toHaveCount(1);
+
+      await tools.undoLastPrint(history);
+      await expect(history.getByRole("listitem")).toHaveCount(1);
+      await expect(history).toContainText("988.5 g of 1000 g left");
+      await tools.undoLastPrint(history);
+      await expect(history.getByRole("listitem")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(card).toContainText("1000 g");
+    });
+
+    test("starts from a template: adds the first one's spool from the templates list", async ({ page }) => {
+      await seedTemplate(user, { type: "Matte", colorName: "Charcoal", defaultWeight: 750 });
+      const tools = new ToolsPage(page);
+      await tools.goto();
+
+      const form = await tools.addSpoolFromTemplate("PLA Matte");
+      await expect(tools.spoolFormCurrentWeight(form)).toHaveValue("750");
+      await tools.submitSpoolForm(form);
+      await expect(page.getByRole("listitem").filter({ hasText: "PLA Matte" })).toContainText("1 spool");
+
+      await tools.spoolsTab.click();
+      await expect(tools.spoolCard("PLA Matte Charcoal")).toContainText("750 g");
     });
 
     test("a print that empties a spool offers the next spool with the carryover already taken", async ({ page }) => {
@@ -65,7 +87,7 @@ test.describe("Tools Module E2E", () => {
       await expect(tools.spoolFormCurrentWeight(form)).toHaveValue("988.5");
       await tools.submitSpoolForm(form);
 
-      await expect(tools.spoolCard(spoolName)).toContainText("988.5g");
+      await expect(tools.spoolCard(spoolName)).toContainText("988.5 g");
       await expect(tools.finishedSpool(spoolName)).toBeVisible();
     });
 
@@ -92,7 +114,18 @@ test.describe("Tools Module E2E", () => {
       await expect(tools.materialOption(material)).toHaveCount(0);
     });
 
+    test("a new user starts with one task: adding a template", async ({ page }) => {
+      const tools = new ToolsPage(page);
+      await tools.goto();
+
+      await expect(page.getByRole("heading", { name: "Start with a template" })).toBeVisible();
+      await expect(tools.spoolsTab).toHaveCount(0);
+      await page.getByRole("button", { name: "Add Template" }).click();
+      await expect(page.getByRole("dialog", { name: "Add Template" })).toBeVisible();
+    });
+
     test("renders spooler view with tabs and header", async ({ page }) => {
+      await seedTemplate(user);
       const tools = new ToolsPage(page);
       await tools.goto();
 
@@ -103,6 +136,7 @@ test.describe("Tools Module E2E", () => {
     });
 
     test("switches between spools and templates tabs cleanly", async ({ page }) => {
+      await seedTemplate(user);
       const tools = new ToolsPage(page);
       await tools.goto();
 

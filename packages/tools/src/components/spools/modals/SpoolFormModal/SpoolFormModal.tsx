@@ -14,32 +14,50 @@ import {
 import type { FilamentSpool, SpoolInput } from "../../../../api/spools";
 import type { FilamentTemplate } from "../../../../api/templates";
 import { getSpoolSchema, type SpoolFormData } from "../../../../utils/schemas";
+import { resolveColorHex } from "../../../../utils/filamentCatalog";
+import { filamentLabel } from "../../../../utils/filamentNames";
+import { formatGrams } from "../../../../utils/weight";
+import { GramsField } from "../../../GramsField";
+import { SpoolSummary } from "../../SpoolSummary";
 import {
   useAddSpoolMutation,
   useEditSpoolMutation,
   useToolsTranslations,
 } from "../../../../hooks";
 
+/** What the form is open for. */
+export type SpoolFormTarget =
+  /** A new spool, from this template when the user came from its row. */
+  | { mode: "add"; template?: FilamentTemplate }
+  | { mode: "edit"; spool: FilamentSpool }
+  /** A spool that replaces a finished one (`nextSpoolPrefill`): its values come in ready, carryover included. */
+  | { mode: "clone"; prefill: SpoolInput };
+
 type SpoolFormModalProps = {
-  isOpen: boolean;
+  /** `null`: closed. */
+  target: SpoolFormTarget | null;
   onClose: () => void;
   templates: FilamentTemplate[];
-  /** Edit this spool. */
-  initialData?: FilamentSpool | null;
-  /** Add a spool that replaces a finished one (`nextSpoolPrefill`): its values come in ready, carryover included. */
-  clonePrefill?: SpoolInput | null;
 };
 
+/** The values a template suggests for a new spool. */
+const templateValues = (template: FilamentTemplate): SpoolFormData => ({
+  templateId: template.id,
+  name: `${template.material} ${template.type} ${template.colorName}`,
+  initialWeight: template.defaultWeight,
+  currentWeight: template.defaultWeight,
+});
+
 export const SpoolFormModal: React.FC<SpoolFormModalProps> = ({
-  isOpen,
+  target,
   onClose,
   templates,
-  initialData,
-  clonePrefill,
 }) => {
-  const { t } = useToolsTranslations();
+  const { t, i18n } = useToolsTranslations();
   const submitButtonRef = useRef<HTMLButtonElement>(null);
-  const isCloneMode = !!clonePrefill;
+  const isOpen = !!target;
+  const isCloneMode = target?.mode === "clone";
+  const initialData = target?.mode === "edit" ? target.spool : null;
 
   const defaultValues: SpoolFormData = useMemo(
     () => ({
@@ -105,30 +123,19 @@ export const SpoolFormModal: React.FC<SpoolFormModalProps> = ({
     }
   }, [watchInitialWeight, initialData, isCloneMode, isOpen, setValue]);
 
-  // Sync initialData when editing or cloning, and reset cleanly on open/close
+  // Load the target's values, and reset cleanly on open/close
   useEffect(() => {
-    if (isOpen) {
-      const values = clonePrefill
-        ?? (initialData && {
-          templateId: initialData.templateId ?? "",
-          name: initialData.name,
-          initialWeight: initialData.initialWeight,
-          currentWeight: initialData.currentWeight,
-        });
-      if (values) {
-        reset(values);
-        prevTemplateIdRef.current = values.templateId;
-        prevInitialWeightRef.current = values.initialWeight;
-      } else {
-        reset(defaultValues);
-        prevTemplateIdRef.current = "";
-        prevInitialWeightRef.current = defaultValues.initialWeight;
-      }
-    } else {
-      reset(defaultValues);
-      prevTemplateIdRef.current = "";
-    }
-  }, [initialData, clonePrefill, reset, isOpen, defaultValues]);
+    let values = defaultValues;
+    if (target?.mode === "clone") values = target.prefill;
+    else if (target?.mode === "edit") {
+      const { templateId, name, initialWeight, currentWeight } = target.spool;
+      values = { templateId: templateId ?? "", name, initialWeight, currentWeight };
+    } else if (target?.template) values = templateValues(target.template);
+
+    reset(values);
+    prevTemplateIdRef.current = values.templateId;
+    prevInitialWeightRef.current = values.initialWeight;
+  }, [target, reset, defaultValues]);
 
   // Auto-fill template values ONLY when choosing or changing template on new spool
   useEffect(() => {
@@ -136,9 +143,10 @@ export const SpoolFormModal: React.FC<SpoolFormModalProps> = ({
       prevTemplateIdRef.current = watchTemplateId;
       const selected = templates.find((tmpl) => tmpl.id === watchTemplateId);
       if (selected) {
-        setValue("name", `${selected.material} ${selected.type} ${selected.colorName}`);
-        setValue("initialWeight", selected.defaultWeight);
-        setValue("currentWeight", selected.defaultWeight);
+        const values = templateValues(selected);
+        setValue("name", values.name);
+        setValue("initialWeight", values.initialWeight);
+        setValue("currentWeight", values.currentWeight);
         prevInitialWeightRef.current = selected.defaultWeight;
       }
     }
@@ -171,11 +179,24 @@ export const SpoolFormModal: React.FC<SpoolFormModalProps> = ({
     () =>
       templates.map((tmpl) => ({
         value: tmpl.id,
-        label: `${tmpl.material} ${tmpl.type} • ${tmpl.colorName}`,
-        colorHex: tmpl.colorHex,
+        label: filamentLabel(t, tmpl),
       })),
-    [templates],
+    [templates, t],
   );
+
+  // The drawing follows the form; a spool whose template is gone keeps its own colour
+  const filament = templates.find((tmpl) => tmpl.id === watchTemplateId) ?? initialData;
+  const watchName = watch("name");
+  const total = watchInitialWeight ?? 0;
+  const left = watch("currentWeight") ?? 0;
+  const describeSpool = () => {
+    if (!filament && !isCloneMode) return t("spooler.spools.pickTemplateHint");
+    if (left > 0 && left === total) return t("spooler.spools.fullSpool");
+    return t("spooler.spools.remainingOf", {
+      weight: formatGrams(left, i18n.language),
+      total: formatGrams(total, i18n.language),
+    });
+  };
 
   const isPending = addSpoolMutation.isPending || editSpoolMutation.isPending;
 
@@ -189,10 +210,18 @@ export const SpoolFormModal: React.FC<SpoolFormModalProps> = ({
         </DialogHeader>
 
         <FormProvider {...methods}>
-          <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-4 pt-2">
+          <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-4">
+            <SpoolSummary
+              name={watchName || t("spooler.spools.unnamedSpool")}
+              description={describeSpool()}
+              colorHex={filament ? resolveColorHex(filament) : undefined}
+              currentWeight={left}
+              initialWeight={total}
+            />
+
             <FormSelect
               name="templateId"
-              label={t("spooler.spools.selectTemplate")}
+              label={t("spooler.spools.template")}
               placeholder={t("spooler.spools.selectTemplate")}
               options={templateOptions}
             />
@@ -201,22 +230,13 @@ export const SpoolFormModal: React.FC<SpoolFormModalProps> = ({
               name="name"
               label={t("spooler.spools.spoolName")}
               placeholder={t("spooler.spools.spoolNamePlaceholder")}
+              description={initialData || isCloneMode ? undefined : t("spooler.spools.spoolNameHint")}
             />
 
             <div className="grid grid-cols-2 gap-3">
-              <FormTextField
-                name="initialWeight"
-                label={t("spooler.spools.initialWeight")}
-                type="number"
-                step="any"
-              />
+              <GramsField name="initialWeight" label={t("spooler.spools.initialWeight")} />
 
-              <FormTextField
-                name="currentWeight"
-                label={t("spooler.spools.currentWeight")}
-                type="number"
-                step="any"
-              />
+              <GramsField name="currentWeight" label={t("spooler.spools.currentWeight")} />
             </div>
 
             <DialogFooter>

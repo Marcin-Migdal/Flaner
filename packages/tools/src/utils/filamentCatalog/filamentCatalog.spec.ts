@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LookupColor } from "../../api/lookups";
 import {
   buildFilamentOptions,
+  countMaterials,
   findCatalogColor,
   findCustomColorHex,
   isSameName,
@@ -118,6 +119,15 @@ describe("filamentCatalog", () => {
       buildFilamentOptions([{ id: "m-1", userId: "user-1", name: "PLA", createdAt: 1700000000000 }], [], []);
 
       expect(buildFilamentOptions([], [], []).find((m) => m.name === "PLA")?.id).toBeUndefined();
+    });
+  });
+
+  describe("countMaterials", () => {
+    it("counts each material once, whatever its letter case, in order of first appearance", () => {
+      expect(countMaterials([{ material: "PLA" }, { material: "Nylon" }, { material: "pla" }])).toEqual([
+        { material: "PLA", count: 2 },
+        { material: "Nylon", count: 1 },
+      ]);
     });
   });
 });

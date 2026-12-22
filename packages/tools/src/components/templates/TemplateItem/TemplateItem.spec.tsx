@@ -1,12 +1,14 @@
 import React from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { TemplateItem } from "./TemplateItem";
 import type { FilamentTemplate } from "../../../api/templates";
 
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string) => key,
+vi.mock("../../../hooks", () => ({
+  useToolsTranslations: () => ({
+    t: (key: string, opt?: Record<string, unknown>) => (opt?.count === undefined ? key : `${key}:${opt.count}`),
+    i18n: { language: "en" },
   }),
 }));
 
@@ -26,19 +28,32 @@ describe("TemplateItem", () => {
     render(
       <TemplateItem
         template={mockTemplate}
+        spoolCount={2}
+        onAddSpool={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
       />
     );
 
     expect(screen.getByText("PLA Basic")).toBeInTheDocument();
-    expect(screen.getByText("Bambu Green • 1000g")).toBeInTheDocument();
+    expect(screen.getByText(/Bambu Green · 1000 g/)).toHaveTextContent("Bambu Green · 1000 g · spooler.templates.spoolCount:2");
+  });
+
+  it("adds a spool from the template", async () => {
+    const onAddSpool = vi.fn();
+    render(<TemplateItem template={mockTemplate} spoolCount={0} onAddSpool={onAddSpool} onEdit={vi.fn()} onDelete={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "spooler.spools.addSpool: PLA Basic · Bambu Green" }));
+
+    expect(onAddSpool).toHaveBeenCalledTimes(1);
   });
 
   it("renders color preview swatch with matching color hex", () => {
     const { container } = render(
       <TemplateItem
         template={mockTemplate}
+        spoolCount={2}
+        onAddSpool={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
       />
@@ -53,6 +68,8 @@ describe("TemplateItem", () => {
     const { container } = render(
       <TemplateItem
         template={{ ...mockTemplate, colorName: "CustomColor", colorHex: "#ffffff" }}
+        spoolCount={2}
+        onAddSpool={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
       />
@@ -65,6 +82,8 @@ describe("TemplateItem", () => {
     const { container } = render(
       <TemplateItem
         template={{ ...mockTemplate, colorName: "Red", colorHex: "#ffffff" }}
+        spoolCount={2}
+        onAddSpool={vi.fn()}
         onEdit={vi.fn()}
         onDelete={vi.fn()}
       />

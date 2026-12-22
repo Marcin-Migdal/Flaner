@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, Edit2, History, MoreVertical, Printer, RotateCcw, Trash2 } from "lucide-react";
+import { CheckCircle2, EllipsisVertical, History, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
 import {
   Button,
   DropdownMenu,
@@ -10,6 +10,14 @@ import {
 import type { FilamentSpool } from "../../../api/spools";
 import { useGetLastSpoolPrintQuery, useToolsTranslations } from "../../../hooks";
 import { resolveColorHex } from "../../../utils/filamentCatalog";
+import { filamentLabel } from "../../../utils/filamentNames";
+import { formatGrams } from "../../../utils/weight";
+import { ClampedText } from "../../ClampedText";
+import { SpoolDrawing } from "../SpoolDrawing";
+import { spoolItemStyles as styles, spoolWeightVariants } from "./SpoolItem.styles";
+
+/** Below this the weight is shown in the warning colour: the spool is about to run out. */
+const LOW_WEIGHT_GRAMS = 100;
 
 type SpoolItemProps = {
   spool: FilamentSpool;
@@ -30,108 +38,73 @@ export const SpoolItem: React.FC<SpoolItemProps> = ({
   onViewHistory,
   onUndoLastPrint,
 }) => {
-  const { t } = useToolsTranslations();
+  const { t, i18n } = useToolsTranslations();
   const { data: lastPrint } = useGetLastSpoolPrintQuery(spool.id);
-  const percentage = Math.max(0, Math.min(100, (spool.currentWeight / spool.initialWeight) * 100));
-
-  const displayHex = resolveColorHex(spool);
+  const recordLabel = t("spooler.spools.recordPrint");
 
   return (
-    <article
-      aria-label={spool.name}
-      className="bg-card border border-border rounded-2xl p-5 hover:border-brand/40 transition-all shadow-sm relative flex flex-col justify-between sm:min-h-[160px]"
-      style={{ boxShadow: `inset 5px 0 0 0 ${displayHex}99` }}
-    >
-      {/* Header Row */}
-      <div className="flex max-sm:flex-wrap items-start justify-between pl-1 gap-x-2 gap-y-3">
-        <div className="flex items-center gap-3 min-w-0 max-sm:basis-full">
-          {/* Color Circle */}
-          <div
-            className="size-7 rounded-full border border-border/60 flex-shrink-0 shadow-xs"
-            style={{ backgroundColor: displayHex }}
-          />
-          <div className="text-left min-w-0">
-            <h3 className="font-bold text-foreground leading-tight truncate text-base" title={spool.name}>
-              {spool.name}
-            </h3>
-            <p className="text-xs text-muted-foreground mt-1 font-medium truncate" title={`${spool.material} ${spool.type} • ${spool.colorName}`}>
-              {spool.material} {spool.type} • {spool.colorName}
-            </p>
-          </div>
-        </div>
+    <article aria-label={spool.name} className={styles.root}>
+      <SpoolDrawing
+        colorHex={resolveColorHex(spool)}
+        currentWeight={spool.currentWeight}
+        initialWeight={spool.initialWeight}
+        className={styles.drawing}
+      />
 
-        {/* Actions Menu */}
-        <div className="flex items-center gap-1.5 flex-shrink-0 max-sm:ml-auto">
-          <Button
-            size="sm"
-            onClick={onRecordPrint}
-            className="h-8 px-3 text-xs font-semibold flex items-center gap-1.5"
-            title={t("spooler.spools.recordUsage")}
-          >
-            <Printer className="size-3.5" />
-            <span>{t("spooler.spools.recordPrint")}</span>
-          </Button>
-
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={onUndoLastPrint}
-            disabled={!lastPrint}
-            className="size-8 p-0"
-            title={t("spooler.spools.undoLastPrint")}
-          >
-            <RotateCcw className="size-3.5" />
-          </Button>
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" className="size-8 p-0">
-                <MoreVertical className="size-4 text-muted-foreground" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem onClick={onViewHistory}>
-                <History className="size-4 mr-2" />
-                <span>{t("spooler.spools.printHistory")}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onEdit}>
-                <Edit2 className="size-4 mr-2" />
-                <span>{t("spooler.spools.editSpool")}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onMarkFinished}>
-                <CheckCircle2 className="size-4 mr-2 text-success-text" />
-                <span>{t("spooler.spools.markFinished")}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
-                <Trash2 className="size-4 mr-2" />
-                <span>{t("spooler.spools.deleteSpool")}</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+      <div className={styles.menu}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-lg" aria-label={t("spooler.common.moreOptions", { name: spool.name })}>
+              <EllipsisVertical />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className={styles.menuContent}>
+            <DropdownMenuItem onClick={onViewHistory}>
+              <History />
+              {t("spooler.spools.printHistory")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onUndoLastPrint} disabled={!lastPrint}>
+              <RotateCcw />
+              {t("spooler.spools.undoLastPrint")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onEdit}>
+              <Pencil />
+              {t("spooler.spools.editSpool")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onMarkFinished}>
+              <CheckCircle2 />
+              {t("spooler.spools.markFinished")}
+            </DropdownMenuItem>
+            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={onDelete}>
+              <Trash2 />
+              {t("spooler.spools.deleteSpool")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
-      {/* Progress and Weight statistics */}
-      <div className="mt-5 pl-1 space-y-2">
-        <div className="flex justify-between items-end text-xs text-muted-foreground">
-          <span>{t("spooler.spools.remainingWeight")}:</span>
-          <span className="font-bold text-sm text-foreground">
-            {spool.currentWeight}g{" "}
-            <span className="text-2xs text-muted-foreground font-normal">/ {spool.initialWeight}g</span>
-          </span>
-        </div>
+      <span className={spoolWeightVariants({ low: spool.currentWeight < LOW_WEIGHT_GRAMS })}>
+        {formatGrams(spool.currentWeight, i18n.language)}
+      </span>
 
-        {/* Progress Bar Container */}
-        <div className="h-2 w-full bg-muted/80 rounded-full overflow-hidden border border-border/40">
-          <div
-            className="h-full rounded-full transition-all duration-300"
-            style={{
-              width: `${percentage}%`,
-              backgroundColor: spool.colorHex,
-            }}
-          />
-        </div>
+      <div className={styles.body}>
+        <h2 className={styles.name}>
+          <ClampedText>{spool.name}</ClampedText>
+        </h2>
+        <ClampedText className={styles.filament}>{filamentLabel(t, spool)}</ClampedText>
       </div>
+
+      <Button
+        variant="outline"
+        size="lg"
+        className={styles.record}
+        onClick={onRecordPrint}
+        aria-label={`${recordLabel}: ${spool.name}`}
+      >
+        <Printer />
+        <span className={styles.wideLabel}>{recordLabel}</span>
+        <span className={styles.shortLabel}>{t("spooler.spools.recordPrintShort")}</span>
+      </Button>
     </article>
   );
 };

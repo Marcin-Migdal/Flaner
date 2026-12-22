@@ -71,7 +71,7 @@ export const SpoolerSettingsModal: React.FC<SpoolerSettingsModalProps> = ({
         </DialogHeader>
 
         <FormProvider {...methods}>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <FormTextField
               name="startupWaste"
               label={t("spooler.settings.startupWasteLabel")}

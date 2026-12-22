@@ -117,3 +117,13 @@ export const buildFilamentOptions = (
 
   return merged;
 };
+
+/** The materials of a list of filaments with how many each has, in order of first appearance. */
+export const countMaterials = (filaments: Array<Pick<FilamentRef, "material">>): { material: string; count: number }[] => {
+  const counts = new Map<string, { material: string; count: number }>();
+  filaments.forEach(({ material }) => {
+    const entry = counts.get(normalizeName(material)) ?? { material, count: 0 };
+    counts.set(normalizeName(material), { ...entry, count: entry.count + 1 });
+  });
+  return [...counts.values()];
+};
