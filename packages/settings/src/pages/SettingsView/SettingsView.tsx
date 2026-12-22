@@ -54,6 +54,11 @@ export function SettingsView() {
   // No success toast: the change is already on the screen
   const preferencesMutation = useUpdateSettingsMutation({
     meta: { errorMessageKey: "settings:toasts.notifications.error" },
+    // Here, not per `mutate`: those callbacks run only for the latest of several quick changes
+    onError: (_error, { darkMode, language }) => {
+      if (darkMode !== undefined) setTheme((user?.darkMode ?? true) ? "dark" : "light");
+      if (language !== undefined) i18n.changeLanguage(user?.language ?? "pl");
+    },
   });
   const [isSignOutAsked, setIsSignOutAsked] = useState(false);
   // A new key remounts the photo field: its file input would ignore the file that was just undone
@@ -79,16 +84,12 @@ export function SettingsView() {
 
   const handleThemeChange = (theme: "light" | "dark") => {
     setTheme(theme);
-    preferencesMutation.mutate(
-      { darkMode: theme === "dark" },
-      { onError: () => setTheme(isDark ? "dark" : "light") },
-    );
+    preferencesMutation.mutate({ darkMode: theme === "dark" });
   };
 
   const handleLanguageChange = (language: LanguageType) => {
-    const previous = i18n.language;
     i18n.changeLanguage(language);
-    preferencesMutation.mutate({ language }, { onError: () => i18n.changeLanguage(previous) });
+    preferencesMutation.mutate({ language });
   };
 
   const handleUndo = () => {
@@ -116,7 +117,7 @@ export function SettingsView() {
     profileMutation.mutate(
       { username, avatarUrl },
       {
-        // The saved address, not the file: two files compare as equal, the next photo would not count as a change
+        // The saved address, not the file: "Undo" goes back to what is stored
         onSuccess: () => reset({ username, avatar: avatarUrl || null }, REPLACE_EVERYTHING),
         onError: (err) => {
           if (err instanceof FirebaseError && err.code === "app/username-already-in-use") {
@@ -138,7 +139,8 @@ export function SettingsView() {
 
       <SettingsSection title={t("profile.sectionTitle")} description={t("profile.sectionDesc")}>
         <FormProvider {...settingsForm}>
-          <form id={formId} onSubmit={handleSubmit(onSubmit)} className={styles.rows}>
+          {/* Locked while saving: the reset after it would drop what was typed meanwhile */}
+          <form id={formId} inert={isSaving} onSubmit={handleSubmit(onSubmit)} className={styles.rows}>
             <div className={styles.photoRow}>
               <div className={styles.identity}>
                 <OverflowTooltip content={user?.username}>
@@ -153,7 +155,7 @@ export function SettingsView() {
                 name="avatar"
                 variant="row"
                 label={t("profile.avatar")}
-                description={isPhone ? undefined : t("profile.avatarDrop")}
+                description={isPhone ? "" : t("profile.avatarDrop")}
                 fallback={user?.username.slice(0, 2).toUpperCase() || "?"}
                 maxSize={ONE_MB}
                 cropShape="round"

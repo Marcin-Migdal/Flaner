@@ -1,5 +1,6 @@
 import { type Locator, type Page } from "@playwright/test";
 
+const THEME_NAMES = { light: /^(light|jasny)$/i, dark: /^(dark|ciemny)$/i };
 const LANGUAGE_NAMES = { pl: "Polski", en: "English" };
 
 export class SettingsPage {
@@ -11,6 +12,8 @@ export class SettingsPage {
   readonly saveButton: Locator;
   readonly undoButton: Locator;
   readonly signOutButton: Locator;
+  /** Asks before leaving or signing out with unsaved changes. */
+  readonly leaveDialog: Locator;
   readonly savedMessage: Locator;
   readonly usernameTakenError: Locator;
   readonly photo: Locator;
@@ -28,6 +31,7 @@ export class SettingsPage {
     this.undoButton = this.unsavedBar.getByRole("button", { name: /^(undo|cofnij)$/i });
     // In the page: the account menu has its own sign-out
     this.signOutButton = page.getByRole("main").getByRole("button", { name: /^(sign out|wyloguj)$/i });
+    this.leaveDialog = page.getByRole("dialog", { name: /^(unsaved changes|niezapisane zmiany)$/i });
     this.savedMessage = page.getByText(/settings updated successfully|zostały pomyślnie zaktualizowane/i);
     this.usernameTakenError = page.getByText(/this username is already taken|zajęta/i);
     this.photo = page.getByRole("img", { name: /^(profile picture|zdjęcie profilowe)$/i });
@@ -43,7 +47,7 @@ export class SettingsPage {
   }
 
   themeOption(theme: "light" | "dark"): Locator {
-    return this.page.getByRole("radio", { name: theme === "light" ? /^(light|jasny)$/i : /^(dark|ciemny)$/i });
+    return this.page.getByRole("radio", { name: THEME_NAMES[theme] });
   }
 
   languageOption(language: "pl" | "en"): Locator {
@@ -52,7 +56,7 @@ export class SettingsPage {
 
   /** The radio itself is visually hidden: a person clicks its label. */
   async chooseTheme(theme: "light" | "dark") {
-    await this.page.getByText(theme === "light" ? /^(light|jasny)$/i : /^(dark|ciemny)$/i).click();
+    await this.page.getByText(THEME_NAMES[theme]).click();
   }
 
   async chooseLanguage(language: "pl" | "en") {

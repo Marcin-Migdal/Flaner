@@ -42,5 +42,3 @@ export function SegmentedToggle<TValue extends string>({ label, value, options, 
     </div>
   );
 }
-
-export default SegmentedToggle;

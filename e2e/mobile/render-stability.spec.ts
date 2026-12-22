@@ -112,6 +112,6 @@ test.describe("Mobile Render Stability", () => {
 
     // The bar does not cover the last panel
     await settings.signOutButton.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(settings.leaveDialog).toBeVisible();
   });
 });

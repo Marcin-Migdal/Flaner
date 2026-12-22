@@ -151,6 +151,25 @@ describe("SettingsView", () => {
       await waitFor(() => expect(screen.getByRole("radio", { name: "preferences.langs.en" })).toBeChecked());
     });
 
+    it("goes back to what is saved when quick changes all fail", async () => {
+      const user = userEvent.setup();
+      const failures: (() => void)[] = [];
+      vi.mocked(updateUserProfile).mockImplementation(
+        () => new Promise((_resolve, reject) => failures.push(() => reject(new Error("denied")))),
+      );
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await user.click(screen.getByRole("radio", { name: "preferences.themes.dark" }));
+      await user.click(screen.getByRole("radio", { name: "preferences.themes.light" }));
+      await user.click(screen.getByRole("radio", { name: "preferences.themes.dark" }));
+      await user.click(screen.getByRole("radio", { name: "preferences.langs.pl" }));
+      await waitFor(() => expect(failures).toHaveLength(4));
+      failures.forEach((fail) => fail());
+
+      await waitFor(() => expect(screen.getByRole("radio", { name: "preferences.themes.light" })).toBeChecked());
+      await waitFor(() => expect(screen.getByRole("radio", { name: "preferences.langs.en" })).toBeChecked());
+    });
+
     it("keeps an unsaved name while a preference is saved", async () => {
       const user = userEvent.setup();
       renderWithProviders(<SettingsView />, { user: mockUser });
@@ -180,6 +199,21 @@ describe("SettingsView", () => {
         { username: "newname", avatarUrl: "https://flaner.app/avatar.png" },
         "tester",
       );
+    });
+
+    it("locks the name and the photo while they are being saved", async () => {
+      const user = userEvent.setup();
+      let finish = () => {};
+      vi.mocked(updateUserProfile).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+      renderWithProviders(<SettingsView />, { user: mockUser });
+
+      await rename(user, "newname");
+      await user.click(saveButton());
+      const form = usernameInput().closest("form");
+      await waitFor(() => expect(form).toHaveAttribute("inert"));
+
+      finish();
+      await waitFor(() => expect(form).not.toHaveAttribute("inert"));
     });
 
     it("undoes the name and the photo", async () => {
