@@ -6,8 +6,7 @@
     "username": "Username",
     "usernamePlaceholder": "Enter your username",
     "avatar": "Profile picture",
-    "usernameHint": "At least 3 characters.",
-    "avatarDrop": "Choose a file or drop it here."
+    "usernameHint": "At least 3 characters."
   },
   "preferences": {
     "sectionTitle": "App Preferences",

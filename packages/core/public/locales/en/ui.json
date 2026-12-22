@@ -8,7 +8,7 @@
     "create": "Create \"{{value}}\""
   },
   "imagePicker": {
-    "invalidFileType": "Selected file must be an image (JPEG, PNG, etc.).",
+    "invalidFileType": "The selected file is not an image.",
     "fileTooSmall": "File is too small (minimum {{size}}).",
     "fileTooLarge": "File is too large (maximum {{size}}).",
     "resolutionTooSmall": "Resolution is too small (minimum {{res}}).",
@@ -24,6 +24,10 @@
     "acceptedFormatsDesc": "JPG, PNG, GIF or WEBP",
     "choose": "Choose",
     "change": "Change",
+    "addPhoto": "Add photo",
+    "changePhoto": "Change photo",
+    "dropPhotoHint": "or drop it here",
+    "dropPhotoActive": "Drop the photo here",
     "remove": "Remove photo",
     "editCropTooltip": "Adjust image crop",
     "externalAvatarCropDisabledTooltip": "External profile photos cannot be cropped directly. Upload an image from your device to edit it.",
@@ -31,9 +35,9 @@
   },
   "imageCropper": {
     "title": "Adjust photo",
-    "description": "Drag and zoom the image to fit the frame.",
+    "description": "Move, zoom or rotate.",
     "zoom": "Zoom",
-    "rotate": "Rotate 90°",
+    "rotate": "Rotate",
     "cancel": "Cancel",
     "apply": "Apply",
     "processing": "Processing...",

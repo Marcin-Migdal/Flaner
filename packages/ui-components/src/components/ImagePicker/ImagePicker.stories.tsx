@@ -35,4 +35,26 @@ export const Row: Story = {
 };
 export const RowWithPhoto: Story = { args: { ...Row.args, value: PHOTO } };
 export const RowError: Story = { args: { ...Row.args, error: "File is too large (maximum 1.0 MB)." } };
+/** A person's own photo: round avatar, the caller's text beside it, crop and delete next to the button. */
+export const Profile: Story = {
+  args: {
+    variant: "profile",
+    label: "Profile picture",
+    description: undefined,
+    fallback: "MA",
+    cropShape: "round",
+    children: (
+      <>
+        <p className="truncate font-semibold">marta</p>
+        <p className="truncate text-sm text-muted-foreground">marta@example.com</p>
+      </>
+    ),
+  },
+  render: (args) => (
+    <div className="max-w-lg">
+      <ImagePicker {...args} />
+    </div>
+  ),
+};
+export const ProfileWithPhoto: Story = { ...Profile, args: { ...Profile.args, value: PHOTO } };
 export const Error: Story = { args: { error: "File is too large (maximum 5.0 MB)." } };

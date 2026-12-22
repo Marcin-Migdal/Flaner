@@ -9,8 +9,6 @@ export const settingsViewStyles = {
   separator: "hidden md:block",
   rows: "divide-y divide-border",
   row: "p-4",
-  photoRow: "space-y-3 p-4",
-  identity: "min-w-0",
   identityName: "truncate text-base font-semibold text-foreground",
   identityEmail: "truncate text-sm text-muted-foreground",
   accountRow: "flex items-center justify-between gap-4 px-4 py-3",

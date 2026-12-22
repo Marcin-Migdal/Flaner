@@ -38,7 +38,7 @@ export class SettingsPage {
     this.cropPhotoButton = page.getByRole("button", { name: /^(adjust image crop|dostosuj kadr obrazu)$/i });
     this.removePhotoButton = page.getByRole("button", { name: /^(remove photo|usuń zdjęcie)$/i });
     this.cropDialog = page.getByRole("dialog", { name: /^(adjust photo|dostosuj zdjęcie)$/i });
-    this.wrongFileError = page.getByText(/must be an image|musi być obrazem/i);
+    this.wrongFileError = page.getByText(/is not an image|nie jest obrazem/i);
   }
 
   async goto() {
@@ -71,7 +71,7 @@ export class SettingsPage {
   /** Picks a file with the photo button, as a person does. */
   async choosePhoto(file: string | { name: string; mimeType: string; buffer: Buffer }) {
     const chooser = this.page.waitForEvent("filechooser");
-    await this.page.getByRole("button", { name: /: (profile picture|zdjęcie profilowe)$/i }).click();
+    await this.page.getByRole("button", { name: /^(add photo|change photo|dodaj zdjęcie|zmień zdjęcie)$/i }).click();
     await (await chooser).setFiles(file);
   }
 

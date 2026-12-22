@@ -117,36 +117,23 @@ const ImageCropperContent = ({
         />
       </div>
 
-      <div className={imageCropperModalStyles.controlsContainer}>
-        {/* Zoom Control */}
-        <div className={imageCropperModalStyles.sliderRow}>
-          <ZoomOut className="size-4 shrink-0" aria-hidden="true" />
-          <input
-            type="range"
-            min={1}
-            max={3}
-            step={0.05}
-            value={zoom}
-            aria-label={t("imageCropper.zoom")}
-            onChange={(e) => setZoom(Number(e.target.value))}
-            className={imageCropperModalStyles.slider}
-          />
-          <ZoomIn className="size-4 shrink-0" aria-hidden="true" />
-        </div>
-
-        {/* Additional Actions (Rotation) */}
-        <div className={imageCropperModalStyles.actionsRow}>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleRotate}
-            className="text-xs flex items-center gap-1.5"
-          >
-            <RotateCw className="size-3.5" />
-            {t("imageCropper.rotate")}
-          </Button>
-        </div>
+      <div className={imageCropperModalStyles.controls}>
+        <ZoomOut className="size-4 shrink-0" aria-hidden="true" />
+        <input
+          type="range"
+          min={1}
+          max={3}
+          step={0.05}
+          value={zoom}
+          aria-label={t("imageCropper.zoom")}
+          onChange={(e) => setZoom(Number(e.target.value))}
+          className={imageCropperModalStyles.slider}
+        />
+        <ZoomIn className="size-4 shrink-0" aria-hidden="true" />
+        <Button type="button" variant="outline" size="lg" onClick={handleRotate}>
+          <RotateCw aria-hidden="true" />
+          {t("imageCropper.rotate")}
+        </Button>
       </div>
 
       <DialogFooter>

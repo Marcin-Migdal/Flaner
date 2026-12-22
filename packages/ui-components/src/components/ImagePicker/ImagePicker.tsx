@@ -18,6 +18,7 @@ import {
 } from "../ui/attachment";
 import { Button } from "../ui/button";
 import { useUiTranslations } from "../../hooks/useUiTranslations";
+import { Avatar } from "../Avatar";
 import { ImageCropperModal } from "../ImageCropperModal";
 import {
   Tooltip,
@@ -29,10 +30,15 @@ import { imagePickerStyles as styles } from "./ImagePicker.styles";
 
 export type ImagePickerProps = {
   id?: string;
-  /** `boxes` (default): preview box + drop zone. `row`: one compact row with a button, for phones. */
-  variant?: "boxes" | "row";
-  /** Shown in the `row` tile while no photo is set, e.g. the group's initials; an image icon by default. */
+  /**
+   * `boxes` (default): preview box + drop zone. `row`: one compact row with a button, for phones.
+   * `profile`: a person's round avatar with `children` (name, e-mail) beside it; `label` is read out, not shown.
+   */
+  variant?: "boxes" | "row" | "profile";
+  /** Shown instead of the photo in `row` and `profile`, e.g. the initials; by default an image icon in `row`. */
   fallback?: React.ReactNode;
+  /** Text beside the avatar, `profile` only. */
+  children?: React.ReactNode;
   value?: File | string | null;
   onChange?: (value: File | null) => void;
   minResolution?: { width: number; height: number };
@@ -160,6 +166,7 @@ export const ImagePicker = React.forwardRef<HTMLInputElement, ImagePickerProps>(
       id: customId,
       variant = "boxes",
       fallback,
+      children,
       value,
       onChange,
       minResolution,
@@ -337,6 +344,8 @@ export const ImagePicker = React.forwardRef<HTMLInputElement, ImagePickerProps>(
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
+      // Emptied, so that picking the same file again (after a cancel or an undo) is a change too
+      e.target.value = "";
       if (file) {
         handleSelectedFile(file);
       }
@@ -348,7 +357,9 @@ export const ImagePicker = React.forwardRef<HTMLInputElement, ImagePickerProps>(
       setIsDragging(true);
     };
 
-    const handleDragLeave = () => {
+    const handleDragLeave = (e: React.DragEvent) => {
+      // Onto another part of the same drop target
+      if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
       setIsDragging(false);
     };
 
@@ -403,9 +414,11 @@ export const ImagePicker = React.forwardRef<HTMLInputElement, ImagePickerProps>(
 
     const meta = getAttachmentMetadata();
     const isRow = variant === "row";
+    const isProfile = variant === "profile";
+    const hasLargeActions = isRow || isProfile;
     const canCropPhoto = isInternalEditableImage(previewUrl);
-    const actionSize = isRow ? "size-10" : "size-7";
-    const actionIconSize = isRow ? "size-4" : "size-3.5";
+    const actionSize = hasLargeActions ? "size-10" : "size-7";
+    const actionIconSize = hasLargeActions ? "size-4" : "size-3.5";
 
     const fileInput = (
       <input
@@ -421,6 +434,7 @@ export const ImagePicker = React.forwardRef<HTMLInputElement, ImagePickerProps>(
         disabled={disabled}
         className="hidden"
         id={inputId}
+        aria-label={isProfile ? label : undefined}
       />
     );
 
@@ -525,9 +539,50 @@ export const ImagePicker = React.forwardRef<HTMLInputElement, ImagePickerProps>(
       </div>
     );
 
+    const profile = (
+      <div
+        className={cn(styles.profile, isDragging && styles.profileDragging)}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        {fileInput}
+        <div className={styles.profileIdentity}>
+          <Avatar name="" src={previewUrl} alt={label} className={styles.profileAvatar} fallbackClassName={styles.profileFallback}>
+            {fallback}
+          </Avatar>
+          <div className={styles.profileText}>{children}</div>
+        </div>
+        {isDragging ? (
+          <span className={styles.profileDrop}>{t("imagePicker.dropPhotoActive")}</span>
+        ) : (
+          <div className={styles.profileActions}>
+            <div className={styles.profileButtons}>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className={styles.profileButton}
+                isBusy={isCompressing}
+                disabled={disabled}
+                onClick={triggerFileSelect}
+              >
+                <ImageUp aria-hidden="true" />
+                {t(previewUrl ? "imagePicker.changePhoto" : "imagePicker.addPhoto")}
+              </Button>
+              {previewUrl && photoActions}
+            </div>
+            <span className={styles.profileHint}>{t("imagePicker.dropPhotoHint")}</span>
+          </div>
+        )}
+      </div>
+    );
+
     return (
       <Field className={containerClassName}>
-        {isRow ? (
+        {isProfile ? (
+          profile
+        ) : isRow ? (
           row
         ) : (
           <>

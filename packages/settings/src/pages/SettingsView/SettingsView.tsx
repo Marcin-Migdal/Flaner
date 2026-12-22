@@ -1,5 +1,5 @@
 import { useAuth } from "@flaner/shared/context";
-import { useIsMobile, useTheme } from "@flaner/shared/hooks";
+import { useTheme } from "@flaner/shared/hooks";
 import type { LanguageType } from "@flaner/shared/types";
 import { compressImage, ONE_MB, toast, uploadToCloudinary } from "@flaner/shared/utils";
 import {
@@ -48,7 +48,6 @@ export function SettingsView() {
   const { user, signOutUser } = useAuth();
   const { t, i18n } = useSettingsTranslations();
   const { isDark, setTheme } = useTheme();
-  const isPhone = useIsMobile();
   const formId = useId();
   const profileMutation = useUpdateSettingsMutation();
   // No success toast: the change is already on the screen
@@ -61,8 +60,6 @@ export function SettingsView() {
     },
   });
   const [isSignOutAsked, setIsSignOutAsked] = useState(false);
-  // A new key remounts the photo field: its file input would ignore the file that was just undone
-  const [photoFieldKey, setPhotoFieldKey] = useState(0);
 
   const settingsForm = useForm<SettingsFormData>({
     resolver: zodResolver(getSettingsSchema(t)),
@@ -90,11 +87,6 @@ export function SettingsView() {
   const handleLanguageChange = (language: LanguageType) => {
     i18n.changeLanguage(language);
     preferencesMutation.mutate({ language });
-  };
-
-  const handleUndo = () => {
-    reset(undefined, REPLACE_EVERYTHING);
-    setPhotoFieldKey((key) => key + 1);
   };
 
   const onSubmit = async ({ username, avatar }: SettingsFormData) => {
@@ -141,25 +133,22 @@ export function SettingsView() {
         <FormProvider {...settingsForm}>
           {/* Locked while saving: the reset after it would drop what was typed meanwhile */}
           <form id={formId} inert={isSaving} onSubmit={handleSubmit(onSubmit)} className={styles.rows}>
-            <div className={styles.photoRow}>
-              <div className={styles.identity}>
+            <div className={styles.row}>
+              <FormImagePicker
+                name="avatar"
+                variant="profile"
+                label={t("profile.avatar")}
+                fallback={user?.username.slice(0, 2).toUpperCase() || "?"}
+                maxSize={ONE_MB}
+                cropShape="round"
+              >
                 <OverflowTooltip content={user?.username}>
                   <p className={styles.identityName}>{user?.username}</p>
                 </OverflowTooltip>
                 <OverflowTooltip content={user?.email}>
                   <p className={styles.identityEmail}>{user?.email}</p>
                 </OverflowTooltip>
-              </div>
-              <FormImagePicker
-                key={photoFieldKey}
-                name="avatar"
-                variant="row"
-                label={t("profile.avatar")}
-                description={isPhone ? "" : t("profile.avatarDrop")}
-                fallback={user?.username.slice(0, 2).toUpperCase() || "?"}
-                maxSize={ONE_MB}
-                cropShape="round"
-              />
+              </FormImagePicker>
             </div>
             <div className={styles.row}>
               <FormTextField
@@ -222,7 +211,7 @@ export function SettingsView() {
       {isDirty && (
         <div role="region" aria-label={t("unsavedBar.title")} className={styles.bar}>
           <span className={styles.barTitle}>{t("unsavedBar.title")}</span>
-          <Button type="button" variant="ghost" size="lg" disabled={isSaving} onClick={handleUndo}>
+          <Button type="button" variant="ghost" size="lg" disabled={isSaving} onClick={() => reset(undefined, REPLACE_EVERYTHING)}>
             {t("actions.undo")}
           </Button>
           <Button type="submit" form={formId} size="lg" isBusy={isSaving}>

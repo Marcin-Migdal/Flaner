@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -21,10 +22,11 @@ vi.mock("@flaner/ui-components", async (importOriginal) => {
   const { useController } = await import("react-hook-form");
   return {
     ...actual,
-    FormImagePicker: ({ name }: { name: string }) => {
+    FormImagePicker: ({ name, children }: { name: string; children?: ReactNode }) => {
       const { field } = useController({ name });
       return (
         <div>
+          {children}
           <input
             type="file"
             aria-label="profile.avatar"
