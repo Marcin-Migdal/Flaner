@@ -263,6 +263,7 @@ export const RecurringRuleDialog = ({
 
         <FormProvider {...methods}>
           <form
+            className={styles.form}
             onSubmit={(event) => {
               if (!joining) return void handleSubmit(onSubmit)(event);
               event.preventDefault();

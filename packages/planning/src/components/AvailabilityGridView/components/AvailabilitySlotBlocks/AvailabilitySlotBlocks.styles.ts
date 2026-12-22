@@ -18,7 +18,8 @@ export const availabilitySlotBlockVariants = cva("flex flex-col gap-3 border-b b
   variants: {
     isLeading: {
       true: "bg-success-subtle",
-      false: "",
+      // Every other date on its own background, so neighbours do not run together
+      false: "even:bg-surface-subtle",
     },
   },
   defaultVariants: { isLeading: false },

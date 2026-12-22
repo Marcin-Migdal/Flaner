@@ -97,7 +97,8 @@ export const getReadNotificationsPage = async (
     refs.notifications(uid),
     where("read", "==", true),
     orderBy("createdAt", "desc"),
-    limit(pageSize)
+    // One more than the page: it only tells whether there is a next page
+    limit(pageSize + 1)
   );
 
   if (pageParam) {
@@ -106,11 +107,10 @@ export const getReadNotificationsPage = async (
 
   const snapshot = await getDocs(q);
   
-  const notifications = snapshot.docs.map((doc) => doc.data());
-  const lastVisible = snapshot.docs[snapshot.docs.length - 1];
+  const pageDocs = snapshot.docs.slice(0, pageSize);
 
   return {
-    notifications,
-    nextCursor: lastVisible,
+    notifications: pageDocs.map((doc) => doc.data()),
+    nextCursor: snapshot.docs.length > pageSize ? pageDocs[pageSize - 1] : undefined,
   };
 };

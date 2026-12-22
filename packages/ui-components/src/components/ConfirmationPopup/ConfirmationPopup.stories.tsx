@@ -22,4 +22,5 @@ type Story = StoryObj<typeof meta>;
 
 export const Destructive: Story = {};
 export const Warning: Story = { args: { variant: "warning", title: "Leave group?", confirmLabel: "Leave" } };
+export const TitleOnly: Story = { args: { title: "Leave the event?", description: undefined, confirmLabel: "Leave" } };
 export const Confirming: Story = { args: { isConfirming: true } };

@@ -11,5 +11,4 @@ export const manageGroupMembersListStyles = {
   // One width for every role select, and a slot for ⋮ even where there is none, so the rows keep their columns
   roleSelect: "w-32 shrink-0 sm:w-36",
   menuSlot: "flex size-8 shrink-0 items-center justify-center",
-  hint: "px-0.5 text-xs text-muted-foreground",
 };

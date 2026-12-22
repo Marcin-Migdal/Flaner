@@ -32,12 +32,18 @@ const participants: ParticipantResult[] = [
   { type: "user", id: "user-2", name: "Bob", username: "Bob", usernameLower: "bob" },
 ];
 
+const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole("button", { name: "scheduler.moreActions" }));
+  return (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+};
+
 const renderHeader = (props: Partial<SchedulerEventHeaderProps> = {}) => {
   const handlers = {
     onRejectUnvoted: vi.fn(),
     onSelectEvent: vi.fn(),
     onEditEvent: vi.fn(),
     onDeleteEvent: vi.fn(),
+    onLeaveEvent: vi.fn(),
     onCreateEventClick: vi.fn(),
     onFinalizeClick: vi.fn(),
     onReopenClick: vi.fn(),
@@ -80,8 +86,10 @@ describe("SchedulerEventHeader", () => {
     const handlers = renderHeader({ unvotedCount: 2 });
 
     await user.click(screen.getByRole("button", { name: "hub.addEvent" }));
-    await user.click(screen.getByRole("button", { name: "scheduler.rejectUnvoted" }));
     await user.click(screen.getByRole("button", { name: "scheduler.finalize" }));
+    // Destructive last
+    expect(await openMenu(user)).toEqual(["actions.edit", "scheduler.rejectUnvoted", "actions.delete"]);
+    await user.click(screen.getByRole("menuitem", { name: "scheduler.rejectUnvoted" }));
 
     expect(handlers.onCreateEventClick).toHaveBeenCalled();
     expect(handlers.onRejectUnvoted).toHaveBeenCalled();
@@ -111,12 +119,25 @@ describe("SchedulerEventHeader", () => {
     expect(onSelectEvent).toHaveBeenCalledWith("ev-2");
   });
 
-  it("gives a participant no organiser actions", () => {
-    renderHeader({ isOwner: false, unvotedCount: 1 });
+  it("gives a participant no organiser actions, only the rest as no and leaving", async () => {
+    const user = userEvent.setup();
+    const { onRejectUnvoted, onLeaveEvent } = renderHeader({ isOwner: false, unvotedCount: 1 });
 
-    expect(screen.getByRole("button", { name: "scheduler.rejectUnvoted" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "scheduler.finalize" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "scheduler.moreActions" })).not.toBeInTheDocument();
+    expect(await openMenu(user)).toEqual(["scheduler.rejectUnvoted", "scheduler.leave"]);
+    await user.click(screen.getByRole("menuitem", { name: "scheduler.rejectUnvoted" }));
+    expect(onRejectUnvoted).toHaveBeenCalled();
+
+    await openMenu(user);
+    await user.click(screen.getByRole("menuitem", { name: "scheduler.leave" }));
+    expect(onLeaveEvent).toHaveBeenCalled();
+  });
+
+  it("lets a participant leave a confirmed event, where there is nothing left to vote on", async () => {
+    const user = userEvent.setup();
+    renderHeader({ isOwner: false, activeEvent: finalized, events: [finalized] });
+
+    expect(await openMenu(user)).toEqual(["scheduler.leave"]);
   });
 
   it("shows the confirmed date and lets the organiser reopen voting, on desktop and on a phone", async () => {

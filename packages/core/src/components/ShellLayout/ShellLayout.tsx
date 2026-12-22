@@ -4,6 +4,7 @@ import { useTheme } from "@flaner/shared/hooks";
 import { type NavigationItem } from "@flaner/shared/types";
 import { cn } from "@flaner/shared/utils";
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -30,7 +31,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@flaner/ui-components";
-import { ChevronDown, ChevronsUpDown, Globe, LogOut, Settings, SunMoon } from "lucide-react";
+import { Bell, ChevronDown, ChevronsUpDown, Globe, LogOut, Settings, SunMoon } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Outlet, useLocation, useNavigation } from "react-router";
@@ -364,6 +365,23 @@ function ShellLayoutContent() {
               <span className="text-lg font-black tracking-wider text-brand-text">FLANER</span>
             </NavLink>
           </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-10 rounded-xl [&_svg]:size-5"
+            onClick={() => notificationCenter.setOpen(true)}
+          >
+            <span className="relative">
+              <Bell aria-hidden="true" />
+              {notificationCenter.unreadCount > 0 && (
+                <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-brand" />
+              )}
+            </span>
+            <span className="sr-only">
+              {t("nav.notifications")}
+              {notificationCenter.unreadCount > 0 && ` ${notificationCenter.unreadCount}`}
+            </span>
+          </Button>
         </header>
 
         {/* Page Container */}

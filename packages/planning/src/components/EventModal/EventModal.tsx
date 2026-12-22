@@ -9,6 +9,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  Field,
+  FieldError,
+  FieldLabel,
   FormCheckbox,
   FormDatePicker,
   FormTextArea,
@@ -16,7 +19,7 @@ import {
 } from "@flaner/ui-components";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format, isSameDay, parseISO, startOfToday } from "date-fns";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronRight, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import type { SchedulerEvent } from "../../api/events/types";
@@ -125,6 +128,10 @@ export const EventModal = ({
     });
 
     if (eventToEdit) {
+      const participantsChanged =
+        data.participants.length !== eventToEdit.participants.length ||
+        data.participants.some((uid) => !eventToEdit.participants.includes(uid));
+
       await updateEvent(
         {
           eventId: eventToEdit.id,
@@ -135,7 +142,8 @@ export const EventModal = ({
                 name: data.name,
                 description: data.description || "",
                 endDate: data.endDate ? format(data.endDate, "yyyy-MM-dd") : undefined,
-                participants: data.participants,
+                // Sent only when changed: an untouched list must not bring back someone who left meanwhile
+                participants: participantsChanged ? data.participants : undefined,
                 proposedDates: formattedDates,
               },
         },
@@ -270,6 +278,13 @@ export const EventModal = ({
     }));
   }, [rawProposedDates]);
 
+  const datesError = methods.formState.errors.proposedDates?.message;
+  const submitButton = (
+    <Button type="submit" variant="brand" disabled={isSaving || methods.formState.isSubmitting}>
+      {isSaving ? t("actions.saving") : eventToEdit ? t("actions.save") : t("create.submit")}
+    </Button>
+  );
+
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
@@ -285,7 +300,7 @@ export const EventModal = ({
           "p-0 gap-0 overflow-hidden",
           isFinalizedEdit
             ? "sm:max-w-lg"
-            : "w-[calc(100vw-0.5rem)] max-w-[calc(100vw-0.5rem)] max-md:h-[calc(100dvh-0.5rem)] max-md:max-h-[calc(100dvh-0.5rem)] sm:max-w-[1000px] md:max-w-[1200px] lg:max-w-[1640px] md:w-[95vw]",
+            : "sm:w-[calc(100vw-0.5rem)] max-md:h-[calc(100dvh-0.5rem)] max-md:max-h-[calc(100dvh-0.5rem)] max-md:grid-rows-[auto_minmax(0,1fr)] sm:max-w-[1000px] md:max-w-[1200px] lg:max-w-[1640px] md:w-[95vw]",
         )}
       >
         <DialogHeader className="m-0 px-4 py-4 md:px-6 md:pt-6 md:pb-4">
@@ -299,24 +314,51 @@ export const EventModal = ({
               "grid grid-cols-1",
               !isFinalizedEdit &&
                 // Never taller than the window (minus the header): the submit stays on screen at 1280x720 and on a phone
-                "md:grid-cols-[360px_1fr] lg:grid-cols-[420px_1fr] md:grid-rows-[minmax(0,1fr)] md:h-[min(850px,calc(100dvh-6rem))] lg:h-[min(950px,calc(100dvh-6rem))] max-md:h-[calc(100dvh-6.5rem)]",
+                "md:grid-cols-[360px_1fr] lg:grid-cols-[420px_1fr] md:grid-rows-[minmax(0,1fr)] md:h-[min(850px,calc(100dvh-6rem))] lg:h-[min(950px,calc(100dvh-6rem))] max-md:grid-rows-[minmax(0,1fr)]",
             )}
           >
             <div
               className={cn(
                 "min-h-0 flex-col",
-                !isFinalizedEdit && "border-r",
+                !isFinalizedEdit && "md:border-r",
                 showMobileCalendar ? "hidden md:flex" : "flex",
               )}
             >
               {/* The fields scroll; the buttons below them stay */}
-              <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-3 md:p-6">
+              <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 md:p-6">
                 <div className="space-y-4">
                   <FormTextField name="name" label={t("fields.name")} placeholder={t("fields.name")} />
                   {isFinalizedEdit ? (
                     <p className="text-sm text-muted-foreground">{t("edit.finalizedNotice")}</p>
                   ) : (
                     <FormDatePicker name="endDate" label={t("fields.endDate")} />
+                  )}
+                  {/* Phone: the calendar is a step of its own, opened from a row that looks like the other fields */}
+                  {!isFinalizedEdit && (
+                    <Field data-invalid={!!datesError} className="md:hidden">
+                      <FieldLabel id="proposed-dates-label" htmlFor="proposed-dates">
+                        {t("create.proposeDates")}
+                      </FieldLabel>
+                      <Button
+                        id="proposed-dates"
+                        type="button"
+                        variant="outline"
+                        size="xl"
+                        aria-labelledby="proposed-dates-label proposed-dates-value"
+                        aria-invalid={!!datesError}
+                        className="h-10 w-full justify-start rounded-lg border-input-border bg-card px-3 text-sm font-normal shadow-none dark:bg-input/30"
+                        onClick={() => setShowMobileCalendar(true)}
+                      >
+                        <CalendarDays className="mr-2 size-4 shrink-0 text-muted-foreground" />
+                        <span id="proposed-dates-value" className={cn(!calendarEvents.length && "text-muted-foreground")}>
+                          {calendarEvents.length
+                            ? t("create.datesPicked", { count: calendarEvents.length })
+                            : t("create.pickDates")}
+                        </span>
+                        <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />
+                      </Button>
+                      {datesError && <FieldError>{datesError}</FieldError>}
+                    </Field>
                   )}
                   <FormTextArea
                     name="description"
@@ -340,37 +382,16 @@ export const EventModal = ({
                 )}
               </div>
 
-              <div className="flex shrink-0 flex-col gap-2 px-3 pt-2 pb-3 md:px-6 md:pb-6">
-                {!showMobileCalendar && !isFinalizedEdit && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full md:hidden"
-                    onClick={() => setShowMobileCalendar(true)}
-                  >
-                    {t("create.proposeDates")}
-                  </Button>
-                )}
-
-                <div className="flex flex-col gap-2">
-                  {methods.formState.errors.proposedDates && (
-                    <p className="text-sm font-medium text-destructive text-right">
-                      {methods.formState.errors.proposedDates.message}
-                    </p>
-                  )}
-                  <div className="flex justify-end">
-                    <Button type="submit" variant="brand" disabled={isSaving || methods.formState.isSubmitting} className="w-full sm:w-auto">
-                      {isSaving ? t("actions.saving") : eventToEdit ? t("actions.save") : t("create.submit")}
-                    </Button>
-                  </div>
-                </div>
+              <div className="flex shrink-0 flex-col gap-2 px-4 py-2.5 max-md:border-t md:px-6 md:pt-2 md:pb-6">
+                {datesError && <p className="text-right text-sm font-medium text-destructive max-md:hidden">{datesError}</p>}
+                <div className="flex justify-end">{submitButton}</div>
               </div>
             </div>
 
             {!isFinalizedEdit && (
               <div
                 className={cn(
-                  "bg-muted/10 flex-col p-3.5 md:p-6 overflow-hidden w-full flex-1 min-h-0",
+                  "bg-muted/10 flex-col p-4 max-md:pb-0 md:p-6 overflow-hidden w-full flex-1 min-h-0",
                   showMobileCalendar ? "flex" : "hidden md:flex",
                 )}
               >
@@ -387,7 +408,7 @@ export const EventModal = ({
                   <h3 className="font-semibold text-sm">{t("create.proposeDates")}</h3>
                 </div>
                 <h3 className="font-semibold mb-4 text-sm hidden md:block">{t("create.proposeDates")}</h3>
-                <div className="h-full bg-background rounded-xl border shadow-sm flex flex-col overflow-auto">
+                <div className="min-h-0 flex-1 bg-background rounded-xl border shadow-sm flex flex-col overflow-auto">
                   <BigCalendar
                     fitContainer
                     view="month"
@@ -403,17 +424,9 @@ export const EventModal = ({
                   />
                 </div>
 
-                <div className="mt-6 flex md:hidden flex-col gap-2">
-                  {methods.formState.errors.proposedDates && (
-                    <p className="text-sm font-medium text-destructive text-right">
-                      {methods.formState.errors.proposedDates.message}
-                    </p>
-                  )}
-                  <div className="flex justify-end">
-                    <Button type="submit" variant="brand" disabled={isSaving || methods.formState.isSubmitting} className="w-full sm:w-auto">
-                      {isSaving ? t("actions.saving") : eventToEdit ? t("actions.save") : t("create.submit")}
-                    </Button>
-                  </div>
+                <div className="-mx-4 mt-4 flex shrink-0 flex-col gap-2 border-t px-4 py-2.5 md:hidden">
+                  {datesError && <p className="text-right text-sm font-medium text-destructive">{datesError}</p>}
+                  <div className="flex justify-end">{submitButton}</div>
                 </div>
               </div>
             )}

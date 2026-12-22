@@ -1,5 +1,6 @@
 import { assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
 import {
+  arrayRemove,
   collection,
   deleteDoc,
   deleteField,
@@ -146,6 +147,75 @@ describe("events/{eventId}", () => {
         updatedAt: Date.now(),
       }),
     );
+  });
+
+  describe("leaving (I6)", () => {
+    const votes = { [CREATOR]: { [SLOT_KEY]: "yes" }, [PARTICIPANT]: { [SLOT_KEY]: "no" } };
+    /** Mirrors leaveSchedulerEvent's event update. */
+    const leave = (actor: string, leaver = actor, extra: Record<string, unknown> = {}) =>
+      updateDoc(doc(as(actor), "events", EVENT_ID), {
+        participants: arrayRemove(leaver),
+        [`votes.${leaver}`]: deleteField(),
+        updatedAt: Date.now(),
+        ...extra,
+      });
+
+    it.each([
+      ["open", {}],
+      ["finalized", { isFinalized: true, finalizedSlotKey: SLOT_KEY }],
+    ])("lets a participant leave an %s event with their votes and unread notification", async (_state, overrides) => {
+      const inbox = `users/${PARTICIPANT}/notifications`;
+      await seed({
+        [`events/${EVENT_ID}`]: schedulerEvent({ votes, ...overrides }),
+        [`${inbox}/event_invitation_${EVENT_ID}`]: eventNotification(`event_invitation_${EVENT_ID}`, "event_invitation"),
+      });
+      const db = as(PARTICIPANT);
+
+      const batch = writeBatch(db);
+      batch.update(doc(db, "events", EVENT_ID), {
+        participants: arrayRemove(PARTICIPANT),
+        [`votes.${PARTICIPANT}`]: deleteField(),
+        updatedAt: Date.now(),
+      });
+      batch.delete(doc(db, inbox, `event_invitation_${EVENT_ID}`));
+      await assertSucceeds(batch.commit());
+      await assertFails(getDoc(doc(db, "events", EVENT_ID)));
+    });
+
+    it("lets a participant who has not voted leave, also when nobody has", async () => {
+      await seed({ [`events/${EVENT_ID}`]: schedulerEvent() });
+      await assertSucceeds(leave(PARTICIPANT));
+    });
+
+    it("blocks the creator from leaving and anyone from removing someone else", async () => {
+      const finalized = { isFinalized: true, finalizedSlotKey: SLOT_KEY };
+      await seed({ [`events/${EVENT_ID}`]: schedulerEvent({ votes, participants: [CREATOR, PARTICIPANT, "third-uid"], ...finalized }) });
+
+      await assertFails(leave(CREATOR));
+      await assertFails(leave(PARTICIPANT, "third-uid"));
+      await assertFails(leave(PARTICIPANT, CREATOR));
+      await assertFails(leave(OUTSIDER, PARTICIPANT));
+      // Themselves and someone else at once
+      await assertFails(leave(PARTICIPANT, PARTICIPANT, { participants: [CREATOR] }));
+    });
+
+    it("blocks the creator from leaving an open event", async () => {
+      await seed({ [`events/${EVENT_ID}`]: schedulerEvent({ votes }) });
+      await assertFails(leave(CREATOR));
+    });
+
+    it("blocks changing anything else while leaving", async () => {
+      await seed({ [`events/${EVENT_ID}`]: schedulerEvent({ votes }) });
+
+      await assertFails(leave(PARTICIPANT, PARTICIPANT, { name: "Renamed" }));
+      await assertFails(leave(PARTICIPANT, PARTICIPANT, { proposedDates: [] }));
+      await assertFails(leave(PARTICIPANT, PARTICIPANT, { [`votes.${CREATOR}`]: deleteField() }));
+      await assertFails(leave(PARTICIPANT, PARTICIPANT, { participants: [CREATOR, OUTSIDER] }));
+      // Their votes must go with them
+      await assertFails(
+        updateDoc(doc(as(PARTICIPANT), "events", EVENT_ID), { participants: arrayRemove(PARTICIPANT), updatedAt: Date.now() }),
+      );
+    });
   });
 
   it("lets only the creator delete the event", async () => {

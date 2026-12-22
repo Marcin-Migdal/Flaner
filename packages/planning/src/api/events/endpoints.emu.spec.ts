@@ -9,6 +9,7 @@ import {
   deleteSchedulerEvent,
   finalizeSchedulerEvent,
   getUserSchedulerEvents,
+  leaveSchedulerEvent,
   subscribeToUserSchedulerEvents,
   unfinalizeSchedulerEvent,
   updateSchedulerEvent,
@@ -325,6 +326,34 @@ describe("events endpoints (emulator)", () => {
       await signInAs("user-2");
 
       await expect(batchVoteUnvotedSlots("event-1", "user-2")).rejects.toThrow("Event is already finalized");
+    });
+  });
+
+  describe("leaveSchedulerEvent", () => {
+    it.each([
+      ["open", {}],
+      ["finalized", { isFinalized: true, finalizedSlotKey: A }],
+    ])("takes the user, their votes and their unread notifications out of an %s event", async (_state, overrides) => {
+      await seed({
+        [EVENT]: schedulerEvent({ votes: { "user-1": { [A]: "yes" }, "user-2": { [A]: "no" } }, ...overrides }),
+        ...notification("event_invitation", "user-2", false),
+        ...notification("event_reopened", "user-2", true),
+      });
+      await signInAs("user-2");
+
+      await leaveSchedulerEvent("event-1", "user-2");
+
+      expect(await getUserSchedulerEvents("user-2")).toEqual([]);
+      expect(await read(EVENT)).toMatchObject({ participants: ["user-1"], ...overrides });
+      expect((await read(EVENT))?.votes).toEqual({ "user-1": { [A]: "yes" } });
+      expect(Object.keys(await list("users/user-2/notifications"))).toEqual(["event_reopened_event-1"]);
+    });
+
+    it("rejects the creator", async () => {
+      await seed({ [EVENT]: schedulerEvent() });
+      await signInAs("user-1");
+
+      await expect(leaveSchedulerEvent("event-1", "user-1")).rejects.toMatchObject(DENIED);
     });
   });
 

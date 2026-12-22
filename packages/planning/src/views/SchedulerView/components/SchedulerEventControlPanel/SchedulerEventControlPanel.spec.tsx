@@ -27,6 +27,11 @@ const mockUnfinalizeEvent = vi.fn().mockImplementation((_args, options) => {
   return Promise.resolve();
 });
 
+const mockLeaveEvent = vi.fn().mockImplementation((_id, options) => {
+  options?.onSuccess?.();
+  return Promise.resolve();
+});
+
 const mockBatchVoteUnvoted = vi.fn().mockImplementation((_args, options) => {
   options?.onSuccess?.();
   return Promise.resolve();
@@ -35,6 +40,10 @@ const mockBatchVoteUnvoted = vi.fn().mockImplementation((_args, options) => {
 vi.mock("../../../../hooks/api/mutation", () => ({
   useDeleteEventMutation: () => ({
     mutateAsync: mockDeleteEvent,
+    isPending: false,
+  }),
+  useLeaveEventMutation: () => ({
+    mutateAsync: mockLeaveEvent,
     isPending: false,
   }),
   useUnfinalizeEventMutation: () => ({
@@ -306,7 +315,30 @@ describe("SchedulerEventControlPanel", () => {
     expect(mockUnfinalizeEvent).toHaveBeenCalledWith({ event: finalizedEvent }, expect.anything());
   });
 
+  it("asks a participant before leaving the event, then shows their next event", async () => {
+    const user = userEvent.setup();
+    const joined: SchedulerEvent = { ...mockEvent, creatorId: "user-2" };
+    renderWithProviders(
+      <SchedulerEventControlPanel
+        events={[joined, secondEvent]}
+        isEventsLoading={false}
+        activeEvent={joined}
+        participants={mockParticipants}
+      />,
+      { user: mockUser },
+    );
+
+    await chooseFromMenu(user, "scheduler.moreActions", "scheduler.leave");
+    const dialog = await screen.findByRole("dialog", { name: "leaveConfirm.title" });
+    expect(mockLeaveEvent).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "leaveConfirm.confirm" }));
+
+    expect(mockLeaveEvent).toHaveBeenCalledWith("evt-control", expect.anything());
+    expect(mockNavigate).toHaveBeenCalledWith({ hash: "evt-2" }, { replace: true });
+  });
+
   it("handles batch rejecting unvoted slots", async () => {
+    const user = userEvent.setup();
     const eventWithUnvoted: SchedulerEvent = {
       ...mockEvent,
       proposedDates: [
@@ -329,12 +361,12 @@ describe("SchedulerEventControlPanel", () => {
       { user: mockUser },
     );
 
-    const rejectBtn = screen.getByTitle("actions.rejectUnvotedFull");
-    fireEvent.click(rejectBtn);
+    await chooseFromMenu(user, "scheduler.moreActions", "scheduler.rejectUnvoted");
 
     const confirmTitle = await screen.findByText("rejectConfirm.title");
     expect(confirmTitle).toBeInTheDocument();
 
+    expect(screen.queryByText("rejectConfirm.description")).not.toBeInTheDocument();
     const confirmRejectBtn = screen.getByRole("button", { name: "rejectConfirm.confirm" });
     fireEvent.click(confirmRejectBtn);
 

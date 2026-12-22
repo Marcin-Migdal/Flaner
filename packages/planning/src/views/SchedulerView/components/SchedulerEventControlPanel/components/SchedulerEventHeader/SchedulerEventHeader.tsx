@@ -5,13 +5,14 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   OverflowTooltip,
   Skeleton,
 } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
 import { enUS, pl } from "date-fns/locale";
-import { CalendarCheck, Check, ChevronsUpDown, EllipsisVertical, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { CalendarCheck, Check, ChevronsUpDown, EllipsisVertical, LogOut, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { getWinningSlot, type SchedulerEvent } from "../../../../../../api/events/types";
 import type { ParticipantResult } from "../../../../../../api/participants";
 import { usePlanningTranslations } from "../../../../../../hooks/usePlanningTranslations";
@@ -29,11 +30,11 @@ export type SchedulerEventHeaderProps = {
   unvotedCount?: number;
   /** People who have not voted on any date */
   notVotingCount?: number;
-  isBatchVoting?: boolean;
   onRejectUnvoted: () => void;
   onSelectEvent: (eventId: string) => void;
   onEditEvent: (event: SchedulerEvent) => void;
   onDeleteEvent: (event: { id: string; name: string }) => void;
+  onLeaveEvent: (eventId: string) => void;
   onCreateEventClick: () => void;
   onFinalizeClick: () => void;
   onReopenClick: () => void;
@@ -42,7 +43,8 @@ export type SchedulerEventHeaderProps = {
 
 /**
  * The event's controls above the calendar: its name with the event switcher, its people, the voting deadline (or the
- * confirmed date) and the actions — "+", "Rest as no", "Confirm date" / "Reopen voting", and the owner's menu.
+ * confirmed date) and the actions — "Add", "Confirm date" / "Reopen voting", and the "⋮" menu: the rest as "no" for
+ * everyone, edit and delete for the owner, leave for the others.
  */
 export const SchedulerEventHeader = ({
   events,
@@ -52,11 +54,11 @@ export const SchedulerEventHeader = ({
   isOwner,
   unvotedCount = 0,
   notVotingCount = 0,
-  isBatchVoting = false,
   onRejectUnvoted,
   onSelectEvent,
   onEditEvent,
   onDeleteEvent,
+  onLeaveEvent,
   onCreateEventClick,
   onFinalizeClick,
   onReopenClick,
@@ -79,13 +81,14 @@ export const SchedulerEventHeader = ({
     <Button
       type="button"
       variant="outline"
-      size="icon-lg"
-      className={styles.iconButton}
+      size={isMobile ? "icon-lg" : "xl"}
+      className={isMobile ? styles.iconButton : undefined}
       onClick={onCreateEventClick}
       title={t("hub.addEvent")}
       aria-label={t("hub.addEvent")}
     >
-      <Plus />
+      <Plus aria-hidden="true" />
+      {!isMobile && t("actions.add")}
     </Button>
   );
 
@@ -106,7 +109,9 @@ export const SchedulerEventHeader = ({
       : null;
   const otherEvents = events ?? [];
 
-  const moreMenu = isOwner && (
+  const canRejectUnvoted = !activeEvent.isFinalized && unvotedCount > 0;
+
+  const moreMenu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
@@ -121,45 +126,45 @@ export const SchedulerEventHeader = ({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => onEditEvent(activeEvent)}>
-          <Pencil aria-hidden="true" />
-          {t("actions.edit")}
-        </DropdownMenuItem>
-        <DropdownMenuItem className={styles.destructiveItem} onSelect={() => onDeleteEvent({ id: activeEvent.id, name: activeEvent.name })}>
-          <Trash2 aria-hidden="true" />
-          {t("actions.delete")}
-        </DropdownMenuItem>
+        {isOwner && (
+          <DropdownMenuItem onSelect={() => onEditEvent(activeEvent)}>
+            <Pencil aria-hidden="true" />
+            {t("actions.edit")}
+          </DropdownMenuItem>
+        )}
+        {canRejectUnvoted && (
+          <DropdownMenuItem onSelect={onRejectUnvoted}>
+            <X aria-hidden="true" />
+            {t("scheduler.rejectUnvoted", { count: unvotedCount })}
+          </DropdownMenuItem>
+        )}
+        {(isOwner || canRejectUnvoted) && <DropdownMenuSeparator />}
+        {isOwner ? (
+          <DropdownMenuItem className={styles.destructiveItem} onSelect={() => onDeleteEvent({ id: activeEvent.id, name: activeEvent.name })}>
+            <Trash2 aria-hidden="true" />
+            {t("actions.delete")}
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem className={styles.destructiveItem} onSelect={() => onLeaveEvent(activeEvent.id)}>
+            <LogOut aria-hidden="true" />
+            {t("scheduler.leave")}
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-
-  const rejectButton = !activeEvent.isFinalized && unvotedCount > 0 && (
-    <Button
-      type="button"
-      variant="outline"
-      size="xl"
-      className={isMobile ? styles.phoneAction : undefined}
-      isBusy={isBatchVoting}
-      disabled={isBatchVoting}
-      onClick={onRejectUnvoted}
-      title={t("actions.rejectUnvotedFull", { count: unvotedCount })}
-    >
-      <X aria-hidden="true" />
-      <span className={styles.actionLabel}>{t("scheduler.rejectUnvoted", { count: unvotedCount })}</span>
-    </Button>
   );
 
   const ownerButton =
     isOwner &&
     (activeEvent.isFinalized ? (
-      <Button type="button" variant="outline" size="xl" className={isMobile ? styles.phoneAction : undefined} onClick={onReopenClick}>
+      <Button type="button" variant="outline" size="xl" className={styles.ownerButton} onClick={onReopenClick}>
         <RotateCcw aria-hidden="true" />
-        <span className={styles.actionLabel}>{t("actions.reopenVoting")}</span>
+        {t("actions.reopenVoting")}
       </Button>
     ) : (
-      <Button type="button" size="xl" className={isMobile ? styles.phoneAction : undefined} onClick={onFinalizeClick}>
+      <Button type="button" size="xl" className={styles.ownerButton} onClick={onFinalizeClick}>
         <CalendarCheck aria-hidden="true" />
-        <span className={styles.actionLabel}>{t("scheduler.finalize")}</span>
+        {t("scheduler.finalize")}
       </Button>
     ));
 
@@ -211,6 +216,7 @@ export const SchedulerEventHeader = ({
           <div className={styles.titleRow}>
             {title}
             <div className={styles.phoneTools}>
+              {ownerButton}
               {addButton}
               {moreMenu}
             </div>
@@ -229,12 +235,6 @@ export const SchedulerEventHeader = ({
           </div>
         )}
         {peopleButton}
-        {(rejectButton || ownerButton) && (
-          <div className={styles.actions}>
-            {rejectButton}
-            {ownerButton}
-          </div>
-        )}
         {description}
       </div>
     );
@@ -257,7 +257,6 @@ export const SchedulerEventHeader = ({
       </div>
       <div className={styles.actions}>
         {addButton}
-        {rejectButton}
         {ownerButton}
         {moreMenu}
       </div>

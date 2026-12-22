@@ -4,7 +4,7 @@
  */
 export const manageGroupSheetStyles = {
   content:
-    "gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:w-125 data-[side=right]:sm:max-w-125 data-[side=bottom]:max-h-[calc(100dvh-40px)] data-[side=bottom]:rounded-t-3xl",
+    "gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:w-125 data-[side=right]:sm:max-w-125 data-[side=bottom]:rounded-t-3xl",
   header: "shrink-0 px-5 py-4",
   title: "pr-8 text-xl font-bold font-heading",
   tabs: "min-h-0 flex-1 gap-0",

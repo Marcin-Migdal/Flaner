@@ -140,7 +140,8 @@ function DialogHeader({ className, children, ...props }: React.ComponentProps<"d
       data-slot="dialog-header"
       className={cn(
         // Full width, a line under the title; sticks to the top while the body scrolls
-        "sticky top-0 z-10 -mx-4 -mt-4 flex flex-col gap-2 border-b bg-background p-4 dark:bg-popover",
+        // (the offset is the dialog's padding: sticky counts from inside it)
+        "sticky -top-4 z-10 -mx-4 -mt-4 flex flex-col gap-2 border-b bg-background p-4 dark:bg-popover",
         className
       )}
       {...props}
@@ -165,7 +166,9 @@ function DialogFooter({
       data-slot="dialog-footer"
       className={cn(
         // Same background as the dialog, a line above; buttons side by side on the right, sticky at the bottom while the body scrolls
-        "sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap justify-end gap-2 border-t bg-background px-4 py-2.5 dark:bg-popover",
+        "sticky -bottom-4 z-10 -mx-4 -mb-4 flex flex-wrap justify-end gap-2 border-t bg-background px-4 py-2.5 dark:bg-popover",
+        // No body between them: the header's line is the only one, without the grid gap
+        "[[data-slot=dialog-header]+&]:-mt-4 [[data-slot=dialog-header]+&]:border-t-0",
         className
       )}
       {...props}
@@ -188,8 +191,8 @@ function DialogTitle({
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        // Phone: a title often wraps; its lines get room and stay clear of the corner close button
-        "font-heading text-base leading-none font-medium [overflow-wrap:anywhere] max-md:pr-6 max-md:leading-snug",
+        // A long title wraps; its lines get room and stay clear of the corner close button
+        "pr-6 font-heading text-base leading-snug font-medium [overflow-wrap:anywhere]",
         className
       )}
       {...props}

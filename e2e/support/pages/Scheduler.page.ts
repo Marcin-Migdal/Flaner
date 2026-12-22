@@ -8,6 +8,8 @@ export class SchedulerPage {
   /** The header's count of people who have not voted on any date yet. */
   readonly notVoted: Locator;
   readonly dateConfirmed: Locator;
+  /** The "⋮" menu of the selected event. */
+  readonly moreActionsButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -16,6 +18,7 @@ export class SchedulerPage {
     this.dialog = page.getByRole("dialog");
     this.notVoted = page.getByText(/\d+ not voting/i);
     this.dateConfirmed = page.getByText(/date confirmed/i).first();
+    this.moreActionsButton = page.getByRole("button", { name: /more actions/i });
   }
 
   async goto() {
@@ -25,8 +28,16 @@ export class SchedulerPage {
 
   /** Votes "no" on every slot the signed-in participant has not voted on yet. */
   async markRemainingAsNo(count: number) {
-    await this.page.getByRole("button", { name: new RegExp(`rest as “no” \\(${count}\\)`, "i") }).click();
+    await this.moreActionsButton.click();
+    await this.page.getByRole("menuitem", { name: new RegExp(`remaining dates as “no” \\(${count}\\)`, "i") }).click();
     await this.dialog.getByRole("button", { name: /^mark as no$/i }).click();
+  }
+
+  /** Participant: leaves the selected event. */
+  async leave() {
+    await this.moreActionsButton.click();
+    await this.page.getByRole("menuitem", { name: /^leave event$/i }).click();
+    await this.dialog.getByRole("button", { name: /^leave$/i }).click();
   }
 
   /** Creator only: finalizes the event on the slot the modal preselects (the top pick). */
@@ -37,7 +48,7 @@ export class SchedulerPage {
 
   /** Opens the edit modal of the selected event (the organiser's "More actions" menu). */
   async openEdit() {
-    await this.page.getByRole("button", { name: /more actions/i }).click();
+    await this.moreActionsButton.click();
     await this.page.getByRole("menuitem", { name: /^edit$/i }).click();
   }
 
@@ -49,6 +60,11 @@ export class SchedulerPage {
   /** "People and votes": the organiser's remove buttons, one per other person. */
   get removePersonButtons(): Locator {
     return this.dialog.getByRole("button", { name: /remove .* from the event/i });
+  }
+
+  /** The header's participants button ("3 people"); `count` narrows it to that number. */
+  peopleButton(count?: number): Locator {
+    return this.page.getByRole("button", { name: new RegExp(`\\b${count ?? "\\d+"} (person|people)`, "i") });
   }
 
   /** A person (or a group) shown in the open panel, by name. */
@@ -78,7 +94,7 @@ export class SchedulerPage {
 
   /** Opens "People and votes" from the header's people button. */
   async openPeople() {
-    await this.page.getByRole("button", { name: /\d+ (person|people)/i }).click();
+    await this.peopleButton().click();
     await this.dialog.getByRole("heading", { name: /people and votes/i }).waitFor();
   }
 

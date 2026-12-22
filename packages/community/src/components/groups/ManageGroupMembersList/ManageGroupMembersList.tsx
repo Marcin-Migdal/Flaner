@@ -161,12 +161,9 @@ export function ManageGroupMembersList({ groupId, members, auth }: ManageGroupMe
           description={t("manageGroupSheet.noMatchDesc")}
         />
       ) : (
-        <>
-          <div className={styles.card}>
-            <ul className={styles.list}>{people.map(renderRow)}</ul>
-          </div>
-          <p className={styles.hint}>{t(auth.isOwner ? "manageGroupSheet.menuHintOwner" : "manageGroupSheet.menuHint")}</p>
-        </>
+        <div className={styles.card}>
+          <ul className={styles.list}>{people.map(renderRow)}</ul>
+        </div>
       )}
 
       <ConfirmationPopup

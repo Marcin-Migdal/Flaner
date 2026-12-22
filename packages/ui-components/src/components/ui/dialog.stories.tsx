@@ -35,6 +35,57 @@ export const Default: Story = {
   ),
 };
 
+/** Header and footer stay in place while the body scrolls. */
+export const LongContent: Story = {
+  render: () => (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline">Open</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Invite friends</DialogTitle>
+          <DialogDescription>The list is longer than the screen.</DialogDescription>
+        </DialogHeader>
+        <ul className="flex flex-col gap-3">
+          {Array.from({ length: 40 }, (_, index) => (
+            <li key={index}>Friend {index + 1}</li>
+          ))}
+        </ul>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Cancel</Button>
+          </DialogClose>
+          <Button variant="brand">Invite</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+};
+
+/** No body: the footer follows the header with a single line between them. */
+export const WithoutBody: Story = {
+  render: () => (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline">Open</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Leave event</DialogTitle>
+          <DialogDescription>Your votes will be removed.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Cancel</Button>
+          </DialogClose>
+          <Button variant="destructive">Leave</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+};
+
 export const CustomCloseLabel: Story = {
   render: () => (
     <Dialog>

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { screen } from "@testing-library/react";
+import { useFormContext } from "react-hook-form";
 import userEvent from "@testing-library/user-event";
 import { createMockUser, renderWithProviders } from "@flaner/test-utils";
 import type { UserType } from "@flaner/shared/types";
@@ -41,7 +42,16 @@ vi.mock("../../hooks/api/mutation", () => ({
 }));
 
 vi.mock("../ParticipantSelect", () => ({
-  ParticipantSelect: () => <div data-testid="mock-participant-select">ParticipantSelect</div>,
+  ParticipantSelect: () => {
+    const { setValue } = useFormContext();
+    return (
+      <div data-testid="mock-participant-select">
+        <button type="button" onClick={() => setValue("participants", ["user-1", "user-2"])}>
+          add user-2
+        </button>
+      </div>
+    );
+  },
 }));
 
 const sampleValidConfig: CustomSlotsConfig = {
@@ -280,6 +290,20 @@ describe("EventModal", () => {
     expect(handleSuccess).toHaveBeenCalledWith(existingEvent);
   });
 
+  it("sends the participants of an edit only when they changed, so someone who left meanwhile stays out", async () => {
+    const user = userEvent.setup();
+    mockUpdateEvent.mockReset().mockResolvedValue(undefined);
+    render(<EventModal isOpen={true} onOpenChange={vi.fn()} eventToEdit={existingEvent} />);
+    const save = screen.getAllByRole("button", { name: /actions\.save/i })[0];
+
+    await user.click(save);
+    expect(mockUpdateEvent.mock.lastCall?.[0].data.participants).toBeUndefined();
+
+    await user.click(screen.getByRole("button", { name: "add user-2" }));
+    await user.click(save);
+    expect(mockUpdateEvent.mock.lastCall?.[0].data.participants).toEqual(["user-1", "user-2"]);
+  });
+
   it("submits createEvent when creating a new event", async () => {
     const user = userEvent.setup();
     const handleOpenChange = vi.fn();
@@ -387,6 +411,16 @@ describe("EventModal", () => {
     if (backButton) {
       await user.click(backButton);
     }
+  });
+
+  it("shows on the phone's dates field how many dates are picked", async () => {
+    const user = userEvent.setup();
+    render(<EventModal isOpen={true} onOpenChange={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "create.proposeDates create.pickDates" })).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("mock-apply-valid-slots"));
+
+    expect(screen.getByRole("button", { name: "create.proposeDates create.datesPicked" })).toBeInTheDocument();
   });
 
   it("edits only the name and description of a finalized event", async () => {

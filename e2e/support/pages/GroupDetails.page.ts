@@ -63,9 +63,18 @@ export class GroupDetailsPage {
     await this.requestsPanel.getByRole("button", { name: `Decline: ${username}` }).click();
   }
 
+  async openManage() {
+    await this.page.getByRole("button", { name: /^manage$/i }).click();
+    await this.dialog.waitFor();
+  }
+
+  async openManageTab(name: "Group" | "People" | "Permissions") {
+    await this.dialog.getByRole("tab", { name, exact: true }).click();
+  }
+
   /** Owner only: deletes the group from the manage sheet and lands back on the groups list. */
   async deleteGroup() {
-    await this.page.getByRole("button", { name: /^manage$/i }).click();
+    await this.openManage();
     await this.dialog.getByRole("button", { name: /^delete group$/i }).click();
     await this.page.getByRole("button", { name: /^yes, delete group$/i }).click();
     await this.page.waitForURL(/\/community\/groups$/);

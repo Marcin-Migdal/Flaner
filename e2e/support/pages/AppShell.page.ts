@@ -9,7 +9,7 @@ export class AppShellPage {
   readonly header: Locator;
   readonly sidebarTrigger: Locator;
   readonly userMenuButton: Locator;
-  /** Sidebar notifications trigger; its name includes the unread count. */
+  /** Notifications trigger: in the sidebar, on a phone the top bar's bell (with the menu open, its item). Its name includes the unread count. */
   readonly notificationsButton: Locator;
   readonly toasts: Locator;
 
@@ -62,11 +62,26 @@ export class AppShellPage {
     return this.page.getByRole("dialog", { name: /^(notifications|powiadomienia)$/i });
   }
 
-  /** Opens the notifications list (on a phone through the menu, which then closes). */
+  /** The top bar's bell on a phone, with `count` unread notifications. */
+  bellWithUnread(count: number): Locator {
+    return this.header.getByRole("button", { name: new RegExp(`^(notifications|powiadomienia) ${count}$`, "i") });
+  }
+
+  /** Every open dialog, sheet and popover. */
+  get openDialogs(): Locator {
+    return this.page.getByRole("dialog");
+  }
+
+  /** Opens the notifications list (on a phone with the top bar's bell). */
   async openNotifications() {
-    // Below `md` the menu slides in from the top bar's menu button; on desktop the sidebar is always there
-    if ((this.page.viewportSize()?.width ?? 1280) < 768) await this.sidebarTrigger.click();
     await this.notificationsButton.click();
+    await expect(this.notificationsList).toBeVisible();
+  }
+
+  /** On a phone: opens the notifications list through the menu, which then closes. */
+  async openNotificationsFromMenu() {
+    await this.sidebarTrigger.click();
+    await this.page.getByRole("dialog").getByRole("button", { name: /^(notifications|powiadomienia)/i }).click();
     await expect(this.notificationsList).toBeVisible();
   }
 

@@ -1,5 +1,6 @@
 export * from "./useCreateEventMutation";
 export * from "./useDeleteEventMutation";
+export * from "./useLeaveEventMutation";
 export * from "./useFinalizeEventMutation";
 export * from "./useUnfinalizeEventMutation";
 export * from "./useUpdateEventMutation";

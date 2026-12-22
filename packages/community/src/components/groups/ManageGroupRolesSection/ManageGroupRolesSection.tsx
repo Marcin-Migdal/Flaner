@@ -44,7 +44,6 @@ export function ManageGroupRolesSection({ groupId, group, onCancel }: ManageGrou
   return (
     <>
       <div className={styles.body}>
-        <p className={styles.note}>{t("manageGroupSheet.ownerCanAll")}</p>
         <div className={styles.card}>
           <table className={styles.table}>
             <thead className={styles.head}>
