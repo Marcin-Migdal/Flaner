@@ -1,5 +1,5 @@
 import { useAuth } from "@flaner/shared/context";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@flaner/ui-components";
+import { Badge, Tabs, TabsContent, TabsList, TabsTrigger } from "@flaner/ui-components";
 import { useMemo, useState } from "react";
 import type { Expense, SplitGroup } from "../../../../api/splits";
 import { useGetGroupExpensesQuery, useGetGroupSettlementsQuery } from "../../../../hooks/api/query";
@@ -7,52 +7,54 @@ import { useSplitGroupMembers } from "../../../../hooks/useSplitGroupMembers";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { useSyncSplitGroupFeed } from "../../../../hooks/useSyncSplitGroupFeed";
 import type { Debt } from "../../../../utils/debtSimplification";
-import { getActiveDebts, getDebtSummary, getMaxSettleAmount, getUserBalances } from "../../../../utils/splitLedger";
-import { ActivityFeed } from "../ActivityFeed/ActivityFeed";
+import { getActiveDebts, getUserStanding, sortDebtsForUser } from "../../../../utils/splitLedger";
+import { BalanceCard } from "../BalanceCard/BalanceCard";
 import { BalancesTab } from "../BalancesTab/BalancesTab";
 import { CurrencyConversionBanner } from "../CurrencyConversionBanner/CurrencyConversionBanner";
 import { ExpenseModal } from "../ExpenseModal/ExpenseModal";
-import { HeroMetricsWidget } from "../HeroMetricsWidget/HeroMetricsWidget";
-import { SettleUpModal, type SettleUpDraft } from "../SettleUpModal/SettleUpModal";
+import { ExpensesTab } from "../ExpensesTab/ExpensesTab";
+import { SettlementsTab } from "../SettlementsTab/SettlementsTab";
+import { SettleUpModal } from "../SettleUpModal/SettleUpModal";
+import { SimplifyDebtsSwitch } from "../SimplifyDebtsSwitch/SimplifyDebtsSwitch";
+import { SplitGroupActions } from "../SplitGroupActions/SplitGroupActions";
 import { SplitGroupHeader } from "../SplitGroupHeader/SplitGroupHeader";
-import { splitGroupDashboardStyles as styles } from "./SplitGroupDashboard.styles";
+import { simplifySwitchVariants, splitGroupDashboardStyles as styles } from "./SplitGroupDashboard.styles";
 
 type ExpenseModalState = { mode: "create" } | { mode: "edit"; expense: Expense } | null;
+/** The "Record a payment" dialog; `debt` is the one picked in the balances. */
+type SettleUpState = { debt?: Debt } | null;
 
 export type SplitGroupDashboardProps = {
   group: SplitGroup;
   onBack: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
 };
 
-export const SplitGroupDashboard = ({ group, onBack }: SplitGroupDashboardProps) => {
+/** One split group: header, balance and the Expenses / Payments / Balances tabs. Mount it with `key={group.id}`. */
+export const SplitGroupDashboard = ({ group, onBack, onEdit, onDelete }: SplitGroupDashboardProps) => {
   const { t } = usePlanningTranslations();
   const { user } = useAuth();
   const currentUserId = user?.uid ?? "";
+  const isOwner = group.createdBy === currentUserId;
 
+  const [tab, setTab] = useState("expenses");
   const [expenseModal, setExpenseModal] = useState<ExpenseModalState>(null);
-  const [settleUpDraft, setSettleUpDraft] = useState<SettleUpDraft | null>(null);
+  const [settleUp, setSettleUp] = useState<SettleUpState>(null);
 
   const { members, getMember, getMemberName, isLoading: isMembersLoading } = useSplitGroupMembers(group);
   const { data: expenses = [], isLoading: isExpensesLoading } = useGetGroupExpensesQuery(group);
   const { data: settlements = [], isLoading: isSettlementsLoading } = useGetGroupSettlementsQuery(group);
   useSyncSplitGroupFeed(group);
 
-  const activeDebts = useMemo(() => getActiveDebts(group), [group]);
-  const debtSummary = useMemo(() => getDebtSummary(group, currentUserId), [group, currentUserId]);
-  const netBalances = useMemo(() => getUserBalances(group, currentUserId), [group, currentUserId]);
-
-  const handleOpenSettleUp = () => {
-    setSettleUpDraft({
-      payerId: currentUserId,
-      receiverId: "",
-      currency: group.lastUsedCurrency || group.defaultCurrency,
-    });
-  };
-
-  const handleSettleDebt = (debt: Debt) => {
-    const pair = { payerId: debt.from, receiverId: debt.to, currency: debt.currency };
-    setSettleUpDraft({ ...pair, amount: getMaxSettleAmount(group, settlements, pair) });
-  };
+  const standing = useMemo(() => getUserStanding(group, currentUserId), [group, currentUserId]);
+  const debts = useMemo(
+    () => sortDebtsForUser(getActiveDebts(group), currentUserId, group.defaultCurrency),
+    [group, currentUserId],
+  );
+  const toConfirmCount = settlements.filter(
+    (settlement) => settlement.status === "pending" && settlement.receiverId === currentUserId,
+  ).length;
 
   return (
     <div className={styles.root}>
@@ -61,39 +63,75 @@ export const SplitGroupDashboard = ({ group, onBack }: SplitGroupDashboardProps)
           group={group}
           members={members}
           isMembersLoading={isMembersLoading}
+          isOwner={isOwner}
           onBack={onBack}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+
+        <CurrencyConversionBanner group={group} className={styles.section} />
+
+        <div className={styles.section}>
+          <BalanceCard
+            currentUserId={currentUserId}
+            defaultCurrency={group.defaultCurrency}
+            standing={standing}
+            totalSpent={group.totalSpent}
+            getMemberName={getMemberName}
+          />
+        </div>
+
+        <SplitGroupActions
+          besideMenu={isOwner}
           onAddExpense={() => setExpenseModal({ mode: "create" })}
-          onSettleUp={handleOpenSettleUp}
+          onSettleUp={() => setSettleUp({})}
         />
 
-        <HeroMetricsWidget
-          defaultCurrency={group.defaultCurrency}
-          netBalances={netBalances}
-          totalSpent={group.totalSpent}
-          debtSummary={debtSummary}
-        />
+        <Tabs value={tab} onValueChange={setTab} className={styles.tabs}>
+          <div className={styles.tabsBar}>
+            <TabsList className={styles.tabsList}>
+              <TabsTrigger value="expenses" className={styles.tabsTrigger}>
+                {t("splits.tabs.expenses")}
+              </TabsTrigger>
+              <TabsTrigger value="payments" className={styles.tabsTrigger}>
+                {t("splits.tabs.payments")}
+                {toConfirmCount > 0 && (
+                  <Badge
+                    variant="solid-danger"
+                    shape="count"
+                    size="sm"
+                    role="img"
+                    aria-label={t("splits.settlements.toConfirm", { count: toConfirmCount })}
+                  >
+                    {toConfirmCount}
+                  </Badge>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="balances" className={styles.tabsTrigger}>
+                {t("splits.tabs.balances")}
+              </TabsTrigger>
+            </TabsList>
+            <SimplifyDebtsSwitch group={group} className={simplifySwitchVariants({ onBalancesTab: tab === "balances" })} />
+          </div>
 
-        <CurrencyConversionBanner group={group} />
-
-        <Tabs key={group.id} defaultValue="activity" className={styles.tabs}>
-          <TabsList className={styles.tabsList}>
-            <TabsTrigger value="activity" className={styles.tabsTrigger}>
-              {t("splits.tabs.activity")}
-            </TabsTrigger>
-            <TabsTrigger value="balances" className={styles.tabsTrigger}>
-              {t("splits.tabs.balances")}
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="activity">
-            <ActivityFeed
+          <TabsContent value="expenses">
+            <ExpensesTab
               group={group}
               members={members}
               expenses={expenses}
-              settlements={settlements}
-              isLoading={isExpensesLoading || isSettlementsLoading}
+              isLoading={isExpensesLoading}
               getMemberName={getMemberName}
               onEditExpense={(expense) => setExpenseModal({ mode: "edit", expense })}
+            />
+          </TabsContent>
+
+          <TabsContent value="payments">
+            <SettlementsTab
+              group={group}
+              settlements={settlements}
+              isLoading={isSettlementsLoading}
+              getMember={getMember}
+              getMemberName={getMemberName}
             />
           </TabsContent>
 
@@ -102,10 +140,10 @@ export const SplitGroupDashboard = ({ group, onBack }: SplitGroupDashboardProps)
               group={group}
               members={members}
               settlements={settlements}
-              debts={activeDebts}
+              debts={debts}
               getMember={getMember}
               getMemberName={getMemberName}
-              onSettleDebt={handleSettleDebt}
+              onSettleDebt={(debt) => setSettleUp({ debt })}
             />
           </TabsContent>
         </Tabs>
@@ -121,7 +159,15 @@ export const SplitGroupDashboard = ({ group, onBack }: SplitGroupDashboardProps)
         expenseToEdit={expenseModal?.mode === "edit" ? expenseModal.expense : null}
       />
 
-      <SettleUpModal draft={settleUpDraft} onClose={() => setSettleUpDraft(null)} group={group} members={members} settlements={settlements} />
+      <SettleUpModal
+        open={settleUp !== null}
+        initialDebt={settleUp?.debt}
+        onClose={() => setSettleUp(null)}
+        group={group}
+        members={members}
+        debts={debts}
+        settlements={settlements}
+      />
     </div>
   );
 };

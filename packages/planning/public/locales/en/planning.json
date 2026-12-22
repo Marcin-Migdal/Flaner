@@ -218,39 +218,34 @@
       "newGroup": "New group",
       "searchPlaceholder": "Search groups...",
       "emptyTitle": "You don't have any split groups yet",
-      "emptyDesc": "Create your first group and invite your friends.",
+      "emptyDesc": "Create the first one and add your friends.",
       "noResults": "No groups match your search",
-      "settled": "Settled up",
-      "youAreOwed": "You are owed {{amount}}",
-      "youOwe": "You owe {{amount}}",
-      "participantsCount_one": "{{count}} participant",
-      "participantsCount_other": "{{count}} participants"
+      "settled": "settled up",
+      "onPlus": "you are owed {{amount}}",
+      "onMinus": "you owe {{amount}}",
+      "even": "balance {{amount}}"
     },
     "dashboard": {
-      "emptyTitle": "Select a group",
-      "emptyDesc": "Pick a group from the list or create a new one.",
+      "emptyTitle": "Your split group will appear here",
+      "emptyDesc": "Create the first one, add your friends and write down who pays for what.",
+      "moreActions": "More actions",
       "back": "Back to list",
       "addParticipant": "Add participant",
       "searchUsers": "Search users..."
     },
-    "hero": {
-      "netBalance": "Your balance",
-      "youOwe": "You owe",
-      "owedToYou": "You are owed",
-      "settledUp": "You are settled up",
-      "youOwePeople_one": "to {{count}} person",
-      "youOwePeople_other": "to {{count}} people",
-      "owedByPeople_one": "by {{count}} person",
-      "owedByPeople_other": "by {{count}} people",
-      "totalSpent": "Total spent {{amount}}",
-      "prevMetric": "Previous metric",
-      "nextMetric": "Next metric"
+    "balanceCard": {
+      "onPlus": "You are owed",
+      "onMinus": "You owe",
+      "andOnPlus": "and you are owed",
+      "andOnMinus": "and you owe",
+      "even": "Your balance",
+      "settled": "All settled up",
+      "totalSpent": "total spent",
+      "morePeople": "+{{count}} more"
     },
     "actions": {
       "addExpense": "Add expense",
       "settleUp": "Settle up",
-      "pay": "Pay",
-      "markAsPaid": "Mark as paid",
       "createGroup": "Create group",
       "edit": "Edit",
       "save": "Save",
@@ -258,14 +253,12 @@
       "cancel": "Cancel"
     },
     "tabs": {
-      "activity": "Activity",
+      "expenses": "Expenses",
+      "payments": "Payments",
       "balances": "Balances"
     },
     "filters": {
       "title": "Filter expenses",
-      "button": "Filters",
-      "searchPlaceholder": "Search by title or note...",
-      "searchLabel": "Expense title",
       "payer": "Paid by",
       "allPayers": "All payers",
       "scope": "Involvement",
@@ -279,52 +272,50 @@
       "apply": "Apply filters",
       "clear": "Clear",
       "reset": "Reset filters",
-      "activeCount": "{{count}} active",
       "noFilteredResults": "No expenses match the selected filters"
     },
     "settlements": {
-      "emptyTitle": "No settlements recorded",
-      "emptyDesc": "When someone settles up in this group, the transfer will appear here.",
-      "recordSettlement": "Record settlement",
-      "pendingBadge": "Pending confirmation",
-      "pendingLabel": "Reported payment",
-      "confirmModalTitle": "Confirm payment?",
-      "confirmModalDesc": "{{payer}} reported a payment of {{amount}}. Do you confirm receiving the funds?",
-      "confirmAction": "Confirm receipt"
+      "title": "Payments · {{count}}",
+      "waiting": "waiting",
+      "toConfirm": "{{count}} to confirm",
+      "confirm": "Confirm receipt: {{name}}, {{amount}}",
+      "reject": "Reject payment: {{name}}, {{amount}}",
+      "rowActions": "Payment actions: {{pair}}, {{amount}}",
+      "emptyTitle": "No payments yet",
+      "emptyDesc": "When someone in the group pays back and records it, the payment will appear here.",
+      "deleteTitle": "Delete payment?",
+      "deleteDesc": "The payment will be deleted and balances recalculated.",
+      "rejectTitle": "Reject payment?",
+      "rejectDesc": "{{name}} reports a payment of {{amount}}. Once rejected, it leaves the list and the debt stays as it is.",
+      "rejectAction": "Reject"
     },
-    "feed": {
-      "expenses": "Expenses",
-      "settlements": "Settlements",
+    "expenses": {
+      "title": "Expenses · {{count}}",
+      "search": "Search expenses...",
+      "youPay": "You pay {{amount}}",
+      "paidBy": "{{name}} pays {{amount}}",
+      "lent": "you lend",
+      "borrowed": "you owe",
+      "notInvolved": "not involved",
+      "rowActions": "Expense actions: {{title}}",
       "emptyTitle": "No expenses yet",
       "emptyDesc": "Add the first expense to start splitting costs with friends.",
-      "emptyExpensesTitle": "No expenses yet",
-      "emptyExpensesDesc": "Add the first expense to start splitting costs with friends.",
-      "emptySettlementsTitle": "No settlements yet",
-      "emptySettlementsDesc": "When someone settles up with a group member, it will appear here.",
-      "pendingConfirmations": "{{count}} to confirm",
-      "paidBy": "{{name}} paid {{amount}}",
-      "youPaid": "You paid {{amount}}",
-      "youLent": "You lent {{amount}}",
-      "youLentLabel": "You lent",
-      "youBorrowed": "You borrowed {{amount}}",
-      "youBorrowedLabel": "You borrowed",
-      "notInvolved": "Not involved",
-      "settlement": "{{payer}} → {{receiver}}: {{amount}}",
-      "settlementLabel": "Payment",
-      "deleteExpenseTitle": "Delete expense?",
-      "deleteExpenseDesc": "The expense \"{{title}}\" will be deleted and balances recalculated.",
-      "deleteSettlementTitle": "Delete payment?",
-      "deleteSettlementDesc": "The payment will be deleted and balances recalculated."
+      "deleteTitle": "Delete expense?",
+      "deleteDesc": "The expense \"{{title}}\" will be deleted and balances recalculated."
     },
     "balances": {
-      "participants": "Participant balances",
-      "transfers": "Who pays whom",
+      "people": "People's balances",
+      "transfers": "Who pays whom · {{count}}",
       "simplify": "Simplify debts",
+      "simplifyHelp": "What simplifying debts does",
       "simplifyDesc": "Minimizes the total number of transfers. This setting is shared across all participants.",
       "allSettled": "Everyone is settled up",
-      "getsBack": "gets back {{amount}}",
-      "owes": "owes {{amount}}",
-      "settled": "settled up"
+      "getsBack": "gets back",
+      "owes": "owes",
+      "mixed": "gets back and owes",
+      "settled": "settled up",
+      "settle": "Settle",
+      "pending": "{{amount}} waiting"
     },
     "categories": {
       "food": "Food",
@@ -339,7 +330,7 @@
       "exact": "Exact amounts"
     },
     "groupModal": {
-      "title": "New split group",
+      "title": "Create split group",
       "editTitle": "Edit split group",
       "participants": "Group participants",
       "searchFriends": "Search friends and groups..."
@@ -355,7 +346,11 @@
     },
     "settleModal": {
       "title": "Record a payment",
-      "description": "Save a transfer or cash handed to another participant.",
+      "pick": "Which payment are you recording?",
+      "toPay": "{{amount}} to pay",
+      "other": "Other payment",
+      "otherDesc": "you choose who pays whom",
+      "instantHint": "You receive the money, so the payment is saved as confirmed right away.",
       "staleWarning": "Group balances changed in the background",
       "refreshAmount": "Update"
     },
@@ -371,7 +366,8 @@
       "paidBy": "Paid by",
       "payer": "Who pays",
       "receiver": "To whom",
-      "note": "Note (optional)"
+      "note": "Note",
+      "optional": "optional"
     },
     "validation": {
       "groupNameRequired": "Group name is required",
@@ -400,8 +396,8 @@
       "blocked": "Cannot delete a split group with outstanding balances. Settle all debts first."
     },
     "conversion": {
-      "bannerTitle": "There are entries in different currencies in this group",
-      "bannerDesc": "You can convert all entries to the default currency ({{currency}}) using historical rates from the day of each entry.",
+      "bannerTitle": "Expenses are in different currencies",
+      "bannerDesc": "They can be converted to {{currency}} at the rate from the day of each entry. This cannot be undone.",
       "action": "Convert to {{currency}}",
       "confirmTitle": "Convert all entries to {{currency}}?",
       "confirmDesc": "All expenses and payments in foreign currencies will be converted using historical exchange rates from each entry's date.",

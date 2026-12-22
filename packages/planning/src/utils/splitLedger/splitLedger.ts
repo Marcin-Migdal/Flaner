@@ -1,4 +1,5 @@
 import type {
+  AmountsByCurrency,
   ExchangeRate,
   Expense,
   ExpenseInput,
@@ -17,9 +18,8 @@ import {
   getOutstandingDebtAmount,
   getPairwiseDebts,
   getSimplifiedDebts,
-  summarizeUserDebts,
+  getUserBalances,
   type GroupBalanceState,
-  type UserDebtSummary,
 } from "../splitBalances";
 
 /**
@@ -27,7 +27,7 @@ import {
  * (and the entry) and return the changes for the group doc; the endpoints only read and write Firestore.
  */
 
-export { getUserBalances, hasOutstandingBalance, isGroupSettled, type UserDebtSummary } from "../splitBalances";
+export { getUserBalances, hasOutstandingBalance, isGroupSettled } from "../splitBalances";
 
 export type GroupLedgerPatch = Partial<
   Pick<
@@ -69,8 +69,38 @@ const isPending = (settlement: Pick<Settlement, "status">) => settlement.status 
 export const getActiveDebts = (group: GroupBalanceState): Debt[] =>
   group.simplifyDebts ? getSimplifiedDebts(group.balances) : getPairwiseDebts(group.pairBalances);
 
-export const getDebtSummary = (group: GroupBalanceState, userId: string): UserDebtSummary =>
-  summarizeUserDebts(getActiveDebts(group), userId);
+export type UserStanding = {
+  /** Net amounts the user gets back, per currency. */
+  plus: AmountsByCurrency;
+  /** Net amounts the user owes, per currency (positive numbers). */
+  minus: AmountsByCurrency;
+  /** Open debts of the user, both ways. They can cancel out: debts without any net amount. */
+  debts: Debt[];
+};
+
+export const getUserStanding = (group: GroupBalanceState, userId: string): UserStanding => {
+  const balances = Object.entries(getUserBalances(group, userId));
+  return {
+    plus: Object.fromEntries(balances.filter(([, amount]) => amount > 0)),
+    minus: Object.fromEntries(balances.filter(([, amount]) => amount < 0).map(([currency, amount]) => [currency, -amount])),
+    debts: getActiveDebts(group).filter((debt) => debt.from === userId || debt.to === userId),
+  };
+};
+
+const getDebtPriority = (debt: Debt, userId: string): number => {
+  if (debt.from === userId) return 0;
+  return debt.to === userId ? 1 : 2;
+};
+
+/** The user's own debts first (theirs to pay, then to get back), then the main currency, then the largest. */
+export const sortDebtsForUser = (debts: Debt[], userId: string, primaryCurrency: string): Debt[] =>
+  [...debts].sort(
+    (a, b) =>
+      getDebtPriority(a, userId) - getDebtPriority(b, userId) ||
+      Number(b.currency === primaryCurrency) - Number(a.currency === primaryCurrency) ||
+      a.currency.localeCompare(b.currency) ||
+      b.amount - a.amount,
+  );
 
 /** Sum of the pending settlements from `payerId` to `receiverId` in `currency` (not yet in the balances). */
 export const getPendingAmount = (settlements: Settlement[], pair: SettlementPair): number =>

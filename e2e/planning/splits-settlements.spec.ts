@@ -52,8 +52,8 @@ test.describe("Split group settlements", () => {
     const creditorContext = await browser.newContext();
     const creditorView = new SplitGroupPage(await creditorContext.newPage());
     await openGroupAs(creditorView, creditor, group.id);
-    await creditorView.openBalances();
     await creditorView.confirmPendingPayment();
+    await creditorView.openBalances();
     await expect(creditorView.allSettled).toBeVisible();
     await creditorContext.close();
   });

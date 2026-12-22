@@ -59,6 +59,7 @@ test.describe("Split group currency conversion", () => {
     await expect(splitGroup.debtAmount("$50.00")).toHaveCount(0);
 
     await splitGroup.confirmPendingPayment();
+    await splitGroup.openBalances();
     await expect(splitGroup.allSettled).toBeVisible();
   });
 
@@ -77,6 +78,7 @@ test.describe("Split group currency conversion", () => {
     await expect(splitGroup.debtAmount("€45.40")).toBeVisible();
 
     await splitGroup.confirmPendingPayment();
+    await splitGroup.openBalances();
     await expect(splitGroup.allSettled).toBeVisible();
     await expect(splitGroup.settlementTooLargeError).toHaveCount(0);
   });
@@ -96,6 +98,7 @@ test.describe("Split group currency conversion", () => {
     await expect(splitGroup.debtAmount("€27.00")).toBeVisible();
 
     await splitGroup.confirmPendingPayment();
+    await splitGroup.openBalances();
     await expect(splitGroup.allSettled).toBeVisible();
   });
 });

@@ -15,15 +15,16 @@ import {
   convertGroupCurrency,
   editExpenseInGroup,
   getActiveDebts,
-  getDebtSummary,
   getMaxSettleAmount,
   getNewSettlementStatus,
   getPendingAmount,
   getRateKey,
   getRequiredRates,
   getSettlementAmountError,
+  getUserStanding,
   removeExpenseFromGroup,
   removeSettlementFromGroup,
+  sortDebtsForUser,
 } from "./splitLedger";
 
 const NOW = 5000;
@@ -106,14 +107,48 @@ describe("splitLedger", () => {
       ]);
     });
 
-    it("getDebtSummary sums what the user owes and is owed", () => {
-      expect(getDebtSummary(afterExpense(), "a")).toEqual({
-        youOwe: {},
-        youOweCount: 0,
-        owedToYou: { EUR: 60 },
-        owedToYouCount: 2,
-      });
-      expect(getDebtSummary(afterExpense(), "b").youOwe).toEqual({ EUR: 30 });
+    it("getUserStanding splits the user's net balances into plus and minus, with their open debts", () => {
+      const standing = getUserStanding(
+        group({
+          balances: { EUR: { a: 100, b: -100 }, USD: { a: -40, c: 40 } },
+          pairBalances: { EUR: { a__b: 100, b__c: 10 }, USD: { a__c: -40 } },
+        }),
+        "a",
+      );
+
+      expect(standing.plus).toEqual({ EUR: 100 });
+      expect(standing.minus).toEqual({ USD: 40 });
+      expect(standing.debts).toEqual([
+        { from: "b", to: "a", amount: 100, currency: "EUR" },
+        { from: "a", to: "c", amount: 40, currency: "USD" },
+      ]);
+    });
+
+    it("getUserStanding keeps debts that cancel out", () => {
+      const standing = getUserStanding(
+        group({ balances: { EUR: { a: 0, b: -50, c: 50 } }, pairBalances: { EUR: { a__b: 50, a__c: -50 } } }),
+        "a",
+      );
+
+      expect(standing.plus).toEqual({});
+      expect(standing.minus).toEqual({});
+      expect(standing.debts).toHaveLength(2);
+    });
+
+    it("sortDebtsForUser puts the user's debts first, then the main currency, then the largest", () => {
+      const others = { from: "b", to: "c", amount: 900, currency: "EUR" };
+      const toMe = { from: "b", to: "a", amount: 500, currency: "EUR" };
+      const mineForeign = { from: "a", to: "b", amount: 700, currency: "USD" };
+      const mineSmall = { from: "a", to: "b", amount: 100, currency: "EUR" };
+      const mineLarge = { from: "a", to: "c", amount: 200, currency: "EUR" };
+
+      expect(sortDebtsForUser([others, toMe, mineForeign, mineSmall, mineLarge], "a", "EUR")).toEqual([
+        mineLarge,
+        mineSmall,
+        mineForeign,
+        toMe,
+        others,
+      ]);
     });
 
     it("getPendingAmount and getMaxSettleAmount count only pending settlements of the same pair and currency", () => {

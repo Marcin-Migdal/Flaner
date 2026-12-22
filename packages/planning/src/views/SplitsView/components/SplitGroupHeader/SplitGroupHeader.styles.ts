@@ -1,22 +1,18 @@
 export const splitGroupHeaderStyles = {
-  root: "flex flex-wrap items-start gap-x-3 gap-y-4",
-  backButton: "lg:hidden shrink-0 -ml-1 rounded-xl",
-  titleBlock: "flex-1 min-w-0 flex flex-col gap-2",
-  title: "text-2xl sm:text-3xl font-extrabold tracking-tight truncate",
-  description: "text-sm text-muted-foreground leading-relaxed break-normal [overflow-wrap:anywhere]",
-  membersRow: "flex items-center flex-wrap pr-2 pb-2 mt-1 max-w-full",
-  avatarButton:
-    "rounded-full cursor-pointer hover:opacity-85 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none shrink-0 -mr-2 -mb-2",
-  avatar: "size-9 ring-2 ring-card",
-  avatarFallback: "text-xs font-semibold",
+  // Its parts are cells of the dashboard's grid (`SplitGroupDashboard.styles.ts`): title, details, "⋮"
+  root: "contents",
+  titleCell: "col-start-1 row-start-1 flex min-w-0 items-center gap-1",
+  backButton: "-ml-1.5 shrink-0 lg:hidden",
+  title: "min-w-0 truncate font-heading text-2xl font-black tracking-tight text-foreground @2xl:text-3xl",
+  menuCell: "col-start-3 row-start-1 ml-1 self-center",
+  details: "col-span-full row-start-2 -mt-3 flex min-w-0 flex-col gap-2 @2xl:col-span-1",
+  description: "line-clamp-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]",
+  membersRow: "flex w-fit max-w-full items-center",
+  membersButton:
+    "flex cursor-pointer -space-x-1.5 rounded-full p-0.5 transition-opacity select-none hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  avatar: "size-9 text-sm ring-2 ring-card",
   overflowBadge:
-    "size-9 rounded-full ring-2 ring-card bg-muted text-muted-foreground text-xs font-semibold flex items-center justify-center shrink-0 -mr-2 -mb-2 cursor-pointer hover:opacity-85 transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-ring select-none",
-  avatarSkeleton: "size-9 rounded-full ring-2 ring-card bg-surface-hover animate-pulse shrink-0 -mr-2 -mb-2",
-  actions: "flex items-center gap-2 shrink-0 self-start sm:self-center ml-auto",
-  primaryAction:
-    "h-10 rounded-xl size-10 p-0 @[500px]:size-auto @[500px]:h-10 @[500px]:px-4 shrink-0 transition-all",
-  primaryActionLabel: "hidden @[500px]:inline",
-  secondaryAction:
-    "h-10 rounded-xl size-10 p-0 @[500px]:size-auto @[500px]:h-10 @[500px]:px-4 shrink-0 transition-all",
-  secondaryActionLabel: "hidden @[500px]:inline",
+    "flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground ring-2 ring-card",
+  avatarSkeleton: "size-9 shrink-0 animate-pulse rounded-full bg-surface-hover ring-2 ring-card",
+  destructiveItem: "text-destructive focus:bg-destructive/10 focus:text-destructive [&_svg]:text-destructive",
 };

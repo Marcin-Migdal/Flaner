@@ -1,5 +1,14 @@
-import { Avatar, Button } from "@flaner/ui-components";
-import { ArrowLeft, HandCoins, Plus } from "lucide-react";
+import {
+  Avatar,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  OverflowTooltip,
+} from "@flaner/ui-components";
+import { ArrowLeft, EllipsisVertical, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { SplitGroup } from "../../../../api/splits";
 import type { SplitGroupMember } from "../../../../hooks/useSplitGroupMembers";
@@ -8,24 +17,28 @@ import { splitGroupHeaderStyles as styles } from "./SplitGroupHeader.styles";
 import { QuickAddParticipantPopover } from "./components/QuickAddParticipantPopover";
 import { SplitGroupMembersPopover } from "./components/SplitGroupMembersPopover";
 
-const MAX_VISIBLE_AVATARS = 6;
+const MAX_VISIBLE_AVATARS = 5;
 
 export type SplitGroupHeaderProps = {
   group: SplitGroup;
   members: SplitGroupMember[];
   isMembersLoading: boolean;
+  /** Only the group's creator edits and deletes it. */
+  isOwner: boolean;
   onBack: () => void;
-  onAddExpense: () => void;
-  onSettleUp: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
 };
 
+/** The split group's name, description and people, with "⋮" (edit, delete) for its creator. */
 export const SplitGroupHeader = ({
   group,
   members,
   isMembersLoading,
+  isOwner,
   onBack,
-  onAddExpense,
-  onSettleUp,
+  onEdit,
+  onDelete,
 }: SplitGroupHeaderProps) => {
   const { t } = usePlanningTranslations();
   const [isMembersPopoverOpen, setIsMembersPopoverOpen] = useState(false);
@@ -35,23 +48,58 @@ export const SplitGroupHeader = ({
 
   return (
     <div className={styles.root}>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-lg"
-        className={styles.backButton}
-        onClick={onBack}
-        title={t("splits.dashboard.back")}
-        aria-label={t("splits.dashboard.back")}
-      >
-        <ArrowLeft />
-      </Button>
+      <div className={styles.titleCell}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-lg"
+          className={styles.backButton}
+          onClick={onBack}
+          title={t("splits.dashboard.back")}
+          aria-label={t("splits.dashboard.back")}
+        >
+          <ArrowLeft aria-hidden="true" />
+        </Button>
+        <OverflowTooltip content={group.name}>
+          <h1 className={styles.title}>{group.name}</h1>
+        </OverflowTooltip>
+      </div>
 
-      <div className={styles.titleBlock}>
-        <h1 className={styles.title} title={group.name}>
-          {group.name}
-        </h1>
-        {group.description && <p className={styles.description}>{group.description}</p>}
+      {isOwner && (
+        <div className={styles.menuCell}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                title={t("splits.dashboard.moreActions")}
+                aria-label={t("splits.dashboard.moreActions")}
+              >
+                <EllipsisVertical aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={onEdit}>
+                <Pencil aria-hidden="true" />
+                {t("splits.actions.edit")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className={styles.destructiveItem} onSelect={onDelete}>
+                <Trash2 aria-hidden="true" />
+                {t("splits.actions.delete")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
+
+      <div className={styles.details}>
+        {group.description && (
+          <p className={styles.description} title={group.description}>
+            {group.description}
+          </p>
+        )}
 
         <SplitGroupMembersPopover
           group={group}
@@ -60,67 +108,25 @@ export const SplitGroupHeader = ({
           onOpenChange={setIsMembersPopoverOpen}
         >
           <div className={styles.membersRow}>
-            {isMembersLoading
-              ? group.participants
-                .slice(0, MAX_VISIBLE_AVATARS)
-                .map((id) => <div key={id} className={styles.avatarSkeleton} />)
-              : visibleMembers.map((member, index) => (
-                <button
-                  key={`${member.id}-${index}`}
-                  type="button"
-                  onClick={() => setIsMembersPopoverOpen(true)}
-                  className={styles.avatarButton}
-                  title={t("splits.members.title", { count: members.length })}
-                  aria-label={t("splits.members.title", { count: members.length })}
-                >
-                  <Avatar
-                    className={styles.avatar}
-                    name={member.name}
-                    src={member.avatarUrl}
-                    fallbackClassName={styles.avatarFallback}
-                    singleLetterInitial
-                  />
-                </button>
-              ))}
-            {!isMembersLoading && hiddenCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setIsMembersPopoverOpen(true)}
-                className={styles.overflowBadge}
-                title={t("splits.members.title", { count: members.length })}
-                aria-label={t("splits.members.title", { count: members.length })}
-              >
-                +{hiddenCount}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setIsMembersPopoverOpen(true)}
+              className={styles.membersButton}
+              title={t("splits.members.title", { count: members.length })}
+              aria-label={t("splits.members.title", { count: members.length })}
+            >
+              {isMembersLoading
+                ? group.participants
+                    .slice(0, MAX_VISIBLE_AVATARS)
+                    .map((id) => <span key={id} className={styles.avatarSkeleton} />)
+                : visibleMembers.map((member) => (
+                    <Avatar key={member.id} className={styles.avatar} name={member.name} src={member.avatarUrl} />
+                  ))}
+              {!isMembersLoading && hiddenCount > 0 && <span className={styles.overflowBadge}>+{hiddenCount}</span>}
+            </button>
             <QuickAddParticipantPopover group={group} />
           </div>
         </SplitGroupMembersPopover>
-      </div>
-
-      <div className={styles.actions}>
-        <Button
-          type="button"
-          variant="brand"
-          className={styles.primaryAction}
-          onClick={onAddExpense}
-          title={t("splits.actions.addExpense")}
-          aria-label={t("splits.actions.addExpense")}
-        >
-          <Plus />
-          <span className={styles.primaryActionLabel}>{t("splits.actions.addExpense")}</span>
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className={styles.secondaryAction}
-          onClick={onSettleUp}
-          title={t("splits.actions.settleUp")}
-          aria-label={t("splits.actions.settleUp")}
-        >
-          <HandCoins />
-          <span className={styles.secondaryActionLabel}>{t("splits.actions.settleUp")}</span>
-        </Button>
       </div>
     </div>
   );

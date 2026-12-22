@@ -14,8 +14,6 @@ export type SplitGroupsListProps = {
   activeGroupId?: string;
   onSelectGroup: (groupId: string) => void;
   onCreateGroup: () => void;
-  onEditGroup: (group: SplitGroup) => void;
-  onDeleteGroup: (group: SplitGroup) => void;
 };
 
 export const SplitGroupsList = ({
@@ -24,8 +22,6 @@ export const SplitGroupsList = ({
   activeGroupId,
   onSelectGroup,
   onCreateGroup,
-  onEditGroup,
-  onDeleteGroup,
 }: SplitGroupsListProps) => {
   const { t } = usePlanningTranslations();
   const [search, setSearch] = useState("");
@@ -65,8 +61,6 @@ export const SplitGroupsList = ({
         group={group}
         isActive={group.id === activeGroupId}
         onSelect={() => onSelectGroup(group.id)}
-        onEdit={() => onEditGroup(group)}
-        onDelete={() => onDeleteGroup(group)}
       />
     ));
   };
@@ -85,7 +79,6 @@ export const SplitGroupsList = ({
             <IconTextField
               alwaysOpen
               isClearable
-              disabled={groups.length === 0}
               className={styles.search}
               icon={<Search className="size-4" />}
               placeholder={t("splits.list.searchPlaceholder")}
