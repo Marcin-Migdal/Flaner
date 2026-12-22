@@ -27,6 +27,9 @@ export type ImageCropperModalProps = {
   onCancel?: () => void;
 };
 
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 3;
+
 type ImageCropperContentProps = {
   imageSrc: string;
   cropShape: "round" | "rect";
@@ -51,7 +54,7 @@ const ImageCropperContent = ({
   const { t } = useUiTranslations();
 
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(MIN_ZOOM);
   const [rotation, setRotation] = useState(0);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -84,6 +87,8 @@ const ImageCropperContent = ({
       setIsProcessing(false);
     }
   };
+
+  const filled = ((zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 100;
 
   const handleCancel = () => {
     onCancel?.();
@@ -121,13 +126,14 @@ const ImageCropperContent = ({
         <ZoomOut className="size-4 shrink-0" aria-hidden="true" />
         <input
           type="range"
-          min={1}
-          max={3}
+          min={MIN_ZOOM}
+          max={MAX_ZOOM}
           step={0.05}
           value={zoom}
           aria-label={t("imageCropper.zoom")}
           onChange={(e) => setZoom(Number(e.target.value))}
           className={imageCropperModalStyles.slider}
+          style={{ background: `linear-gradient(to right, var(--brand) ${filled}%, var(--surface-strong) ${filled}%)` }}
         />
         <ZoomIn className="size-4 shrink-0" aria-hidden="true" />
         <Button type="button" variant="outline" size="lg" onClick={handleRotate}>

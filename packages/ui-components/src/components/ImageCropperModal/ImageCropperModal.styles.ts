@@ -10,8 +10,8 @@ export const imageCropperModalStyles = {
   controls: cn(
     "flex items-center gap-3 w-full text-muted-foreground"
   ),
-  // The native track: `accent-brand` fills it up to the thumb
+  // The view paints the filled part: the native track turns dark in the light theme
   slider: cn(
-    "min-w-0 flex-1 cursor-pointer rounded-lg accent-brand transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+    "h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-lg accent-brand transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
   ),
 };
