@@ -1,7 +1,6 @@
 /** "Permissions" tab of the manage sheet: one table, a checkbox per permission and role. */
 export const manageGroupRolesSectionStyles = {
   body: "flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4",
-  note: "px-0.5 text-sm text-muted-foreground",
   card: "overflow-hidden rounded-2xl border bg-card shadow-xs",
   table: "w-full border-collapse text-left",
   head: "bg-surface-subtle text-xs font-semibold text-muted-foreground",

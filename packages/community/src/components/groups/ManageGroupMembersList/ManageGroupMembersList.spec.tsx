@@ -76,7 +76,6 @@ describe("ManageGroupMembersList", () => {
     expect(within(row("OwnerBob")).getByText("manageGroupSheet.role_owner")).toBeInTheDocument();
     expect(within(row("OwnerBob")).queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "manageGroupSheet.roleOf:AdminAlice" })).toBeInTheDocument();
-    expect(screen.getByText("manageGroupSheet.menuHintOwner")).toBeInTheDocument();
   });
 
   it("changes a role from the select, offering only roles below the user's own", async () => {
@@ -85,7 +84,6 @@ describe("ManageGroupMembersList", () => {
 
     // An admin does not manage the owner or another admin (themselves)
     expect(screen.queryByRole("combobox", { name: "manageGroupSheet.roleOf:OwnerBob" })).not.toBeInTheDocument();
-    expect(screen.getByText("manageGroupSheet.menuHint")).toBeInTheDocument();
 
     await user.click(screen.getByRole("combobox", { name: "manageGroupSheet.roleOf:user-2" }));
     expect(screen.queryByRole("option", { name: "manageGroupSheet.role_admin" })).not.toBeInTheDocument();

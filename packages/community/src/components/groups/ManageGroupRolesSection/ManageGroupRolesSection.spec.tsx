@@ -38,7 +38,6 @@ describe("ManageGroupRolesSection component", () => {
     const group = createMockGroup({ id: "grp-1", rolePermissions: undefined });
     renderWithProviders(<ManageGroupRolesSection groupId="grp-1" group={group} onCancel={onCancel} />);
 
-    expect(screen.getByText("manageGroupSheet.ownerCanAll")).toBeInTheDocument();
     for (const role of ["admin", "moderator", "member"] as const) {
       expect(screen.getByRole("columnheader", { name: `manageGroupSheet.roleShort_${role}` })).toBeInTheDocument();
       for (const permission of ["editGroup", "manageMembers", "manageRequests", "inviteMembers"] as const) {
