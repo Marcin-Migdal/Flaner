@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { createEvent, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ImagePicker } from "./ImagePicker";
 import React from "react";
@@ -89,6 +89,8 @@ vi.mock("../ImageCropperModal", () => ({
 describe("ImagePicker component", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    // `Image` / `FileReader` fakes of the tests below
+    vi.unstubAllGlobals();
     globalThis.URL.createObjectURL = vi.fn((file: unknown) => {
       const name = file instanceof File ? file.name : "mock";
       return `blob:http://localhost/${name}`;
@@ -779,7 +781,10 @@ describe("ImagePicker component", () => {
       expect(screen.getByText("Drop the photo here")).toBeInTheDocument();
       expect(screen.queryByRole("button")).not.toBeInTheDocument();
       // Over another part of the row: still inside
-      fireEvent.dragLeave(text, { relatedTarget: screen.getByText("MA") });
+      const leave = createEvent.dragLeave(text);
+      // jsdom has no DragEvent, so the init option would be dropped
+      Object.defineProperty(leave, "relatedTarget", { value: screen.getByText("MA") });
+      fireEvent(text, leave);
       expect(screen.getByText("Drop the photo here")).toBeInTheDocument();
 
       fireEvent.drop(text, { dataTransfer: { files: [png()] } });
