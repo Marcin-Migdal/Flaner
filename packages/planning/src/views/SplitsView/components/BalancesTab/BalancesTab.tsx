@@ -1,51 +1,35 @@
 import { useAuth } from "@flaner/shared/context";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-  Avatar,
-  ConfirmationPopup,
-  Switch,
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@flaner/ui-components";
-import { CheckCircle2 } from "lucide-react";
-import { useMemo, useState } from "react";
-import type { Settlement, SplitGroup } from "../../../../api/splits";
-import { useConfirmSettlementMutation, useUpdateSplitGroupMutation } from "../../../../hooks/api/mutation";
 import { useMoneyFormatter } from "@flaner/shared/hooks";
-import type { SplitGroupMember } from "../../../../hooks/useSplitGroupMembers";
+import { Avatar, OverflowTooltip } from "@flaner/ui-components";
+import { CheckCircle2 } from "lucide-react";
+import { useMemo } from "react";
+import type { Settlement, SplitGroup } from "../../../../api/splits";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
+import type { SplitGroupMember } from "../../../../hooks/useSplitGroupMembers";
 import type { Debt } from "../../../../utils/debtSimplification";
-import { getUserBalances } from "../../../../utils/splitLedger";
-import { balancesTabStyles as styles, memberBalanceVariants } from "./BalancesTab.styles";
-import { DebtCard, type DebtActionType } from "./components/DebtCard";
+import { formatSigned } from "../../../../utils/formatSigned";
+import { getDebtKey, getMaxSettleAmount, getPendingAmount, getUserBalances } from "../../../../utils/splitLedger";
+import { SplitsPanel } from "../SplitsPanel";
+import { balancesTabStyles as styles, personAmountVariants } from "./BalancesTab.styles";
+import { DebtRow } from "./components/DebtRow";
 
 export type BalancesTabProps = {
   group: SplitGroup;
   members: SplitGroupMember[];
-  settlements?: Settlement[];
-  /** Debts in the group's active mode (simplified or pairwise). */
+  settlements: Settlement[];
+  /** Debts in the group's active mode (simplified or pairwise), in display order. */
   debts: Debt[];
   getMember: (userId: string) => SplitGroupMember;
   getMemberName: (userId: string) => string;
   onSettleDebt: (debt: Debt) => void;
 };
 
-const getDebtPriority = (debt: Debt, userId: string): number => {
-  if (debt.from === userId) return 0;
-  if (debt.to === userId) return 1;
-  return 2;
-};
-
+/** Who pays whom, and each person's balance. */
 export const BalancesTab = ({
   group,
   members,
-  settlements = [],
-  debts: activeDebts,
+  settlements,
+  debts,
   getMember,
   getMemberName,
   onSettleDebt,
@@ -54,209 +38,87 @@ export const BalancesTab = ({
   const currentUserId = user?.uid ?? "";
   const { t } = usePlanningTranslations();
   const { format } = useMoneyFormatter();
-  const isSimplified = group.simplifyDebts ?? false;
-  const [settlementToConfirm, setSettlementToConfirm] = useState<Settlement | null>(null);
-
-  const { mutateAsync: confirmSettlement, isPending: isConfirmingSettlement } = useConfirmSettlementMutation();
-  const { mutate: updateGroup, isPending: isUpdatingSimplify } = useUpdateSplitGroupMutation({
-    meta: {
-      successMessageKey: undefined,
-      errorMessageKey: "planning:toasts.splits.groupUpdateError",
-    },
-  });
-
-  const pendingSettlements = useMemo(
-    () => settlements.filter((s) => s.status === "pending"),
-    [settlements],
-  );
-
-  const handleToggleSimplify = (checked: boolean) => {
-    updateGroup({
-      groupId: group.id,
-      data: { simplifyDebts: checked },
-    });
-  };
-
-  const handleConfirmSettlement = async () => {
-    if (!settlementToConfirm) return;
-    await confirmSettlement({
-      groupId: group.id,
-      settlementId: settlementToConfirm.id,
-      expectedVersion: group.version,
-    });
-    setSettlementToConfirm(null);
-  };
-
   const primaryCurrency = group.defaultCurrency;
 
-  const sortedMembers = useMemo(() => {
+  const people = useMemo(() => {
     const primaryBalances = group.balances[primaryCurrency] ?? {};
-    return [...members].sort((a, b) => (primaryBalances[b.id] ?? 0) - (primaryBalances[a.id] ?? 0));
-  }, [members, group.balances, primaryCurrency]);
+    return [...members]
+      .sort((a, b) => (primaryBalances[b.id] ?? 0) - (primaryBalances[a.id] ?? 0))
+      .map((member) => ({
+        member,
+        balances: Object.entries(getUserBalances(group, member.id)).sort(
+          ([a], [b]) => Number(b === primaryCurrency) - Number(a === primaryCurrency) || a.localeCompare(b),
+        ),
+      }));
+  }, [members, group, primaryCurrency]);
 
-  const debts = useMemo(
-    () =>
-      [...activeDebts].sort((a, b) => {
-        const priorityDiff = getDebtPriority(a, currentUserId) - getDebtPriority(b, currentUserId);
-        if (priorityDiff !== 0) return priorityDiff;
-
-        return (
-          Number(b.currency === primaryCurrency) - Number(a.currency === primaryCurrency) ||
-          a.currency.localeCompare(b.currency) ||
-          b.amount - a.amount
-        );
-      }),
-    [activeDebts, currentUserId, primaryCurrency],
-  );
+  const getState = (amounts: number[]) => {
+    if (amounts.length === 0) return t("splits.balances.settled");
+    if (amounts.every((amount) => amount > 0)) return t("splits.balances.getsBack");
+    if (amounts.every((amount) => amount < 0)) return t("splits.balances.owes");
+    return t("splits.balances.mixed");
+  };
 
   return (
-    <TooltipProvider delayDuration={200}>
-      <div className={styles.root}>
-        <Accordion type="multiple" defaultValue={["transfers"]} className={styles.accordion}>
-          <AccordionItem value="transfers" className={styles.accordionItem}>
-            <div className={styles.transfersHeaderRow}>
-              <div className={styles.titleWrapper}>
-                <AccordionTrigger className={styles.transfersTriggerLeft}>
-                  <span>{t("splits.balances.transfers")}</span>
-                </AccordionTrigger>
+    <div className={styles.root}>
+      <SplitsPanel title={t("splits.balances.transfers", { count: debts.length })}>
+        {debts.length === 0 ? (
+          <p className={styles.settled}>
+            <CheckCircle2 aria-hidden="true" className={styles.settledIcon} />
+            {t("splits.balances.allSettled")}
+          </p>
+        ) : (
+          <ul className={styles.rows}>
+            {debts.map((debt) => {
+              const pair = { payerId: debt.from, receiverId: debt.to, currency: debt.currency };
+              const pendingAmount = getPendingAmount(settlements, pair);
+              const isOwn = debt.from === currentUserId || debt.to === currentUserId;
+              // Nothing left to record while the whole debt waits for a confirmation
+              const canSettle = isOwn && getMaxSettleAmount(group, settlements, pair) > 0;
+
+              return (
+                <DebtRow
+                  key={getDebtKey(debt)}
+                  from={getMember(debt.from)}
+                  to={getMember(debt.to)}
+                  fromName={getMemberName(debt.from)}
+                  toName={getMemberName(debt.to)}
+                  amount={format(debt.amount, debt.currency)}
+                  pendingAmount={pendingAmount > 0 ? format(pendingAmount, debt.currency) : undefined}
+                  onSettle={canSettle ? () => onSettleDebt(debt) : undefined}
+                />
+              );
+            })}
+          </ul>
+        )}
+      </SplitsPanel>
+
+      <SplitsPanel title={t("splits.balances.people")}>
+        <ul className={styles.rows}>
+          {people.map(({ member, balances }) => (
+            <li key={member.id} className={styles.personRow}>
+              <Avatar aria-hidden="true" className={styles.personAvatar} name={member.name} src={member.avatarUrl} />
+              <div className={styles.personBody}>
+                <OverflowTooltip content={member.name}>
+                  <span className={styles.personName}>{member.name}</span>
+                </OverflowTooltip>
+                <span className={styles.personState}>{getState(balances.map(([, amount]) => amount))}</span>
               </div>
-
-              <div className={styles.switchWrapper}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div className="inline-flex items-center">
-                      <Switch
-                        className={styles.simplifySwitch}
-                        label={t("splits.balances.simplify")}
-                        description={t("splits.balances.simplifyDesc")}
-                        checked={isSimplified}
-                        disabled={isUpdatingSimplify}
-                        onChange={(e) => handleToggleSimplify(e.target.checked)}
-                      />
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-xs text-xs">
-                    {t("splits.balances.simplifyDesc")}
-                  </TooltipContent>
-                </Tooltip>
+              <div className={styles.personAmounts}>
+                {balances.length === 0 ? (
+                  <span className={personAmountVariants({ tone: "neutral" })}>{format(0, primaryCurrency)}</span>
+                ) : (
+                  balances.map(([currency, amount]) => (
+                    <span key={currency} className={personAmountVariants({ tone: amount > 0 ? "positive" : "negative" })}>
+                      {formatSigned(amount, (absolute) => format(absolute, currency))}
+                    </span>
+                  ))
+                )}
               </div>
-
-              <div className={styles.chevronWrapper}>
-                <AccordionTrigger className={styles.transfersTriggerChevron} aria-label={t("splits.balances.transfers")}>
-                  <span className="sr-only">{t("splits.balances.transfers")}</span>
-                </AccordionTrigger>
-              </div>
-            </div>
-
-            <AccordionContent className={styles.accordionContent}>
-              {debts.length === 0 ? (
-                <div className={styles.settledState}>
-                  <CheckCircle2 className={styles.settledIcon} />
-                  {t("splits.balances.allSettled")}
-                </div>
-              ) : (
-                <div className={styles.debts}>
-                  {debts.map((debt) => {
-                    const actionType: DebtActionType =
-                      debt.from === currentUserId
-                        ? "pay"
-                        : debt.to === currentUserId
-                          ? "markAsPaid"
-                          : null;
-
-                    const pendingForDebt = pendingSettlements.find(
-                      (s) => s.payerId === debt.from && s.receiverId === debt.to && s.currency === debt.currency,
-                    );
-
-                    return (
-                      <DebtCard
-                        key={`${debt.currency}-${debt.from}-${debt.to}`}
-                        debt={debt}
-                        from={getMember(debt.from)}
-                        to={getMember(debt.to)}
-                        formattedAmount={format(debt.amount, debt.currency)}
-                        getMemberName={getMemberName}
-                        onSettle={() => onSettleDebt(debt)}
-                        actionType={actionType}
-                        pendingSettlement={pendingForDebt}
-                        onConfirmPending={(s) => setSettlementToConfirm(s)}
-                      />
-                    );
-                  })}
-                </div>
-              )}
-            </AccordionContent>
-          </AccordionItem>
-
-          <AccordionItem value="participants" className={styles.accordionItem}>
-            <AccordionTrigger className={styles.accordionTrigger}>
-              <span>{t("splits.balances.participants")}</span>
-            </AccordionTrigger>
-            <AccordionContent className={styles.accordionContent}>
-              <div className={styles.members}>
-                {sortedMembers.map((member) => {
-                  const balances = Object.entries(getUserBalances(group, member.id)).sort(([a], [b]) =>
-                    a === primaryCurrency ? -1 : b === primaryCurrency ? 1 : a.localeCompare(b),
-                  );
-                  const name = getMemberName(member.id);
-
-                  return (
-                    <div key={member.id} className={styles.memberRow}>
-                      <Avatar
-                        className={styles.memberAvatar}
-                        name={name}
-                        src={member.avatarUrl}
-                        fallbackClassName={styles.memberAvatarFallback}
-                        singleLetterInitial
-                      />
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span className={styles.memberName}>{name}</span>
-                        </TooltipTrigger>
-                        <TooltipContent>{name}</TooltipContent>
-                      </Tooltip>
-                      <div className={styles.memberBalances}>
-                        {balances.length === 0 ? (
-                          <span className={memberBalanceVariants({ tone: "neutral" })}>{t("splits.balances.settled")}</span>
-                        ) : (
-                          balances.map(([currency, amount]) => (
-                            <span key={currency} className={memberBalanceVariants({ tone: amount > 0 ? "positive" : "negative" })}>
-                              {amount > 0
-                                ? t("splits.balances.getsBack", { amount: format(amount, currency) })
-                                : t("splits.balances.owes", { amount: format(-amount, currency) })}
-                            </span>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
-
-        <ConfirmationPopup
-          open={settlementToConfirm !== null}
-          onOpenChange={(open) => {
-            if (!open) setSettlementToConfirm(null);
-          }}
-          title={t("splits.settlements.confirmModalTitle")}
-          description={
-            settlementToConfirm
-              ? t("splits.settlements.confirmModalDesc", {
-                  payer: getMemberName(settlementToConfirm.payerId),
-                  amount: format(settlementToConfirm.amount, settlementToConfirm.currency),
-                })
-              : ""
-          }
-          confirmLabel={t("splits.settlements.confirmAction")}
-          cancelLabel={t("splits.actions.cancel")}
-          onConfirm={handleConfirmSettlement}
-          isConfirming={isConfirmingSettlement}
-          variant="brand"
-        />
-      </div>
-    </TooltipProvider>
+            </li>
+          ))}
+        </ul>
+      </SplitsPanel>
+    </div>
   );
 };

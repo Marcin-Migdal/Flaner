@@ -141,10 +141,10 @@ export const SplitGroupModal = ({ open, onOpenChange, groupToEdit = null, onSucc
             </div>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
+              <Button type="button" variant="outline" size="xl" onClick={() => onOpenChange(false)} disabled={isPending}>
                 {t("splits.actions.cancel")}
               </Button>
-              <Button type="submit" variant="brand" isBusy={isPending || methods.formState.isSubmitting}>
+              <Button type="submit" size="xl" isBusy={isPending || methods.formState.isSubmitting}>
                 {isEdit ? t("splits.actions.save") : t("splits.actions.createGroup")}
               </Button>
             </DialogFooter>

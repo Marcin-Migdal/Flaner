@@ -1,6 +1,6 @@
 import { toast } from "@flaner/shared/utils";
-import { ConfirmationPopup } from "@flaner/ui-components";
-import { Loader2, Wallet } from "lucide-react";
+import { Button, ConfirmationPopup, EmptyState } from "@flaner/ui-components";
+import { Loader2, Plus, Wallet } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { SplitGroup } from "../../api/splits";
@@ -63,8 +63,6 @@ export const SplitsView = () => {
           activeGroupId={displayedGroup?.id}
           onSelectGroup={(groupId) => navigate({ hash: groupId })}
           onCreateGroup={() => setGroupModal({ mode: "create" })}
-          onEditGroup={(group) => setGroupModal({ mode: "edit", group })}
-          onDeleteGroup={handleRequestDelete}
         />
       </aside>
 
@@ -74,14 +72,26 @@ export const SplitsView = () => {
             <Loader2 className={styles.loaderIcon} />
           </div>
         ) : displayedGroup ? (
-          <SplitGroupDashboard group={displayedGroup} onBack={() => navigate({ hash: "" })} />
+          <SplitGroupDashboard
+            key={displayedGroup.id}
+            group={displayedGroup}
+            onBack={() => navigate({ hash: "" })}
+            onEdit={() => setGroupModal({ mode: "edit", group: displayedGroup })}
+            onDelete={() => handleRequestDelete(displayedGroup)}
+          />
         ) : (
-          <div className={styles.emptyState}>
-            <div className={styles.emptyIconWrapper}>
-              <Wallet className={styles.emptyIcon} />
-            </div>
-            <h2 className={styles.emptyTitle}>{t("splits.dashboard.emptyTitle")}</h2>
-            <p className={styles.emptyDesc}>{t("splits.dashboard.emptyDesc")}</p>
+          <div className={styles.emptyPanel}>
+            <EmptyState
+              icon={<Wallet aria-hidden="true" />}
+              title={t("splits.dashboard.emptyTitle")}
+              description={t("splits.dashboard.emptyDesc")}
+              action={
+                <Button type="button" size="lg" onClick={() => setGroupModal({ mode: "create" })}>
+                  <Plus aria-hidden="true" />
+                  {t("splits.list.newGroup")}
+                </Button>
+              }
+            />
           </div>
         )}
       </main>

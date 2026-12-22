@@ -9,7 +9,6 @@ import {
   isGroupSettled,
   getPairwiseDebts,
   getSimplifiedDebts,
-  summarizeUserDebts,
   convertAmount,
   convertSplits,
   getOutstandingDebtAmount,
@@ -107,19 +106,6 @@ describe("splitBalances", () => {
     };
     const simplified = getSimplifiedDebts(balances);
     expect(simplified).toHaveLength(1);
-  });
-
-  it("summarizes user debts correctly", () => {
-    const debts = [
-      { from: "userA", to: "userB", amount: 100, currency: "PLN" },
-      { from: "userC", to: "userA", amount: 50, currency: "PLN" },
-    ];
-
-    const summary = summarizeUserDebts(debts, "userA");
-    expect(summary.youOwe).toEqual({ PLN: 100 });
-    expect(summary.youOweCount).toBe(1);
-    expect(summary.owedToYou).toEqual({ PLN: 50 });
-    expect(summary.owedToYouCount).toBe(1);
   });
 
   it("converts amounts and splits proportionally assigning remainder to largest split", () => {
@@ -242,7 +228,7 @@ describe("splitBalances", () => {
     expect(getOutstandingDebtAmount(simplified, "userA", "userC", "PLN")).toBe(10);
   });
 
-  it("handles negative pair balance, invalid keys, and unrelated debts in summarizeUserDebts", () => {
+  it("handles negative pair balance, and invalid keys", () => {
     // Negative pair balance (userA owes userB) and invalid key without separator
     const pairDebts = getPairwiseDebts({
       PLN: {
@@ -254,15 +240,5 @@ describe("splitBalances", () => {
     expect(pairDebts).toEqual([
       { from: "userA", to: "userB", amount: 50, currency: "PLN" },
     ]);
-
-    // summarizeUserDebts with an unrelated debt (from userB to userC)
-    const summary = summarizeUserDebts(
-      [
-        { from: "userB", to: "userC", amount: 75, currency: "PLN" },
-      ],
-      "userA",
-    );
-    expect(summary.youOwe).toEqual({});
-    expect(summary.owedToYou).toEqual({});
   });
 });

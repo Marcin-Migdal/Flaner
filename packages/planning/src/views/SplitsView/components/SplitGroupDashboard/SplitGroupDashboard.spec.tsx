@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMockUser, renderWithProviders } from "@flaner/test-utils";
-import type { SplitGroup } from "../../../../api/splits";
+import type { Settlement, SplitGroup } from "../../../../api/splits";
 import { SplitGroupDashboard } from "./SplitGroupDashboard";
 
 const mockUser = createMockUser({ uid: "user-1", username: "Alice", email: "alice@flaner.app" });
@@ -30,9 +30,11 @@ const mockExpense = {
   version: 1,
 };
 
+let settlementsData: Settlement[] = [];
+
 vi.mock("../../../../hooks/api/query", () => ({
   useGetGroupExpensesQuery: () => ({ data: [mockExpense], isLoading: false }),
-  useGetGroupSettlementsQuery: () => ({ data: [], isLoading: false }),
+  useGetGroupSettlementsQuery: () => ({ data: settlementsData, isLoading: false }),
   useGetEventParticipantsProfilesQuery: () => ({
     data: [
       { id: "user-1", name: "Alice", avatarUrl: "", type: "user", username: "alice", usernameLower: "alice" },
@@ -51,7 +53,7 @@ vi.mock("../../../../hooks/api/mutation", () => ({
   useDeleteExpenseMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCreateSettlementMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeleteSettlementMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useConfirmSettlementMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useConfirmSettlementMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useAddParticipantToGroupMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRemoveParticipantFromGroupMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateSplitGroupMutation: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
@@ -80,38 +82,41 @@ const mockGroup: SplitGroup = {
 };
 
 describe("SplitGroupDashboard", () => {
-  it("renders group header, metrics, and default activity tab", () => {
-    renderWithProviders(<SplitGroupDashboard group={mockGroup} onBack={vi.fn()} />, { user: mockUser });
+  it("renders group header, balance card, and default expenses tab", () => {
+    renderWithProviders(<SplitGroupDashboard group={mockGroup} onBack={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />, { user: mockUser });
 
     expect(screen.getByText("Hiking Trip")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "splits.tabs.activity" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "splits.tabs.expenses" })).toHaveAttribute("data-state", "active");
+    expect(screen.getByRole("tab", { name: "splits.tabs.payments" })).toBeInTheDocument();
+    expect(screen.getByText("splits.balanceCard.onMinus")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "splits.tabs.balances" })).toBeInTheDocument();
   });
 
   it("switches to balances tab when clicked and handles settle debt", async () => {
     const user = userEvent.setup();
 
-    renderWithProviders(<SplitGroupDashboard group={mockGroup} onBack={vi.fn()} />, { user: mockUser });
+    renderWithProviders(<SplitGroupDashboard group={mockGroup} onBack={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />, { user: mockUser });
 
     const balancesTab = screen.getByRole("tab", { name: "splits.tabs.balances" });
     await user.click(balancesTab);
 
     expect(balancesTab).toHaveAttribute("data-state", "active");
 
-    // Settle button in debt card opens SettleUpModal with debt draft
-    const settleDebtBtn = screen.getByRole("button", { name: "splits.actions.pay" });
+    // The debt's button opens the payment dialog with that debt picked
+    const settleDebtBtn = screen.getByRole("button", { name: "splits.balances.settle" });
     await user.click(settleDebtBtn);
-    expect(screen.getByText("splits.settleModal.title")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "splits.settleModal.title" })).toBeInTheDocument();
+    expect(screen.getAllByRole("radio")[0]).toBeChecked();
 
     const cancelBtn = screen.getByRole("button", { name: "splits.actions.cancel" });
     await user.click(cancelBtn);
-    expect(screen.queryByText("splits.settleModal.title")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("opens ExpenseModal on Add Expense click and closes it", async () => {
     const user = userEvent.setup();
 
-    renderWithProviders(<SplitGroupDashboard group={mockGroup} onBack={vi.fn()} />, { user: mockUser });
+    renderWithProviders(<SplitGroupDashboard group={mockGroup} onBack={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />, { user: mockUser });
 
     const addExpenseBtn = screen.getByRole("button", { name: "splits.actions.addExpense" });
     await user.click(addExpenseBtn);
@@ -123,13 +128,13 @@ describe("SplitGroupDashboard", () => {
     expect(screen.queryByText("splits.expenseModal.title")).not.toBeInTheDocument();
   });
 
-  it("opens ExpenseModal in edit mode from activity feed", async () => {
+  it("opens ExpenseModal in edit mode from the expense's menu", async () => {
     const user = userEvent.setup();
 
-    renderWithProviders(<SplitGroupDashboard group={mockGroup} onBack={vi.fn()} />, { user: mockUser });
+    renderWithProviders(<SplitGroupDashboard group={mockGroup} onBack={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />, { user: mockUser });
 
-    const editBtn = screen.getByRole("button", { name: "splits.actions.edit" });
-    await user.click(editBtn);
+    await user.click(screen.getByRole("button", { name: "splits.expenses.rowActions" }));
+    await user.click(screen.getByRole("menuitem", { name: "splits.actions.edit" }));
 
     expect(screen.getByText("splits.expenseModal.editTitle")).toBeInTheDocument();
   });
@@ -138,7 +143,7 @@ describe("SplitGroupDashboard", () => {
     const user = userEvent.setup();
     const onBackMock = vi.fn();
 
-    renderWithProviders(<SplitGroupDashboard group={mockGroup} onBack={onBackMock} />, { user: mockUser });
+    renderWithProviders(<SplitGroupDashboard group={mockGroup} onBack={onBackMock} onEdit={vi.fn()} onDelete={vi.fn()} />, { user: mockUser });
 
     const backButton = screen.getByRole("button", { name: "splits.dashboard.back" });
     await user.click(backButton);
@@ -154,20 +159,50 @@ describe("SplitGroupDashboard", () => {
       lastUsedCurrency: "",
     };
 
-    renderWithProviders(<SplitGroupDashboard group={groupWithDefaults} onBack={vi.fn()} />, { user: mockUser });
+    renderWithProviders(<SplitGroupDashboard group={groupWithDefaults} onBack={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />, { user: mockUser });
 
     const settleUpBtn = screen.getByRole("button", { name: "splits.actions.settleUp" });
     await user.click(settleUpBtn);
 
-    expect(screen.getByText("splits.settleModal.title")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "splits.settleModal.title" })).toBeInTheDocument();
   });
 
   it("handles unauthenticated user and undefined simplifyDebts gracefully", () => {
     const groupWithoutSimplify: SplitGroup = {
       ...mockGroup,
-      simplifyDebts: undefined as unknown as boolean,
+      simplifyDebts: undefined,
     };
-    renderWithProviders(<SplitGroupDashboard group={groupWithoutSimplify} onBack={vi.fn()} />, { user: null });
+    renderWithProviders(<SplitGroupDashboard group={groupWithoutSimplify} onBack={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />, { user: null });
     expect(screen.getByText("Hiking Trip")).toBeInTheDocument();
+  });
+
+  it("counts on the payments tab only the payments waiting for the user", () => {
+    const payment = (id: string, overrides: Partial<Settlement>): Settlement => ({
+      id,
+      groupId: "grp-1",
+      payerId: "user-2",
+      receiverId: "user-1",
+      amount: 100,
+      currency: "EUR",
+      date: "2026-10-01",
+      note: "",
+      status: "pending",
+      createdBy: "user-2",
+      createdAt: 1,
+      ...overrides,
+    });
+    settlementsData = [
+      payment("waits-1", {}),
+      payment("waits-2", {}),
+      payment("confirmed", { status: "confirmed" }),
+      payment("sent-by-user", { payerId: "user-1", receiverId: "user-2" }),
+    ];
+
+    renderWithProviders(<SplitGroupDashboard group={mockGroup} onBack={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />, {
+      user: mockUser,
+    });
+    settlementsData = [];
+
+    expect(screen.getByRole("img", { name: "splits.settlements.toConfirm" })).toHaveTextContent("2");
   });
 });

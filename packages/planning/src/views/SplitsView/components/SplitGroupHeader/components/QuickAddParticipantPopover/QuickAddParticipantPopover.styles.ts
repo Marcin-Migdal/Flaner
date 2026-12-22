@@ -1,6 +1,7 @@
 export const quickAddParticipantPopoverStyles = {
+  // As large as the avatars and overlapping the last one, like one more person
   trigger:
-    "size-9 rounded-full border border-dashed border-border bg-surface-subtle hover:bg-brand/15 hover:border-brand/40 hover:text-brand-text text-muted-foreground transition-all shrink-0 ml-3 -mb-2",
+    "relative -ml-2.5 size-9 shrink-0 rounded-full border border-dashed border-muted-foreground bg-surface-subtle text-muted-foreground ring-2 ring-card transition-colors hover:border-brand hover:bg-brand-subtle hover:text-brand-text dark:bg-muted",
   content: "w-80 p-3",
   title: "text-xs font-semibold text-muted-foreground uppercase tracking-wider px-1",
   resultRow: "flex items-center gap-3",

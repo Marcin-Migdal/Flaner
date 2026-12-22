@@ -1,3 +1,4 @@
+import { cn } from "@flaner/shared/utils";
 import { Button, ConfirmationPopup } from "@flaner/ui-components";
 import { ArrowRightLeft, TriangleAlert } from "lucide-react";
 import { useState } from "react";
@@ -8,9 +9,10 @@ import { currencyConversionBannerStyles as styles } from "./CurrencyConversionBa
 
 export type CurrencyConversionBannerProps = {
   group: SplitGroup;
+  className?: string;
 };
 
-export const CurrencyConversionBanner = ({ group }: CurrencyConversionBannerProps) => {
+export const CurrencyConversionBanner = ({ group, className }: CurrencyConversionBannerProps) => {
   const { t } = usePlanningTranslations();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const { mutateAsync: convertCurrency, isPending } = useConvertSplitGroupCurrencyMutation();
@@ -28,7 +30,7 @@ export const CurrencyConversionBanner = ({ group }: CurrencyConversionBannerProp
   };
 
   return (
-    <div className={styles.root}>
+    <div className={cn(styles.root, className)}>
       <div className={styles.iconWrapper}>
         <ArrowRightLeft className={styles.icon} />
       </div>
@@ -38,7 +40,7 @@ export const CurrencyConversionBanner = ({ group }: CurrencyConversionBannerProp
           {t("splits.conversion.bannerDesc", { currency: group.defaultCurrency })}
         </span>
       </div>
-      <Button type="button" variant="outline" className={styles.action} onClick={() => setIsConfirmOpen(true)}>
+      <Button type="button" variant="outline" size="lg" className={styles.action} onClick={() => setIsConfirmOpen(true)}>
         {t("splits.conversion.action", { currency: group.defaultCurrency })}
       </Button>
 
