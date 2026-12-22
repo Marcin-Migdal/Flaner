@@ -12,8 +12,6 @@ describe("settings-schema", () => {
   it("validates valid settings with string avatar", () => {
     const validData = {
       username: "alice",
-      language: "en" as const,
-      darkMode: true,
       avatar: "https://example.com/avatar.jpg",
     };
 
@@ -28,8 +26,6 @@ describe("settings-schema", () => {
     const mockFile = new File(["dummy content"], "avatar.png", { type: "image/png" });
     const validData = {
       username: "bob123",
-      language: "pl" as const,
-      darkMode: false,
       avatar: mockFile,
     };
 
@@ -40,16 +36,12 @@ describe("settings-schema", () => {
   it("validates valid settings with null or omitted avatar", () => {
     const withNullAvatar = {
       username: "charlie",
-      language: "pl" as const,
-      darkMode: true,
       avatar: null,
     };
     expect(schema.safeParse(withNullAvatar).success).toBe(true);
 
     const withOmittedAvatar = {
       username: "charlie",
-      language: "en" as const,
-      darkMode: false,
     };
     expect(schema.safeParse(withOmittedAvatar).success).toBe(true);
   });
@@ -57,8 +49,6 @@ describe("settings-schema", () => {
   it("fails when username is empty", () => {
     const invalidData = {
       username: "",
-      language: "en" as const,
-      darkMode: true,
     };
 
     const result = schema.safeParse(invalidData);
@@ -72,8 +62,6 @@ describe("settings-schema", () => {
   it("fails when username is less than 3 characters", () => {
     const invalidData = {
       username: "ab",
-      language: "en" as const,
-      darkMode: true,
     };
 
     const result = schema.safeParse(invalidData);
@@ -84,33 +72,9 @@ describe("settings-schema", () => {
     }
   });
 
-  it("fails when language is invalid", () => {
-    const invalidData = {
-      username: "validuser",
-      language: "de",
-      darkMode: true,
-    };
-
-    const result = schema.safeParse(invalidData);
-    expect(result.success).toBe(false);
-  });
-
-  it("fails when darkMode is not boolean", () => {
-    const invalidData = {
-      username: "validuser",
-      language: "en" as const,
-      darkMode: "yes",
-    };
-
-    const result = schema.safeParse(invalidData);
-    expect(result.success).toBe(false);
-  });
-
   it("fails when avatar is invalid type (e.g. number)", () => {
     const invalidData = {
       username: "validuser",
-      language: "en" as const,
-      darkMode: true,
       avatar: 12345,
     };
 

@@ -2,28 +2,39 @@
   "title": "Settings",
   "profile": {
     "sectionTitle": "Profile Details",
-    "sectionDesc": "Manage your public profile settings and nickname.",
+    "sectionDesc": "The photo and name your friends see.",
     "username": "Username",
     "usernamePlaceholder": "Enter your username",
     "avatar": "Profile picture",
-    "avatarDesc": "Drag and drop or click to upload a new profile picture (max. 1MB)."
+    "usernameHint": "At least 3 characters.",
+    "avatarDrop": "Choose a file or drop it here."
   },
   "preferences": {
     "sectionTitle": "App Preferences",
-    "sectionDesc": "Customize your app experience, language, and theme.",
-    "darkMode": "Dark Mode",
-    "darkModeDesc": "Enable dark colors for the user interface.",
-    "language": "App Language",
-    "languageDesc": "Choose your preferred language.",
+    "sectionDesc": "Look and language. Changes apply at once.",
+    "theme": "Theme",
+    "themes": {
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "language": "Language",
     "langs": {
-      "en": "English",
-      "pl": "Polish"
+      "pl": "Polski",
+      "en": "English"
     }
   },
+  "account": {
+    "sectionTitle": "Account",
+    "sectionDesc": "Applies to this device only.",
+    "signOut": "Sign out",
+    "signOutAction": "Sign out"
+  },
   "actions": {
-    "back": "Back",
-    "save": "Save Changes",
-    "saving": "Saving..."
+    "undo": "Undo",
+    "save": "Save"
+  },
+  "unsavedBar": {
+    "title": "Unsaved changes"
   },
   "unsavedChanges": {
     "title": "Unsaved Changes",

@@ -1,40 +1,68 @@
 import { useAuth } from "@flaner/shared/context";
-import { cn, compressImage, ONE_MB, toast, uploadToCloudinary } from "@flaner/shared/utils";
+import { useIsMobile, useTheme } from "@flaner/shared/hooks";
+import type { LanguageType } from "@flaner/shared/types";
+import { compressImage, ONE_MB, toast, uploadToCloudinary } from "@flaner/shared/utils";
 import {
-  Avatar,
   Button,
+  Card,
   ConfirmationPopup,
   FormImagePicker,
-  FormSelect,
-  FormSwitch,
   FormTextField,
+  OverflowTooltip,
+  PageHeader,
   Separator,
 } from "@flaner/ui-components";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FirebaseError } from "firebase/app";
-import { ArrowLeft } from "lucide-react";
+import { LogOut, Moon, Settings, Sun } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 import { FormProvider, useForm } from "react-hook-form";
-import { useNavigate } from "react-router";
+import { SegmentedToggle } from "../../components";
 import { useSettingsTranslations, useUnsavedChangesWarning, useUpdateSettingsMutation } from "../../hooks";
 import getSettingsSchema, { type SettingsFormData } from "../../utils/schemas/settings-schema";
-import { settingsViewStyles } from "./SettingsView.styles";
+import { settingsViewStyles as styles } from "./SettingsView.styles";
+
+/** `reset()` inherits the form's `resetOptions`, which keep what the user has changed. */
+const REPLACE_EVERYTHING = { keepDirtyValues: false };
+
+type SettingsSectionProps = {
+  title: string;
+  description: string;
+  children: ReactNode;
+};
+
+/** Title and description beside the panel, above it on a phone. */
+const SettingsSection = ({ title, description, children }: SettingsSectionProps) => (
+  <section className={styles.section}>
+    <div className={styles.sectionHeader}>
+      <h2 className={styles.sectionTitle}>{title}</h2>
+      <p className={styles.sectionDesc}>{description}</p>
+    </div>
+    <Card padding="none" className={styles.panel}>
+      {children}
+    </Card>
+  </section>
+);
 
 export function SettingsView() {
-  const { user } = useAuth();
+  const { user, signOutUser } = useAuth();
   const { t, i18n } = useSettingsTranslations();
-  const navigate = useNavigate();
-  const mutation = useUpdateSettingsMutation();
+  const { isDark, setTheme } = useTheme();
+  const isPhone = useIsMobile();
+  const formId = useId();
+  const profileMutation = useUpdateSettingsMutation();
+  // No success toast: the change is already on the screen
+  const preferencesMutation = useUpdateSettingsMutation({
+    meta: { errorMessageKey: "settings:toasts.notifications.error" },
+  });
+  const [isSignOutAsked, setIsSignOutAsked] = useState(false);
+  // A new key remounts the photo field: its file input would ignore the file that was just undone
+  const [photoFieldKey, setPhotoFieldKey] = useState(0);
 
   const settingsForm = useForm<SettingsFormData>({
     resolver: zodResolver(getSettingsSchema(t)),
-    values: user
-      ? {
-          username: user.username || "",
-          language: user.language || "pl",
-          darkMode: user.darkMode ?? true,
-          avatar: user.avatarUrl || null,
-        }
-      : undefined,
+    defaultValues: { username: "", avatar: null },
+    values: user ? { username: user.username || "", avatar: user.avatarUrl || null } : undefined,
     resetOptions: {
       keepDirtyValues: true,
     },
@@ -46,177 +74,170 @@ export function SettingsView() {
     formState: { isDirty, isSubmitting },
   } = settingsForm;
 
+  const isSaving = profileMutation.isPending || isSubmitting;
   const blocker = useUnsavedChangesWarning(isDirty);
 
-  const handleBack = () => {
-    if (window.history.state && window.history.state.idx > 0) {
-      navigate(-1);
-    } else {
-      navigate("/");
-    }
+  const handleThemeChange = (theme: "light" | "dark") => {
+    setTheme(theme);
+    preferencesMutation.mutate(
+      { darkMode: theme === "dark" },
+      { onError: () => setTheme(isDark ? "dark" : "light") },
+    );
   };
 
-  const onSubmit = async (data: SettingsFormData) => {
-    let avatarUrl = typeof data.avatar === "string" ? data.avatar : user?.avatarUrl || "";
+  const handleLanguageChange = (language: LanguageType) => {
+    const previous = i18n.language;
+    i18n.changeLanguage(language);
+    preferencesMutation.mutate({ language }, { onError: () => i18n.changeLanguage(previous) });
+  };
 
-    if (data.avatar instanceof File) {
+  const handleUndo = () => {
+    reset(undefined, REPLACE_EVERYTHING);
+    setPhotoFieldKey((key) => key + 1);
+  };
+
+  const onSubmit = async ({ username, avatar }: SettingsFormData) => {
+    // Enter in the name field submits also without the bar
+    if (!isDirty) return;
+
+    let avatarUrl = "";
+    if (avatar instanceof File) {
       try {
-        // Compress avatar (max 1MB)
-        const compressed = await compressImage(data.avatar, ONE_MB);
-        // Upload to Cloudinary
-        avatarUrl = await uploadToCloudinary(compressed);
+        avatarUrl = await uploadToCloudinary(await compressImage(avatar, ONE_MB));
       } catch (err) {
         reportError(err);
         toast.failure(t("notifications.avatarError"));
         return;
       }
-    } else if (data.avatar === null) {
-      avatarUrl = "";
+    } else if (avatar) {
+      avatarUrl = avatar;
     }
 
-    const payload = {
-      username: data.username,
-      language: data.language,
-      darkMode: data.darkMode,
-      avatarUrl,
-    };
-
-    mutation.mutate(payload, {
-      onSuccess: () => {
-        // Sync global app translation language immediately
-        i18n.changeLanguage(data.language);
-        reset(data);
+    profileMutation.mutate(
+      { username, avatarUrl },
+      {
+        // The saved address, not the file: two files compare as equal, the next photo would not count as a change
+        onSuccess: () => reset({ username, avatar: avatarUrl || null }, REPLACE_EVERYTHING),
+        onError: (err) => {
+          if (err instanceof FirebaseError && err.code === "app/username-already-in-use") {
+            settingsForm.setError("username", { type: "manual", message: t("validation.usernameInUse") });
+          }
+        },
       },
-      onError: (err) => {
-        if (err instanceof FirebaseError && err.code === "app/username-already-in-use") {
-          settingsForm.setError("username", { type: "manual", message: t("validation.usernameInUse") });
-        }
-      },
-    });
+    );
   };
 
-  const languageOptions = [
-    { value: "en", label: t("preferences.langs.en") },
-    { value: "pl", label: t("preferences.langs.pl") },
-  ];
+  const handleStay = () => {
+    setIsSignOutAsked(false);
+    blocker.reset?.();
+  };
 
   return (
-    <div className={settingsViewStyles.root}>
-      {/* Back button header (Path 1) */}
-      <button
-        type="button"
-        className={settingsViewStyles.backButtonContainer}
-        onClick={handleBack}
-        aria-label={t("actions.back")}
-      >
-        <span className={cn("size-9 flex items-center justify-center", settingsViewStyles.backButton)}>
-          <ArrowLeft className="size-5" />
-        </span>
-        <span className={settingsViewStyles.backText}>{t("actions.back")}</span>
-      </button>
+    <div className={styles.root}>
+      <PageHeader icon={<Settings />} title={t("title")} />
 
-      <h1 className={settingsViewStyles.title}>{t("title")}</h1>
-
-      <FormProvider {...settingsForm}>
-        <form onSubmit={handleSubmit(onSubmit)} className={settingsViewStyles.form}>
-          {/* Section 1: Profile Details */}
-          <div className={settingsViewStyles.sectionGrid}>
-            <div className={settingsViewStyles.sectionHeader}>
-              <h2 className={settingsViewStyles.sectionTitle}>{t("profile.sectionTitle")}</h2>
-              <p className={settingsViewStyles.sectionDesc}>{t("profile.sectionDesc")}</p>
-            </div>
-
-            <div className={settingsViewStyles.card}>
-              {/* Static Avatar Preview Block */}
-              <div className={settingsViewStyles.avatarWrapper}>
-                <Avatar
-                  variant="brand"
-                  name={user?.username || "Flaner"}
-                  src={user?.avatarUrl}
-                  alt="Avatar Preview"
-                  className={settingsViewStyles.avatar}
-                  fallbackClassName={settingsViewStyles.avatarFallback}
-                />
-                <div className={settingsViewStyles.profileInfo}>
-                  <h3 className={settingsViewStyles.profileUsername}>{user?.username}</h3>
-                  <p className={settingsViewStyles.profileEmail}>{user?.email}</p>
-                </div>
+      <SettingsSection title={t("profile.sectionTitle")} description={t("profile.sectionDesc")}>
+        <FormProvider {...settingsForm}>
+          <form id={formId} onSubmit={handleSubmit(onSubmit)} className={styles.rows}>
+            <div className={styles.photoRow}>
+              <div className={styles.identity}>
+                <OverflowTooltip content={user?.username}>
+                  <p className={styles.identityName}>{user?.username}</p>
+                </OverflowTooltip>
+                <OverflowTooltip content={user?.email}>
+                  <p className={styles.identityEmail}>{user?.email}</p>
+                </OverflowTooltip>
               </div>
-
-              <div className={settingsViewStyles.fieldsSpacing}>
-                <FormTextField
-                  name="username"
-                  label={t("profile.username")}
-                  placeholder={t("profile.usernamePlaceholder")}
-                />
-
-                <FormImagePicker
-                  name="avatar"
-                  label={t("profile.avatar")}
-                  description={t("profile.avatarDesc")}
-                  maxSize={ONE_MB} // 1MB
-                  cropShape="round"
-                />
-              </div>
-            </div>
-          </div>
-
-          <Separator className={settingsViewStyles.separator} />
-
-          {/* Section 2: Preferences */}
-          <div className={settingsViewStyles.sectionGrid}>
-            <div className={settingsViewStyles.sectionHeader}>
-              <h2 className={settingsViewStyles.sectionTitle}>{t("preferences.sectionTitle")}</h2>
-              <p className={settingsViewStyles.sectionDesc}>{t("preferences.sectionDesc")}</p>
-            </div>
-
-            <div className={settingsViewStyles.card}>
-              <FormSelect
-                name="language"
-                label={t("preferences.language")}
-                description={t("preferences.languageDesc")}
-                options={languageOptions}
-                isSearchable={false}
-              />
-
-              <FormSwitch
-                name="darkMode"
-                label={t("preferences.darkMode")}
-                description={t("preferences.darkModeDesc")}
+              <FormImagePicker
+                key={photoFieldKey}
+                name="avatar"
+                variant="row"
+                label={t("profile.avatar")}
+                description={isPhone ? undefined : t("profile.avatarDrop")}
+                fallback={user?.username.slice(0, 2).toUpperCase() || "?"}
+                maxSize={ONE_MB}
+                cropShape="round"
               />
             </div>
-          </div>
+            <div className={styles.row}>
+              <FormTextField
+                name="username"
+                label={t("profile.username")}
+                placeholder={t("profile.usernamePlaceholder")}
+                description={t("profile.usernameHint")}
+              />
+            </div>
+          </form>
+        </FormProvider>
+      </SettingsSection>
 
-          {/* Form Actions */}
-          <div className={settingsViewStyles.actionsContainer}>
-            <Button
-              type="submit"
-              variant="brand"
-              disabled={!isDirty}
-              isBusy={mutation.isPending || isSubmitting}
-              className={settingsViewStyles.submitButton}
-            >
-              {t("actions.save")}
-            </Button>
-          </div>
-        </form>
-      </FormProvider>
+      <Separator className={styles.separator} />
 
-      {/* Confirmation popup when attempting to leave with unsaved changes */}
+      <SettingsSection title={t("preferences.sectionTitle")} description={t("preferences.sectionDesc")}>
+        <div className={styles.rows}>
+          <div className={styles.row}>
+            <SegmentedToggle
+              label={t("preferences.theme")}
+              value={isDark ? "dark" : "light"}
+              options={[
+                { value: "light", label: t("preferences.themes.light"), icon: Sun },
+                { value: "dark", label: t("preferences.themes.dark"), icon: Moon },
+              ]}
+              onChange={handleThemeChange}
+            />
+          </div>
+          <div className={styles.row}>
+            <SegmentedToggle
+              label={t("preferences.language")}
+              value={i18n.language === "en" ? "en" : "pl"}
+              options={[
+                { value: "pl", label: t("preferences.langs.pl") },
+                { value: "en", label: t("preferences.langs.en") },
+              ]}
+              onChange={handleLanguageChange}
+            />
+          </div>
+        </div>
+      </SettingsSection>
+
+      <Separator className={styles.separator} />
+
+      <SettingsSection title={t("account.sectionTitle")} description={t("account.sectionDesc")}>
+        <div className={styles.accountRow}>
+          <span className={styles.accountLabel}>{t("account.signOut")}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            onClick={() => (isDirty ? setIsSignOutAsked(true) : signOutUser())}
+          >
+            <LogOut aria-hidden="true" />
+            {t("account.signOutAction")}
+          </Button>
+        </div>
+      </SettingsSection>
+
+      {isDirty && (
+        <div role="region" aria-label={t("unsavedBar.title")} className={styles.bar}>
+          <span className={styles.barTitle}>{t("unsavedBar.title")}</span>
+          <Button type="button" variant="ghost" size="lg" disabled={isSaving} onClick={handleUndo}>
+            {t("actions.undo")}
+          </Button>
+          <Button type="submit" form={formId} size="lg" isBusy={isSaving}>
+            {t("actions.save")}
+          </Button>
+        </div>
+      )}
+
       <ConfirmationPopup
-        open={blocker.state === "blocked"}
-        onOpenChange={(open) => {
-          if (!open && blocker.state === "blocked") {
-            blocker.reset?.();
-          }
-        }}
+        open={isSignOutAsked || blocker.state === "blocked"}
+        onOpenChange={(open) => !open && handleStay()}
         title={t("unsavedChanges.title")}
         description={t("unsavedChanges.description")}
         confirmLabel={t("unsavedChanges.discard")}
         cancelLabel={t("unsavedChanges.stay")}
         variant="destructive"
-        onConfirm={() => blocker.proceed?.()}
-        onCancel={() => blocker.reset?.()}
+        onConfirm={() => (isSignOutAsked ? signOutUser() : blocker.proceed?.())}
       />
     </div>
   );
