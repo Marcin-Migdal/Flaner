@@ -56,8 +56,6 @@ describe("SplitGroupsList", () => {
         isLoading={false}
         onSelectGroup={vi.fn()}
         onCreateGroup={vi.fn()}
-        onEditGroup={vi.fn()}
-        onDeleteGroup={vi.fn()}
       />,
       { user: mockUser },
     );
@@ -77,8 +75,6 @@ describe("SplitGroupsList", () => {
         activeGroupId="grp-1"
         onSelectGroup={vi.fn()}
         onCreateGroup={onCreateGroupMock}
-        onEditGroup={vi.fn()}
-        onDeleteGroup={vi.fn()}
       />,
       { user: mockUser },
     );
@@ -100,8 +96,6 @@ describe("SplitGroupsList", () => {
         isLoading={false}
         onSelectGroup={vi.fn()}
         onCreateGroup={vi.fn()}
-        onEditGroup={vi.fn()}
-        onDeleteGroup={vi.fn()}
       />,
       { user: mockUser },
     );
@@ -133,8 +127,6 @@ describe("SplitGroupsList", () => {
         isLoading={true}
         onSelectGroup={vi.fn()}
         onCreateGroup={vi.fn()}
-        onEditGroup={vi.fn()}
-        onDeleteGroup={vi.fn()}
       />,
       { user: mockUser },
     );
@@ -143,11 +135,9 @@ describe("SplitGroupsList", () => {
     expect(skeletons.length).toBe(4);
   });
 
-  it("triggers select, edit, and delete callbacks on group card actions", async () => {
+  it("selects a group and marks the open one", async () => {
     const user = userEvent.setup();
     const onSelectGroupMock = vi.fn();
-    const onEditGroupMock = vi.fn();
-    const onDeleteGroupMock = vi.fn();
 
     renderWithProviders(
       <SplitGroupsList
@@ -156,8 +146,6 @@ describe("SplitGroupsList", () => {
         activeGroupId="grp-1"
         onSelectGroup={onSelectGroupMock}
         onCreateGroup={vi.fn()}
-        onEditGroup={onEditGroupMock}
-        onDeleteGroup={onDeleteGroupMock}
       />,
       { user: mockUser },
     );
@@ -167,14 +155,7 @@ describe("SplitGroupsList", () => {
     await user.click(selectBtn);
     expect(onSelectGroupMock).toHaveBeenCalledWith("grp-1");
 
-    // Edit group (owner is user-1, grp-1 owner is user-1)
-    const editBtn = screen.getByRole("button", { name: "splits.actions.edit" });
-    await user.click(editBtn);
-    expect(onEditGroupMock).toHaveBeenCalledWith(mockGroups[0]);
-
-    // Delete group
-    const deleteBtn = screen.getByRole("button", { name: "splits.actions.delete" });
-    await user.click(deleteBtn);
-    expect(onDeleteGroupMock).toHaveBeenCalledWith(mockGroups[0]);
+    expect(screen.getByRole("button", { name: /Ski Trip Alps/ })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: /Weekend Cabin/ })).not.toHaveAttribute("aria-current");
   });
 });

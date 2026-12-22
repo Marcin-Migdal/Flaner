@@ -115,6 +115,12 @@ vi.mock("../../hooks/api/mutation", () => ({
   useCreateSplitGroupMutation: () => ({ mutateAsync: createGroupMock, isPending: false }),
 }));
 
+/** Edit and delete live in the open group's "⋮" menu. */
+const chooseGroupAction = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+  await user.click(screen.getByRole("button", { name: "splits.dashboard.moreActions" }));
+  await user.click(screen.getByRole("menuitem", { name }));
+};
+
 describe("SplitsView", () => {
   beforeEach(() => {
     queryLoading = false;
@@ -130,12 +136,19 @@ describe("SplitsView", () => {
     expect(container.querySelector("[class*='loader']")).toBeInTheDocument();
   });
 
-  it("renders empty state when there are no split groups", () => {
+  it("renders empty state when there are no split groups", async () => {
+    const user = userEvent.setup();
     queryGroupsData = [];
 
     renderWithProviders(<SplitsView />, { user: mockUser });
 
     expect(screen.getByText("splits.dashboard.emptyTitle")).toBeInTheDocument();
+
+    // One button in the list, one in the empty panel
+    const createButtons = screen.getAllByRole("button", { name: "splits.list.newGroup" });
+    expect(createButtons).toHaveLength(2);
+    await user.click(createButtons[1]);
+    expect(screen.getByRole("dialog", { name: "splits.groupModal.title" })).toBeInTheDocument();
   });
 
   it("renders first group in dashboard by default and handles back navigation", async () => {
@@ -175,8 +188,7 @@ describe("SplitsView", () => {
       initialEntries: ["/#grp-1"],
     });
 
-    const deleteButtons = screen.getAllByRole("button", { name: "splits.actions.delete" });
-    await user.click(deleteButtons[0]);
+    await chooseGroupAction(user, "splits.actions.delete");
 
     expect(screen.getByText("splits.deleteGroup.title")).toBeInTheDocument();
 
@@ -186,7 +198,7 @@ describe("SplitsView", () => {
     expect(screen.queryByText("splits.deleteGroup.title")).not.toBeInTheDocument();
 
     // Reopen and confirm
-    await user.click(deleteButtons[0]);
+    await chooseGroupAction(user, "splits.actions.delete");
     const dialog = screen.getByRole("dialog");
     const confirmButton = within(dialog).getByRole("button", { name: "splits.actions.delete" });
     fireEvent.click(confirmButton);
@@ -204,8 +216,7 @@ describe("SplitsView", () => {
 
     renderWithProviders(<SplitsView />, { user: mockUser });
 
-    const deleteBtn = screen.getByRole("button", { name: "splits.actions.delete" });
-    await user.click(deleteBtn);
+    await chooseGroupAction(user, "splits.actions.delete");
 
     expect(screen.queryByText("splits.deleteGroup.title")).not.toBeInTheDocument();
   });
@@ -227,8 +238,7 @@ describe("SplitsView", () => {
     expect(screen.queryByText("splits.groupModal.title")).not.toBeInTheDocument();
 
     // Edit group
-    const editBtn = screen.getAllByRole("button", { name: "splits.actions.edit" })[0];
-    await user.click(editBtn);
+    await chooseGroupAction(user, "splits.actions.edit");
 
     expect(screen.getByText("splits.groupModal.editTitle")).toBeInTheDocument();
     const saveBtn = screen.getByRole("button", { name: "splits.actions.save" });
@@ -243,32 +253,12 @@ describe("SplitsView", () => {
 
     renderWithProviders(<SplitsView />, { user: mockUser });
 
-    const deleteBtn = screen.getAllByRole("button", { name: "splits.actions.delete" })[0];
-    await user.click(deleteBtn);
+    await chooseGroupAction(user, "splits.actions.delete");
 
     const dialog = screen.getByRole("dialog");
     const confirmBtn = within(dialog).getByRole("button", { name: "splits.actions.delete" });
     fireEvent.click(confirmBtn);
 
     expect(deleteGroupMock).toHaveBeenCalled();
-  });
-
-  it("deletes a non-active group when hashId does not match deletedId", async () => {
-    const user = userEvent.setup();
-    queryGroupsData = mockGroups;
-
-    renderWithProviders(<SplitsView />, {
-      user: mockUser,
-      initialEntries: ["/#grp-2"],
-    });
-
-    const deleteButtons = screen.getAllByRole("button", { name: "splits.actions.delete" });
-    await user.click(deleteButtons[0]); // grp-1
-
-    const dialog = screen.getByRole("dialog");
-    const confirmBtn = within(dialog).getByRole("button", { name: "splits.actions.delete" });
-    fireEvent.click(confirmBtn);
-
-    expect(deleteGroupMock).toHaveBeenCalledWith("grp-1", expect.any(Object));
   });
 });

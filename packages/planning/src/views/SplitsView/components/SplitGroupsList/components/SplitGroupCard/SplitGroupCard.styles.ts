@@ -1,12 +1,13 @@
 import { cva } from "@flaner/shared/utils";
 
 export const splitGroupCardVariants = cva(
-  "group w-full flex items-center gap-1 pr-2 rounded-2xl border transition-all duration-200",
+  "flex w-full shrink-0 cursor-pointer items-center gap-3 rounded-2xl border px-3 py-3 text-left transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
   {
     variants: {
       active: {
-        true: "bg-brand/10 border-brand/30 shadow-sm",
-        false: "bg-transparent border-transparent hover:bg-surface-subtle hover:border-border-subtle",
+        // On the phone the list and the group are separate screens, so nothing is open next to it
+        true: "border-transparent hover:bg-surface-subtle lg:border-brand/40 lg:bg-brand-subtle",
+        false: "border-transparent hover:bg-surface-subtle",
       },
     },
     defaultVariants: {
@@ -15,7 +16,7 @@ export const splitGroupCardVariants = cva(
   },
 );
 
-export const splitGroupBalanceVariants = cva("text-xs font-semibold", {
+export const splitGroupBalanceVariants = cva("truncate text-xs font-semibold", {
   variants: {
     tone: {
       positive: "text-success-text",
@@ -29,15 +30,9 @@ export const splitGroupBalanceVariants = cva("text-xs font-semibold", {
 });
 
 export const splitGroupCardStyles = {
-  main: "flex-1 min-w-0 text-left flex items-center gap-3 px-3 py-3 cursor-pointer rounded-2xl",
-  iconWrapper: "size-10 shrink-0 rounded-xl bg-surface-subtle border border-border flex items-center justify-center",
-  icon: "size-4.5 text-brand-text",
-  body: "flex-1 min-w-0 flex flex-col gap-0.5",
-  name: "text-sm font-semibold truncate",
-  meta: "text-2xs text-muted-foreground truncate",
-  actions:
-    "flex flex-col items-center justify-center gap-0.5 shrink-0 pr-1 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity",
-  actionButton: "size-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-surface-hover",
-  deleteButton: "size-6 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/15",
-  actionIcon: "size-3",
+  iconWrapper: "flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-subtle",
+  icon: "size-5 text-brand-text",
+  body: "flex min-w-0 flex-1 flex-col",
+  name: "truncate text-sm font-semibold text-foreground",
+  chevron: "size-4 shrink-0 text-muted-foreground",
 };

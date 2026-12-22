@@ -139,32 +139,6 @@ export const getSimplifiedDebts = (balances: SplitGroup["balances"]): Debt[] =>
     calculateSimplifiedDebts(currencyBalances, currency),
   );
 
-export type UserDebtSummary = {
-  youOwe: AmountsByCurrency;
-  youOweCount: number;
-  owedToYou: AmountsByCurrency;
-  owedToYouCount: number;
-};
-
-export const summarizeUserDebts = (debts: Debt[], userId: string): UserDebtSummary => {
-  const creditors = new Set<string>();
-  const debtors = new Set<string>();
-  let youOwe: AmountsByCurrency = {};
-  let owedToYou: AmountsByCurrency = {};
-
-  debts.forEach((debt) => {
-    if (debt.from === userId) {
-      creditors.add(debt.to);
-      youOwe = addToCurrencyTotals(youOwe, debt.currency, debt.amount);
-    } else if (debt.to === userId) {
-      debtors.add(debt.from);
-      owedToYou = addToCurrencyTotals(owedToYou, debt.currency, debt.amount);
-    }
-  });
-
-  return { youOwe, youOweCount: creditors.size, owedToYou, owedToYouCount: debtors.size };
-};
-
 export const convertAmount = (amount: number, rate: number): number => Math.round(amount * rate);
 
 /**

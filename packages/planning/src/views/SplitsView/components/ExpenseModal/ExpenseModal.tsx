@@ -218,40 +218,40 @@ export const ExpenseModal = ({ open, onOpenChange, group, members, expenseToEdit
                 currencyOptions={currencyOptions}
               />
 
-              <div className={styles.grid}>
+              <FormSelect
+                name="category"
+                label={t("splits.fields.category")}
+                options={categoryOptions}
+                formatOptionLabel={(option: SelectOption) => {
+                  const category = EXPENSE_CATEGORIES.find((c) => c === option.value);
+                  const Icon = category && EXPENSE_CATEGORY_ICONS[category];
+                  return (
+                    <div className={styles.categoryOption}>
+                      {Icon && <Icon aria-hidden="true" className={styles.categoryIcon} />}
+                      <span>{option.label}</span>
+                    </div>
+                  );
+                }}
+              />
+
+              <div className={styles.row}>
                 <FormSelect
-                  name="category"
-                  label={t("splits.fields.category")}
-                  options={categoryOptions}
-                  formatOptionLabel={(option: SelectOption) => {
-                    const category = EXPENSE_CATEGORIES.find((c) => c === option.value);
-                    const Icon = category && EXPENSE_CATEGORY_ICONS[category];
-                    return (
-                      <div className="flex items-center gap-2">
-                        {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" />}
-                        <span>{option.label}</span>
-                      </div>
-                    );
-                  }}
+                  name="paidBy"
+                  label={t("splits.fields.paidBy")}
+                  options={memberOptions}
+                  isSearchable={memberOptions.length > 8}
                 />
                 <FormDatePicker name="date" label={t("splits.fields.date")} />
               </div>
-
-              <FormSelect
-                name="paidBy"
-                label={t("splits.fields.paidBy")}
-                options={memberOptions}
-                isSearchable={memberOptions.length > 8}
-              />
 
               <SplitEditor membersById={membersById} />
             </div>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
+              <Button type="button" variant="outline" size="xl" onClick={() => onOpenChange(false)} disabled={isPending}>
                 {t("splits.actions.cancel")}
               </Button>
-              <Button type="submit" variant="brand" isBusy={isPending || methods.formState.isSubmitting}>
+              <Button type="submit" size="xl" isBusy={isPending || methods.formState.isSubmitting}>
                 {isEdit ? t("splits.actions.save") : t("splits.actions.addExpense")}
               </Button>
             </DialogFooter>

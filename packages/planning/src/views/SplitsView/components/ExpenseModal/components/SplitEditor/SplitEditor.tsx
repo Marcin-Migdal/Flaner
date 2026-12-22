@@ -1,4 +1,4 @@
-import { Avatar, FormCheckbox, FormTextField } from "@flaner/ui-components";
+import { Avatar, FormCheckbox, FormTextField, OverflowTooltip } from "@flaner/ui-components";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import { SPLIT_TYPES } from "../../../../../../api/splits";
 import type { SplitGroupMember } from "../../../../../../hooks/useSplitGroupMembers";
@@ -56,11 +56,9 @@ export const SplitEditor = ({ membersById }: SplitEditorProps) => {
 
   return (
     <div className={styles.root}>
-      <div className={styles.header}>
-        <h3 className={styles.title}>{t("splits.expenseModal.split")}</h3>
-      </div>
+      <h3 className={styles.title}>{t("splits.expenseModal.split")}</h3>
 
-      <div className={styles.segmented} role="radiogroup">
+      <div className={styles.segmented} role="radiogroup" aria-label={t("splits.expenseModal.split")}>
         {SPLIT_TYPES.map((type) => (
           <button
             key={type}
@@ -80,27 +78,34 @@ export const SplitEditor = ({ membersById }: SplitEditorProps) => {
           const member = membersById.get(field.userId);
           const name = member?.isCurrentUser ? t("splits.you") : (member?.name ?? t("splits.unknownUser"));
           const share = equalShares.get(field.userId) ?? 0;
+          const person = (
+            <span className={styles.person}>
+              <Avatar
+                aria-hidden="true"
+                className={styles.personAvatar}
+                fallbackClassName={styles.personAvatarFallback}
+                name={name}
+                src={member?.avatarUrl}
+              />
+              <OverflowTooltip content={name}>
+                <span className={styles.personName}>{name}</span>
+              </OverflowTooltip>
+            </span>
+          );
 
           return (
             <div key={field.id} className={styles.row}>
-              <Avatar
-                className={styles.rowAvatar}
-                name={name}
-                src={member?.avatarUrl}
-                fallbackClassName={styles.rowAvatarFallback}
-                singleLetterInitial
-              />
-
               {splitType === "equally" ? (
                 <>
-                  <FormCheckbox name={`splits.${index}.included`} label={name} className={styles.rowCheckbox} />
+                  <FormCheckbox name={`splits.${index}.included`} label={person} className={styles.rowCheckbox} />
                   <span className={styles.rowShare}>{formatMoney(share)}</span>
                 </>
               ) : (
                 <>
-                  <span className={styles.rowName}>{name}</span>
+                  {person}
                   <FormTextField
                     name={`splits.${index}.amount`}
+                    aria-label={name}
                     type="number"
                     step="0.01"
                     min="0"

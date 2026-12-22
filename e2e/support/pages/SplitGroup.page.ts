@@ -5,7 +5,8 @@ export class SplitGroupPage {
   readonly dialog: Locator;
   readonly balancesTab: Locator;
   readonly balancesPanel: Locator;
-  readonly markAsPaidButton: Locator;
+  readonly paymentsTab: Locator;
+  readonly confirmPaymentButton: Locator;
   readonly allSettled: Locator;
   readonly settlementTooLargeError: Locator;
   readonly paymentAlreadyPendingError: Locator;
@@ -15,7 +16,8 @@ export class SplitGroupPage {
     this.dialog = page.getByRole("dialog");
     this.balancesTab = page.getByRole("tab", { name: /^balances$/i });
     this.balancesPanel = page.getByRole("tabpanel");
-    this.markAsPaidButton = this.balancesPanel.getByRole("button", { name: /^mark as paid$/i });
+    this.paymentsTab = page.getByRole("tab", { name: /^payments/i });
+    this.confirmPaymentButton = page.getByRole("tabpanel").getByRole("button", { name: /^confirm receipt/i });
     this.allSettled = this.balancesPanel.getByText(/everyone is settled up/i);
     this.settlementTooLargeError = page.getByText(/settlement amount cannot exceed/i);
     this.paymentAlreadyPendingError = page.getByText(/already waiting for confirmation/i);
@@ -49,18 +51,19 @@ export class SplitGroupPage {
     await this.balancesTab.click();
   }
 
-  /** A visible amount in the "Who pays whom" list (debt cards render it twice for different breakpoints). */
+  /** An amount in the "Who pays whom" list (people's balances next to it have a sign, so they do not match). */
   debtAmount(formattedAmount: string): Locator {
-    return this.balancesPanel.getByText(formattedAmount, { exact: true }).filter({ visible: true });
+    return this.balancesPanel.getByText(formattedAmount, { exact: true });
   }
 
-  /** Records a payment through the header "Settle up" dialog; `payer` / `receiver` are member names ("You" for oneself). */
+  /** Records "Other payment" (free choice of people) through the "Settle up" dialog; `payer` / `receiver` are member names ("You" for oneself). */
   async recordPayment({ payer, receiver, amount }: { payer?: string; receiver: string; amount: string }) {
     await this.page.getByRole("button", { name: /^settle up$/i }).click();
+    await this.dialog.getByText("Other payment", { exact: true }).click();
     if (payer) await this.chooseMember(/^who pays$/i, payer);
     await this.chooseMember(/^to whom$/i, receiver);
     await this.dialog.getByRole("spinbutton", { name: /^amount$/i }).fill(amount);
-    await this.dialog.getByRole("button", { name: /^save$/i }).click();
+    await this.dialog.getByRole("button", { name: /^record a payment$/i }).click();
   }
 
   private async chooseMember(label: RegExp, name: string) {
@@ -70,10 +73,10 @@ export class SplitGroupPage {
     await this.page.getByRole("option", { name, exact: true }).click();
   }
 
+  /** Confirms the only waiting payment in the Payments tab. */
   async confirmPendingPayment() {
-    // Until the pending payment has loaded, "Mark as paid" opens "Record a payment" instead (#106)
-    await this.balancesPanel.getByRole("img", { name: /^pending confirmation$/i }).waitFor();
-    await this.markAsPaidButton.click();
-    await this.dialog.getByRole("button", { name: /^confirm receipt$/i }).click();
+    await this.paymentsTab.click();
+    await this.confirmPaymentButton.click();
+    await this.confirmPaymentButton.waitFor({ state: "detached" });
   }
 }

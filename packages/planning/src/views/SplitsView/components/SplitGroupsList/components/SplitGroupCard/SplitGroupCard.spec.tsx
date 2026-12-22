@@ -28,14 +28,12 @@ const mockGroup: SplitGroup = {
 };
 
 describe("SplitGroupCard", () => {
-  it("renders group name, participant count, and settled label when no debts exist", () => {
+  it("renders group name and settled label when no debts exist", () => {
     renderWithProviders(
       <SplitGroupCard
         group={mockGroup}
         isActive={false}
         onSelect={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
       />,
       { user: mockUser },
     );
@@ -53,8 +51,6 @@ describe("SplitGroupCard", () => {
         group={mockGroup}
         isActive={true}
         onSelect={onSelectMock}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
       />,
       { user: mockUser },
     );
@@ -63,52 +59,7 @@ describe("SplitGroupCard", () => {
     expect(onSelectMock).toHaveBeenCalledTimes(1);
   });
 
-  it("renders owner action buttons and triggers onEdit and onDelete", async () => {
-    const user = userEvent.setup();
-    const onEditMock = vi.fn();
-    const onDeleteMock = vi.fn();
-
-    renderWithProviders(
-      <SplitGroupCard
-        group={mockGroup}
-        isActive={false}
-        onSelect={vi.fn()}
-        onEdit={onEditMock}
-        onDelete={onDeleteMock}
-      />,
-      { user: mockUser },
-    );
-
-    const editBtn = screen.getByRole("button", { name: "splits.actions.edit" });
-    const deleteBtn = screen.getByRole("button", { name: "splits.actions.delete" });
-
-    expect(editBtn).toBeInTheDocument();
-    expect(deleteBtn).toBeInTheDocument();
-
-    await user.click(editBtn);
-    expect(onEditMock).toHaveBeenCalledTimes(1);
-
-    await user.click(deleteBtn);
-    expect(onDeleteMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("hides action buttons when user is not owner", () => {
-    renderWithProviders(
-      <SplitGroupCard
-        group={{ ...mockGroup, createdBy: "other-user" }}
-        isActive={false}
-        onSelect={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-      />,
-      { user: mockUser },
-    );
-
-    expect(screen.queryByRole("button", { name: "splits.actions.edit" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "splits.actions.delete" })).not.toBeInTheDocument();
-  });
-
-  it("renders youAreOwed badge with simplified debts", () => {
+  it("renders the positive balance with simplified debts", () => {
     const simplifiedGroup: SplitGroup = {
       ...mockGroup,
       simplifyDebts: true,
@@ -120,19 +71,18 @@ describe("SplitGroupCard", () => {
         group={simplifiedGroup}
         isActive={false}
         onSelect={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
       />,
       { user: mockUser },
     );
 
-    expect(screen.getByText(/splits\.list\.youAreOwed/)).toBeInTheDocument();
+    expect(screen.getByText(/splits\.list\.onPlus/)).toBeInTheDocument();
   });
 
-  it("renders youOwe badge with pairwise debts", () => {
+  it("renders the negative balance with pairwise debts", () => {
     const owingGroup: SplitGroup = {
       ...mockGroup,
       simplifyDebts: false,
+      balances: { EUR: { "user-1": -3000, "user-2": 3000 } },
       pairBalances: { EUR: { "user-1__user-2": -3000 } },
     };
 
@@ -141,13 +91,11 @@ describe("SplitGroupCard", () => {
         group={owingGroup}
         isActive={false}
         onSelect={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
       />,
       { user: mockUser },
     );
 
-    expect(screen.getByText(/splits\.list\.youOwe/)).toBeInTheDocument();
+    expect(screen.getByText(/splits\.list\.onMinus/)).toBeInTheDocument();
   });
 
   it("renders correctly when user is unauthenticated", () => {
@@ -157,13 +105,32 @@ describe("SplitGroupCard", () => {
         group={mockGroup}
         isActive={false}
         onSelect={vi.fn()}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
       />,
       { user: null },
     );
 
     expect(screen.getByText("Eurotrip 2026")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "splits.actions.edit" })).not.toBeInTheDocument();
+  });
+
+  it("shows both directions in different currencies in one line, what the user owes first", () => {
+    const group: SplitGroup = {
+      ...mockGroup,
+      balances: { EUR: { "user-1": 5000, "user-2": -5000 }, PLN: { "user-1": -3000, "user-2": 3000 } },
+      pairBalances: { EUR: { "user-1__user-2": 5000 }, PLN: { "user-1__user-2": -3000 } },
+    };
+    renderWithProviders(<SplitGroupCard group={group} isActive={false} onSelect={vi.fn()} />, { user: mockUser });
+
+    expect(screen.getByText("splits.list.onMinus · splits.list.onPlus")).toBeInTheDocument();
+  });
+
+  it("does not call debts that cancel out settled", () => {
+    const group: SplitGroup = {
+      ...mockGroup,
+      participants: ["user-1", "user-2", "user-3"],
+      pairBalances: { EUR: { "user-1__user-2": 3000, "user-1__user-3": -3000 } },
+    };
+    renderWithProviders(<SplitGroupCard group={group} isActive={false} onSelect={vi.fn()} />, { user: mockUser });
+
+    expect(screen.getByText("splits.list.even")).toBeInTheDocument();
   });
 });

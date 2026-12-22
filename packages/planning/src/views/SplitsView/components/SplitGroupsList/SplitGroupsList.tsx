@@ -1,4 +1,4 @@
-import { Button, IconTextField } from "@flaner/ui-components";
+import { Button, IconTextField, Skeleton } from "@flaner/ui-components";
 import { Plus, Search, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { SplitGroup } from "../../../../api/splits";
@@ -14,8 +14,6 @@ export type SplitGroupsListProps = {
   activeGroupId?: string;
   onSelectGroup: (groupId: string) => void;
   onCreateGroup: () => void;
-  onEditGroup: (group: SplitGroup) => void;
-  onDeleteGroup: (group: SplitGroup) => void;
 };
 
 export const SplitGroupsList = ({
@@ -24,8 +22,6 @@ export const SplitGroupsList = ({
   activeGroupId,
   onSelectGroup,
   onCreateGroup,
-  onEditGroup,
-  onDeleteGroup,
 }: SplitGroupsListProps) => {
   const { t } = usePlanningTranslations();
   const [search, setSearch] = useState("");
@@ -38,7 +34,7 @@ export const SplitGroupsList = ({
 
   const renderContent = () => {
     if (isLoading) {
-      return Array.from({ length: SKELETON_COUNT }, (_, index) => <div key={index} className={styles.skeleton} />);
+      return Array.from({ length: SKELETON_COUNT }, (_, index) => <Skeleton key={index} className={styles.skeleton} />);
     }
 
     if (groups.length === 0) {
@@ -65,8 +61,6 @@ export const SplitGroupsList = ({
         group={group}
         isActive={group.id === activeGroupId}
         onSelect={() => onSelectGroup(group.id)}
-        onEdit={() => onEditGroup(group)}
-        onDelete={() => onDeleteGroup(group)}
       />
     ));
   };
@@ -85,7 +79,6 @@ export const SplitGroupsList = ({
             <IconTextField
               alwaysOpen
               isClearable
-              disabled={groups.length === 0}
               className={styles.search}
               icon={<Search className="size-4" />}
               placeholder={t("splits.list.searchPlaceholder")}

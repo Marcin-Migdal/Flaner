@@ -43,48 +43,70 @@ const mockMembers: SplitGroupMember[] = [
 ];
 
 describe("SplitGroupHeader", () => {
-  it("renders group title and description", () => {
+  it("renders group title and a description that unfolds", async () => {
+    const user = userEvent.setup();
     renderWithProviders(
       <SplitGroupHeader
         group={mockGroup}
         members={mockMembers}
         isMembersLoading={false}
         onBack={vi.fn()}
-        onAddExpense={vi.fn()}
-        onSettleUp={vi.fn()}
+        isOwner
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
       />,
       { user: mockUser },
     );
 
     expect(screen.getByText("Camping Trip")).toBeInTheDocument();
-    expect(screen.getByText("Weekend in the woods")).toBeInTheDocument();
+    const description = screen.getByRole("button", { name: "Weekend in the woods" });
+    expect(description).toHaveAttribute("aria-expanded", "false");
+    await user.click(description);
+    expect(description).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("triggers onAddExpense and onSettleUp callbacks", async () => {
+  it("lets the group's creator edit and delete it from the menu", async () => {
     const user = userEvent.setup();
-    const onAddExpenseMock = vi.fn();
-    const onSettleUpMock = vi.fn();
+    const onEdit = vi.fn();
+    const onDelete = vi.fn();
 
     renderWithProviders(
       <SplitGroupHeader
         group={mockGroup}
         members={mockMembers}
         isMembersLoading={false}
+        isOwner
         onBack={vi.fn()}
-        onAddExpense={onAddExpenseMock}
-        onSettleUp={onSettleUpMock}
+        onEdit={onEdit}
+        onDelete={onDelete}
       />,
       { user: mockUser },
     );
 
-    const addExpenseBtn = screen.getByRole("button", { name: "splits.actions.addExpense" });
-    const settleUpBtn = screen.getByRole("button", { name: "splits.actions.settleUp" });
+    await user.click(screen.getByRole("button", { name: "splits.dashboard.moreActions" }));
+    await user.click(screen.getByRole("menuitem", { name: "splits.actions.edit" }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
 
-    await user.click(addExpenseBtn);
-    expect(onAddExpenseMock).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "splits.dashboard.moreActions" }));
+    await user.click(screen.getByRole("menuitem", { name: "splits.actions.delete" }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+  });
 
-    await user.click(settleUpBtn);
-    expect(onSettleUpMock).toHaveBeenCalledTimes(1);
+  it("has no menu for the other participants", () => {
+    renderWithProviders(
+      <SplitGroupHeader
+        group={mockGroup}
+        members={mockMembers}
+        isMembersLoading={false}
+        isOwner={false}
+        onBack={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+      { user: mockUser },
+    );
+
+    expect(screen.queryByRole("button", { name: "splits.dashboard.moreActions" })).not.toBeInTheDocument();
   });
 
   it("triggers onBack when back button is clicked", async () => {
@@ -97,8 +119,9 @@ describe("SplitGroupHeader", () => {
         members={mockMembers}
         isMembersLoading={false}
         onBack={onBackMock}
-        onAddExpense={vi.fn()}
-        onSettleUp={vi.fn()}
+        isOwner
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
       />,
       { user: mockUser },
     );
@@ -115,8 +138,9 @@ describe("SplitGroupHeader", () => {
         members={mockMembers}
         isMembersLoading={true}
         onBack={vi.fn()}
-        onAddExpense={vi.fn()}
-        onSettleUp={vi.fn()}
+        isOwner
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
       />,
       { user: mockUser },
     );
@@ -137,8 +161,9 @@ describe("SplitGroupHeader", () => {
         members={manyMembers}
         isMembersLoading={false}
         onBack={vi.fn()}
-        onAddExpense={vi.fn()}
-        onSettleUp={vi.fn()}
+        isOwner
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
       />,
       { user: mockUser },
     );
@@ -171,13 +196,14 @@ describe("SplitGroupHeader", () => {
         members={manyMembers}
         isMembersLoading={false}
         onBack={vi.fn()}
-        onAddExpense={vi.fn()}
-        onSettleUp={vi.fn()}
+        isOwner
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
       />,
       { user: mockUser },
     );
 
-    const overflowBtn = screen.getByText("+2");
+    const overflowBtn = screen.getByText("+3");
     await user.click(overflowBtn);
     expect(await screen.findByText("splits.members.creatorBadge")).toBeInTheDocument();
   });

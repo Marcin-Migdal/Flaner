@@ -6,16 +6,16 @@ export const splitGroupsListStyles = {
   panel:
     "relative z-10 w-full h-full flex flex-col rounded-3xl bg-card/60 backdrop-blur-2xl border border-border dark:border-border-subtle overflow-hidden",
   header: "px-4 pt-4 pb-3 flex flex-col gap-3",
-  eyebrow: "text-2xs font-bold text-muted-foreground/50 uppercase tracking-widest px-1",
+  eyebrow: "text-2xs font-bold text-muted-foreground uppercase tracking-widest px-1",
   controls: "flex items-center justify-end gap-1.5 md:gap-3",
   search: "flex-1 min-w-0",
   createButton:
     "shrink-0 size-9 md:size-10 rounded-xl transition-all hover:scale-105 active:scale-95 flex items-center justify-center",
   createButtonIcon: "size-4 md:size-5",
-  list: "flex-1 min-h-0 overflow-y-auto px-3 pb-4 flex flex-col gap-1.5",
-  skeleton: "h-[68px] rounded-2xl bg-surface-subtle animate-pulse",
+  list: "flex-1 min-h-0 overflow-y-auto px-3 pt-0.5 pb-4 flex flex-col gap-1.5",
+  skeleton: "h-16 shrink-0 rounded-2xl",
   emptyState: "flex flex-col items-center justify-center text-center gap-2 px-4 py-10",
-  emptyIcon: "size-8 text-muted-foreground/60",
+  emptyIcon: "size-8 text-muted-foreground",
   emptyTitle: "text-sm font-semibold",
   emptyDesc: "text-xs text-muted-foreground",
 };
