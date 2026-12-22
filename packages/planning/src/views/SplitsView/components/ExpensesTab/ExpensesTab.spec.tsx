@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, fireEvent, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMockUser, renderWithProviders } from "@flaner/test-utils";
 import type { Expense, SplitGroup } from "../../../../api/splits";
@@ -170,7 +170,7 @@ describe("ExpensesTab", () => {
     await openDelete();
     const expenseDialog = screen.getByRole("dialog");
     const confirmBtn = within(expenseDialog).getByRole("button", { name: "splits.actions.delete" });
-    fireEvent.click(confirmBtn);
+    await user.click(confirmBtn);
 
     expect(deleteExpenseMock).toHaveBeenCalledWith(
       { groupId: "grp-1", expenseId: "exp-1" },

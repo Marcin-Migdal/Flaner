@@ -92,6 +92,9 @@ const getDebtPriority = (debt: Debt, userId: string): number => {
   return debt.to === userId ? 1 : 2;
 };
 
+/** Identifies a debt within its group. */
+export const getDebtKey = (debt: Pick<Debt, "from" | "to" | "currency">) => `${debt.currency}-${debt.from}-${debt.to}`;
+
 /** The user's own debts first (theirs to pay, then to get back), then the main currency, then the largest. */
 export const sortDebtsForUser = (debts: Debt[], userId: string, primaryCurrency: string): Debt[] =>
   [...debts].sort(

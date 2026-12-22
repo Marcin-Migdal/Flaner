@@ -9,7 +9,7 @@ export const memberPairAvatarsStyles = {
 export const receiverAvatarVariants = cva(memberPairAvatarsStyles.avatar, {
   variants: {
     // A narrow panel shows only the payer
-    hiddenWhenNarrow: { true: "@max-2xl:hidden", false: "" },
+    hiddenWhenNarrow: { true: "@max-lg:hidden", false: "" },
   },
   defaultVariants: { hiddenWhenNarrow: false },
 });

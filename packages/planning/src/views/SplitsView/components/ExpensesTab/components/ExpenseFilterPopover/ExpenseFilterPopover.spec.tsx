@@ -149,79 +149,21 @@ describe("ExpenseFilterPopover", () => {
     expect(screen.getByLabelText("splits.filters.payer")).toHaveValue("");
   });
 
-  it("handles dateTo selection from date picker", async () => {
+  it("applies the picked end date, and clears it again", async () => {
     const user = userEvent.setup();
-    const onApplyMock = vi.fn();
-
+    const onApply = vi.fn();
     renderWithProviders(
-      <ExpenseFilterPopover
-        filters={DEFAULT_EXPENSE_FILTERS}
-        onApply={onApplyMock}
-        members={mockMembers}
-      />
+      <ExpenseFilterPopover filters={DEFAULT_EXPENSE_FILTERS} onApply={onApply} members={mockMembers} />
     );
 
-    const trigger = screen.getByRole("button", { name: "splits.filters.title" });
-    await user.click(trigger);
+    await user.click(screen.getByRole("button", { name: "splits.filters.title" }));
+    await user.click(screen.getAllByRole("button", { name: /datePicker\.selectDate/ })[1]);
+    await user.click(screen.getByText("15"));
+    await user.click(screen.getByRole("button", { name: "splits.filters.apply" }));
+    expect(onApply).toHaveBeenLastCalledWith(expect.objectContaining({ dateTo: expect.stringMatching(/-15$/) }));
 
-    const datePickers = screen.getAllByRole("button", { name: /datePicker\.selectDate/ });
-    if (datePickers[1]) {
-      await user.click(datePickers[1]); // open dateTo calendar
-      let dayButtons = screen.getAllByRole("button");
-      let day15 = dayButtons.find((btn) => btn.textContent?.trim() === "15");
-      if (day15) {
-        await user.click(day15);
-      }
-
-      // Re-click dateTo button using dateField container to select the same date (duplicate date check)
-      const dateFields = document.querySelectorAll("[class*='dateField']");
-      const dateToButton = dateFields[1]?.querySelector("button");
-      if (dateToButton) {
-        await user.click(dateToButton);
-        dayButtons = screen.getAllByRole("button");
-        day15 = dayButtons.find((btn) => btn.textContent?.trim() === "15");
-        if (day15) {
-          await user.click(day15);
-        }
-      }
-
-      // Test clear dateTo button
-      const clearDateToBtn = screen.getByRole("button", { name: "splits.filters.clear" });
-      await user.click(clearDateToBtn);
-    }
-
-    const applyBtn = screen.getByRole("button", { name: "splits.filters.apply" });
-    await user.click(applyBtn);
-
-    expect(onApplyMock).toHaveBeenCalled();
-  });
-
-  it("handles duplicate dateTo selection when date is already set", async () => {
-    const user = userEvent.setup();
-    const onApplyMock = vi.fn();
-
-    renderWithProviders(
-      <ExpenseFilterPopover
-        filters={{ ...DEFAULT_EXPENSE_FILTERS, dateTo: "2026-06-15" }}
-        onApply={onApplyMock}
-        members={mockMembers}
-      />
-    );
-
-    const trigger = screen.getByRole("button", { name: "splits.filters.title" });
-    await user.click(trigger);
-
-    // dateTo button shows 15.06.2026
-    const dateFields = document.querySelectorAll("[class*='dateField']");
-    const dateToBtn = dateFields[1]?.querySelector("button[class*='datePickerButton']");
-    if (dateToBtn) {
-      await user.click(dateToBtn);
-      const dayButtons = screen.getAllByRole("button");
-      const day15 = dayButtons.find((btn) => btn.textContent?.trim() === "15");
-      if (day15) {
-        await user.click(day15);
-      }
-    }
+    await user.click(screen.getByRole("button", { name: "splits.filters.title" }));
+    expect(screen.queryByRole("button", { name: "splits.filters.clear" })).not.toBeInTheDocument();
   });
 
   it("shows the number of active filters on the trigger", () => {

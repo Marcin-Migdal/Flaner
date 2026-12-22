@@ -7,5 +7,5 @@ export const expensesTabStyles = {
   monthTotal: "text-right tabular-nums",
   rows: "divide-y border-b [section:last-child>&]:border-b-0",
   skeletons: "divide-y",
-  skeleton: "m-3.5 h-9 animate-pulse rounded-xl bg-surface-subtle",
+  skeleton: "m-3.5 h-9 rounded-xl",
 };

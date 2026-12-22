@@ -1,6 +1,6 @@
 import { useAuth } from "@flaner/shared/context";
 import { useMoneyFormatter } from "@flaner/shared/hooks";
-import { ConfirmationPopup, EmptyState } from "@flaner/ui-components";
+import { ConfirmationPopup, EmptyState, Skeleton } from "@flaner/ui-components";
 import { HandCoins } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { Settlement, SplitGroup } from "../../../../api/splits";
@@ -57,7 +57,7 @@ export const SettlementsTab = ({ group, settlements, isLoading, getMember, getMe
       return (
         <div className={styles.skeletons}>
           {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-            <div key={index} className={styles.skeleton} />
+            <Skeleton key={index} className={styles.skeleton} />
           ))}
         </div>
       );

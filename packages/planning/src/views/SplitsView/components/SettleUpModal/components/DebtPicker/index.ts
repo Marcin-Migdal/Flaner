@@ -1,3 +1,3 @@
 export * from "./DebtPicker";
 export * from "./DebtPicker.styles";
-export * from "./debtKey";
+export * from "./otherPayment";

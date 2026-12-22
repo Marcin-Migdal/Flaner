@@ -114,7 +114,7 @@ export const SplitGroupDashboard = ({ group, onBack, onEdit, onDelete }: SplitGr
             <SimplifyDebtsSwitch group={group} className={simplifySwitchVariants({ onBalancesTab: tab === "balances" })} />
           </div>
 
-          <TabsContent value="expenses">
+          <TabsContent value="expenses" forceMount className={styles.expenses}>
             <ExpensesTab
               group={group}
               members={members}
@@ -165,6 +165,8 @@ export const SplitGroupDashboard = ({ group, onBack, onEdit, onDelete }: SplitGr
         onClose={() => setSettleUp(null)}
         group={group}
         members={members}
+        getMember={getMember}
+        getMemberName={getMemberName}
         debts={debts}
         settlements={settlements}
       />

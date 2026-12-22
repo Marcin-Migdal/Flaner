@@ -1,6 +1,6 @@
 import { useAuth } from "@flaner/shared/context";
 import { useMoneyFormatter } from "@flaner/shared/hooks";
-import { Button, ConfirmationPopup, EmptyState, IconTextField } from "@flaner/ui-components";
+import { Button, ConfirmationPopup, EmptyState, IconTextField, Skeleton } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
 import { enUS, pl } from "date-fns/locale";
 import { Receipt, RotateCcw, Search } from "lucide-react";
@@ -110,7 +110,7 @@ export const ExpensesTab = ({ group, members, expenses, isLoading, getMemberName
       return (
         <div className={styles.skeletons}>
           {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-            <div key={index} className={styles.skeleton} />
+            <Skeleton key={index} className={styles.skeleton} />
           ))}
         </div>
       );

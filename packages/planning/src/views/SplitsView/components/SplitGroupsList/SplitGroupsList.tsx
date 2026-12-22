@@ -1,4 +1,4 @@
-import { Button, IconTextField } from "@flaner/ui-components";
+import { Button, IconTextField, Skeleton } from "@flaner/ui-components";
 import { Plus, Search, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { SplitGroup } from "../../../../api/splits";
@@ -34,7 +34,7 @@ export const SplitGroupsList = ({
 
   const renderContent = () => {
     if (isLoading) {
-      return Array.from({ length: SKELETON_COUNT }, (_, index) => <div key={index} className={styles.skeleton} />);
+      return Array.from({ length: SKELETON_COUNT }, (_, index) => <Skeleton key={index} className={styles.skeleton} />);
     }
 
     if (groups.length === 0) {

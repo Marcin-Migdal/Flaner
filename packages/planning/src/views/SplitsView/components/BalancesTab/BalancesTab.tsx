@@ -8,7 +8,7 @@ import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslatio
 import type { SplitGroupMember } from "../../../../hooks/useSplitGroupMembers";
 import type { Debt } from "../../../../utils/debtSimplification";
 import { formatSigned } from "../../../../utils/formatSigned";
-import { getMaxSettleAmount, getPendingAmount, getUserBalances } from "../../../../utils/splitLedger";
+import { getDebtKey, getMaxSettleAmount, getPendingAmount, getUserBalances } from "../../../../utils/splitLedger";
 import { SplitsPanel } from "../SplitsPanel";
 import { balancesTabStyles as styles, personAmountVariants } from "./BalancesTab.styles";
 import { DebtRow } from "./components/DebtRow";
@@ -78,7 +78,7 @@ export const BalancesTab = ({
 
               return (
                 <DebtRow
-                  key={`${debt.currency}-${debt.from}-${debt.to}`}
+                  key={getDebtKey(debt)}
                   from={getMember(debt.from)}
                   to={getMember(debt.to)}
                   fromName={getMemberName(debt.from)}

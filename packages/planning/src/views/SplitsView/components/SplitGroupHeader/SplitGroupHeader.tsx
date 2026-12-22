@@ -7,13 +7,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   OverflowTooltip,
+  Skeleton,
 } from "@flaner/ui-components";
 import { ArrowLeft, EllipsisVertical, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { SplitGroup } from "../../../../api/splits";
 import type { SplitGroupMember } from "../../../../hooks/useSplitGroupMembers";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
-import { splitGroupHeaderStyles as styles } from "./SplitGroupHeader.styles";
+import { splitGroupDescriptionVariants, splitGroupHeaderStyles as styles } from "./SplitGroupHeader.styles";
 import { QuickAddParticipantPopover } from "./components/QuickAddParticipantPopover";
 import { SplitGroupMembersPopover } from "./components/SplitGroupMembersPopover";
 
@@ -42,6 +43,7 @@ export const SplitGroupHeader = ({
 }: SplitGroupHeaderProps) => {
   const { t } = usePlanningTranslations();
   const [isMembersPopoverOpen, setIsMembersPopoverOpen] = useState(false);
+  const [isDescriptionOpen, setIsDescriptionOpen] = useState(false);
 
   const visibleMembers = members.slice(0, MAX_VISIBLE_AVATARS);
   const hiddenCount = members.length - visibleMembers.length;
@@ -96,9 +98,15 @@ export const SplitGroupHeader = ({
 
       <div className={styles.details}>
         {group.description && (
-          <p className={styles.description} title={group.description}>
+          // `OverflowTooltip` cannot tell that a two-line text is cut off, so a click unfolds it
+          <button
+            type="button"
+            aria-expanded={isDescriptionOpen}
+            className={splitGroupDescriptionVariants({ open: isDescriptionOpen })}
+            onClick={() => setIsDescriptionOpen((isOpen) => !isOpen)}
+          >
             {group.description}
-          </p>
+          </button>
         )}
 
         <SplitGroupMembersPopover
@@ -118,7 +126,7 @@ export const SplitGroupHeader = ({
               {isMembersLoading
                 ? group.participants
                     .slice(0, MAX_VISIBLE_AVATARS)
-                    .map((id) => <span key={id} className={styles.avatarSkeleton} />)
+                    .map((id) => <Skeleton key={id} className={styles.avatarSkeleton} />)
                 : visibleMembers.map((member) => (
                     <Avatar key={member.id} className={styles.avatar} name={member.name} src={member.avatarUrl} />
                   ))}

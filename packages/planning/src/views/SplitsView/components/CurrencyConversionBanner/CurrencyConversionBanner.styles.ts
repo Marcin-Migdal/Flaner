@@ -1,6 +1,6 @@
 export const currencyConversionBannerStyles = {
-  root: "flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs @2xl:flex-row @2xl:items-center",
-  iconWrapper: "flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-subtle @max-2xl:hidden",
+  root: "flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs @lg:flex-row @lg:items-center",
+  iconWrapper: "flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-subtle @max-lg:hidden",
   icon: "size-5 text-brand-text",
   body: "flex min-w-0 flex-1 flex-col",
   title: "text-sm font-semibold text-foreground",

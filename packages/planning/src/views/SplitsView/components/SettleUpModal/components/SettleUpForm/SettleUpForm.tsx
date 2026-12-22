@@ -21,8 +21,8 @@ import { usePlanningTranslations } from "../../../../../../hooks/usePlanningTran
 import type { SplitGroupMember } from "../../../../../../hooks/useSplitGroupMembers";
 import type { Debt } from "../../../../../../utils/debtSimplification";
 import { getCreateSettlementSchema, type CreateSettlementFormData } from "../../../../../../utils/schemas";
-import { getMaxSettleAmount, getSettlementAmountError } from "../../../../../../utils/splitLedger";
-import { DebtPicker, getDebtKey, OTHER_PAYMENT } from "../DebtPicker";
+import { getDebtKey, getMaxSettleAmount, getSettlementAmountError } from "../../../../../../utils/splitLedger";
+import { DebtPicker, OTHER_PAYMENT } from "../DebtPicker";
 import { settleUpFormStyles as styles } from "./SettleUpForm.styles";
 
 export type SettleUpFormProps = {
@@ -31,13 +31,24 @@ export type SettleUpFormProps = {
   onClose: () => void;
   group: SplitGroup;
   members: SplitGroupMember[];
+  getMember: (userId: string) => SplitGroupMember;
+  getMemberName: (userId: string) => string;
   /** The group's open debts in display order (the user's first). */
   debts: Debt[];
   /** The group's settlements: pending ones count against the debt. */
   settlements: Settlement[];
 };
 
-export const SettleUpForm = ({ initialDebt, onClose, group, members, debts, settlements }: SettleUpFormProps) => {
+export const SettleUpForm = ({
+  initialDebt,
+  onClose,
+  group,
+  members,
+  getMember,
+  getMemberName,
+  debts,
+  settlements,
+}: SettleUpFormProps) => {
   const { t } = usePlanningTranslations();
   const { user } = useAuth();
   const currentUserId = user?.uid ?? "";
@@ -88,7 +99,6 @@ export const SettleUpForm = ({ initialDebt, onClose, group, members, debts, sett
   const currentVersion = group.version ?? 0;
   const isStale = currentVersion !== openedVersion;
 
-  const membersById = useMemo(() => new Map(members.map((member) => [member.id, member])), [members]);
   const memberOptions = useMemo(
     () =>
       members.map((member) => ({
@@ -107,8 +117,8 @@ export const SettleUpForm = ({ initialDebt, onClose, group, members, debts, sett
   const handleRefresh = () => {
     setOpenedVersion(currentVersion);
     if (picked !== OTHER_PAYMENT) {
-      // The picked debt may be paid by now: then start again from the user's next one
-      pick(findDebt(picked) ?? findOwnDebt());
+      // A debt that is gone leaves an empty "Other payment": nobody else's debt gets picked behind the user's back
+      pick(findDebt(picked));
       return;
     }
     const maxAmount = payerId && receiverId ? getMaxSettleAmount(group, settlements, { payerId, receiverId, currency }) : 0;
@@ -128,18 +138,22 @@ export const SettleUpForm = ({ initialDebt, onClose, group, members, debts, sett
       return;
     }
 
-    await createSettlement(
-      {
-        groupId: group.id,
-        data: {
-          ...payment,
-          date: format(data.date, "yyyy-MM-dd"),
-          note: data.note.trim(),
-          expectedVersion: openedVersion,
+    try {
+      await createSettlement(
+        {
+          groupId: group.id,
+          data: {
+            ...payment,
+            date: format(data.date, "yyyy-MM-dd"),
+            note: data.note.trim(),
+            expectedVersion: openedVersion,
+          },
         },
-      },
-      { onSuccess: onClose },
-    );
+        { onSuccess: onClose },
+      );
+    } catch {
+      // Handled by mutation's global onError toast
+    }
   };
 
   return (
@@ -159,7 +173,8 @@ export const SettleUpForm = ({ initialDebt, onClose, group, members, debts, sett
 
           <DebtPicker
             debts={openDebts}
-            membersById={membersById}
+            getMember={getMember}
+            getMemberName={getMemberName}
             value={picked}
             onPickDebt={pick}
             onPickOther={() => pick(undefined)}

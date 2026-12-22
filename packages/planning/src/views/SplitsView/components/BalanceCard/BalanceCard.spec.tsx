@@ -43,6 +43,16 @@ describe("BalanceCard", () => {
     expect(container.querySelector("[aria-hidden=true] > span")).not.toBeInTheDocument();
   });
 
+  it("leaves the debts of a currency that cancels out off the bar", () => {
+    const { container } = renderCard({
+      plus: { EUR: 1000 },
+      minus: {},
+      debts: [owedBy("anna", 1000), owedBy("anna", 500, "CHF"), owedTo("jan", 500, "CHF")],
+    });
+
+    expect(container.querySelectorAll("[aria-hidden=true] > span")).toHaveLength(1);
+  });
+
   it("puts signs on people's amounts when one currency has debts both ways", () => {
     renderCard({ plus: { EUR: 1000 }, minus: {}, debts: [owedBy("jan", 3000), owedTo("anna", 2000)] });
 

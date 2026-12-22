@@ -76,6 +76,8 @@ const renderModal = (props: Partial<SettleUpModalProps> = {}) => {
     onClose: vi.fn(),
     group: mockGroup,
     members,
+    getMember: (id) => members.find((member) => member.id === id) ?? members[0],
+    getMemberName: (id) => (id === "user-1" ? "splits.you" : (members.find((member) => member.id === id)?.name ?? id)),
     debts: [toBob, toCarol, danToBob],
     settlements: [],
     ...props,
@@ -246,7 +248,7 @@ describe("SettleUpModal", () => {
       );
     });
 
-    it("moves to the user's next debt when the picked one is gone", async () => {
+    it("picks no other debt when the picked one is gone", async () => {
       const user = userEvent.setup();
       const { update } = renderModal();
 
@@ -256,9 +258,20 @@ describe("SettleUpModal", () => {
       });
       await user.click(screen.getByRole("button", { name: "splits.settleModal.refreshAmount" }));
 
-      expect(debtRadio(/Carol/)).toBeChecked();
-      expect(amountInput()).toHaveValue(5);
+      expect(otherRadio()).toBeChecked();
+      expect(amountInput()).toHaveValue(null);
     });
+  });
+
+  it("stays open when saving fails", async () => {
+    const user = userEvent.setup();
+    createSettlementMock.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+    const { onClose } = renderModal();
+
+    await user.click(save());
+
+    expect(createSettlementMock).toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("starts afresh every time it opens", async () => {

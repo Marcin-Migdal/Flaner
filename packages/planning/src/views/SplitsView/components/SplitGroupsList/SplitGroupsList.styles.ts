@@ -13,7 +13,7 @@ export const splitGroupsListStyles = {
     "shrink-0 size-9 md:size-10 rounded-xl transition-all hover:scale-105 active:scale-95 flex items-center justify-center",
   createButtonIcon: "size-4 md:size-5",
   list: "flex-1 min-h-0 overflow-y-auto px-3 pt-0.5 pb-4 flex flex-col gap-1.5",
-  skeleton: "h-16 rounded-2xl bg-surface-subtle animate-pulse",
+  skeleton: "h-16 shrink-0 rounded-2xl",
   emptyState: "flex flex-col items-center justify-center text-center gap-2 px-4 py-10",
   emptyIcon: "size-8 text-muted-foreground",
   emptyTitle: "text-sm font-semibold",

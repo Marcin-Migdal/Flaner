@@ -3,7 +3,7 @@ import { OverflowTooltip } from "@flaner/ui-components";
 import type { AmountsByCurrency } from "../../../../api/splits";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import { formatSigned } from "../../../../utils/formatSigned";
-import type { UserStanding } from "../../../../utils/splitLedger";
+import { getDebtKey, type UserStanding } from "../../../../utils/splitLedger";
 import { balanceAmountVariants, balanceCardStyles as styles, barSegmentVariants } from "./BalanceCard.styles";
 
 const MAX_PEOPLE = 5;
@@ -46,6 +46,9 @@ export const BalanceCard = ({ currentUserId, defaultCurrency, standing, totalSpe
   // The bar shows shares of one sum: only for one currency and one direction
   const barTone = balances.length === 1 && !hasMixedDebts(balances[0].currency) ? balances[0].tone : null;
 
+  // Debts of another currency may still be there when they cancel out
+  const barDebts = barTone ? people.filter((debt) => debt.currency === balances[0].currency) : [];
+
   const balanceLabel = (tone: "positive" | "negative", isFirst: boolean) => {
     if (tone === "positive") return t(isFirst ? "splits.balanceCard.onPlus" : "splits.balanceCard.andOnPlus");
     return t(isFirst ? "splits.balanceCard.onMinus" : "splits.balanceCard.andOnMinus");
@@ -76,14 +79,14 @@ export const BalanceCard = ({ currentUserId, defaultCurrency, standing, totalSpe
 
       {barTone && (
         <div className={styles.bar} aria-hidden="true">
-          {people.map((debt, index) => (
+          {barDebts.map((debt, index) => (
             <span
-              key={`${debt.from}-${debt.to}`}
+              key={getDebtKey(debt)}
               className={barSegmentVariants({ tone: barTone })}
               style={{
                 flexGrow: debt.amount,
                 flexBasis: 0,
-                opacity: 1 - (index / Math.max(people.length, 2)) * (1 - MIN_SEGMENT_OPACITY),
+                opacity: 1 - (index / Math.max(barDebts.length, 2)) * (1 - MIN_SEGMENT_OPACITY),
               }}
             />
           ))}
@@ -96,7 +99,7 @@ export const BalanceCard = ({ currentUserId, defaultCurrency, standing, totalSpe
             const isPlus = isOwedToUser(debt);
             const name = getMemberName(isPlus ? debt.from : debt.to);
             return (
-              <li key={`${debt.currency}-${debt.from}-${debt.to}`} className={styles.person}>
+              <li key={getDebtKey(debt)} className={styles.person}>
                 <OverflowTooltip content={name}>
                   <span className={styles.personName}>{name}</span>
                 </OverflowTooltip>

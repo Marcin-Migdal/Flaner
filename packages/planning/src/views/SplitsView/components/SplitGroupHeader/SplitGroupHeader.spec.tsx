@@ -43,7 +43,8 @@ const mockMembers: SplitGroupMember[] = [
 ];
 
 describe("SplitGroupHeader", () => {
-  it("renders group title and description", () => {
+  it("renders group title and a description that unfolds", async () => {
+    const user = userEvent.setup();
     renderWithProviders(
       <SplitGroupHeader
         group={mockGroup}
@@ -58,7 +59,10 @@ describe("SplitGroupHeader", () => {
     );
 
     expect(screen.getByText("Camping Trip")).toBeInTheDocument();
-    expect(screen.getByText("Weekend in the woods")).toBeInTheDocument();
+    const description = screen.getByRole("button", { name: "Weekend in the woods" });
+    expect(description).toHaveAttribute("aria-expanded", "false");
+    await user.click(description);
+    expect(description).toHaveAttribute("aria-expanded", "true");
   });
 
   it("lets the group's creator edit and delete it from the menu", async () => {
