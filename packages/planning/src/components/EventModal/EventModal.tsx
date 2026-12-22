@@ -125,6 +125,10 @@ export const EventModal = ({
     });
 
     if (eventToEdit) {
+      const participantsChanged =
+        data.participants.length !== eventToEdit.participants.length ||
+        data.participants.some((uid) => !eventToEdit.participants.includes(uid));
+
       await updateEvent(
         {
           eventId: eventToEdit.id,
@@ -135,7 +139,8 @@ export const EventModal = ({
                 name: data.name,
                 description: data.description || "",
                 endDate: data.endDate ? format(data.endDate, "yyyy-MM-dd") : undefined,
-                participants: data.participants,
+                // Sent only when changed: an untouched list must not bring back someone who left meanwhile
+                participants: participantsChanged ? data.participants : undefined,
                 proposedDates: formattedDates,
               },
         },

@@ -33,7 +33,7 @@ test("a participant leaves the event: it is gone for them, and they are gone for
   await signIn(creatorPage, creator);
   const creatorScheduler = new SchedulerPage(creatorPage);
   await creatorScheduler.goto();
-  await expect(creatorPage.getByRole("button", { name: /\b1 person\b/i })).toBeVisible();
+  await expect(creatorScheduler.peopleButton(1)).toBeVisible();
   await creatorScheduler.openPeople();
   await expect(creatorScheduler.personInPanel(participant.username)).toHaveCount(0);
   await creatorPage.close();

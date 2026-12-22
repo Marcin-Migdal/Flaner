@@ -60,7 +60,7 @@ test.describe("Answering invitations from notifications", () => {
 
       await shell.openNotificationsFromMenu();
       // The menu closed behind the sheet: only one dialog is open
-      await expect(page.getByRole("dialog")).toHaveCount(1);
+      await expect(shell.openDialogs).toHaveCount(1);
       await shell.answerNotification(sender.username, "decline");
 
       await expect(shell.notificationsList.getByText(sender.username, { exact: true })).toHaveCount(0);
@@ -69,11 +69,11 @@ test.describe("Answering invitations from notifications", () => {
     test("the top bar's bell opens the list without the menu", async ({ page }) => {
       shell = new AppShellPage(page, user);
       await signIn(page, user);
-      await expect(shell.header.getByRole("button", { name: /^(notifications|powiadomienia) 1$/i })).toBeVisible();
+      await expect(shell.bellWithUnread(1)).toBeVisible();
 
       await shell.openNotifications();
 
-      await expect(page.getByRole("dialog")).toHaveCount(1);
+      await expect(shell.openDialogs).toHaveCount(1);
       await expect(shell.notificationsList).toContainText(sender.username);
     });
   });

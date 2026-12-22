@@ -112,7 +112,7 @@ A slot's rating computed from its votes, used to rank slots from best to worst.
 _Avoid_: points, match (the match percentage is the share of participants who can make it)
 
 **Finalize**:
-The event creator picks one slot as the event's date; voting stops. A finalized event keeps its slots, participants and voting deadline; only its name and description can change.
+The event creator picks one slot as the event's date; voting stops. A finalized event keeps its slots and voting deadline; the creator can change only its name and description, and participants can still leave it.
 
 **Winning slot**:
 The slot picked when an event is finalized. It is chosen by the creator and is not necessarily the top-ranked slot.

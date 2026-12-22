@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, createTestI18n, createMockUser } from "@flaner/test-utils";
 import { ShellLayout } from "./ShellLayout";
 
@@ -99,6 +99,12 @@ vi.mock("../../hooks/useNotificationCenter", () => ({
 }));
 
 describe("ShellLayout", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockIsMobile = false;
+    mockUnreadCount = 0;
+  });
+
   const i18n = createTestI18n({
     en: {
       common: {
@@ -265,8 +271,6 @@ describe("ShellLayout", () => {
     await user.click(profileButton);
     const settingsLink = await screen.findByText("Ustawienia");
     await user.click(settingsLink);
-
-    mockIsMobile = false;
   });
 
   it("opens the notifications from the phone top bar and announces the unread count there", async () => {
@@ -284,9 +288,6 @@ describe("ShellLayout", () => {
     mockUnreadCount = 3;
     rerender(<ShellLayout />);
     expect(topBar.getByRole("button", { name: "Powiadomienia 3" })).toBeInTheDocument();
-
-    mockUnreadCount = 0;
-    mockIsMobile = false;
   });
 
   it("handles dark mode active state in theme submenu", async () => {

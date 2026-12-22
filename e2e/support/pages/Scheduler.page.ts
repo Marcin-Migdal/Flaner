@@ -62,6 +62,11 @@ export class SchedulerPage {
     return this.dialog.getByRole("button", { name: /remove .* from the event/i });
   }
 
+  /** The header's participants button ("3 people"); `count` narrows it to that number. */
+  peopleButton(count?: number): Locator {
+    return this.page.getByRole("button", { name: new RegExp(`\\b${count ?? "\\d+"} (person|people)`, "i") });
+  }
+
   /** A person (or a group) shown in the open panel, by name. */
   personInPanel(name: string): Locator {
     return this.dialog.getByText(name, { exact: true });
@@ -89,7 +94,7 @@ export class SchedulerPage {
 
   /** Opens "People and votes" from the header's people button. */
   async openPeople() {
-    await this.page.getByRole("button", { name: /\d+ (person|people)/i }).click();
+    await this.peopleButton().click();
     await this.dialog.getByRole("heading", { name: /people and votes/i }).waitFor();
   }
 

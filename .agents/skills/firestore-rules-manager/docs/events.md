@@ -5,8 +5,8 @@ Scheduler events (MFE `planning`): the creator proposes date slots, participants
 ## Invariants
 - **I1** Only the creator and participants read the event; the creator is always a participant.
 - **I1b** New events start open (`isFinalized: false`).
-- **I2** Only the creator edits the event (name, description, slots, participants), finalizes / reopens it and deletes it.
-- **I3** Participants only vote, i.e. change their own entry `votes[me]`, and only while the event is not finalized. Slots and other participants' votes stay untouched (#33).
+- **I2** Only the creator edits the event (name, description, slots, participants), finalizes / reopens it and deletes it. The one exception: a participant removes themselves by leaving (I6).
+- **I3** Apart from leaving (I6), participants only vote, i.e. change their own entry `votes[me]`, and only while the event is not finalized. Slots and other participants' votes stay untouched (#33).
 - **I3b** A new event may carry only the creator's own votes (auto-vote on create).
 - **I4** `creatorId` never changes.
 - **I5** A finalized event is settled: the creator may only rename it / change its description, or reopen it. Reopening may only drop slots (the past ones) and their votes, so the winning slot can never point at a slot that is gone.

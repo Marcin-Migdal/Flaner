@@ -41,7 +41,7 @@ export const SchedulerEventControlPanel = ({
   const [eventToEdit, setEventToEdit] = useState<SchedulerEvent | null>(null);
   const [isEventModalOpen, setIsEventModalOpen] = useState(false);
   const [eventToDelete, setEventToDelete] = useState<{ id: string; name: string } | null>(null);
-  const [eventToLeave, setEventToLeave] = useState<string | null>(null);
+  const [eventIdToLeave, setEventIdToLeave] = useState<string | null>(null);
   const [isReopenConfirmOpen, setIsReopenConfirmOpen] = useState(false);
   const [isFinalizeModalOpen, setIsFinalizeModalOpen] = useState(false);
   const [isRejectConfirmOpen, setIsRejectConfirmOpen] = useState(false);
@@ -110,11 +110,11 @@ export const SchedulerEventControlPanel = ({
   };
 
   const handleConfirmLeave = async () => {
-    if (!eventToLeave) return;
-    await leaveEvent(eventToLeave, {
+    if (!eventIdToLeave) return;
+    await leaveEvent(eventIdToLeave, {
       onSuccess: () => {
-        setEventToLeave(null);
-        showNextEvent(eventToLeave);
+        setEventIdToLeave(null);
+        showNextEvent(eventIdToLeave);
       },
     });
   };
@@ -145,7 +145,7 @@ export const SchedulerEventControlPanel = ({
         onSelectEvent={handleSelectEvent}
         onEditEvent={handleEditEvent}
         onDeleteEvent={setEventToDelete}
-        onLeaveEvent={setEventToLeave}
+        onLeaveEvent={setEventIdToLeave}
         onCreateEventClick={handleCreateEvent}
         onFinalizeClick={() => setIsFinalizeModalOpen(true)}
         onReopenClick={() => setIsReopenConfirmOpen(true)}
@@ -203,9 +203,9 @@ export const SchedulerEventControlPanel = ({
       />
 
       <ConfirmationPopup
-        open={!!eventToLeave}
+        open={!!eventIdToLeave}
         onOpenChange={(open) => {
-          if (!open) setEventToLeave(null);
+          if (!open) setEventIdToLeave(null);
         }}
         title={t("leaveConfirm.title")}
         confirmLabel={t("leaveConfirm.confirm")}

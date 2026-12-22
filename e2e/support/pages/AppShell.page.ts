@@ -62,6 +62,16 @@ export class AppShellPage {
     return this.page.getByRole("dialog", { name: /^(notifications|powiadomienia)$/i });
   }
 
+  /** The top bar's bell on a phone, with `count` unread notifications. */
+  bellWithUnread(count: number): Locator {
+    return this.header.getByRole("button", { name: new RegExp(`^(notifications|powiadomienia) ${count}$`, "i") });
+  }
+
+  /** Every open dialog, sheet and popover. */
+  get openDialogs(): Locator {
+    return this.page.getByRole("dialog");
+  }
+
   /** Opens the notifications list (on a phone with the top bar's bell). */
   async openNotifications() {
     await this.notificationsButton.click();
