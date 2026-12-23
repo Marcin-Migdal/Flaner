@@ -11,17 +11,20 @@ export const ROW = 80;
 export const EXTRA_ROWS = 2;
 export const SIZE_NAME: Record<Size, string> = { S: "Mały", M: "Średni", L: "Duży" };
 
-type Range = { w: number; h: [number, number] };
-export const RANGES: Record<Grid, Record<Size, Range>> = {
-  desktop: { S: { w: 2, h: [2, 3] }, M: { w: 3, h: [3, 4] }, L: { w: 4, h: [4, 6] } },
-  phone: { S: { w: 1, h: [2, 3] }, M: { w: 2, h: [3, 4] }, L: { w: 2, h: [5, 6] } },
+/** Columns alone pick the variant; any height from MIN_H to MAX_H is allowed in every variant. */
+export const MIN_H = 2;
+export const MAX_H = { phone: 6, desktop: 8 };
+/** The phone has two widths, so two variants; full width shows the large content, as much as fits. */
+export const WIDTHS: Record<Grid, [Size, number][]> = {
+  desktop: [["S", 2], ["M", 3], ["L", 4]],
+  phone: [["S", 1], ["L", 2]],
 };
 
-export const WIDGETS: Record<string, { name: string; big: string; lines: string[]; sizes?: Size[] }> = {
+export const WIDGETS: Record<string, { name: string; big: string; lines: string[]}> = {
   waiting: { name: "Czeka na Ciebie", big: "4 sprawy", lines: ["Ania zaprasza Cię do grupy", "Głosowanie: Weekend w górach nad Dunajcem", "Potwierdź spłatę 40 zł", "Zaproszenie do znajomych: Kuba", "Prośba o dołączenie: Planszówki", "Wybierz termin: Urodziny Oli"] },
   calendar: { name: "Kalendarz", big: "Kolacja, za 3 dni", lines: ["Kolacja · 26 gru", "Sylwester u Kasi · 31 gru", "Narty · 9–12 sty", "Koncert · 20 sty", "W głosowaniu: Majówka", "W głosowaniu: Planszówki"] },
   splits: { name: "Splity", big: "Dostaniesz 120 zł", lines: ["Mieszkanie · +180 zł", "Góry 2026 · −60 zł", "Ania: Ty płacisz 40 zł", "Kuba: płaci Ci 90 zł", "Ola: płaci Ci 90 zł"] },
-  spooler: { name: "Spooler", big: "2 na wyczerpaniu", lines: ["PLA czarny · 60 g", "PETG biały · 110 g", "PLA czerwony · 420 g", "TPU · 700 g"], sizes: ["S", "M"] },
+  spooler: { name: "Spooler", big: "2 na wyczerpaniu", lines: ["PLA czarny · 60 g", "PETG biały · 110 g", "PLA czerwony · 420 g", "TPU · 700 g"] },
   summary: { name: "Budżet: podsumowanie", big: "+1 240 zł", lines: ["Przychody · 6 200 zł", "Wydatki · 4 960 zł", "Do 23 listopada: −8%", "Jedzenie · 1 100 zł", "Transport · 430 zł", "Dom · 2 300 zł"] },
   transactions: { name: "Budżet: transakcje", big: "3 do sprawdzenia", lines: ["22 gru · Sklep · −84,20 zł", "22 gru · Paliwo · −210 zł", "21 gru · Kino · −62 zł", "20 gru · Przelew · +300 zł", "19 gru · Apteka · −35 zł", "19 gru · Sklep · −51 zł", "18 gru · Prąd · −190 zł"] },
   planner: { name: "Budżet: planer", big: "Zostało 640 zł", lines: ["Jedzenie · 82%", "Transport · 61%", "Rozrywka · 40%", "Czynsz · 28 gru · 1 900 zł", "Internet · 30 gru · 60 zł"] },
@@ -49,20 +52,14 @@ export const SCENARIOS: Record<string, Dash> = {
   Pusty: { actions: [], desktop: [], phone: [] },
 };
 
-export const sizesOf = (id: string): Size[] => WIDGETS[id].sizes ?? ["S", "M", "L"];
-export const variantOf = (g: Grid, w: number, h: number): Size =>
-  g === "desktop" ? (w <= 2 ? "S" : w === 3 ? "M" : "L") : w === 1 ? "S" : h >= 5 ? "L" : "M";
+export const variantOf = (g: Grid, w: number): Size => [...WIDTHS[g]].reverse().find(([, c]) => w >= c)?.[0] ?? "S";
 export const bottom = (l: readonly Item[]) => l.reduce((m, a) => Math.max(m, a.y + a.h), 0);
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
-/** Nearest allowed size. Desktop: width picks the variant. Phone: height tells medium from large. */
-export function snapSize(g: Grid, id: string, w: number, h: number, maxW: number) {
-  const allowed = sizesOf(id).map((s) => RANGES[g][s]).filter((r) => r.w <= maxW);
-  const dist = Math.min(...allowed.map((r) => Math.abs(r.w - w)));
-  const fit = allowed.filter((r) => Math.abs(r.w - w) === dist);
-  const width = fit[0].w;
-  const same = fit.filter((r) => r.w === width);
-  return { w: width, h: clamp(h, Math.min(...same.map((r) => r.h[0])), Math.max(...same.map((r) => r.h[1]))) };
+/** Nearest allowed size. */
+export function snapSize(g: Grid, w: number, h: number, maxW: number) {
+  const widths = WIDTHS[g].map(([, c]) => c).filter((c) => c <= maxW);
+  return { w: clamp(w, widths[0], widths[widths.length - 1]), h: clamp(h, MIN_H, MAX_H[g]) };
 }
 
 const hit = (a: Item, b: Item) => a.i !== b.i && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

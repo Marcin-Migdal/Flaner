@@ -7,7 +7,7 @@ import type { LayoutConstraint } from "react-grid-layout/core";
 import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ACTIONS, COLS, EXTRA_ROWS, GAP, RANGES, ROW, SCENARIOS, SIZE_NAME, WIDGETS, bottom, clamp, resolve, sizesOf, snapSize, variantOf, type Dash, type Grid, type Item, type Size } from "./model";
+import { ACTIONS, COLS, EXTRA_ROWS, GAP, MAX_H, MIN_H, ROW, SCENARIOS, SIZE_NAME, WIDGETS, bottom, clamp, resolve, snapSize, variantOf, WIDTHS, type Dash, type Grid, type Item, type Size } from "./model";
 import { startEdgeScroll, useHold } from "./gestures";
 
 type Mode = "a" | "b" | "c";
@@ -25,10 +25,10 @@ function WidgetCard({ item, grid, children, onOpen }: { item: Item; grid: Grid; 
   const live = useContext(LiveSize);
   const { w, h } = live?.i === item.i ? live : item;
   const def = WIDGETS[item.i];
-  const v = variantOf(grid, w, h);
+  const v = variantOf(grid, w);
   useEffect(() => { mounts[item.i] = (mounts[item.i] ?? 0) + 1; }, [item.i]);
   const room = Math.floor((h * ROW + (h - 1) * GAP[grid] - 66 - (v === "S" ? 34 : 0)) / 36);
-  const lines = def.lines.slice(0, Math.max(0, v === "S" ? Math.min(room, 2) : room));
+  const lines = def.lines.slice(0, Math.max(0, room));
   return (
     <div className={`card v-${v}`}>
       <div className="card-head">
@@ -128,7 +128,7 @@ function App() {
   const [say, setSay] = useState("");
   const [log, setLog] = useState<string[]>([]);
   const [panel, setPanel] = useState(false);
-  const [swap, setSwap] = useState(false);
+  const [swap, setSwap] = useState(true);
   const [delay, setDelay] = useState(300);
   const [narrow, setNarrow] = useState(false);
   const [width, setWidth] = useState(0);
@@ -177,18 +177,16 @@ function App() {
     tell(`Usunięto: ${name(id)}`, true);
   };
   const add = (id: string) => {
-    const at = (g: Grid) => { const s = RANGES[g].M; return [...dash[g], { i: id, x: 0, y: bottom(dash[g]), w: s.w, h: s.h[0] }]; };
+    const at = (g: Grid) => { const w = g === "phone" ? 2 : 3; return [...dash[g], { i: id, x: 0, y: bottom(dash[g]), w, h: 3 }]; };
     commit({ ...dash, phone: at("phone"), desktop: at("desktop") }, `dodano ${id}`);
     setSheet(null); setSelected(id);
     tell(`Dodano na końcu: ${name(id)}`, true);
     setTimeout(() => box.current?.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   };
-  const setSize = (id: string, s: Size) => {
+  const resize = (id: string, w: number, h: number, what: string) => {
     const cur = items.find((i) => i.i === id)!;
-    const r = RANGES[grid][s];
-    const next = { ...cur, w: r.w, h: clamp(cur.h, r.h[0], r.h[1]), x: Math.min(cur.x, cols - r.w) };
-    commit({ ...dash, [grid]: resolve(grid, items, next, swap) }, `${id}: rozmiar ${s} z menu`);
-    setMenu(null); setSay(`${name(id)}: ${SIZE_NAME[s]}`);
+    commit({ ...dash, [grid]: resolve(grid, items, { ...cur, w, h, x: Math.min(cur.x, cols - w) }, swap) }, `${id}: ${what} z menu`);
+    setSay(`${name(id)}: ${w} na ${h}`);
   };
 
   // Moving without dragging: keyboard, or the arrow buttons from the menu.
@@ -197,7 +195,7 @@ function App() {
     if (!g) return g;
     const t = g.target;
     const maxY = bottom(g.base.filter((b) => b.i !== t.i)) + EXTRA_ROWS;
-    const s = snapSize(grid, t.i, t.w + dx, t.h + dy, cols);
+    const s = snapSize(grid, t.w + dx, t.h + dy, cols);
     const next = size ? { ...t, ...s, x: Math.min(t.x, cols - s.w) } : { ...t, x: clamp(t.x + dx, 0, cols - t.w), y: clamp(t.y + dy, 0, maxY) };
     setSay(`${name(t.i)}: kolumna ${next.x + 1}, wiersz ${next.y + 1}, ${next.w} na ${next.h}`);
     return { ...g, target: next };
@@ -237,7 +235,7 @@ function App() {
       const g = gesture.current;
       const from = g?.base.find((b) => b.i === item.i) ?? item;
       const left = handle === "sw";
-      const s = snapSize(grid, item.i, w, h, left ? from.x + from.w : cols - from.x);
+      const s = snapSize(grid, w, h, left ? from.x + from.w : cols - from.x);
       if (g) g.target = { ...g.target, ...s, x: left ? from.x + from.w - s.w : from.x };
       return s;
     },
@@ -282,7 +280,7 @@ function App() {
   const rows = Math.max(bottom(shown), gestureRows) + (edit ? EXTRA_ROWS : 0);
   const height = rows ? rows * ROW + (rows - 1) * gap : 0;
   const open = (what: string) => tell(`Otworzyłoby się: ${what}`);
-  const openMenu = (id: string, el: HTMLElement) => { const r = el.getBoundingClientRect(); setMenu({ id, x: clamp(r.right - 210, 8, innerWidth - 218), y: Math.min(r.bottom + 4, innerHeight - 290) }); };
+  const openMenu = (id: string, el: HTMLElement) => { const r = el.getBoundingClientRect(); setMenu({ id, x: clamp(r.right - 210, 8, innerWidth - 218), y: Math.min(r.bottom + 4, innerHeight - 330) }); };
   const missing = Object.keys(WIDGETS).filter((id) => !items.some((i) => i.i === id));
   const missingActions = Object.keys(ACTIONS).filter((id) => !dash.actions.includes(id));
   const sel = edit && mode === "c" ? items.find((i) => i.i === selected) : undefined;
@@ -301,7 +299,7 @@ function App() {
               {sel ? (
                 <div className="bar-row">
                   <b className="clip" title={name(sel.i)}>{name(sel.i)}</b>
-                  <span className="seg">{sizesOf(sel.i).map((s) => <button key={s} aria-label={SIZE_NAME[s]} aria-pressed={variantOf(grid, sel.w, sel.h) === s} onClick={() => setSize(sel.i, s)}>{s === "S" ? "M" : s === "M" ? "Ś" : "D"}</button>)}</span>
+                  <span className="seg">{WIDTHS[grid].map(([s, w]) => <button key={s} aria-label={SIZE_NAME[s]} aria-pressed={variantOf(grid, sel.w) === s} onClick={() => resize(sel.i, w, sel.h, `rozmiar ${s}`)}>{s === "S" ? "M" : s === "M" ? "Ś" : "D"}</button>)}</span>
                   <button className="icon" aria-label="Przenieś strzałkami" onClick={() => startGrab(sel.i)}>✥</button>
                   <button className="icon danger" aria-label="Usuń" onClick={() => remove(sel.i)}>🗑</button>
                   <button className="icon" aria-label="Odznacz" onClick={() => { setSelected(null); setGrab(null); }}>✕</button>
@@ -340,7 +338,7 @@ function App() {
                   onResizeStart={(_l, o) => o && begin(o.i)} onResize={() => during(true)} onResizeStop={() => finish("rozciągnięto")}
                 >
                   {shown.map((i) => (
-                    <div key={i.i} data-id={i.i} tabIndex={0} role="group" aria-label={`${name(i.i)}, ${SIZE_NAME[variantOf(grid, i.w, i.h)]}. Enter: przenieś.`}
+                    <div key={i.i} data-id={i.i} tabIndex={0} role="group" aria-label={`${name(i.i)}, ${SIZE_NAME[variantOf(grid, i.w)]}. Enter: przenieś.`}
                       className={`w ${selected === i.i && mode === "c" ? "sel" : ""} ${active === i.i ? "act" : ""} ${grab?.target.i === i.i ? "grab" : ""}`}
                       onClick={() => setSelected(i.i)} onKeyDown={(e) => onKey(e, i.i)}>
                       <WidgetCard item={i} grid={grid}>
@@ -364,7 +362,14 @@ function App() {
       </main>
 
       {menu && createPortal(<div className="catch" onClick={() => setMenu(null)}><div className="menu fixed" role="menu" style={{ left: menu.x, top: menu.y }} onClick={(e) => e.stopPropagation()}>
-        {sizesOf(menu.id).map((s) => { const c = items.find((i) => i.i === menu.id)!; const on = variantOf(grid, c.w, c.h) === s; return <button key={s} role="menuitemradio" aria-checked={on} autoFocus={on} onClick={() => setSize(menu.id, s)}>{on ? "✓ " : ""}{SIZE_NAME[s]}</button>; })}
+        {(() => {
+          const c = items.find((i) => i.i === menu.id)!;
+          return <>
+            {WIDTHS[grid].map(([v, w]) => <button key={v} role="menuitemradio" aria-checked={c.w === w} autoFocus={c.w === w} onClick={() => { resize(menu.id, w, c.h, `rozmiar ${v}`); setMenu(null); }}>{c.w === w ? "✓ " : ""}{SIZE_NAME[v]}</button>)}
+            <hr />
+            <div className="step"><span>Wysokość: {c.h}</span><button role="menuitem" aria-label="Niższy" disabled={c.h <= MIN_H} onClick={() => resize(menu.id, c.w, c.h - 1, "niższy")}>−</button><button role="menuitem" aria-label="Wyższy" disabled={c.h >= MAX_H[grid]} onClick={() => resize(menu.id, c.w, c.h + 1, "wyższy")}>+</button></div>
+          </>;
+        })()}
         <hr /><button role="menuitem" onClick={() => startGrab(menu.id)}>Przenieś strzałkami</button>
         <button role="menuitem" className="danger" onClick={() => remove(menu.id)}>Usuń z dashboardu</button>
       </div></div>, document.body)}
@@ -382,7 +387,7 @@ function App() {
             <label><input type="checkbox" checked={swap} onChange={(e) => setSwap(e.target.checked)} /> Wypchnięty widget zajmuje zwolnione miejsce (zamiana)</label>
             <label><input type="checkbox" checked={narrow} onChange={(e) => setNarrow(e.target.checked)} /> Układ telefonu na komputerze</label>
             <label>Czas przytrzymania <select value={delay} onChange={(e) => setDelay(Number(e.target.value))}>{[200, 300, 400, 500].map((d) => <option key={d} value={d}>{d} ms</option>)}</select></label>
-            <pre>{`siatka: ${grid} (${Math.round(width)} px) · edycja: ${edit} · cofnięć: ${past.length}\nzamontowania: ${JSON.stringify(mounts)}\n${shown.map((i) => `${i.i.padEnd(13)} x${i.x} y${i.y} ${i.w}×${i.h} ${variantOf(grid, i.w, i.h)}`).join("\n")}\n\n${log.join("\n")}`}</pre>
+            <pre>{`siatka: ${grid} (${Math.round(width)} px) · edycja: ${edit} · cofnięć: ${past.length}\nzamontowania: ${JSON.stringify(mounts)}\n${shown.map((i) => `${i.i.padEnd(13)} x${i.x} y${i.y} ${i.w}×${i.h} ${variantOf(grid, i.w)}`).join("\n")}\n\n${log.join("\n")}`}</pre>
           </div>
         )}
         <div className="pill"><button aria-label="Poprzedni wariant" onClick={() => cycle(-1)}>←</button><span>{mode.toUpperCase()} · {MODES[mode]}</span><button aria-label="Następny wariant" onClick={() => cycle(1)}>→</button><button aria-label="Ustawienia prototypu" aria-expanded={panel} onClick={() => setPanel(!panel)}>⚙</button></div>
