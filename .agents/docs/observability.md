@@ -80,7 +80,7 @@ Remotes reach Sentry only through `@flaner/shared/utils` / `hooks`, which are si
 
 ## Content Security Policy
 
-`packages/core/vercel.json` (report-only today, exact hosts only, #305):
+`packages/core/vercel.json` (enforced, exact hosts only, #305; a host missing from it is blocked for users. Rollback: revert the file and redeploy the host):
 
 - The SDK sends every envelope (errors, spans, logs, replays) to the same-origin `tunnel: "/monitoring"`; a `vercel.json` rewrite (before the SPA fallback) proxies it to `https://o4512534402433024.ingest.de.sentry.io/api/<project-id>/envelope/`, which authenticates it by the DSN in the envelope header. Ad blockers drop requests to `*.sentry.io` (`ERR_BLOCKED_BY_CLIENT`), not to the app's own origin. Covered by `connect-src 'self'`; the project id is copied by hand like the report URL below.
 - `connect-src` allows the org's ingest host `https://o4512534402433024.ingest.de.sentry.io` (the project is in the EU region).
