@@ -2,6 +2,7 @@ import { MFE_NAMES, type MfeName } from "@flaner/shared/constants";
 import type { WidgetProps } from "@flaner/shared/types";
 import { CalendarDays, type LucideIcon } from "lucide-react";
 import { lazyProvider } from "../mf";
+import type { Grid } from "../utils/arrangement";
 
 type Range = { min: number; max: number };
 
@@ -13,7 +14,7 @@ type WidgetConfig = {
   descriptionKey: string;
   Icon: LucideIcon;
   /** Allowed sizes on each grid, in cells */
-  sizes: Record<"phone" | "desktop", { columns: Range; rows: Range }>;
+  sizes: Record<Grid, { columns: Range; rows: Range }>;
   /** The app the title leads to */
   path: string;
   /** The app's federation name and the module it exposes for the widget (default export, `WidgetProps`) */

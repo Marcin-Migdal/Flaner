@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 /** A widget's form on Start: the columns it takes pick it, its height never does. A phone has no medium. */
 export type WidgetSize = "small" | "medium" | "large";
 
-/** What a widget puts in the header Start draws around it. */
+/** What a widget puts in the header Start draws around it; another button or menu entries are new optional fields here. */
 export type WidgetHeader = {
   /** Set while the widget's list does not fit: the length of the whole list, shown as "All (N)" leading to the app. */
   allCount?: number;

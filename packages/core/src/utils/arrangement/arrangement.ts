@@ -3,11 +3,14 @@ import type { WidgetSize } from "@flaner/shared/types";
 /** A widget's position and size on one grid, in grid cells */
 export type Place = { x: number; y: number; w: number; h: number };
 
-/** One widget of the dashboard; the phone and the desktop grid each have their own arrangement */
-export type DashboardWidget = { id: string; phone: Place; desktop: Place };
+/** The grids that have their own arrangement */
+export type Grid = "phone" | "desktop";
+
+/** One widget of the dashboard */
+export type DashboardWidget = { id: string } & Record<Grid, Place>;
 
 /** `single`: too narrow even for the phone grid, so the widgets stand in one column (display only) */
-export type GridMode = "phone" | "desktop" | "single";
+export type GridMode = Grid | "single";
 
 export type ArrangedWidget = { id: string; place: Place; size: WidgetSize };
 
@@ -27,7 +30,7 @@ export const getGridMode = (width: number): GridMode => {
 };
 
 /** Columns alone pick the size variant; a phone has no medium */
-const getSize = (columns: number, grid: "phone" | "desktop"): WidgetSize => {
+const getSize = (columns: number, grid: Grid): WidgetSize => {
   if (grid === "phone") return columns === 1 ? "small" : "large";
   if (columns <= 2) return "small";
   return columns === 3 ? "medium" : "large";

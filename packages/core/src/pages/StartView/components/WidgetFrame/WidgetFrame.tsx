@@ -1,5 +1,5 @@
 import type { WidgetHeader, WidgetProps } from "@flaner/shared/types";
-import { buttonVariants, OverflowTooltip } from "@flaner/ui-components";
+import { buttonVariants, Card, OverflowTooltip } from "@flaner/ui-components";
 import { Suspense, useId, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -24,7 +24,7 @@ export const WidgetFrame = ({ widget, size, rows, contentHeight, style }: Widget
   const skeleton = <WidgetSkeleton size={size} contentHeight={contentHeight} />;
 
   return (
-    <section aria-labelledby={titleId} className={styles.root} style={style}>
+    <Card role="region" aria-labelledby={titleId} padding="none" className={styles.root} style={style}>
       <header className={styles.header}>
         <span aria-hidden="true" className={styles.icon}>
           <Icon />
@@ -32,7 +32,7 @@ export const WidgetFrame = ({ widget, size, rows, contentHeight, style }: Widget
         <h2 id={titleId} className={styles.title}>
           <OverflowTooltip content={name}>
             <Link to={widget.path} className={styles.titleLink}>
-              {name}
+              <span className={styles.titleText}>{name}</span>
             </Link>
           </OverflowTooltip>
         </h2>
@@ -49,6 +49,6 @@ export const WidgetFrame = ({ widget, size, rows, contentHeight, style }: Widget
           </Suspense>
         </WidgetErrorBoundary>
       </div>
-    </section>
+    </Card>
   );
 };

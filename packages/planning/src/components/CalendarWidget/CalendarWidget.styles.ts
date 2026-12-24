@@ -1,5 +1,8 @@
 import { cn, cva } from "@flaner/shared/utils";
 
+const linkStates =
+  "hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+
 // The frame Start draws is the CSS container `widget`; 18.75rem = 300 px at the default font size.
 // Heights must match NEXT_EVENT_HEIGHT and ROW_HEIGHT in CalendarWidget.tsx.
 export const calendarWidgetStyles = {
@@ -8,7 +11,7 @@ export const calendarWidgetStyles = {
   item: "h-12",
   next: cn(
     "grid h-full grid-cols-[auto_minmax(0,1fr)] content-center gap-x-3.5 overflow-hidden rounded-lg",
-    "hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    linkStates,
     "@max-[18.75rem]/widget:gap-x-2 @max-[18.75rem]/widget:gap-y-1",
   ),
   nextDate: "row-span-2 self-center @max-[18.75rem]/widget:row-span-1",
@@ -16,13 +19,13 @@ export const calendarWidgetStyles = {
     "line-clamp-2 self-end text-base leading-5 font-semibold text-foreground break-normal [overflow-wrap:anywhere]",
     "@max-[18.75rem]/widget:self-center @max-[18.75rem]/widget:text-sm @max-[18.75rem]/widget:leading-5",
   ),
-  // "Sat · 5 people / in 9 days"; narrow: "Sat / in 9 days · 5 people"
-  nextMeta: "flex flex-wrap text-xs text-muted-foreground @max-[18.75rem]/widget:col-span-2",
+  // "Sat · 5 people / in 9 days"; narrow: "Sat / in 9 days · 5 people", where people that do not fit wrap out of sight
+  nextMeta: "flex max-h-8 flex-wrap overflow-hidden text-xs text-muted-foreground @max-[18.75rem]/widget:col-span-2",
   nextWhen: "min-w-0 truncate",
   nextBreak: "h-0 basis-full @max-[18.75rem]/widget:order-1",
   row: cn(
     "flex h-full items-center gap-3 rounded-lg",
-    "hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    linkStates,
     "@max-[18.75rem]/widget:gap-2",
   ),
   rowText: "flex min-w-0 flex-1 flex-col",

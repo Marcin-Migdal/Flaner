@@ -53,7 +53,7 @@ test.describe("Start dashboard", () => {
     await expect(start.widgetRows("Calendar")).toHaveCount(1);
     await expect(start.allLink("Calendar")).toBeHidden();
     await start.widget("Calendar").getByText(LONG_NAME).hover();
-    await expect(page.getByRole("tooltip")).toHaveText(LONG_NAME);
+    await expect(start.tooltip).toHaveText(LONG_NAME);
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(start.widgetRows("Calendar")).toHaveCount(2);

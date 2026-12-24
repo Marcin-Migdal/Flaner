@@ -4,10 +4,13 @@ import { type Locator, type Page } from "@playwright/test";
 export class StartPage {
   readonly page: Page;
   readonly heading: Locator;
+  /** The full text of a clipped name, while it is hovered. */
+  readonly tooltip: Locator;
 
   constructor(page: Page) {
     this.page = page;
     this.heading = page.getByRole("heading", { level: 1, name: "Start", exact: true });
+    this.tooltip = page.getByRole("tooltip");
   }
 
   async goto() {

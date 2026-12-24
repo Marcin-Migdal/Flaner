@@ -160,8 +160,8 @@ describe("StartView", () => {
     const region = await calendar();
     expect(region.querySelector("[data-slot=skeleton]")).toBeInTheDocument();
 
-    await act(async () => finishLoading?.({ default: ({ skeleton }: WidgetProps) => <div data-testid="data">{skeleton}</div> }));
-    expect((await screen.findByTestId("data")).querySelector("[data-slot=skeleton]")).toBeInTheDocument();
+    await act(async () => finishLoading?.({ default: ({ skeleton }: WidgetProps) => <div role="group">{skeleton}</div> }));
+    expect((await screen.findByRole("group")).querySelector("[data-slot=skeleton]")).toBeInTheDocument();
   });
 
   it("survives a widget that throws or cannot be loaded", async () => {
