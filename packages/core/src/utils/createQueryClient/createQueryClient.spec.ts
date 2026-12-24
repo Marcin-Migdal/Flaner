@@ -66,6 +66,23 @@ describe("createQueryClient", () => {
     expect(failure).not.toHaveBeenCalled();
   });
 
+  it("only logs a failing query of a widget on Start, with the widget and its app, also when it refreshes shown data", async () => {
+    const queryClient = createQueryClient();
+    const error = new Error("boom");
+    const meta = { widget: { id: "calendar", remote: "planning" } };
+    queryClient.setQueryData(["events"], []);
+
+    await queryClient.prefetchQuery({ queryKey: ["events"], queryFn: () => Promise.reject(error), meta });
+
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(logError).toHaveBeenCalledWith("query", error, {
+      operation: ["events"],
+      meta,
+      tags: { widget: "calendar", remote: "planning" },
+    });
+    expect(failure).not.toHaveBeenCalled();
+  });
+
   it("times every query fetch in a span named by its key", async () => {
     const queryClient = createQueryClient();
 

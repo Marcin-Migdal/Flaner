@@ -48,6 +48,11 @@
     "title": "Start",
     "allCount": "All ({{count}})",
     "widgetFailed": "Could not load",
+    "widgetFailedAgain": "Still could not load",
+    "widgetSlow": "This is taking longer than usual",
+    "widgetOffline": "Not available offline",
+    "widgetRetry": "Try again",
+    "refreshPage": "Refresh the page",
     "widgets": {
       "calendar": {
         "name": "Calendar",

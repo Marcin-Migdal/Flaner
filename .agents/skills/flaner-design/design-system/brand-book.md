@@ -61,7 +61,7 @@ Use these before inventing anything. Names are the real component names.
 | View title | `PageHeader` | `icon` in a `brand-subtle` tile, `title`, optional `description`, `actions` on the right, optional `back` link above |
 | Panel / surface | `Card` (+ `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`) | `variant` default / subtle / interactive; `padding` none / sm / md |
 | Row in a list | `ListItem` | `leading` (avatar / icon), `title`, `description`, `trailing` actions (`Button isBusy` for the pending one, the other disabled); `variant` card / plain; `interactive` |
-| Nothing to show | `EmptyState` | `icon`, `title`, `description`, `action`; `variant` plain / card |
+| Nothing to show | `EmptyState` | `icon`, `title`, `description`, `action`; `variant` plain / card; `size` sm / md / compact (every message inside a widget on Start: bare icon, one sentence, at most one `outline` button) |
 | Loading | `Skeleton` | same size as the content |
 | Status / counter | `Badge` | `variant` neutral / outline / brand / success / warning / danger / info / solid / solid-danger; `shape` pill / tag / count |
 | Actions | `Button` | `variant` brand (default, the main action — there are no black buttons) / outline / secondary / ghost / destructive / link; `size` xs–xl, icon sizes; `isBusy` spinner. "Cancel" in a dialog is always `outline` |

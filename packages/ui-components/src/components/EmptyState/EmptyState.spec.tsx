@@ -25,6 +25,12 @@ describe("EmptyState", () => {
     expect(container.querySelectorAll("p")).toHaveLength(0);
   });
 
+  it("compact: shows a bare icon instead of the brand tile", () => {
+    render(<EmptyState title="x" size="compact" icon={<svg data-testid="icon" />} />);
+
+    expect(screen.getByTestId("icon").parentElement).not.toHaveClass("bg-brand-subtle");
+  });
+
   it("applies the card variant", () => {
     render(<EmptyState title="x" variant="card" data-testid="empty" />);
 

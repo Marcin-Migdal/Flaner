@@ -58,4 +58,24 @@ test.describe("Start dashboard", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(start.widgetRows("Calendar")).toHaveCount(2);
   });
+
+  test("a widget that cannot be loaded says so, and loads after Try again or once the connection is back", async ({ page, context }) => {
+    const user = await signInAsNewUser(page);
+    await seedDatedEvent(user, "Dinner", 9);
+    const start = new StartPage(page);
+    const calendar = start.widget("Calendar");
+    const widgetModule = /CalendarWidget\.tsx/;
+    await page.route(widgetModule, (route) => route.abort());
+    await start.goto();
+    await expect(calendar).toContainText("Could not load");
+
+    await context.setOffline(true);
+    await expect(calendar).toContainText("Not available offline");
+    await context.setOffline(false);
+    await expect(calendar).toContainText("Could not load");
+
+    await page.unroute(widgetModule);
+    await calendar.getByRole("button", { name: "Try again" }).click();
+    await expect(start.widgetRows("Calendar")).toHaveText(/Dinner/);
+  });
 });
