@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { loadRemote, registerRemotes } from "@module-federation/runtime";
-import { lazyMfeRoutes, lazyProvider, loadMfeNavigation, RemoteLoadError } from "./mf";
+import { lazyMfeRoutes, lazyProvider, loadMfeNavigation, RemoteLoadError, renewableProvider } from "./mf";
 
 const { startSpan } = vi.hoisted(() => ({
   startSpan: vi.fn(<T,>(_options: { name: string; op: string }, callback: () => T) => callback()),
@@ -57,6 +57,37 @@ describe("module federation utilities (mf.ts)", () => {
       const lazyFn = (LazyComp as unknown as LazyInternal)._payload._result;
 
       await expect(lazyFn()).rejects.toThrow("Failed to load remote module settings/NonExistent");
+    });
+  });
+
+  describe("renewableProvider", () => {
+    it("keeps one lazy component until it is renewed, and the new one loads the module again", async () => {
+      vi.mocked(loadRemote).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      vi.mocked(loadRemote).mockResolvedValueOnce({ default: () => React.createElement("div", null, "Loaded at last") });
+      class Boundary extends React.Component<{ children: React.ReactNode }, { hasFailed: boolean }> {
+        override state = { hasFailed: false };
+        static getDerivedStateFromError() {
+          return { hasFailed: true };
+        }
+        override render() {
+          return this.state.hasFailed ? "Failed" : this.props.children;
+        }
+      }
+      const draw = (Form: React.ComponentType) =>
+        render(React.createElement(Boundary, null, React.createElement(React.Suspense, null, React.createElement(Form))));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const provider = renewableProvider("planning", "ExpenseForm");
+      const first = provider.Component;
+      expect(provider.Component).toBe(first);
+      draw(first);
+      expect(await screen.findByText("Failed")).toBeInTheDocument();
+
+      provider.renew();
+      expect(provider.Component).not.toBe(first);
+      draw(provider.Component);
+      expect(await screen.findByText("Loaded at last")).toBeInTheDocument();
+      expect(vi.mocked(loadRemote).mock.calls).toEqual([["planning/ExpenseForm"], ["planning/ExpenseForm"]]);
     });
   });
 

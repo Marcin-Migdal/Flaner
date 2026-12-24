@@ -5,6 +5,7 @@ import { router } from "./router";
 vi.mock("../../mf", () => ({
   lazyMfeRoutes: vi.fn(),
   lazyProvider: vi.fn(() => () => <div data-testid="mock-mfe" />),
+  renewableProvider: vi.fn(() => ({ Component: () => <div data-testid="mock-mfe" />, renew: vi.fn() })),
 }));
 
 describe("router", () => {
