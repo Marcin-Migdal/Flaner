@@ -34,6 +34,23 @@ describe("OverflowTooltip", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("A very long payee name");
   });
 
+  it("shows the full text of a part cut off after a number of lines", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <OverflowTooltip content="A very long event name">
+        <a href="/event">
+          <span style={{ WebkitLineClamp: 2 }}>A very long event…</span>
+        </a>
+      </OverflowTooltip>,
+    );
+    const name = screen.getByText("A very long event…");
+    Object.defineProperty(name, "scrollHeight", { value: 60 });
+    Object.defineProperty(name, "clientHeight", { value: 40 });
+
+    await user.hover(name);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("A very long event name");
+  });
+
   it("mounts no tooltip until a cut-off text is hovered", () => {
     renderWithProviders(
       <OverflowTooltip content="A very long payee name">

@@ -44,15 +44,15 @@
     "showMore": "Pokaż więcej",
     "emptySearch": "Brak wyników"
   },
-  "home": {
-    "title": "Witaj w Flaner",
-    "subtitle": "Twój osobisty asystent planowania i organizacji.",
-    "cards": {
-      "shopping": "Zarządzaj listami zakupów i kategoriami produktów bez opóźnień.",
-      "planning": "Planuj wyjazdy i koordynuj wydarzenia ze swoimi znajomymi.",
-      "community": "Znajdź znajomych i twórz grupy.",
-      "settings": "Dostosuj motyw, zmień nazwę wyświetlaną i awatar.",
-      "tools": "Kalkulatory, asystent filamentów 3D (Spooler) i narzędzia użytkowe."
+  "start": {
+    "title": "Start",
+    "allCount": "Wszystkie ({{count}})",
+    "widgetFailed": "Nie udało się wczytać",
+    "widgets": {
+      "calendar": {
+        "name": "Terminarz",
+        "description": "Najbliższe wydarzenia i ile dni do nich zostało"
+      }
     }
   },
   "errorBoundary": {

@@ -2052,5 +2052,26 @@
       "voteOf": "{{name}}: {{vote}}",
       "summary": "Available: {{yes}}, maybe: {{maybe}}, unavailable: {{no}}, not voted: {{none}}"
     }
+  },
+  "calendarWidget": {
+    "people_one": "{{count}} person",
+    "people_other": "{{count}} people",
+    "today": "today",
+    "tomorrow": "tomorrow",
+    "inDays": "in {{count}} days",
+    "ongoing": "Ongoing",
+    "underWay": "under way",
+    "endsToday": "ends today",
+    "untilDate": "until {{date}}",
+    "noneWithDate": "No events with a date",
+    "untilWeekday": {
+      "0": "until Sunday",
+      "1": "until Monday",
+      "2": "until Tuesday",
+      "3": "until Wednesday",
+      "4": "until Thursday",
+      "5": "until Friday",
+      "6": "until Saturday"
+    }
   }
 }

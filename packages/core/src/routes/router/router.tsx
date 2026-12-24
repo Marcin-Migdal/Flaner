@@ -7,7 +7,7 @@ import { ShellLayout } from "../../components/ShellLayout";
 import { lazyMfeRoutes, lazyProvider } from "../../mf";
 import { MFE_REGISTRY } from "../../mfeRegistry";
 import { AuthView } from "../../pages/AuthView";
-import { HomeView } from "../../pages/HomeView";
+import { StartView } from "../../pages/StartView";
 import { ProtectedRoute, PublicRoute } from "../guards";
 
 // Helper to wrap component in Suspense container to show loader immediately during transition
@@ -52,7 +52,7 @@ export const router = wrapCreateBrowserRouter(createBrowserRouter)([
         children: [
           {
             path: "/",
-            element: <HomeView />,
+            element: <StartView />,
           },
           {
             element: <Outlet />,

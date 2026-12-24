@@ -104,9 +104,9 @@ for (const theme of ["light", "dark"] as const) {
 
     await signIn(page, user);
     await expect(
-      page.getByRole("heading", { name: "Witaj w Flaner" }),
+      page.getByRole("heading", { name: "Start", exact: true }),
     ).toBeVisible();
-    await expect(page.getByRole("main").getByRole("link")).toHaveCount(5);
+    await expect(page.getByRole("region", { name: "Terminarz" })).toBeVisible();
     await shoot(page, `home-${theme}`);
 
     await page.setViewportSize(VIEWPORTS.mobile);
