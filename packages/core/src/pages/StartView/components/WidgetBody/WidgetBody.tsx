@@ -1,5 +1,6 @@
 import type { WidgetHeader, WidgetProps } from "@flaner/shared/types";
 import { Button, EmptyState } from "@flaner/ui-components";
+import { useQueryClient } from "@tanstack/react-query";
 import { CloudAlert, Hourglass, WifiOff } from "lucide-react";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -77,6 +78,7 @@ export const WidgetBody = ({ widget, size, rows, contentHeight, onHeaderChange }
   const [{ attempt, hasRetried }, setRun] = useState({ attempt: 0, hasRetried: false });
   const [isLoading, setIsLoading] = useState(false);
   const [overdue, setOverdue] = useState<LoadingProps["overdue"]>(null);
+  const queryClient = useQueryClient();
   const { Component } = widget;
   const reason = isOnline ? "slow" : "offline";
 
@@ -89,6 +91,23 @@ export const WidgetBody = ({ widget, size, rows, contentHeight, onHeaderChange }
       setOverdue(null);
     };
   }, [isLoading, reason]);
+
+  // An empty answer is in doubt only if it came without a connection, not when the connection dropped later
+  const [wasOnline, setWasOnline] = useState(isOnline);
+  const [isInDoubt, setIsInDoubt] = useState(!isOnline);
+  if (wasOnline !== isOnline) {
+    setWasOnline(isOnline);
+    setIsInDoubt(!isOnline && isLoading);
+  }
+
+  // Back online with nothing to show yet: what its queries answered from an empty cache is asked for again
+  useEffect(() => {
+    if (!isLoading || isOnline) return;
+    return () => {
+      if (!navigator.onLine) return;
+      void queryClient.resetQueries({ predicate: ({ meta, state }) => meta?.widget?.id === widget.id && state.data !== undefined });
+    };
+  }, [isLoading, isOnline, queryClient, widget.id]);
 
   const restart = (retried: boolean) => setRun((run) => ({ attempt: run.attempt + 1, hasRetried: retried }));
 
@@ -116,7 +135,7 @@ export const WidgetBody = ({ widget, size, rows, contentHeight, onHeaderChange }
           rows={rows}
           contentHeight={contentHeight}
           skeleton={skeleton}
-          isOffline={!isOnline}
+          isOffline={isInDoubt}
           onHeaderChange={onHeaderChange}
         />
       </Suspense>

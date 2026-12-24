@@ -25,6 +25,7 @@ export type WidgetHeader = {
  *   fetches a failed query again (do not use `throwOnError`, it blocks that).
  * - Data is there but refreshing it failed: keep showing it.
  * - An empty answer while `isOffline`: return `skeleton`, because Firestore's cache cannot tell "none" from "not saved".
+ *   Back online, Start resets the queries marked as the widget's (below), so they ask again.
  * - Nothing to show: the widget's own `EmptyState` with `size="compact"`, one sentence and at most one button.
  *
  * Its queries pass `meta: { widget: { id, remote } }`: no error toast, and the widget and its app as Sentry tags.
@@ -37,7 +38,7 @@ export type WidgetProps = {
   contentHeight?: number;
   /** Returned while there is no data: a skeleton that turns into the slow or offline message by itself */
   skeleton?: ReactNode;
-  /** No connection: an empty answer may only mean that nothing is saved on this device */
+  /** The widget loads without a connection: an empty answer may only mean that nothing is saved on this device */
   isOffline?: boolean;
   /** Replaces what the widget has in the header; stable between renders */
   onHeaderChange?: (header: WidgetHeader) => void;

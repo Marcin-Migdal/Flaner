@@ -49,7 +49,7 @@ Flaner is a personal planning app for friends and small groups: plan events and 
 - Focus: always visible, `ring-2` in `ring`.
 - Disabled: 50% opacity, no pointer.
 - Loading: `Skeleton` shapes the size of the content for data; a spinner inside the button for an action. Never a blank screen.
-- Error: `Alert` for a block, `FieldError` under a field, toast for background failures.
+- Error: `Alert` for a block, `EmptyState` `size="compact"` with "Try again" inside a widget on Start, `FieldError` under a field, toast for background failures.
 - Empty: `EmptyState` (icon tile + title + one sentence + optional action).
 
 ## Components (`@flaner/ui-components`)

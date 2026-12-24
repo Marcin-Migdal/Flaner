@@ -2,7 +2,7 @@ import { loadRemote } from "@module-federation/runtime";
 import type { WidgetProps } from "@flaner/shared/types";
 import { createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import { onlineManager, useQuery } from "@tanstack/react-query";
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../../public/locales/en/common.json";
@@ -51,7 +51,12 @@ const settle = async () => {
 /** A widget built on a query, as the contract asks: the skeleton without data, a throw when that failed */
 const queryWidget = (queryFn: () => Promise<string[]>) =>
   function QueryWidget({ skeleton, isOffline, onHeaderChange }: WidgetProps) {
-    const { data, error } = useQuery({ queryKey: ["items"], queryFn, staleTime: Infinity });
+    const { data, error } = useQuery({
+      queryKey: ["items"],
+      queryFn,
+      staleTime: Infinity,
+      meta: { widget: { id: "calendar", remote: "planning" } },
+    });
     useEffect(() => onHeaderChange?.({ allCount: 7 }), [onHeaderChange]);
     if (!data && error) throw error;
     if (!data || (isOffline && data.length === 0)) return skeleton;
@@ -69,8 +74,9 @@ const renderStart = async (lng = "en") => {
 
 const calendar = () => within(screen.getByRole("region", { name: /Calendar|Terminarz/ }));
 const hasSkeleton = () => screen.getByRole("region", { name: "Calendar" }).querySelector("[data-slot=skeleton]") !== null;
+// Not user-event: its own waiting for timers and the fake clock block each other
 const click = async (name: string) => {
-  act(() => calendar().getByRole("button", { name }).click());
+  fireEvent.click(calendar().getByRole("button", { name }));
   await settle();
 };
 const expectNeighbourToWork = () => expect(screen.getByText("Neighbour works")).toBeInTheDocument();
@@ -173,10 +179,10 @@ describe("StartView: states of a widget", () => {
     await renderStart();
     await wait(5000);
     await act(async () => finishModule({ default: queryWidget(() => new Promise((resolve) => (finishData = resolve))) }));
-    await wait(2900);
+    await wait(2500);
     expect(hasSkeleton()).toBe(true);
 
-    await wait(200);
+    await wait(600);
     expect(calendar().getByText("This is taking longer than usual")).toBeInTheDocument();
     expect(calendar().getByRole("button", { name: "Refresh the page" })).toBeInTheDocument();
     expect(hasSkeleton()).toBe(false);
@@ -215,14 +221,30 @@ describe("StartView: states of a widget", () => {
     expect(calendar().getByText("Saved dinner")).toBeInTheDocument();
   });
 
-  it("does not take an empty answer for the truth while offline", async () => {
+  it("does not take an empty answer for the truth while offline, and asks again once the connection is back", async () => {
     isOnline = false;
-    calendarLoads = [module(queryWidget(() => Promise.resolve([])))];
+    let answer = (_items: string[]) => {};
+    const queryFn = vi.fn().mockResolvedValueOnce([]).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    calendarLoads = [module(queryWidget(queryFn))];
     await renderStart();
     await wait(1000);
     expect(calendar().getByText("Not available offline")).toBeInTheDocument();
 
     await goOnline(true);
+    expect(calendar().queryByText("Nothing here")).not.toBeInTheDocument();
+    expect(hasSkeleton()).toBe(true);
+    await act(async () => answer(["Dinner"]));
+    await settle();
+    expect(calendar().getByText("Dinner")).toBeInTheDocument();
+  });
+
+  it("keeps saying that there is nothing to show when the connection drops after that was known", async () => {
+    calendarLoads = [module(queryWidget(() => Promise.resolve([])))];
+    await renderStart();
+    expect(calendar().getByText("Nothing here")).toBeInTheDocument();
+
+    await goOnline(false);
+    await wait(2000);
     expect(calendar().getByText("Nothing here")).toBeInTheDocument();
   });
 

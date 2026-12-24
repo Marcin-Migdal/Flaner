@@ -15,7 +15,7 @@ This project uses shadcn/ui with a light and a dark theme driven by the semantic
 |---|---|
 | Surface / panel | `Card` (+ `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`); `variant` `default` / `subtle` / `interactive`, `padding` `none` / `sm` / `md` |
 | View title | `PageHeader` (`title`, `description`, `icon`, `actions`, `back`, `as`) |
-| Nothing to show | `EmptyState` (`icon`, `title`, `description`, `action`, `variant` `plain` / `card`) |
+| Nothing to show | `EmptyState` (`icon`, `title`, `description`, `action`, `variant` `plain` / `card`, `size` `sm` / `md` / `compact` for a widget on Start) |
 | Row in a list | `ListItem` (`leading`, `title`, `description`, `trailing`, `interactive`, `asChild`) |
 | Person | `Avatar` (`name`, `src`, `variant` `brand` = initials on the brand gradient, `neutral`) — it computes the initials; never `getInitials` in an MFE, never a hand-made gradient on the fallback |
 | Side panel | `SidePanel` (`title`, `description`) inside `Sheet` — never copy the `SheetContent` class string |

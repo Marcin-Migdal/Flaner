@@ -75,7 +75,7 @@ test.describe("Start dashboard", () => {
     await expect(calendar).toContainText("Could not load");
 
     await page.unroute(widgetModule);
-    await calendar.getByRole("button", { name: "Try again" }).click();
+    await start.retry("Calendar");
     await expect(start.widgetRows("Calendar")).toHaveText(/Dinner/);
   });
 });

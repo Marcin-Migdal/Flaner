@@ -17,7 +17,7 @@ Errors, performance and error replays of the whole app (host + every MFE) go to 
 | React root errors | `createRoot(..., { onUncaughtError, onCaughtError, onRecoverableError })` → `Sentry.reactErrorHandler` (with the component stack; still printed to the console) |
 | MFE route errors | `MfeRouteErrorBoundary` → `logError("route", …)` (a render error, e.g. a `lazyProvider` remote, is captured first by React's `onCaughtError`; Sentry then skips the repeat, so that event has no `scope` tag) |
 | Remote that fails to load | `RemoteLoadError` (`mf.ts`): message `Failed to load remote module <remote>/<expose>`, field `remote`, the original error as `cause` |
-| Widget that throws or does not load | `WidgetErrorBoundary` on Start → `logError("widget", …)`, the widget id in `operation` (`onCaughtError` leaves it to the boundary: `utils/reportCaughtError`) |
+| Widget that throws or does not load | `WidgetErrorBoundary` on Start → `logError("widget", …)`, the widget id in `operation` (`onCaughtError` captures it first, with the same tags: `utils/createCaughtErrorHandler`) |
 | Failed query of a widget on Start | As any query, but with `meta: { widget: { id, remote } }`: the `widget` and `remote` tags and no toast |
 | Service worker registration failure | `registerSW({ onRegisterError })` → `logError` |
 

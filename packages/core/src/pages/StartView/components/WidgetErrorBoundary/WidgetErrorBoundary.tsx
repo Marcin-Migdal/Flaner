@@ -18,10 +18,14 @@ export class WidgetErrorBoundary extends Component<WidgetErrorBoundaryProps, { h
     return { hasFailed: true };
   }
 
+  /** Sentry tags of its errors */
+  get tags() {
+    return { widget: this.props.widgetId, remote: this.props.remote };
+  }
+
   override componentDidCatch(error: Error) {
-    const { widgetId, remote, onError } = this.props;
-    logError("widget", error, { operation: widgetId, tags: { widget: widgetId, remote } });
-    onError();
+    logError("widget", error, { operation: this.props.widgetId, tags: this.tags });
+    this.props.onError();
   }
 
   override render() {
