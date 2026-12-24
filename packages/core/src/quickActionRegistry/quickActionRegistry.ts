@@ -1,0 +1,39 @@
+import { MFE_NAMES, type MfeName } from "@flaner/shared/constants";
+import { CalendarPlus, PiggyBank, type LucideIcon } from "lucide-react";
+
+type QuickActionBase = {
+  /** Kept in saved dashboards: never renamed or reused */
+  id: string;
+  /** Text in `common` */
+  labelKey: string;
+  Icon: LucideIcon;
+  /** The federation name of the app it belongs to */
+  app: MfeName;
+};
+
+/** Opens a form on Start: the module the app exposes for it (default export, `QuickActionFormProps`) */
+export type FormQuickAction = QuickActionBase & { module: string };
+
+/** Leads to an address of the app that opens the form there */
+type LinkQuickAction = QuickActionBase & { path: string };
+
+export type QuickAction = FormQuickAction | LinkQuickAction;
+
+/** The quick actions that exist: a new one is one more entry in the PR that builds it. */
+export const QUICK_ACTIONS: QuickAction[] = [
+  {
+    id: "addEvent",
+    labelKey: "start.quickActions.addEvent",
+    Icon: CalendarPlus,
+    app: MFE_NAMES.PLANNING,
+    module: "AddEventForm",
+  },
+  {
+    // In the Budget, behind its own unlock
+    id: "addTransaction",
+    labelKey: "start.quickActions.addTransaction",
+    Icon: PiggyBank,
+    app: MFE_NAMES.PLANNING,
+    path: "/planning/budget/transactions?add=1",
+  },
+];

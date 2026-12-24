@@ -11,6 +11,7 @@ import { DEFAULT_ARRANGEMENT, findWidget } from "../../widgetRegistry";
 import { DashboardEditBar } from "./components/DashboardEditBar";
 import { DashboardGrid, DashboardSkeleton, type DashboardGridEditing } from "./components/DashboardGrid";
 import { useGridMode } from "./components/DashboardGrid/useGridMode";
+import { QuickActions } from "./components/QuickActions";
 import { startViewStyles } from "./StartView.styles";
 import { useDashboardEditor } from "./useDashboardEditor";
 import { useRemovedToast } from "./useRemovedToast";
@@ -95,6 +96,8 @@ export function StartView() {
           }
         />
       )}
+      {/* Choosing the actions while editing is #422; one that leads away would drop the changes */}
+      {!isEditing && (isKnown || !dashboard.isError) && <QuickActions ids={arrangement.quickActions} isLoading={!isKnown} />}
       {renderDashboard()}
     </div>
   );

@@ -19,6 +19,7 @@ Errors, performance and error replays of the whole app (host + every MFE) go to 
 | Remote that fails to load | `RemoteLoadError` (`mf.ts`): message `Failed to load remote module <remote>/<expose>`, field `remote`, the original error as `cause` |
 | Widget that throws or does not load | `WidgetErrorBoundary` on Start → `logError("widget", …)`, the widget id in `operation` (`onCaughtError` captures it first, with the same tags: `utils/createCaughtErrorHandler`) |
 | Failed query of a widget on Start | As any query, but with `meta: { widget: { id, remote } }`: the `widget` and `remote` tags and no toast |
+| Quick action whose form throws or does not load | `QuickActionErrorBoundary` on Start → `logError("quickAction", …)`, the action id in `operation` (`onCaughtError` captures it first, so that event has no `scope` tag, like a route error) |
 | Service worker registration failure | `registerSW({ onRegisterError })` → `logError` |
 
 `logError` reports each error object once (a `WeakSet`), and Sentry also skips an exception object it has already captured.

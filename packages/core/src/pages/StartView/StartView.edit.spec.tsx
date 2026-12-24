@@ -137,9 +137,28 @@ describe("StartView, the saved dashboard and edit mode", () => {
     expect(await screen.findByText("Could not load your dashboard")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Calendar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Quick actions" })).not.toBeInTheDocument();
 
     await user.click(button("Try again"));
     expect(await calendar()).toBeInTheDocument();
+  });
+
+  it("shows the saved quick actions once they are known, and hides the strip while editing", async () => {
+    let answer: ((dashboard: DashboardDoc) => void) | undefined;
+    account.read.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await openStart();
+    await screen.findByRole("status", { name: "Loading..." });
+    expect(screen.queryByRole("group", { name: "Quick actions" })).not.toBeInTheDocument();
+
+    answer?.({ arrangement: { ...ARRANGEMENT, quickActions: ["addTransaction", "from-the-future"] } });
+    const strip = await screen.findByRole("group", { name: "Quick actions" });
+    expect(within(strip).getByRole("link", { name: "Add a transaction" })).toBeInTheDocument();
+    expect(within(strip).queryByRole("button", { name: "Add an event" })).not.toBeInTheDocument();
+
+    await startEditing();
+    expect(strip).not.toBeInTheDocument();
+    await user.click(button("Cancel"));
+    expect(screen.getByRole("group", { name: "Quick actions" })).toBeInTheDocument();
   });
 
   it("puts the edit bar in place of the heading and switches the widgets off without restarting them", async () => {

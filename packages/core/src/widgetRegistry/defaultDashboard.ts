@@ -12,7 +12,10 @@ export const DEFAULT_DASHBOARD: DashboardWidget[] = [
   { id: "budget-summary", phone: { x: 0, y: 5, w: 2, h: 3 }, desktop: { x: 3, y: 3, w: 3, h: 3 } },
 ];
 
-/** The default dashboard's quick actions, in order */
+/**
+ * The default dashboard's quick actions, in order (ids from `quickActionRegistry`). One missing from the catalogue is
+ * not built yet and is not drawn (Add an expense #420).
+ */
 export const DEFAULT_QUICK_ACTIONS: string[] = ["addExpense", "addEvent", "addTransaction"];
 
 /** What a user who has never edited the dashboard sees */
