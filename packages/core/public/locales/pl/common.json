@@ -71,6 +71,11 @@
     "empty": "Nie masz tu żadnych widżetów",
     "allCount": "Wszystkie ({{count}})",
     "widgetFailed": "Nie udało się wczytać",
+    "widgetFailedAgain": "Nadal nie udało się wczytać",
+    "widgetSlow": "To trwa dłużej niż zwykle",
+    "widgetOffline": "Niedostępne bez internetu",
+    "widgetRetry": "Spróbuj ponownie",
+    "refreshPage": "Odśwież stronę",
     "widgets": {
       "calendar": {
         "name": "Terminarz",

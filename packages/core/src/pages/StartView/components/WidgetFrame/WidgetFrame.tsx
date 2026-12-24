@@ -1,12 +1,11 @@
 import type { WidgetHeader, WidgetProps } from "@flaner/shared/types";
 import { cn } from "@flaner/shared/utils";
 import { buttonVariants, Card, OverflowTooltip } from "@flaner/ui-components";
-import { Suspense, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { WidgetEntry } from "../../../../widgetRegistry";
-import { WidgetErrorBoundary } from "../WidgetErrorBoundary";
-import { WidgetSkeleton } from "../WidgetSkeleton";
+import { WidgetBody } from "../WidgetBody";
 import { widgetFrameStyles as styles } from "./WidgetFrame.styles";
 
 type WidgetFrameProps = Required<Pick<WidgetProps, "size" | "rows" | "contentHeight">> & {
@@ -23,9 +22,8 @@ export const WidgetFrame = ({ widget, size, rows, contentHeight, style, editMenu
   const { t } = useTranslation("common");
   const titleId = useId();
   const [header, setHeader] = useState<WidgetHeader>({});
-  const { Icon, Component } = widget;
+  const { Icon } = widget;
   const name = t(widget.nameKey);
-  const skeleton = <WidgetSkeleton size={size} contentHeight={contentHeight} />;
 
   return (
     <Card role="region" aria-labelledby={titleId} padding="none" className={styles.root} style={style}>
@@ -52,11 +50,7 @@ export const WidgetFrame = ({ widget, size, rows, contentHeight, style, editMenu
         {editMenu}
       </header>
       <div inert={isEditing} className={cn(styles.content, isEditing && styles.contentEditing)}>
-        <WidgetErrorBoundary widgetId={widget.id} message={t("start.widgetFailed")}>
-          <Suspense fallback={skeleton}>
-            <Component size={size} rows={rows} contentHeight={contentHeight} skeleton={skeleton} onHeaderChange={setHeader} />
-          </Suspense>
-        </WidgetErrorBoundary>
+        <WidgetBody widget={widget} size={size} rows={rows} contentHeight={contentHeight} onHeaderChange={setHeader} />
       </div>
     </Card>
   );

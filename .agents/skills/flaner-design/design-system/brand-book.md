@@ -49,7 +49,7 @@ Flaner is a personal planning app for friends and small groups: plan events and 
 - Focus: always visible, `ring-2` in `ring`.
 - Disabled: 50% opacity, no pointer.
 - Loading: `Skeleton` shapes the size of the content for data; a spinner inside the button for an action. Never a blank screen.
-- Error: `Alert` for a block, `FieldError` under a field, toast for background failures.
+- Error: `Alert` for a block, `EmptyState` `size="compact"` with "Try again" inside a widget on Start, `FieldError` under a field, toast for background failures.
 - Empty: `EmptyState` (icon tile + title + one sentence + optional action).
 
 ## Components (`@flaner/ui-components`)
@@ -61,7 +61,7 @@ Use these before inventing anything. Names are the real component names.
 | View title | `PageHeader` | `icon` in a `brand-subtle` tile, `title`, optional `description`, `actions` on the right, optional `back` link above |
 | Panel / surface | `Card` (+ `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`) | `variant` default / subtle / interactive; `padding` none / sm / md |
 | Row in a list | `ListItem` | `leading` (avatar / icon), `title`, `description`, `trailing` actions (`Button isBusy` for the pending one, the other disabled); `variant` card / plain; `interactive` |
-| Nothing to show | `EmptyState` | `icon`, `title`, `description`, `action`; `variant` plain / card |
+| Nothing to show | `EmptyState` | `icon`, `title`, `description`, `action`; `variant` plain / card; `size` sm / md / compact (every message inside a widget on Start: bare icon, one sentence, at most one `outline` button) |
 | Loading | `Skeleton` | same size as the content |
 | Status / counter | `Badge` | `variant` neutral / outline / brand / success / warning / danger / info / solid / solid-danger; `shape` pill / tag / count |
 | Actions | `Button` | `variant` brand (default, the main action — there are no black buttons) / outline / secondary / ghost / destructive / link; `size` xs–xl, icon sizes; `isBusy` spinner. "Cancel" in a dialog is always `outline` |

@@ -8,6 +8,8 @@ export type LogErrorScope = "query" | "mutation" | "listener" | "route" | "widge
 export type LogErrorContext = {
   operation?: QueryKey | string;
   meta?: QueryMeta | MutationMeta;
+  /** Further Sentry tags */
+  tags?: Record<string, string>;
 };
 
 // Single structured error log, called only from the global handlers in core (query / mutation cache, window, route and widget error boundaries).
@@ -40,5 +42,5 @@ export const logError = (scope: LogErrorScope, error: Error, context: LogErrorCo
   console.error(LOG_ERROR_PREFIX, error);
   console.groupEnd();
 
-  captureException(error, { tags: { scope, operation, code } });
+  captureException(error, { tags: { ...context.tags, scope, operation, code } });
 };

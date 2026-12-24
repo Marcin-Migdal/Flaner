@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { addDays, format } from "date-fns";
 import { signInAsNewUser } from "../support/helpers/auth";
-import { seedEvent, type E2EUser } from "../support/helpers/emulator";
+import { readDocument, seedEvent, type E2EUser } from "../support/helpers/emulator";
 import { SchedulerPage } from "../support/pages/Scheduler.page";
 import { StartPage } from "../support/pages/Start.page";
 
@@ -82,6 +82,8 @@ test.describe("Start dashboard", () => {
     await expect.poll(async () => (await start.editBar.boundingBox())?.y).toBe(0);
 
     await start.done();
+    // Edit mode closes before the server has the arrangement, and a reload would drop it: the emulators' cache is in memory
+    await expect.poll(() => readDocument(`dashboards/${user.uid}`)).toBeDefined();
     await page.reload();
     await expect(row).toBeVisible();
     const after = await calendar.boundingBox();
@@ -106,5 +108,25 @@ test.describe("Start dashboard", () => {
 
     await start.removedToast("Calendar").getByRole("button", { name: "Undo" }).click();
     await expect(start.widget("Calendar")).toBeVisible();
+  });
+
+  test("a widget that cannot be loaded says so, and loads after Try again or once the connection is back", async ({ page, context }) => {
+    const user = await signInAsNewUser(page);
+    await seedDatedEvent(user, "Dinner", 9);
+    const start = new StartPage(page);
+    const calendar = start.widget("Calendar");
+    const widgetModule = /CalendarWidget\.tsx/;
+    await page.route(widgetModule, (route) => route.abort());
+    await start.goto();
+    await expect(calendar).toContainText("Could not load");
+
+    await context.setOffline(true);
+    await expect(calendar).toContainText("Not available offline");
+    await context.setOffline(false);
+    await expect(calendar).toContainText("Could not load");
+
+    await page.unroute(widgetModule);
+    await start.retry("Calendar");
+    await expect(start.widgetRows("Calendar")).toHaveText(/Dinner/);
   });
 });

@@ -38,6 +38,8 @@ declare module "@tanstack/react-query" {
     };
     queryMeta: {
       errorMessageKey?: string;
+      /** Loaded for a widget on Start: its frame shows the failure, so there is no toast; both ids become Sentry tags. */
+      widget?: { id: string; remote: string };
     };
   }
 }

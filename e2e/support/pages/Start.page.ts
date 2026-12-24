@@ -75,4 +75,9 @@ export class StartPage {
       expect(await this.page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
     }).toPass();
   }
+
+  /** "Try again" in a widget that could not be loaded. */
+  async retry(name: string) {
+    await this.widget(name).getByRole("button", { name: "Try again" }).click();
+  }
 }

@@ -34,8 +34,6 @@ export const calendarWidgetStyles = {
   // 15.625rem = 250 px: only the small variant gets this narrow, a list keeps the days left
   rowPeople: "@max-[15.625rem]/widget:hidden",
   rowLeft: "shrink-0 text-xs text-muted-foreground @max-[15.625rem]/widget:hidden",
-  empty: "flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-foreground @max-[18.75rem]/widget:text-xs",
-  emptyIcon: "size-5 text-muted-foreground",
 };
 
 export const dateTileVariants = cva("flex shrink-0 flex-col items-center justify-center rounded-xl bg-brand-subtle text-brand-text", {
