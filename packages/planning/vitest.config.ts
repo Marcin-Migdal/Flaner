@@ -12,6 +12,7 @@ export default mergeConfig(
     },
     test: {
       name: "planning",
+      setupFiles: [path.resolve(__dirname, "./vitest.setup.ts")],
       include: ["packages/planning/src/**/*.{test,spec}.{ts,tsx}"],
       coverage: {
         provider: "v8",

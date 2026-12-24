@@ -4,7 +4,7 @@ import { createMockUser, renderWithProviders } from "@flaner/test-utils";
 import { useEffect, type ReactNode } from "react";
 import * as budgetApi from "../../../../api/budget";
 import type { BudgetTransaction, UnlockedBudget } from "../../../../api/budget";
-import { BudgetProvider, useBudgetSession } from "../../../../context/BudgetContext";
+import { useBudgetSession } from "../../../../context/BudgetContext";
 import { budgetKeys } from "../../queryKeys";
 import { useUpdateBudgetTransactionsMutation } from "./useUpdateBudgetTransactionsMutation";
 
@@ -59,11 +59,9 @@ const Probe = ({ report }: { report: (mutation: Mutation) => void }) => {
 const setup = async () => {
   let latest: Mutation | undefined;
   const { queryClient } = renderWithProviders(
-    <BudgetProvider>
-      <Unlocked>
-        <Probe report={(mutation) => (latest = mutation)} />
-      </Unlocked>
-    </BudgetProvider>,
+    <Unlocked>
+      <Probe report={(mutation) => (latest = mutation)} />
+    </Unlocked>,
     { user },
   );
   // Cached without a list on screen

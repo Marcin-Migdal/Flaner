@@ -878,7 +878,7 @@
       },
       "lock": {
         "title": "Zablokuj budżet",
-        "description": "To urządzenie zapomni zapamiętany klucz i następnym razem zapyta o hasło.",
+        "description": "Blokuje Budżet we wszystkich otwartych kartach Flanera. To urządzenie zapomni zapamiętany klucz i następnym razem zapyta o hasło.",
         "action": "Zablokuj budżet",
         "actionShort": "Zablokuj"
       },

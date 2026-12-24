@@ -1,3 +1,4 @@
+import type { QueryKey } from "@tanstack/react-query";
 import type { UserType } from "@flaner/shared/types";
 import type { BudgetMonth } from "../../../api/budget";
 import { monthOfDate } from "../../../utils/monthLedger";
@@ -63,6 +64,13 @@ export const budgetKeys = {
   /** A published rate (`getExchangeRate`); never changes, so it is never invalidated. */
   exchangeRate: (from: string, to: string, date: string) => ["budget", "exchangeRate", from, to, date],
 };
+
+/**
+ * A key whose data is decrypted, so Lock budget drops it: every budget key but the two read while locked, the stored
+ * keys and the shared account count (Reset budget).
+ */
+export const isDecryptedBudgetKey = ([scope, name]: QueryKey) =>
+  scope === "budget" && name !== "locked" && name !== "sharedAccountCount";
 
 /** Which keys each budget write makes stale. */
 export const budgetInvalidation = {

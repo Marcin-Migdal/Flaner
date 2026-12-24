@@ -4,7 +4,7 @@ import { renderWithProviders } from "@flaner/test-utils";
 import { useEffect, type ReactNode } from "react";
 import * as budgetApi from "../../api/budget";
 import type { UnlockedBudget } from "../../api/budget";
-import { BudgetProvider, useBudgetSession } from "../../context/BudgetContext";
+import { useBudgetSession } from "../../context/BudgetContext";
 import { budgetKeys } from "../api/queryKeys";
 import { useRecurringSyncPending } from "./useRecurringSyncPending";
 
@@ -32,11 +32,9 @@ const renderUnlocked = <T,>(useHook: () => T) => {
     return unlocked ? children : null;
   };
   const { queryClient } = renderWithProviders(
-    <BudgetProvider>
-      <Unlocked>
-        <Probe />
-      </Unlocked>
-    </BudgetProvider>,
+    <Unlocked>
+      <Probe />
+    </Unlocked>,
   );
   return { current, queryClient };
 };

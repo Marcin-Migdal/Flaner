@@ -14,7 +14,7 @@ import type {
   BudgetTransaction,
   UnlockedBudget,
 } from "../../api/budget";
-import { BudgetProvider, useBudgetSession } from "../../context/BudgetContext";
+import { useBudgetSession } from "../../context/BudgetContext";
 import { BudgetSummaryView } from "./BudgetSummaryView";
 
 let budget: UnlockedBudget;
@@ -104,25 +104,23 @@ const LocationProbe = () => {
 
 const renderView = (entry = "/planning/budget/summary?month=2026-11") =>
   renderWithProviders(
-    <BudgetProvider>
-      <Unlocked>
-        <Routes>
-          <Route path="/planning/budget">
-            <Route
-              path="summary"
-              element={
-                <>
-                  <BudgetSummaryView />
-                  <LocationProbe />
-                </>
-              }
-            />
-            <Route path="transactions" element={<LocationProbe />} />
-            <Route path="planner" element={<LocationProbe />} />
-          </Route>
-        </Routes>
-      </Unlocked>
-    </BudgetProvider>,
+    <Unlocked>
+      <Routes>
+        <Route path="/planning/budget">
+          <Route
+            path="summary"
+            element={
+              <>
+                <BudgetSummaryView />
+                <LocationProbe />
+              </>
+            }
+          />
+          <Route path="transactions" element={<LocationProbe />} />
+          <Route path="planner" element={<LocationProbe />} />
+        </Route>
+      </Routes>
+    </Unlocked>,
     { i18nInstance: i18n, initialEntries: [entry], user },
   );
 

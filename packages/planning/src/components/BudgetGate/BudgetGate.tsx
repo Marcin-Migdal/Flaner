@@ -25,7 +25,7 @@ const RecurringSync = () => {
 export const BudgetGate = ({ children }: BudgetGateProps) => {
   const { t } = usePlanningTranslations();
   const { user } = useAuth();
-  const { budget, setBudget } = useBudgetSession();
+  const { budget, lockCount, setBudget } = useBudgetSession();
   const { data: locked, isPending, isError } = useGetLockedBudgetQuery();
   const navigate = useNavigate();
   // The Budget route's own URL
@@ -59,7 +59,8 @@ export const BudgetGate = ({ children }: BudgetGateProps) => {
     return () => {
       cancelled = true;
     };
-  }, [locked, lockedId, budget, setBudget]);
+    // `lockCount`: Lock budget in another tab also cancels an opening still running here
+  }, [locked, lockedId, lockCount, budget, setBudget]);
 
   if (isOwnBudget) {
     return (
@@ -84,7 +85,8 @@ export const BudgetGate = ({ children }: BudgetGateProps) => {
   }
 
   if (checkedDevice !== lockedId) return <LoadingFallback />;
-  return <BudgetUnlock locked={locked} onUnlock={setBudget} />;
+  // A lock starts the unlock over: a recovery-key unlock waiting for its new passphrase already holds the key
+  return <BudgetUnlock key={lockCount} locked={locked} onUnlock={setBudget} />;
 };
 
 export default BudgetGate;

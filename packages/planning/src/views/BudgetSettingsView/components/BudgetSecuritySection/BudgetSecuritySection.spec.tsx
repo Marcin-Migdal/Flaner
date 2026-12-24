@@ -5,7 +5,7 @@ import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/tes
 import en from "../../../../../public/locales/en/planning.json";
 import * as budgetApi from "../../../../api/budget";
 import type { LockedBudget, UnlockedBudget } from "../../../../api/budget";
-import { BudgetProvider, useBudgetSession } from "../../../../context/BudgetContext";
+import { useBudgetSession } from "../../../../context/BudgetContext";
 import { budgetKeys } from "../../../../hooks/api/queryKeys";
 import * as budgetDevice from "../../../../utils/budgetDevice";
 import { BudgetSecuritySection } from "./BudgetSecuritySection";
@@ -54,10 +54,10 @@ const SessionState = () => {
 const renderSection = async () => {
   vi.mocked(budgetApi.getLockedBudget).mockResolvedValue(locked);
   const { queryClient } = renderWithProviders(
-    <BudgetProvider>
+    <>
       <SessionState />
       <BudgetSecuritySection />
-    </BudgetProvider>,
+    </>,
     { i18nInstance: i18n, user: createMockUser({ uid: "user-1" }) },
   );
   const events = userEvent.setup();

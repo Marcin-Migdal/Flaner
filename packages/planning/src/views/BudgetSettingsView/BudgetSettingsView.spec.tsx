@@ -1,7 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
-import { BudgetProvider } from "../../context/BudgetContext";
 import { BudgetSettingsView } from "./BudgetSettingsView";
 
 vi.mock("../../api/budget", () => ({ getLockedBudget: vi.fn().mockResolvedValue(null) }));
@@ -24,9 +23,7 @@ const i18n = createTestI18n({
 
 const renderView = (entry: string) =>
   renderWithProviders(
-    <BudgetProvider>
-      <BudgetSettingsView />
-    </BudgetProvider>,
+    <BudgetSettingsView />,
     { i18nInstance: i18n, initialEntries: [entry], user: createMockUser() },
   );
 

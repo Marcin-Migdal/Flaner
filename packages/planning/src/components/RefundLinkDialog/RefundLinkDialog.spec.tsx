@@ -6,7 +6,7 @@ import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/tes
 import en from "../../../public/locales/en/planning.json";
 import * as budgetApi from "../../api/budget";
 import type { BudgetAccount, BudgetSplitOff, BudgetTransaction, UnlockedBudget } from "../../api/budget";
-import { BudgetProvider, useBudgetSession } from "../../context/BudgetContext";
+import { useBudgetSession } from "../../context/BudgetContext";
 import { RefundLinkDialog } from "./RefundLinkDialog";
 
 let budget: UnlockedBudget;
@@ -51,11 +51,9 @@ const Unlocked = ({ children }: { children: ReactNode }) => {
 
 const renderDialog = (purchase: BudgetTransaction, splitOff: BudgetSplitOff) =>
   renderWithProviders(
-    <BudgetProvider>
-      <Unlocked>
-        <RefundLinkDialog open onOpenChange={vi.fn()} purchase={purchase} splitOff={splitOff} accounts={accounts} />
-      </Unlocked>
-    </BudgetProvider>,
+    <Unlocked>
+      <RefundLinkDialog open onOpenChange={vi.fn()} purchase={purchase} splitOff={splitOff} accounts={accounts} />
+    </Unlocked>,
     { i18nInstance: createTestI18n({ en: { planning: en } }), user: createMockUser({ uid: "user-1" }) },
   );
 

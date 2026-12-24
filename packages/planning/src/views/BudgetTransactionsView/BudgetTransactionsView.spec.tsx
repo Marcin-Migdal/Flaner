@@ -18,7 +18,7 @@ import type {
   UnlockedBudget,
 } from "../../api/budget";
 import * as exchangeRatesApi from "../../api/exchangeRates";
-import { BudgetProvider, useBudgetSession } from "../../context/BudgetContext";
+import { useBudgetSession } from "../../context/BudgetContext";
 import { BudgetTransactionsView } from "./BudgetTransactionsView";
 
 let budget: UnlockedBudget;
@@ -145,11 +145,9 @@ const Unlocked = ({ children }: { children: ReactNode }) => {
 
 const renderView = (entry = "/planning/budget/transactions?month=2026-11") =>
   renderWithProviders(
-    <BudgetProvider>
-      <Unlocked>
-        <BudgetTransactionsView />
-      </Unlocked>
-    </BudgetProvider>,
+    <Unlocked>
+      <BudgetTransactionsView />
+    </Unlocked>,
     { i18nInstance: i18n, initialEntries: [entry], user },
   );
 

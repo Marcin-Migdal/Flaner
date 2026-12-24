@@ -1,5 +1,5 @@
 import { Card } from "@flaner/ui-components";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LockedBudget, UnlockedBudget } from "../../api/budget";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { rememberBudget } from "../../utils/budgetDevice";
@@ -32,7 +32,17 @@ export const BudgetUnlock = ({ locked, onUnlock }: BudgetUnlockProps) => {
   const [stage, setStage] = useState<Stage>({ kind: "passphrase" });
   const [isResetOpen, setResetOpen] = useState(false);
 
+  // Locked meanwhile (the Budget gate remounts this) or left: a passphrase still being checked must not unlock
+  const isShown = useRef(true);
+  useEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+    };
+  }, []);
+
   const finish = async (budget: UnlockedBudget, remember: boolean) => {
+    if (!isShown.current) return;
     // Storage blocked (private browsing): the budget still opens, it just asks again next time
     if (remember) await rememberBudget(budget).catch(reportError);
     onUnlock(budget);

@@ -1,15 +1,11 @@
-import { useAuth } from "@flaner/shared/context";
 import { useIsMobile } from "@flaner/shared/hooks";
 import { Button, Card, CardHeader, HelpTooltip } from "@flaner/ui-components";
 import { cn } from "@flaner/shared/utils";
 import { FileJson, KeyRound, Lock, ShieldCheck, TriangleAlert } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { ResetBudgetDialog } from "../../../../components/ResetBudgetDialog";
-import { useBudgetSession } from "../../../../context/BudgetContext";
-import { budgetKeys } from "../../../../hooks/api/queryKeys";
+import { lockBudget, useBudgetSession } from "../../../../context/BudgetContext";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
-import { forgetBudget } from "../../../../utils/budgetDevice";
 import { BudgetBackupActions } from "../BudgetBackupActions";
 import { ChangePassphraseDialog } from "../ChangePassphraseDialog";
 import { NewRecoveryKeyDialog } from "../NewRecoveryKeyDialog";
@@ -36,24 +32,14 @@ const Row = ({ icon, title, description, action, danger = false }: RowProps) => 
  */
 export const BudgetSecuritySection = () => {
   const { t } = usePlanningTranslations();
-  const { user } = useAuth();
   // Short button names on a phone: the row's title already says what they act on
   const isMobile = useIsMobile();
-  const { budget, setBudget } = useBudgetSession();
-  const queryClient = useQueryClient();
+  const { budget } = useBudgetSession();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const dialogProps = (name: Dialog) => ({
     open: dialog === name,
     onOpenChange: (open: boolean) => setDialog(open ? name : null),
   });
-
-  const lock = async () => {
-    // Storage blocked: nothing was remembered, so dropping the key from memory is enough
-    if (user) await forgetBudget(user.uid).catch(reportError);
-    setBudget(null);
-    // Decrypted budget data must not outlive the key; the stored (still locked) keys stay for the unlock screen
-    queryClient.removeQueries({ queryKey: budgetKeys.all, predicate: ({ queryKey }) => queryKey[1] !== "locked" });
-  };
 
   return (
     <div className={styles.root}>
@@ -95,7 +81,7 @@ export const BudgetSecuritySection = () => {
             title={t("budget.security.lock.title")}
             description={t("budget.security.lock.description")}
             action={
-              <Button variant="outline" onClick={lock}>
+              <Button variant="outline" onClick={lockBudget}>
                 <Lock aria-hidden="true" />
                 {t(isMobile ? "budget.security.lock.actionShort" : "budget.security.lock.action")}
               </Button>
