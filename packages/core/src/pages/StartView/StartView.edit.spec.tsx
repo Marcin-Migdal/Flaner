@@ -9,6 +9,11 @@ import type { DashboardArrangement, DashboardDoc } from "../../api/dashboards";
 import type { DashboardWidget } from "../../utils/arrangement";
 import en from "../../../public/locales/en/common.json";
 import pl from "../../../public/locales/pl/common.json";
+// Loaded once before the tests: the first import compiles all of Start, which on a slow CI runner takes longer than a
+// test may. The tests import it again after `vi.resetModules()`, already compiled.
+import "@flaner/test-utils";
+import "@flaner/ui-components";
+import "./StartView";
 
 vi.mock("@module-federation/runtime", () => ({ registerRemotes: vi.fn(), loadRemote: vi.fn() }));
 

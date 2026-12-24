@@ -7,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as DashboardsApi from "../../api/dashboards";
 import en from "../../../public/locales/en/common.json";
 import pl from "../../../public/locales/pl/common.json";
+// Loaded once before the tests: the first import compiles all of Start, which on a slow CI runner takes longer than a
+// test may. The tests import it again after `vi.resetModules()`, already compiled.
+import "@flaner/test-utils";
+import "./StartView";
 
 const { logError } = vi.hoisted(() => ({ logError: vi.fn() }));
 
