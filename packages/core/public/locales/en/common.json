@@ -80,6 +80,10 @@
       "calendar": {
         "name": "Calendar",
         "description": "Your next events and how many days are left"
+      },
+      "splits": {
+        "name": "Splits",
+        "description": "How much you owe and are owed, and in which split groups"
       }
     },
     "quickActions": {

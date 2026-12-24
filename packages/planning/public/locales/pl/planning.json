@@ -2164,5 +2164,20 @@
       "5": "do piątku",
       "6": "do soboty"
     }
+  },
+  "splitsWidget": {
+    "youOwe": "Do oddania",
+    "youAreOwed": "Do odzyskania",
+    "moreCurrencies_one": "jeszcze {{count}} waluta",
+    "moreCurrencies_few": "jeszcze {{count}} waluty",
+    "moreCurrencies_many": "jeszcze {{count}} walut",
+    "moreCurrencies_other": "jeszcze {{count}} waluty",
+    "youPay": "Oddajesz {{amount}}",
+    "paysYou": "Oddaje Ci {{amount}}",
+    "waiting": "Czeka na potwierdzenie",
+    "waitingShort": "Czeka",
+    "none": "Nie masz jeszcze rozliczeń",
+    "goToSplits": "Przejdź do Rozliczeń",
+    "allSettled": "Wszystko rozliczone"
   }
 }

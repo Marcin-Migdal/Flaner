@@ -52,8 +52,12 @@ const FakeWidget = ({ size, rows, contentHeight }: WidgetProps) => {
   );
 };
 
-const serveCalendar = (Widget: (props: WidgetProps) => React.ReactNode) =>
-  vi.mocked(loadRemote).mockResolvedValue({ default: Widget });
+type WidgetModule = { default: (props: WidgetProps) => React.ReactNode };
+
+/** The tests watch the Calendar; the other widgets of the default dashboard load and stay blank */
+const answerCalendar = (load: () => Promise<WidgetModule>) =>
+  vi.mocked(loadRemote).mockImplementation((id) => (id === "planning/CalendarWidget" ? load() : Promise.resolve({ default: () => null })));
+const serveCalendar = (Widget: WidgetModule["default"]) => answerCalendar(() => Promise.resolve({ default: Widget }));
 
 // The catalogue keeps each widget's lazy component, so every test starts with a fresh one (and so with fresh providers)
 const renderStart = async (lng = "en") => {
@@ -97,9 +101,12 @@ describe("StartView", () => {
   it("draws only the widgets that exist, each in its own place", async () => {
     await renderStart();
 
-    // The default dashboard also holds Waiting for you, Splits and Budget Summary
-    expect(await screen.findAllByRole("region")).toHaveLength(1);
+    // The default dashboard also holds Waiting for you and Budget Summary
+    expect(await screen.findAllByRole("region")).toHaveLength(2);
     expect(await calendar()).toHaveStyle({ gridColumn: "4 / span 3", gridRow: "1 / span 3" });
+    const splits = screen.getByRole("region", { name: "Splits" });
+    expect(splits).toHaveStyle({ gridColumn: "1 / span 3", gridRow: "4 / span 3" });
+    expect(within(splits).getByRole("link", { name: "Splits" })).toHaveAttribute("href", "/planning/splits");
   });
 
   it("shows the default quick actions that exist and keeps the dashboard under an open form", async () => {
@@ -119,11 +126,11 @@ describe("StartView", () => {
     expect(screen.getByText("medium, 3 rows, 13 rem, 0 clicks")).toBeInTheDocument();
   });
 
-  it("loads only the widget's module, not its whole app", async () => {
+  it("loads only the widgets' modules, not their whole app", async () => {
     await renderStart();
     await screen.findByText(/^medium/);
 
-    expect(vi.mocked(loadRemote).mock.calls).toEqual([["planning/CalendarWidget"]]);
+    expect(vi.mocked(loadRemote).mock.calls).toEqual([["planning/CalendarWidget"], ["planning/SplitsWidget"]]);
   });
 
   it("switches to the phone arrangement and back while the window narrows, without restarting the widgets", async () => {
@@ -181,8 +188,8 @@ describe("StartView", () => {
   });
 
   it("shows a skeleton while the widget's module loads and hands it to the widget for its data", async () => {
-    let finishLoading: ((module: { default: typeof FakeWidget }) => void) | undefined;
-    vi.mocked(loadRemote).mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+    let finishLoading: ((module: WidgetModule) => void) | undefined;
+    answerCalendar(() => new Promise((resolve) => (finishLoading = resolve)));
     await renderStart();
 
     const region = await calendar();
@@ -202,7 +209,7 @@ describe("StartView", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Start" })).toBeInTheDocument();
     unmount();
 
-    vi.mocked(loadRemote).mockRejectedValue(new TypeError("Failed to fetch"));
+    answerCalendar(() => Promise.reject(new TypeError("Failed to fetch")));
     await renderStart();
     await waitFor(() => expect(screen.getByText("Could not load")).toBeInTheDocument());
     expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/planning/scheduling");

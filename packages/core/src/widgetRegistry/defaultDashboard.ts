@@ -3,7 +3,7 @@ import type { DashboardWidget } from "../utils/arrangement";
 
 /**
  * The first default dashboard, in full. Widgets missing from the catalogue are not built yet and are not drawn
- * (Waiting for you #406, Splits #404, Budget Summary #410).
+ * (Waiting for you #406, Budget Summary #410).
  */
 export const DEFAULT_DASHBOARD: DashboardWidget[] = [
   { id: "waiting", phone: { x: 0, y: 0, w: 2, h: 3 }, desktop: { x: 0, y: 0, w: 3, h: 3 } },

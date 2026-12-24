@@ -3,6 +3,7 @@ export * from "./useGetGroupExpensesQuery";
 export * from "./useGetGroupSettlementsQuery";
 export * from "./useGetUserSchedulerEventsRealtimeQuery";
 export * from "./useGetUserSplitGroupsRealtimeQuery";
+export * from "./useGetPendingSettlementsRealtimeQuery";
 export * from "./useSearchParticipantsQuery";
 export * from "./useGetLockedBudgetQuery";
 export * from "./useGetBudgetProfileQuery";
