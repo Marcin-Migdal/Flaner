@@ -1,22 +1,101 @@
 import { useToday } from "@flaner/shared/hooks";
-import { PageHeader } from "@flaner/ui-components";
+import { Button, EmptyState, PageHeader } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
 import { enUS, pl } from "date-fns/locale";
-import { House } from "lucide-react";
+import { CloudAlert, House, LayoutDashboard, Pencil } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { DEFAULT_DASHBOARD } from "../../widgetRegistry";
-import { DashboardGrid } from "./components/DashboardGrid";
+import { useDashboardQuery, useSaveDashboardMutation } from "../../hooks";
+import { makeRoom } from "../../utils/arrangement";
+import { DEFAULT_ARRANGEMENT, findWidget } from "../../widgetRegistry";
+import { DashboardEditBar } from "./components/DashboardEditBar";
+import { DashboardGrid, DashboardSkeleton, type DashboardGridEditing } from "./components/DashboardGrid";
+import { useGridMode } from "./components/DashboardGrid/useGridMode";
 import { startViewStyles } from "./StartView.styles";
+import { useDashboardEditor } from "./useDashboardEditor";
+import { useRemovedToast } from "./useRemovedToast";
+
+const isShown = (id: string) => !!findWidget(id);
 
 export function StartView() {
   const { t, i18n } = useTranslation("common");
   const today = useToday();
   const locale = i18n.language.startsWith("pl") ? pl : enUS;
+  const { ref, mode } = useGridMode();
+
+  const dashboard = useDashboardQuery();
+  const isKnown = dashboard.data !== undefined;
+  const editor = useDashboardEditor(dashboard.data?.arrangement ?? DEFAULT_ARRANGEMENT);
+  const { arrangement, isEditing, canUndo, removedId } = editor;
+  const save = useSaveDashboardMutation({ onShown: editor.close });
+  useRemovedToast(removedId, editor.undo);
+
+  const editBarRef = useRef<HTMLElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  // The button just pressed is gone or disabled: the focus must not fall back to the top of the page
+  useEffect(() => {
+    const bar = editBarRef.current;
+    const focused = document.activeElement;
+    if (isEditing && (!bar?.contains(focused) || focused?.matches(":disabled"))) bar?.focus();
+    if (!isEditing && wasEditing.current) editButtonRef.current?.focus();
+    wasEditing.current = isEditing;
+  }, [isEditing, canUndo, removedId]);
+
+  const editing: DashboardGridEditing = {
+    onPlace: (grid, id, to) =>
+      editor.change((current) => ({ ...current, widgets: makeRoom(current.widgets, { grid, id, to, isShown }) })),
+    onRemove: (id) => editor.change((current) => ({ ...current, widgets: current.widgets.filter((widget) => widget.id !== id) })),
+  };
+
+  const renderDashboard = () => {
+    if (!mode) return null;
+    if (!isKnown && dashboard.isError) {
+      return (
+        <EmptyState
+          icon={<CloudAlert />}
+          title={t("start.loadFailed")}
+          action={
+            <Button variant="outline" size="lg" onClick={() => dashboard.refetch()}>
+              {t("start.retry")}
+            </Button>
+          }
+        />
+      );
+    }
+    if (!isKnown) return <DashboardSkeleton mode={mode} />;
+    if (!arrangement.widgets.some(({ id }) => isShown(id))) return <EmptyState icon={<LayoutDashboard />} title={t("start.empty")} />;
+    return <DashboardGrid mode={mode} widgets={arrangement.widgets} editing={isEditing && mode !== "single" ? editing : undefined} />;
+  };
 
   return (
-    <div className={startViewStyles.root}>
-      <PageHeader icon={<House />} title={t("start.title")} description={format(parseISO(today), "EEEE, d MMMM", { locale })} />
-      <DashboardGrid widgets={DEFAULT_DASHBOARD} />
+    <div ref={ref} className={startViewStyles.root}>
+      {isEditing ? (
+        <DashboardEditBar
+          ref={editBarRef}
+          canUndo={canUndo}
+          onCancel={editor.close}
+          onUndo={editor.undo}
+          onDone={() => (editor.hasChanges ? save.mutate(arrangement) : editor.close())}
+        />
+      ) : (
+        <PageHeader
+          icon={<House />}
+          title={t("start.title")}
+          description={format(parseISO(today), "EEEE, d MMMM", { locale })}
+          actions={
+            // The single column of a very narrow screen is for display only (the widgets get no `editing` there either)
+            !(dashboard.isError && !isKnown) &&
+            mode !== "single" && (
+              <Button ref={editButtonRef} variant="outline" size="lg" disabled={!isKnown} onClick={editor.open}>
+                <Pencil aria-hidden="true" />
+                {t("start.edit.open")}
+              </Button>
+            )
+          }
+        />
+      )}
+      {renderDashboard()}
     </div>
   );
 }

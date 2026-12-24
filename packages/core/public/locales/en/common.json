@@ -46,6 +46,29 @@
   },
   "start": {
     "title": "Start",
+    "edit": {
+      "open": "Edit",
+      "title": "Editing the dashboard",
+      "hint": "Open the ⋮ menu of a widget to change its size or remove it.",
+      "undo": "Undo",
+      "done": "Done",
+      "menu": "Options of the widget {{name}}",
+      "size": "Size",
+      "sizes": {
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large"
+      },
+      "height": "Height: {{rows}}",
+      "lower": "One row lower",
+      "higher": "One row higher",
+      "remove": "Remove from dashboard",
+      "removed": "Removed: {{name}}"
+    },
+    "loadFailed": "Could not load your dashboard",
+    "retry": "Try again",
+    "saveFailed": "Could not save your dashboard",
+    "empty": "You have no widgets here",
     "allCount": "All ({{count}})",
     "widgetFailed": "Could not load",
     "widgetFailedAgain": "Still could not load",

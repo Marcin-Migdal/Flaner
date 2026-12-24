@@ -60,3 +60,6 @@ export const createWidgetEntry = (widget: WidgetConfig) => {
 export const WIDGETS = CONFIG.map(createWidgetEntry);
 
 export type WidgetEntry = ReturnType<typeof createWidgetEntry>;
+
+/** Undefined for a widget this version does not know: it is not drawn, but stays in the saved dashboard */
+export const findWidget = (id: string): WidgetEntry | undefined => WIDGETS.find((widget) => widget.id === id);

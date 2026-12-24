@@ -1,19 +1,28 @@
 import { loadRemote } from "@module-federation/runtime";
 import type { WidgetProps } from "@flaner/shared/types";
-import { createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import { onlineManager, useQuery } from "@tanstack/react-query";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as DashboardsApi from "../../api/dashboards";
 import en from "../../../public/locales/en/common.json";
 import pl from "../../../public/locales/pl/common.json";
+// Loaded once before the tests: the first import compiles all of Start, which on a slow CI runner takes longer than a
+// test may. The tests import it again after `vi.resetModules()`, already compiled.
+import "@flaner/test-utils";
+import "./StartView";
 
 const { logError } = vi.hoisted(() => ({ logError: vi.fn() }));
 
 vi.mock("@module-federation/runtime", () => ({ registerRemotes: vi.fn(), loadRemote: vi.fn() }));
+// A user who has never edited the dashboard sees the default one
+vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
+  getDashboard: () => Promise.resolve({}),
+  saveDashboardArrangement: () => Promise.resolve(),
+}));
 vi.mock("@flaner/shared/utils", async () => ({ ...(await vi.importActual("@flaner/shared/utils")), logError }));
 
-/** Start with fresh modules: the catalogue keeps each widget's lazy component */
+/** Start with fresh modules (and so with fresh providers): the catalogue keeps each widget's lazy component */
 const importStart = async () => {
   vi.resetModules();
   // A second widget next to the Calendar, to see that it keeps working
@@ -21,9 +30,13 @@ const importStart = async () => {
     const actual = await vi.importActual<typeof import("../../widgetRegistry")>("../../widgetRegistry");
     const calendarEntry = actual.WIDGETS.filter(({ id }) => id === "calendar");
     const neighbour = actual.createWidgetEntry({ ...calendarEntry[0], id: "splits", nameKey: "start.title", app: "tools", module: "NeighbourWidget" });
-    return { ...actual, WIDGETS: [...calendarEntry, neighbour] };
+    const widgets = [...calendarEntry, neighbour];
+    return { ...actual, WIDGETS: widgets, findWidget: (id: string) => widgets.find((widget) => widget.id === id) };
   });
-  return (await import("./StartView")).StartView;
+  const { createMockUser, createTestI18n, renderWithProviders } = await import("@flaner/test-utils");
+  const { StartView } = await import("./StartView");
+  const i18nInstance = createTestI18n({ en: { common: en }, pl: { common: pl } });
+  return { i18nInstance, render: () => renderWithProviders(<StartView />, { i18nInstance, user: createMockUser() }) };
 };
 
 type WidgetModule = { default: (props: WidgetProps) => React.ReactNode };
@@ -64,10 +77,9 @@ const queryWidget = (queryFn: () => Promise<string[]>) =>
   };
 
 const renderStart = async (lng = "en") => {
-  const StartView = await importStart();
-  const i18n = createTestI18n({ en: { common: en }, pl: { common: pl } });
-  void i18n.changeLanguage(lng);
-  const view = renderWithProviders(<StartView />, { i18nInstance: i18n });
+  const { i18nInstance, render } = await importStart();
+  void i18nInstance.changeLanguage(lng);
+  const view = render();
   await settle();
   return view;
 };
@@ -117,14 +129,13 @@ describe("StartView: states of a widget", () => {
 
   it("asks for the module again when Start is opened after a failed load", async () => {
     calendarLoads = [broken, module(() => <p>Events</p>)];
-    const StartView = await importStart();
-    const i18nInstance = createTestI18n({ en: { common: en } });
-    const { unmount } = renderWithProviders(<StartView />, { i18nInstance });
+    const { render } = await importStart();
+    const { unmount } = render();
     await settle();
     expect(calendar().getByText("Could not load")).toBeInTheDocument();
     unmount();
 
-    renderWithProviders(<StartView />, { i18nInstance });
+    render();
     await settle();
     expect(calendar().getByText("Events")).toBeInTheDocument();
   });

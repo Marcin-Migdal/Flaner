@@ -30,13 +30,13 @@ export const toast = {
       duration: options?.duration,
     });
   },
-  message: (message: string, options?: ToastOptions) => {
+  /** Returns the id to `dismiss` it by. */
+  message: (message: string, options?: ToastOptions) =>
     sonnerToast(message, {
       description: options?.description,
       duration: options?.duration,
       action: options?.action,
-    });
-  },
+    }),
   /** Fully custom content (e.g. a clickable card); the same `id` replaces instead of stacking a duplicate. */
   custom: (render: (id: string | number) => ReactElement, options?: { id?: string; duration?: number }) => {
     sonnerToast.custom(render, { id: options?.id, duration: options?.duration });
