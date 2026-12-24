@@ -1,0 +1,50 @@
+import { MFE_NAMES, type MfeName } from "@flaner/shared/constants";
+import type { WidgetProps } from "@flaner/shared/types";
+import { CalendarDays, type LucideIcon } from "lucide-react";
+import { lazyProvider } from "../mf";
+import type { Grid } from "../utils/arrangement";
+
+type Range = { min: number; max: number };
+
+type WidgetConfig = {
+  /** Kept in saved dashboards: never renamed or reused */
+  id: string;
+  /** Texts in `common` */
+  nameKey: string;
+  descriptionKey: string;
+  Icon: LucideIcon;
+  /** Allowed sizes on each grid, in cells */
+  sizes: Record<Grid, { columns: Range; rows: Range }>;
+  /** The app the title leads to */
+  path: string;
+  /** The app's federation name and the module it exposes for the widget (default export, `WidgetProps`) */
+  app: MfeName;
+  module: string;
+  /** The day it was released, "yyyy-MM-dd" */
+  addedAt: string;
+};
+
+const DEFAULT_SIZES: WidgetConfig["sizes"] = {
+  phone: { columns: { min: 1, max: 2 }, rows: { min: 2, max: 6 } },
+  desktop: { columns: { min: 2, max: 4 }, rows: { min: 2, max: 8 } },
+};
+
+// Only widgets that exist: a new one is one more entry in the PR that builds it
+const CONFIG: WidgetConfig[] = [
+  {
+    id: "calendar",
+    nameKey: "start.widgets.calendar.name",
+    descriptionKey: "start.widgets.calendar.description",
+    Icon: CalendarDays,
+    sizes: DEFAULT_SIZES,
+    path: "/planning/scheduling",
+    app: MFE_NAMES.PLANNING,
+    module: "CalendarWidget",
+    addedAt: "2026-12-24",
+  },
+];
+
+/** The widget catalogue. Each module loads when its widget is first drawn. */
+export const WIDGETS = CONFIG.map((widget) => ({ ...widget, Component: lazyProvider<WidgetProps>(widget.app, widget.module) }));
+
+export type WidgetEntry = (typeof WIDGETS)[number];

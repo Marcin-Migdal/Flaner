@@ -31,8 +31,13 @@ const isCutOff = (trigger: HTMLElement | null) => {
   const field = input ?? trigger;
   if (!field) return false;
   // Or a part of the child is (a category path shortens its category); not a part hidden in some other way (sr-only)
-  const parts = Array.from(field.querySelectorAll("*")).filter((part) => getComputedStyle(part).textOverflow === "ellipsis");
-  return [field, ...parts].some((element) => element.scrollWidth > element.clientWidth);
+  const elements = [field, ...Array.from(field.querySelectorAll("*"))];
+  return elements.some((element) => {
+    const { textOverflow, webkitLineClamp } = getComputedStyle(element);
+    // Cut after a number of lines (line-clamp): the rest is below, not beside
+    if (Number(webkitLineClamp) > 0) return element.scrollHeight > element.clientHeight;
+    return (element === field || textOverflow === "ellipsis") && element.scrollWidth > element.clientWidth;
+  });
 };
 
 /** What a tap on the text already does something in: there a tooltip would open on top of that action. */

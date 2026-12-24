@@ -2141,5 +2141,28 @@
       "voteOf": "{{name}}: {{vote}}",
       "summary": "Mogę: {{yes}}, ewentualnie: {{maybe}}, nie mogę: {{no}}, bez głosu: {{none}}"
     }
+  },
+  "calendarWidget": {
+    "people_one": "{{count}} osoba",
+    "people_few": "{{count}} osoby",
+    "people_many": "{{count}} osób",
+    "people_other": "{{count}} osoby",
+    "today": "dziś",
+    "tomorrow": "jutro",
+    "inDays": "za {{count}} dni",
+    "ongoing": "Trwa",
+    "underWay": "trwa teraz",
+    "endsToday": "kończy się dziś",
+    "untilDate": "do {{date}}",
+    "noneWithDate": "Brak wydarzeń z terminem",
+    "untilWeekday": {
+      "0": "do niedzieli",
+      "1": "do poniedziałku",
+      "2": "do wtorku",
+      "3": "do środy",
+      "4": "do czwartku",
+      "5": "do piątku",
+      "6": "do soboty"
+    }
   }
 }

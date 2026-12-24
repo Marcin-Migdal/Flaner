@@ -24,6 +24,7 @@ export type SearchedUserType = UserProfile & { invited: boolean; isFriend: boole
 export * from "./navigation";
 export * from "./api";
 export * from "./money";
+export * from "./widget";
 
 import "@tanstack/react-query";
 
