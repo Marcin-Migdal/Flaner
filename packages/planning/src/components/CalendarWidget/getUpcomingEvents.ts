@@ -12,7 +12,7 @@ export type UpcomingEvent = {
   isUnderWay: boolean;
 };
 
-const compareText = (a: string, b: string) => (a < b ? -1 : Number(a > b));
+export const compareText = (a: string, b: string) => (a < b ? -1 : Number(a > b));
 
 /** Whole days from one "yyyy-MM-dd" to another */
 export const daysBetween = (from: string, to: string) => differenceInCalendarDays(parseISO(to), parseISO(from));

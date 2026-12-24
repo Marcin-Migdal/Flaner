@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import type { WidgetProps } from "@flaner/shared/types";
@@ -9,6 +10,10 @@ import * as eventsApi from "../../api/events/endpoints";
 import type { SchedulerEvent } from "../../api/events/types";
 import { CalendarWidget } from "./CalendarWidget";
 
+// The real form is covered by its own spec
+vi.mock("../EventModal", () => ({
+  EventModal: ({ isOpen }: { isOpen?: boolean }) => (isOpen ? <div role="dialog" aria-label="Create event" /> : null),
+}));
 vi.mock("../../api/events/endpoints", () => ({
   getUserSchedulerEvents: vi.fn(),
   subscribeToUserSchedulerEvents: vi.fn(() => vi.fn()),
@@ -32,6 +37,19 @@ const event = (id: string, start: string, end = start, overrides: Partial<Schedu
   ...overrides,
 });
 
+/** An event of five people without a date, on which the first `votedCount` of them (user-1 is the first) voted */
+const voting = (id: string, votedCount: number, overrides: Partial<SchedulerEvent> = {}) => {
+  const votes = Object.fromEntries(Array.from({ length: votedCount }, (_, index) => [`user-${index + 1}`, "yes" as const]));
+  return event(id, "2027-01-05", "2027-01-05", {
+    creatorId: "user-2",
+    isFinalized: false,
+    finalizedSlotKey: undefined,
+    endDate: "2026-12-28",
+    proposedDates: [{ start: "2027-01-05", end: "2027-01-05", color: "blue", votes }],
+    ...overrides,
+  });
+};
+
 const upcoming = [
   event("games", "2027-01-02"),
   event("dinner", "2027-01-08"),
@@ -43,6 +61,11 @@ const upcoming = [
 // Content heights Start passes: 3 desktop rows and 2 phone rows
 const DESKTOP_3_ROWS = 13;
 const PHONE_2_ROWS = 6.75;
+// The large widget: 6 desktop rows, and 4 to 6 phone rows
+const DESKTOP_6_ROWS = 31;
+const PHONE_4_ROWS = 18.25;
+const PHONE_5_ROWS = 24;
+const PHONE_6_ROWS = 29.75;
 
 const renderWidget = (events: SchedulerEvent[], props: WidgetProps = {}, lng = "en") => {
   vi.mocked(eventsApi.getUserSchedulerEvents).mockResolvedValue(events);
@@ -162,6 +185,201 @@ describe("CalendarWidget", () => {
     ]);
   });
 
+  describe("large", () => {
+    const setWidth = (width: number) => vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+    const list = (name?: string) => {
+      const parent = name ? screen.getByRole("region", { name }) : document.body;
+      return within(within(parent).getAllByRole("list")[0])
+        .getAllByRole("listitem")
+        .map((row) => row.querySelector("a")?.getAttribute("href")?.split("#")[1]);
+    };
+    const month = () => screen.queryByRole("grid");
+
+    beforeEach(() => {
+      document.documentElement.style.fontSize = "16px";
+    });
+    afterEach(() => {
+      document.documentElement.style.fontSize = "";
+      vi.restoreAllMocks();
+    });
+
+    it("wide: from 3 rows the month stands beside the events and takes none of their room", async () => {
+      setWidth(730);
+      const onHeaderChange = vi.fn();
+      const { rerender } = renderWidget(upcoming, { size: "large", contentHeight: 7, onHeaderChange });
+      expect(await rows()).toHaveLength(2);
+      expect(month()).not.toBeInTheDocument();
+
+      rerender(<CalendarWidget size="large" contentHeight={DESKTOP_3_ROWS} onHeaderChange={onHeaderChange} />);
+      expect(list()).toHaveLength(4);
+      expect(month()).toHaveAccessibleName("January 2027");
+      expect(onHeaderChange).toHaveBeenLastCalledWith({ allCount: 5 });
+    });
+
+    it("fills up with two events, the month, voting in progress and then more events", async () => {
+      setWidth(311);
+      const events = [...upcoming, voting("trip", 3), voting("cooking", 2)];
+      const { rerender } = renderWidget(events, { size: "large", contentHeight: PHONE_2_ROWS });
+      expect(await rows()).toHaveLength(2);
+      const resize = (contentHeight: number) => rerender(<CalendarWidget size="large" contentHeight={contentHeight} />);
+
+      resize(PHONE_4_ROWS);
+      expect(list()).toEqual(["games", "dinner"]);
+      expect(month()).toBeInTheDocument();
+      expect(screen.queryByRole("region")).not.toBeInTheDocument();
+
+      resize(PHONE_5_ROWS);
+      expect(list()).toEqual(["games", "dinner"]);
+      expect(list("Voting in progress (2)")).toEqual(["cooking"]);
+
+      resize(PHONE_6_ROWS);
+      expect(list()).toEqual(["games", "dinner", "ski"]);
+      expect(month()).toBeInTheDocument();
+      expect(list("Voting in progress")).toEqual(["cooking", "trip"]);
+    });
+
+    it("leaves the month out where a month of six weeks does not fit", async () => {
+      setWidth(311);
+      renderWidget([event("may", "2027-05-15"), event("june", "2027-06-15")], { size: "large", contentHeight: PHONE_4_ROWS });
+
+      expect(await rows()).toHaveLength(2);
+      expect(month()).not.toBeInTheDocument();
+    });
+
+    it("marks the days of the next event's month: a day opens its event, or a short list when there are several", async () => {
+      const user = userEvent.setup();
+      setWidth(730);
+      renderWidget([...upcoming, event("walk", "2027-01-17")], { size: "large", contentHeight: DESKTOP_6_ROWS });
+
+      const grid = await screen.findByRole("grid");
+      expect(within(grid).getAllByRole("link").map((day) => [day.textContent, day.getAttribute("href")])).toEqual([
+        ["2", "/planning/scheduling#games"],
+        ["8", "/planning/scheduling#dinner"],
+        ["16", "/planning/scheduling#ski"],
+        ["18", "/planning/scheduling#ski"],
+        ["30", "/planning/scheduling#birthday"],
+      ]);
+      expect(within(grid).getByRole("link", { name: "2 January: Event games" })).toBeInTheDocument();
+
+      await user.click(within(grid).getByRole("button", { name: "17 January: 2 events" }));
+      const links = within(screen.getByRole("dialog", { name: "17 January" })).getAllByRole("link");
+      expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+        ["Event ski16–18 Jan · 5 people", "/planning/scheduling#ski"],
+        ["Event walkSun · 5 people", "/planning/scheduling#walk"],
+      ]);
+    });
+
+    it("shows the current month for an event under way since an earlier one", async () => {
+      setWidth(730);
+      renderWidget([event("trip", "2026-11-28", "2026-12-27")], { size: "large", contentHeight: DESKTOP_3_ROWS });
+
+      expect(await screen.findByRole("grid")).toHaveAccessibleName("December 2026");
+    });
+
+    it("lists only votes that need nothing from the user, with the number of votes and the deadline, the nearest first", async () => {
+      setWidth(730);
+      const slot = { start: "2027-01-05", end: "2027-01-05", color: "blue" } as const;
+      renderWidget(
+        [
+          event("games", "2027-01-02"),
+          voting("open-ended", 2, { endDate: undefined }),
+          voting("later", 5, { endDate: "2027-01-03" }),
+          voting("last-day", 1, { endDate: "2026-12-24" }),
+          voting("own", 4, { creatorId: "user-1" }),
+          // The user still has to vote on the slot added later
+          voting("new-slot", 0, {
+            proposedDates: [
+              { ...slot, votes: { "user-1": "yes" } },
+              { ...slot, start: "2027-01-06", end: "2027-01-06" },
+            ],
+          }),
+          // A slot that has passed needs no vote
+          voting("passed-slot", 0, {
+            endDate: "2027-01-10",
+            proposedDates: [
+              { ...slot, start: "2026-12-20", end: "2026-12-20" },
+              { ...slot, votes: { "user-1": "no" } },
+            ],
+          }),
+          voting("not-voted", 0),
+          voting("deadline-passed", 3, { endDate: "2026-12-23" }),
+          voting("own-deadline-passed", 3, { creatorId: "user-1", endDate: "2026-12-23" }),
+          voting("own-to-choose", 5, { creatorId: "user-1" }),
+          voting("all-passed", 0, { proposedDates: [{ ...slot, start: "2026-12-20", end: "2026-12-20", votes: { "user-1": "yes" } }] }),
+        ],
+        { size: "large", contentHeight: DESKTOP_6_ROWS },
+      );
+
+      const section = await screen.findByRole("region", { name: "Voting in progress" });
+      expect(within(section).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+        "Event deadline-passed3 of 5 voted · until 23 Dec",
+        "Event last-day1 of 5 voted · until 24 Dec",
+        "Event own4 of 5 voted · until 28 Dec",
+        "Event later5 of 5 voted · until 3 Jan",
+        "Event passed-slot1 of 5 voted · until 10 Jan",
+        "Event open-ended2 of 5 voted",
+      ]);
+      expect(within(section).getAllByRole("link")[0]).toHaveAttribute("href", "/planning/scheduling#deadline-passed");
+    });
+
+    it("without a dated event lists the votes under the sentence, or only counts them when they do not fit", async () => {
+      const events = [voting("trip", 3), voting("cooking", 2)];
+      const { rerender } = renderWidget(events, { size: "large", contentHeight: DESKTOP_3_ROWS });
+      expect(await screen.findByText("No events with a date")).toBeInTheDocument();
+      expect(list("Voting in progress")).toEqual(["cooking", "trip"]);
+      expect(month()).not.toBeInTheDocument();
+
+      rerender(<CalendarWidget size="large" contentHeight={PHONE_2_ROWS} />);
+      expect(screen.getByText("No events with a date. 2 in voting")).toBeInTheDocument();
+      expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    });
+
+    it("speaks Polish", async () => {
+      setWidth(730);
+      renderWidget([...upcoming, event("walk", "2027-01-17"), voting("trip", 3)], { size: "large", contentHeight: DESKTOP_6_ROWS }, "pl");
+
+      expect(await screen.findByRole("region", { name: "Trwa głosowanie" })).toHaveTextContent("3 z 5 zagłosowało · do 28 gru");
+      expect(month()).toHaveAccessibleName("styczeń 2027");
+      expect(screen.getByRole("button", { name: "17 stycznia: 2 wydarzenia" })).toBeInTheDocument();
+    });
+  });
+
+  it("small and medium: count the votes in progress when no event has a date", async () => {
+    renderWidget([voting("trip", 3), voting("cooking", 2), voting("not-voted", 0)], { size: "small" });
+
+    expect(await screen.findByText("No events with a date. 2 in voting")).toBeInTheDocument();
+  });
+
+  it("takes the count out of the header once no event has a date", async () => {
+    const onHeaderChange = vi.fn();
+    const { rerender, queryClient } = renderWidget(upcoming, { onHeaderChange });
+    await rows();
+    expect(onHeaderChange).toHaveBeenLastCalledWith({ allCount: 5 });
+
+    act(() => queryClient.setQueriesData({ queryKey: [] }, [voting("trip", 3)]));
+    rerender(<CalendarWidget onHeaderChange={onHeaderChange} />);
+    expect(await screen.findByText("No events with a date. 1 in voting")).toBeInTheDocument();
+    expect(onHeaderChange).toHaveBeenLastCalledWith({});
+  });
+
+  it("never used: offers the event form, which stays open when the new event arrives", async () => {
+    const user = userEvent.setup();
+    let onEvents: ((events: SchedulerEvent[]) => void) | undefined;
+    vi.mocked(eventsApi.subscribeToUserSchedulerEvents).mockImplementationOnce((_uid, callback) => {
+      onEvents = callback;
+      return vi.fn();
+    });
+    renderWidget([]);
+
+    expect(await screen.findByText("You have no events yet")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add an event" }));
+    expect(await screen.findByRole("dialog", { name: "Create event" })).toBeInTheDocument();
+
+    act(() => onEvents?.([voting("trip", 1)]));
+    expect(await screen.findByText("No events with a date. 1 in voting")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Create event" })).toBeInTheDocument();
+  });
+
   it("shows Start's skeleton while the events load", async () => {
     renderWidget(upcoming, { skeleton: <p>Skeleton</p> });
 
@@ -184,7 +402,7 @@ describe("CalendarWidget", () => {
     expect(screen.getByText("Skeleton")).toBeInTheDocument();
 
     rerender(<CalendarWidget skeleton={skeleton} />);
-    expect(screen.getByText("No events with a date")).toBeInTheDocument();
+    expect(screen.getByText("You have no events yet")).toBeInTheDocument();
   });
 
   it("offline, shows the events saved on the device", async () => {

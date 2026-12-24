@@ -1,4 +1,5 @@
 import type { Bytes, DocumentReference } from "firebase/firestore";
+import type { DashboardArrangement, DashboardDoc } from "../../../packages/core/src/api/dashboards/types";
 import type { FriendRequest, FriendshipDoc } from "../../../packages/community/src/api/users/types";
 import type { Group, GroupInvitation, GroupMember, GroupRole } from "../../../packages/community/src/api/groups/types";
 import { getSlotKey, type EventVotes, type ProposedDateSlot, type SchedulerEvent } from "../../../packages/planning/src/api/events/types";
@@ -353,6 +354,12 @@ export const seedEvent = async (
   };
   await seedDocument(`events/${event.id}`, event);
   return event;
+};
+
+/** Seeds the saved arrangement of `owner`'s dashboard: only these widgets, no quick actions. */
+export const seedDashboard = async (owner: E2EUser, widgets: DashboardArrangement["widgets"]) => {
+  const dashboard: DashboardDoc = { arrangement: { widgets, quickActions: [] } };
+  await seedDocument(`dashboards/${owner.uid}`, dashboard);
 };
 
 export type SeedTemplateOptions = Partial<Pick<FilamentTemplate, "material" | "type" | "colorName" | "colorHex" | "defaultWeight">>;

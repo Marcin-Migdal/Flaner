@@ -16,6 +16,10 @@ export class StartPage {
   /** The actions listed in the open More menu. */
   readonly moreActions: Locator;
   readonly eventForm: Locator;
+  /** The large Calendar's rows of events the user has voted on. */
+  readonly calendarVotes: Locator;
+  /** The short list opened by a day with several events, named after the day. */
+  readonly calendarDayEvents: Locator;
   /** Start's own dialog when a quick action's form could not be loaded. */
   readonly formLoadError: Locator;
   readonly tryAgainButton: Locator;
@@ -32,6 +36,8 @@ export class StartPage {
     this.moreActionsButton = strip.getByRole("button", { name: "More" });
     this.moreActions = page.getByRole("menu", { name: "More" }).getByRole("menuitem");
     this.eventForm = page.getByRole("dialog", { name: "Create event" });
+    this.calendarVotes = page.getByRole("region", { name: "Voting in progress" }).getByRole("listitem");
+    this.calendarDayEvents = page.getByRole("dialog", { name: /^\d+ \w+$/ }).getByRole("link");
     const failedForm = page.getByRole("dialog", { name: "Add an event" });
     this.formLoadError = failedForm.getByText("The form could not be loaded");
     this.tryAgainButton = failedForm.getByRole("button", { name: "Try again" });
@@ -64,6 +70,13 @@ export class StartPage {
   /** The rows of a widget's list. */
   widgetRows(name: string): Locator {
     return this.widget(name).getByRole("listitem");
+  }
+
+  /** A day marked in the Calendar's small month: a link to its event, or a button when there are several. */
+  calendarDay(day: number): Locator {
+    const grid = this.widget("Calendar").getByRole("grid");
+    const name = new RegExp(`^${day} `);
+    return grid.getByRole("link", { name }).or(grid.getByRole("button", { name }));
   }
 
   /** The link in a widget's header to the whole list, shown while the list does not fit. */
