@@ -86,6 +86,33 @@ The user whose action caused a notification.
 **Source notification**:
 A notification tied to an open request or invitation; it disappears when that request or invitation is accepted or rejected.
 
+## Start
+
+**Start**:
+The first screen after signing in, and its place in the menu. It shows the user's dashboard.
+_Avoid_: home, dashboard (that is what Start shows)
+
+**Dashboard**:
+One user's own arrangement of widgets, shown on Start.
+
+**Default dashboard**:
+The arrangement Flaner prepares for everyone who has not saved their own. Which one a user sees depends on when their account was created, so a new release never changes it for them.
+
+**Widget**:
+A block on the dashboard that shows one view of an app, or, like "Waiting for you", gathers something from several apps.
+_Avoid_: tile, card, panel
+
+**Size variant**:
+One of a widget's forms: small, medium or large. The number of columns the widget takes picks it; the height only decides how much of the content fits. On a phone there is no medium.
+
+**Quick action**:
+A button in the strip above the widgets on Start that starts one activity at once, such as adding an expense. The user picks which ones are shown and in what order.
+_Avoid_: shortcut, widget (the strip is not one)
+
+**Waiting item**:
+Something another person cannot move on from until the user responds: a friend request, a group or account invitation, a join request, an event to vote on or to finalize, a settlement to confirm. It stays until it is dealt with, whether or not its notification was read. The "Waiting for you" widget (PL: Czeka na Ciebie) gathers them.
+_Avoid_: notification (that says what happened), task, to-do
+
 ## Scheduler
 
 **Scheduler**:
@@ -104,7 +131,7 @@ One proposed date or date range for an event.
 _Avoid_: proposed date, option, date
 
 **Vote**:
-A participant's answer for one slot: yes, maybe or no.
+A participant's answer for one slot: yes, maybe or no. A participant **has voted** on an event when they have a vote on every slot that has not passed, so slots added later make them vote again.
 _Avoid_: response, availability (the grid of all votes is the **availability grid**)
 
 **Score**:
@@ -167,6 +194,10 @@ _Avoid_: tools (when you mean the Spooler)
 **Spool**:
 One physical roll of filament, with its starting weight and the weight left.
 _Avoid_: roll, reel
+
+**Running low**:
+A spool that is not finished and has less than 20% of its starting weight left.
+_Avoid_: almost empty, low stock
 
 **Finished spool**:
 A spool with nothing left, or one the user marked as finished.
@@ -316,8 +347,12 @@ A browser where the user ticked "Remember this device" while unlocking (it is of
 _Avoid_: trusted device, saved login
 
 **Lock budget**:
-Making this device forget its remembered key, so the Budget asks for the passphrase again. Nothing is deleted.
+Closing the Budget in every open Flaner tab of this browser and making this device forget its remembered key, so the Budget asks for the passphrase again. Nothing is deleted.
 _Avoid_: log out, sign out
+
+**Hide amounts**:
+Replacing the amounts in all Budget widgets on Start with dots, on this device only, until the user shows them again. It guards against a glance and does not lock the Budget.
+_Avoid_: lock (that needs the passphrase to undo), hidden account, excluded transaction
 
 **Safety code**:
 A 20-digit code that two friends can compare (in person or on a call) to be sure the Budget shares an account with the real friend and not someone posing as them. It is the same on both sides and belongs to the pair; comparing it is optional.
