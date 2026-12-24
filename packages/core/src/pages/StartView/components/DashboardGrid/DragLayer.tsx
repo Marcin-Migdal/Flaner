@@ -5,6 +5,7 @@ import type { LayoutConstraint } from "react-grid-layout/core";
 import {
   arrangeWidgets,
   GAP,
+  getMaxColumns,
   getStretchCorner,
   GRID_COLUMNS,
   limitMove,
@@ -23,7 +24,7 @@ import type { DragEngine, GestureKind, Point } from "./useGestures";
 export type Preview = { id: string; kind: GestureKind; widgets: DashboardWidget[] };
 
 export type DragLayerProps = {
-  /** Holds the widgets, found by `data-widget-id` */
+  /** Holds the widgets, found by `data-widget` */
   rootRef: RefObject<HTMLElement | null>;
   grid: Grid;
   widgets: DashboardWidget[];
@@ -36,7 +37,10 @@ type Gesture = { id: string; base: DashboardWidget[]; origin: Place; to: Place; 
 
 const isShown = (id: string) => !!findWidget(id);
 
-const send = (target: EventTarget, type: "mousedown" | "mousemove" | "mouseup", { x, y }: Point) =>
+/** All widgets, as they stand with the gesture's one where it is now */
+const arrange = ({ id, base, to }: Gesture, grid: Grid) => makeRoom(base, { grid, id, to, isShown });
+
+const dispatchMouse = (target: EventTarget, type: "mousedown" | "mousemove" | "mouseup", { x, y }: Point) =>
   target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }));
 
 /** What the layer sets on a widget and clears when it goes */
@@ -72,14 +76,13 @@ export const DragLayer = ({ rootRef, grid, widgets, onReady, onPreview, onPlace 
       arrangeWidgets(widgets, grid).flatMap(({ id, place }): LayoutItem[] => {
         const sizes = findWidget(id)?.sizes[grid];
         if (!sizes) return [];
-        const corner = getStretchCorner(place, grid);
         const { columns, rows } = sizes;
         return [
           {
             i: id,
             ...place,
             minW: columns.min,
-            maxW: Math.min(columns.max, corner === "left" ? place.x + place.w : GRID_COLUMNS[grid] - place.x),
+            maxW: getMaxColumns(place, { grid, corner: getStretchCorner(place, grid), sizes }),
             minH: rows.min,
             maxH: rows.max,
           },
@@ -120,9 +123,7 @@ export const DragLayer = ({ rootRef, grid, widgets, onReady, onPreview, onPlace 
       compact: (items) => {
         const gesture = gestureRef.current;
         if (!gesture) return items;
-        const places = new Map(
-          makeRoom(gesture.base, { grid, id: gesture.id, to: gesture.to, isShown }).map((widget) => [widget.id, widget[grid]]),
-        );
+        const places = new Map(arrange(gesture, grid).map((widget) => [widget.id, widget[grid]]));
         return items.map((item) => ({ ...item, ...places.get(item.i) }));
       },
     }),
@@ -130,21 +131,21 @@ export const DragLayer = ({ rootRef, grid, widgets, onReady, onPreview, onPlace 
   );
 
   const shownRef = useRef<Place | null>(null);
-  const show = (kind: GestureKind) => {
+  const publishPreview = (kind: GestureKind) => {
     const gesture = gestureRef.current;
     // Only when it reached other cells, not with every pixel
     if (!gesture) return;
-    const { id, base, to } = gesture;
+    const { id, to } = gesture;
     const last = shownRef.current;
     if (last && last.x === to.x && last.y === to.y && last.w === to.w && last.h === to.h) return;
     shownRef.current = to;
-    latestRef.current.onPreview({ id, kind, widgets: makeRoom(base, { grid, id, to, isShown }) });
+    latestRef.current.onPreview({ id, kind, widgets: arrange(gesture, grid) });
   };
   const begin = (kind: GestureKind, id: string | undefined) => {
     const origin = widgets.find((widget) => widget.id === id)?.[grid];
     if (!id || !origin) return;
     gestureRef.current = { id, base: widgets, origin, to: origin, isCancelled: false };
-    show(kind);
+    publishPreview(kind);
   };
   const finish = () => {
     const gesture = gestureRef.current;
@@ -160,14 +161,20 @@ export const DragLayer = ({ rootRef, grid, widgets, onReady, onPreview, onPlace 
     const root = rootRef.current;
     const layer = layerRef.current;
     if (!isReady || !root || !layer) return;
-    const findWidgetOf = (box: HTMLElement) => root.querySelector<HTMLElement>(`[data-widget-id="${box.dataset.box}"]`);
+    const findWidgetOf = (box: HTMLElement) => root.querySelector<HTMLElement>(`[data-widget="${box.dataset.box}"]`);
     const follow = (box: HTMLElement) => {
       const widget = findWidgetOf(box);
       if (!widget) return;
       const { transform, width: boxWidth, height } = box.style;
       // `translate`, not `transform`: the lifted widget is scaled, and that would scale the distance of a `transform` too
-      const translate = transform.replace(/^translate\((.+), (.+)\)$/, "$1 $2");
+      const translate = transform.replace(/^translate\((\S+?)(?:, (\S+))?\)$/, "$1 $2");
+      const isFirst = !widget.style.position;
       Object.assign(widget.style, { position: "absolute", translate, width: boxWidth, height });
+      if (!isFirst) return;
+      // The step from the CSS grid to the same place must not glide
+      widget.style.transition = "none";
+      widget.getBoundingClientRect();
+      widget.style.transition = "";
     };
     const boxes = () => layer.querySelectorAll<HTMLElement>("[data-box]");
     boxes().forEach(follow);
@@ -179,14 +186,12 @@ export const DragLayer = ({ rootRef, grid, widgets, onReady, onPreview, onPlace 
       }
     });
     observer.observe(layer, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
-    // Only after the browser has taken in the new positions: the step from the CSS grid to them must not show
-    root.getBoundingClientRect();
     root.dataset.gliding = "";
 
     return () => {
       observer.disconnect();
       delete root.dataset.gliding;
-      root.querySelectorAll<HTMLElement>("[data-widget-id]").forEach((widget) => {
+      root.querySelectorAll<HTMLElement>("[data-widget]").forEach((widget) => {
         for (const property of PLACED) widget.style[property] = "";
       });
     };
@@ -200,14 +205,14 @@ export const DragLayer = ({ rootRef, grid, widgets, onReady, onPreview, onPlace 
         const place = latestRef.current.widgets.find((widget) => widget.id === id)?.[grid];
         const axis = place && getStretchCorner(place, grid) === "left" ? "sw" : "se";
         const target = kind === "stretch" ? box?.querySelector(`[data-axis=${axis}]`) : box;
-        if (target) send(target, "mousedown", at);
+        if (target) dispatchMouse(target, "mousedown", at);
       },
-      moveTo: (at) => send(document, "mousemove", at),
-      drop: (at) => send(document, "mouseup", at),
+      moveTo: (at) => dispatchMouse(document, "mousemove", at),
+      drop: (at) => dispatchMouse(document, "mouseup", at),
       cancel: () => {
         const gesture = gestureRef.current;
         if (gesture) Object.assign(gesture, { isCancelled: true, to: gesture.origin });
-        send(document, "mouseup", { x: 0, y: 0 });
+        dispatchMouse(document, "mouseup", { x: 0, y: 0 });
       },
     });
     return () => {
@@ -236,10 +241,10 @@ export const DragLayer = ({ rootRef, grid, widgets, onReady, onPreview, onPlace 
             ),
           }}
           onDragStart={(_layout, item) => begin("move", item?.i)}
-          onDrag={() => show("move")}
+          onDrag={() => publishPreview("move")}
           onDragStop={finish}
           onResizeStart={(_layout, item) => begin("stretch", item?.i)}
-          onResize={() => show("stretch")}
+          onResize={() => publishPreview("stretch")}
           onResizeStop={finish}
         >
           {layout.map(({ i }) => (

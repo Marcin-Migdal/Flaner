@@ -1,6 +1,7 @@
 import { loadRemote } from "@module-federation/runtime";
 import type { WidgetProps } from "@flaner/shared/types";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as DashboardsApi from "../../api/dashboards";
@@ -47,7 +48,8 @@ const openStart = async () => {
 };
 
 const widget = (name: string) => screen.getByRole("region", { name });
-const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const user = userEvent.setup();
+const click = (name: string) => user.click(screen.getByRole("button", { name }));
 const corner = (name: string) => widget(name).querySelector("[data-stretch]");
 /** Where the widgets stand: column, row, width and height in cells */
 const places = () =>
@@ -60,7 +62,7 @@ const places = () =>
 const DEFAULT = { Waiting: "1+3, 1+3", Calendar: "4+3, 1+3", Splits: "1+3, 4+3", Budget: "4+3, 4+3" };
 
 const startEditing = async () => {
-  click("Edit");
+  await click("Edit");
   // The corners appear with the library
   await waitFor(() => expect(corner("Waiting")).toBeInTheDocument());
 };
@@ -70,6 +72,7 @@ const COLUMN = (1152 + 16) / 6;
 const ROW = 96;
 const at = (columns: number, rows: number) => ({ clientX: 300 + columns * COLUMN, clientY: 300 + rows * ROW });
 
+// Below `fireEvent`, not user-event: gestures are made of points on the page
 const mouse = {
   press: (target: Element | null) => {
     if (!target) throw new Error("Nothing to press");
@@ -89,7 +92,8 @@ const touch = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", ta
   // False when the page is kept from scrolling (a move) or clicking (an end)
   return fireEvent[type](target, { touches, targetTouches: touches, changedTouches: [point] });
 };
-const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+/** Holds the finger still, on a fake clock. Only around the holding: loading and user-event need the real one. */
+const hold = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe("StartView, dragging and stretching widgets", () => {
   beforeEach(() => {
@@ -109,6 +113,7 @@ describe("StartView, dragging and stretching widgets", () => {
     account.save.mockReset().mockResolvedValue();
   });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     document.documentElement.style.fontSize = "";
@@ -129,7 +134,7 @@ describe("StartView, dragging and stretching widgets", () => {
     mouse.release();
     expect(places()).toEqual({ ...DEFAULT, Waiting: "4+3, 4+3", Budget: "1+3, 1+3" });
 
-    click("Undo");
+    await click("Undo");
     expect(places()).toEqual(DEFAULT);
     expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
   });
@@ -146,7 +151,7 @@ describe("StartView, dragging and stretching widgets", () => {
 
   it("changes the look while stretching, within the sizes of the widget, and keeps the widget running", async () => {
     await openStart();
-    fireEvent.click(screen.getAllByText("medium, 3 rows, 0 clicks")[0]);
+    await user.click(screen.getAllByText("medium, 3 rows, 0 clicks")[0]);
     await startEditing();
 
     mouse.press(corner("Waiting"));
@@ -156,7 +161,7 @@ describe("StartView, dragging and stretching widgets", () => {
     expect(screen.getByText("large, 3 rows, 1 clicks")).toBeInTheDocument();
     expect(places()).toMatchObject({ Waiting: "1+4, 1+3", Calendar: "4+3, 4+3" });
     mouse.release();
-    click("Done");
+    await click("Done");
 
     await waitFor(() => expect(account.save).toHaveBeenCalledOnce());
     expect(account.save.mock.calls[0][0].widgets[0]).toEqual({
@@ -215,12 +220,14 @@ describe("StartView, dragging and stretching widgets", () => {
   it("opens edit mode when a widget is held with a finger and moves it in the same touch", async () => {
     await openStart();
     const content = screen.getAllByText("medium, 3 rows, 0 clicks")[0];
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     touch("touchStart", content);
     expect(touch("touchMove", content, 0, 0.05)).toBe(true);
-    await wait(250);
+    await hold(250);
     expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
-    await wait(100);
+    await hold(100);
     expect(screen.getByRole("region", { name: "Editing the dashboard" })).toBeInTheDocument();
+    vi.useRealTimers();
     await waitFor(() => expect(corner("Waiting")).toBeInTheDocument());
 
     expect(touch("touchMove", content, 3, 0)).toBe(false);
@@ -228,22 +235,54 @@ describe("StartView, dragging and stretching widgets", () => {
     expect(touch("touchEnd", content, 3, 0)).toBe(false);
     expect(places()).toMatchObject({ Waiting: "4+3, 1+3", Calendar: "1+3, 1+3" });
 
-    click("Undo");
+    await click("Undo");
     expect(places()).toEqual(DEFAULT);
     expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
   });
 
+  it("only opens edit mode when the held widget is let go before it could move", async () => {
+    await openStart();
+    const content = screen.getAllByText("medium, 3 rows, 0 clicks")[0];
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    touch("touchStart", content);
+    // Not awaited, so that the finger is lifted before the library has loaded
+    act(() => void vi.advanceTimersByTime(300));
+    expect(screen.getByRole("region", { name: "Editing the dashboard" })).toBeInTheDocument();
+    expect(corner("Waiting")).toBeNull();
+    touch("touchEnd", content);
+    vi.useRealTimers();
+    await waitFor(() => expect(corner("Waiting")).toBeInTheDocument());
+
+    await mouse.moveBy(3, 0);
+    expect(places()).toEqual(DEFAULT);
+    expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+  });
+
+  it("does not take zooming with two fingers for holding", async () => {
+    await openStart();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    touch("touchStart", widget("Waiting"));
+    // The second one lands beside the widgets
+    const points = [1, 2].map((identifier) => ({ identifier, ...at(0, 0) }));
+    fireEvent.touchStart(screen.getByRole("heading", { level: 1 }), { touches: points, changedTouches: points.slice(1) });
+    await hold(350);
+    expect(screen.queryByRole("region", { name: "Editing the dashboard" })).not.toBeInTheDocument();
+  });
+
   it("leaves a swipe to the page, also in edit mode", async () => {
     await openStart();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     touch("touchStart", widget("Waiting"));
     expect(touch("touchMove", widget("Waiting"), 0, -0.2)).toBe(true);
-    await wait(350);
+    await hold(350);
     expect(screen.queryByRole("region", { name: "Editing the dashboard" })).not.toBeInTheDocument();
+    vi.useRealTimers();
 
     await startEditing();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     touch("touchStart", widget("Waiting"));
     expect(touch("touchMove", widget("Waiting"), 0, -0.2)).toBe(true);
-    await wait(350);
+    await hold(350);
     expect(touch("touchMove", widget("Waiting"), 0, 3)).toBe(true);
     expect(places()).toEqual(DEFAULT);
   });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { startEdgeScroll } from "./edgeScroll";
+import { startEdgeScroll } from "./startEdgeScroll";
 
 /** In the window, in px */
 export type Point = { x: number; y: number };
@@ -38,12 +38,12 @@ const MOUSE_THRESHOLD = 3;
 
 const pointOf = ({ clientX, clientY }: { clientX: number; clientY: number }): Point => ({ x: clientX, y: clientY });
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-const findFrame = (root: HTMLElement | null, id: string) => root?.querySelector(`[data-widget-id="${id}"]`);
+const findFrame = (root: HTMLElement | null, id: string) => root?.querySelector(`[data-widget="${id}"]`);
 
 /** Which widget an event is about. The ⋮ menu keeps its own presses. */
 const findGrabbed = (target: EventTarget | null): { id: string; kind: GestureKind } | null => {
   if (!(target instanceof Element) || target.closest("[aria-haspopup]")) return null;
-  const id = target.closest<HTMLElement>("[data-widget-id]")?.dataset.widgetId;
+  const id = target.closest<HTMLElement>("[data-widget]")?.dataset.widget;
   return id ? { id, kind: target.closest("[data-stretch]") ? "stretch" : "move" } : null;
 };
 
@@ -52,8 +52,6 @@ type GesturesOptions = {
   isEditing: boolean;
   /** Null until the drag layer is ready; a widget picked up earlier waits for it */
   engine: DragEngine | null;
-  /** A finger has just touched a widget outside edit mode, which may turn into holding it */
-  onTouch: () => void;
   /** Holding a widget outside edit mode opens it; missing where nothing can be edited */
   onHold?: () => void;
 };
@@ -62,11 +60,11 @@ type GesturesOptions = {
  * Recognises what the user does with a widget: holding it, dragging it with the mouse, pulling its corner. Listens on
  * the widgets themselves, which stay in place when edit mode opens, so one touch can open it and go on dragging.
  */
-export const useGestures = ({ rootRef, isEditing, engine, onTouch, onHold }: GesturesOptions) => {
+export const useGestures = ({ rootRef, isEditing, engine, onHold }: GesturesOptions) => {
   const grabRef = useRef<Grab | null>(null);
-  const optionsRef = useRef({ isEditing, engine, onTouch, onHold });
+  const optionsRef = useRef({ isEditing, engine, onHold });
   useLayoutEffect(() => {
-    optionsRef.current = { isEditing, engine, onTouch, onHold };
+    optionsRef.current = { isEditing, engine, onHold };
   });
 
   /** Hands a picked up widget over to the engine, as soon as there are both */
@@ -108,6 +106,7 @@ export const useGestures = ({ rootRef, isEditing, engine, onTouch, onHold }: Ges
     if (rest < 0) root.style.marginTop = `${-rest}px`;
     return () => {
       root.style.marginTop = "";
+      root.style.transition = "";
     };
   }, [isEditing, rootRef]);
 
@@ -118,6 +117,13 @@ export const useGestures = ({ rootRef, isEditing, engine, onTouch, onHold }: Ges
     const letGo = () => {
       grabRef.current?.release();
       grabRef.current = null;
+    };
+
+    /** Takes back what kept the held widget under the finger when edit mode opened */
+    const closeGap = () => {
+      if (!root.style.marginTop) return;
+      root.style.transition = "margin-top 200ms";
+      root.style.marginTop = "0px";
     };
 
     const pickUp = (grab: Grab) => {
@@ -136,9 +142,8 @@ export const useGestures = ({ rootRef, isEditing, engine, onTouch, onHold }: Ges
       const { target } = event;
       const grabbed = findGrabbed(target);
       const { isEditing: isOn, engine: ready, onHold: open } = optionsRef.current;
-      if (!grabbed || !target || (isOn ? !ready : !open)) return;
+      if (!grabbed || !(target instanceof Node) || !root.contains(target) || (isOn ? !ready : !open)) return;
       letGo();
-      if (!isOn) optionsRef.current.onTouch();
 
       const [touch] = event.changedTouches;
       const find = (next: TouchEvent) => Array.from(next.changedTouches).find(({ identifier }) => identifier === touch.identifier);
@@ -161,10 +166,12 @@ export const useGestures = ({ rootRef, isEditing, engine, onTouch, onHold }: Ges
         if (grab.isPickedUp && next.cancelable) next.preventDefault();
         letGo();
         grab.engine?.drop(grab.last);
+        closeGap();
       };
       const onCancel = () => {
         letGo();
         grab.engine?.cancel();
+        closeGap();
       };
       // On the touched element: it gets the whole touch even if edit mode takes it out of the page
       target.addEventListener("touchmove", onMove, { passive: false });
@@ -229,14 +236,15 @@ export const useGestures = ({ rootRef, isEditing, engine, onTouch, onHold }: Ges
     // Safari on iOS lets a listener added during a touch stop the scrolling only if there was one before the touch
     const allowStopping = () => {};
 
-    root.addEventListener("touchstart", onTouchStart, { passive: true });
+    // On the document: a second finger may land anywhere
+    document.addEventListener("touchstart", onTouchStart, { passive: true });
     root.addEventListener("touchmove", allowStopping, { passive: false });
     root.addEventListener("mousedown", onMouseDown);
     root.addEventListener("contextmenu", preventWhileHeld);
     root.addEventListener("dragstart", preventWhileHeld);
     return () => {
       letGo();
-      root.removeEventListener("touchstart", onTouchStart);
+      document.removeEventListener("touchstart", onTouchStart);
       root.removeEventListener("touchmove", allowStopping);
       root.removeEventListener("mousedown", onMouseDown);
       root.removeEventListener("contextmenu", preventWhileHeld);

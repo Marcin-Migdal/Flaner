@@ -34,7 +34,7 @@ export const WidgetFrame = ({ widget, size, rows, contentHeight, style, editMenu
     <Card
       role="region"
       aria-labelledby={titleId}
-      data-widget-id={widget.id}
+      data-widget={widget.id}
       padding="none"
       className={cn(styles.root, stretchCorner && styles.draggable, isLifted && styles.lifted)}
       style={style}

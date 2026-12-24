@@ -8,7 +8,7 @@ export const widgetFrameStyles = {
     // Holding a widget opens edit mode: it must not select its text or open the preview of a link
     "pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]",
     // While the drag layer moves the widgets
-    "in-data-gliding:transition-[translate,width,height,scale] in-data-gliding:duration-200 motion-reduce:transition-none!",
+    "in-data-gliding:transition-[translate,width,height,scale] in-data-gliding:duration-200",
   ),
   draggable: "cursor-grab select-none",
   lifted: "z-10 scale-[1.03] cursor-grabbing border-brand shadow-modal ring-1 ring-brand transition-[scale]!",

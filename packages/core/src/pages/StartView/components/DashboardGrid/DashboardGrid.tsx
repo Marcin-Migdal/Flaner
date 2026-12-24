@@ -62,14 +62,7 @@ export const DashboardGrid = ({ mode, widgets, editing, onHold }: DashboardGridP
     };
   }, [isEditing, t]);
 
-  useGestures({
-    rootRef,
-    isEditing,
-    engine,
-    // Ahead of time: the widget should move as soon as it has been held long enough. A failure is reported in edit mode.
-    onTouch: () => void loadDragLayer().catch(() => {}),
-    onHold,
-  });
+  useGestures({ rootRef, isEditing, engine, onHold });
 
   const isShown = ({ id }: { id: string }) => !!findWidget(id);
   const shown = arrangeWidgets(preview?.widgets ?? widgets, mode).filter(isShown);

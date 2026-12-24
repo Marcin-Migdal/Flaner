@@ -134,6 +134,26 @@ export class StartPage {
     return this.widget(name).locator("[data-stretch]");
   }
 
+  /** The middle of a widget's title link, outside edit mode. */
+  async titleOf(name: string) {
+    return this.middleOfBox(await this.boxOf(this.widget(name).getByRole("link", { name, exact: true })));
+  }
+
+  /** The middle and width of a widget as it stands now, also under a finger, where it is a little larger. */
+  async middleOf(name: string) {
+    const box = await this.widget(name).boundingBox();
+    if (!box) throw new Error("Not on the page");
+    return this.middleOfBox(box);
+  }
+
+  scrollTop() {
+    return this.page.evaluate(() => window.scrollY);
+  }
+
+  private middleOfBox({ x, y, width, height }: { x: number; y: number; width: number; height: number }) {
+    return { x: x + width / 2, y: y + height / 2, width };
+  }
+
   /** Where it stands once it has stopped gliding there. */
   private async boxOf(locator: Locator) {
     await (await locator.elementHandle())?.waitForElementState("stable");

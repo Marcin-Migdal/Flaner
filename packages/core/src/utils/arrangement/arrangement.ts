@@ -153,10 +153,13 @@ type StretchLimits = {
   sizes: { columns: { min: number; max: number }; rows: { min: number; max: number } };
 };
 
+/** The columns a widget can be stretched to before it reaches its largest size or the edge of the grid */
+export const getMaxColumns = ({ x, w }: Place, { grid, corner, sizes }: StretchLimits) =>
+  Math.min(sizes.columns.max, corner === "left" ? x + w : GRID_COLUMNS[grid] - x);
+
 /** The nearest size a widget can be stretched to; the corner opposite the pulled one stays in place. */
-export const limitStretch = (origin: Place, { grid, corner, sizes }: StretchLimits, to: Pick<Place, "w" | "h">): Place => {
-  const right = origin.x + origin.w;
-  const room = corner === "left" ? right : GRID_COLUMNS[grid] - origin.x;
-  const w = clamp(to.w, sizes.columns.min, Math.min(sizes.columns.max, room));
-  return { x: corner === "left" ? right - w : origin.x, y: origin.y, w, h: clamp(to.h, sizes.rows.min, sizes.rows.max) };
+export const limitStretch = (origin: Place, limits: StretchLimits, to: Pick<Place, "w" | "h">): Place => {
+  const { corner, sizes } = limits;
+  const w = clamp(to.w, sizes.columns.min, getMaxColumns(origin, limits));
+  return { x: corner === "left" ? origin.x + origin.w - w : origin.x, y: origin.y, w, h: clamp(to.h, sizes.rows.min, sizes.rows.max) };
 };
