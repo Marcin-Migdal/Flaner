@@ -1,7 +1,7 @@
 import { useAuth } from "@flaner/shared/context";
 import { EmptyState, LoadingFallback } from "@flaner/ui-components";
 import { useEffect, useState, type ReactNode } from "react";
-import { useNavigate, useResolvedPath } from "react-router";
+import { useLocation, useNavigate, useResolvedPath } from "react-router";
 import { openBudget } from "../../api/budget";
 import { useGetLockedBudgetQuery, useSyncBudgetRecurringQuery } from "../../hooks/api/query";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
@@ -30,6 +30,8 @@ export const BudgetGate = ({ children }: BudgetGateProps) => {
   const navigate = useNavigate();
   // The Budget route's own URL
   const { pathname } = useResolvedPath(".");
+  const { pathname: currentPathname } = useLocation();
+  const transactionsPathname = `${pathname}/transactions`;
 
   // Never keep the keys of a user who signed out or switched accounts, nor a key replaced or deleted by a reset
   // elsewhere. A cached `null` always means "no stored keys" (onboarding writes its keys into the cache);
@@ -78,7 +80,8 @@ export const BudgetGate = ({ children }: BudgetGateProps) => {
       <BudgetOnboarding
         onComplete={(unlocked) => {
           setBudget(unlocked);
-          navigate(`${pathname}/transactions`);
+          // Already there: the rest of the address stays (e.g. the one that opens the add form)
+          if (currentPathname !== transactionsPathname) navigate(transactionsPathname);
         }}
       />
     );

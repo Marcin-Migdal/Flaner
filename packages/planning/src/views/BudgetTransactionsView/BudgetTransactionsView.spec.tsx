@@ -2,6 +2,7 @@ import { onlineManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FirebaseError } from "firebase/app";
+import { useLocation } from "react-router";
 import { format, setDate, subMonths } from "date-fns";
 import { useEffect, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -207,6 +208,42 @@ describe("BudgetTransactionsView", () => {
     expect(screen.getByRole("button", { name: "Add transaction" })).toBeEnabled();
     // No "-PLN 0.00" for an empty month
     expect(screen.getByRole("group", { name: "Month totals" })).not.toHaveTextContent("-");
+  });
+
+  describe("the address that opens the add form", () => {
+    const LocationProbe = () => {
+      const { pathname, search } = useLocation();
+      return <output aria-label="address">{pathname + search}</output>;
+    };
+    const renderAt = (entry: string) =>
+      renderWithProviders(
+        <Unlocked>
+          <BudgetTransactionsView />
+          <LocationProbe />
+        </Unlocked>,
+        { i18nInstance: i18n, initialEntries: [entry], user },
+      );
+
+    it("opens the form once and leaves the address, so a reload or going back does not reopen it", async () => {
+      const userEvents = userEvent.setup();
+      renderAt("/planning/budget/transactions?month=2026-11&add=1");
+
+      const dialog = await screen.findByRole("dialog", { name: "Add transaction" });
+      // Behind the open form, so hidden from the accessibility tree
+      expect(screen.getByLabelText("address")).toHaveTextContent(/^\/planning\/budget\/transactions\?month=2026-11$/);
+
+      await userEvents.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(await screen.findByRole("heading", { name: "No transactions in November 2026" })).toBeInTheDocument();
+    });
+
+    it("waits for a new main account when the old one is gone", async () => {
+      setUp({ accounts: [account({ id: "other", name: "Joint" })] });
+      renderAt("/planning/budget/transactions?add=1");
+
+      expect(await screen.findByRole("button", { name: /Joint/ })).toBeInTheDocument();
+      expect(screen.getAllByRole("dialog", { hidden: true })).toHaveLength(1);
+    });
   });
 
   it("adds a confirmed expense on the main account with the picked category", async () => {

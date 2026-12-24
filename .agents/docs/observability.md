@@ -18,6 +18,7 @@ Errors, performance and error replays of the whole app (host + every MFE) go to 
 | MFE route errors | `MfeRouteErrorBoundary` → `logError("route", …)` (a render error, e.g. a `lazyProvider` remote, is captured first by React's `onCaughtError`; Sentry then skips the repeat, so that event has no `scope` tag) |
 | Remote that fails to load | `RemoteLoadError` (`mf.ts`): message `Failed to load remote module <remote>/<expose>`, field `remote`, the original error as `cause` |
 | Widget that throws or does not load | `WidgetErrorBoundary` on Start → `logError("widget", …)`, the widget id in `operation` (`onCaughtError` captures it first, as above) |
+| Quick action whose form throws or does not load | `QuickActionErrorBoundary` on Start → `logError("quickAction", …)`, the action id in `operation` (`onCaughtError` captures it first, as above) |
 | Service worker registration failure | `registerSW({ onRegisterError })` → `logError` |
 
 `logError` reports each error object once (a `WeakSet`), and Sentry also skips an exception object it has already captured.

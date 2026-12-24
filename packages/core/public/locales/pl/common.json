@@ -53,6 +53,14 @@
         "name": "Terminarz",
         "description": "Najbliższe wydarzenia i ile dni do nich zostało"
       }
+    },
+    "quickActions": {
+      "label": "Szybkie akcje",
+      "more": "Więcej",
+      "loadFailed": "Nie udało się wczytać formularza",
+      "tryAgain": "Spróbuj ponownie",
+      "addEvent": "Dodaj wydarzenie",
+      "addTransaction": "Dodaj transakcję"
     }
   },
   "errorBoundary": {

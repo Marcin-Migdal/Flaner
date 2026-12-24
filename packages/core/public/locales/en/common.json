@@ -53,6 +53,14 @@
         "name": "Calendar",
         "description": "Your next events and how many days are left"
       }
+    },
+    "quickActions": {
+      "label": "Quick actions",
+      "more": "More",
+      "loadFailed": "The form could not be loaded",
+      "tryAgain": "Try again",
+      "addEvent": "Add an event",
+      "addTransaction": "Add a transaction"
     }
   },
   "errorBoundary": {

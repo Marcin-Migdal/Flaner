@@ -25,6 +25,7 @@ export * from "./navigation";
 export * from "./api";
 export * from "./money";
 export * from "./widget";
+export * from "./quickAction";
 
 import "@tanstack/react-query";
 

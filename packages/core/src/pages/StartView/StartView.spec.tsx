@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { loadRemote } from "@module-federation/runtime";
-import type { WidgetProps } from "@flaner/shared/types";
+import type { QuickActionFormProps, WidgetProps } from "@flaner/shared/types";
 import { createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../../public/locales/en/common.json";
@@ -91,6 +91,23 @@ describe("StartView", () => {
     expect(await calendar()).toHaveStyle({ gridColumn: "4 / span 3", gridRow: "1 / span 3" });
   });
 
+  it("shows the default quick actions that exist and keeps the dashboard under an open form", async () => {
+    const user = userEvent.setup();
+    await renderStart();
+    const strip = screen.getByRole("group", { name: "Quick actions" });
+    // Add an expense is in the default too, but not built yet
+    expect(within(strip).getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Add an event"]);
+    expect(within(strip).getByRole("link", { name: "Add a transaction" })).toBeInTheDocument();
+    await screen.findByText("medium, 3 rows, 13 rem, 0 clicks");
+
+    const Form = ({ open }: QuickActionFormProps) => (open ? <div role="dialog" aria-label="Event form" /> : null);
+    vi.mocked(loadRemote).mockResolvedValue({ default: Form });
+    await user.click(within(strip).getByRole("button", { name: "Add an event" }));
+
+    expect(await screen.findByRole("dialog", { name: "Event form" })).toBeInTheDocument();
+    expect(screen.getByText("medium, 3 rows, 13 rem, 0 clicks")).toBeInTheDocument();
+  });
+
   it("loads only the widget's module, not its whole app", async () => {
     await renderStart();
     await screen.findByText(/^medium/);
@@ -160,8 +177,8 @@ describe("StartView", () => {
     const region = await calendar();
     expect(region.querySelector("[data-slot=skeleton]")).toBeInTheDocument();
 
-    await act(async () => finishLoading?.({ default: ({ skeleton }: WidgetProps) => <div role="group">{skeleton}</div> }));
-    expect((await screen.findByRole("group")).querySelector("[data-slot=skeleton]")).toBeInTheDocument();
+    await act(async () => finishLoading?.({ default: ({ skeleton }: WidgetProps) => <div role="group" aria-label="Data">{skeleton}</div> }));
+    expect((await screen.findByRole("group", { name: "Data" })).querySelector("[data-slot=skeleton]")).toBeInTheDocument();
   });
 
   it("survives a widget that throws or cannot be loaded", async () => {

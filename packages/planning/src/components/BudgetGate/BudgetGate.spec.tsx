@@ -1,7 +1,7 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { Link, Route, Routes } from "react-router";
+import { Link, Outlet, Route, Routes, useLocation } from "react-router";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import en from "../../../public/locales/en/planning.json";
 import * as budgetApi from "../../api/budget";
@@ -21,6 +21,18 @@ vi.mock("../../api/budget", () => ({
   getBudgetAccounts: vi.fn().mockResolvedValue([]),
   getBudgetRecurring: vi.fn().mockResolvedValue({ recurring: [], dismissedKeys: {}, sources: {} }),
   syncSharedRecurring: vi.fn().mockResolvedValue(null),
+}));
+// The wizard has its own specs; here only what the gate does once it ends
+vi.mock("../BudgetOnboarding", () => ({
+  BudgetOnboarding: ({ onComplete }: { onComplete: (budget: UnlockedBudget) => void }) => {
+    const { mutateAsync } = useCreateBudgetMutation();
+    return (
+      <>
+        <h1>Set up your Budget</h1>
+        <button onClick={async () => onComplete(await mutateAsync(onboardingInput))}>test-finish-setup</button>
+      </>
+    );
+  },
 }));
 vi.mock("../../utils/budgetDevice", () => ({
   getRememberedBudget: vi.fn(),
@@ -276,5 +288,38 @@ describe("BudgetGate", () => {
     expect(await screen.findByText("Budget page")).toBeInTheDocument();
     await waitFor(() => expect(queryClient.getQueryData(budgetKeys.locked("alice"))).toEqual(locked));
     expect(screen.queryByRole("heading", { name: "Set up your Budget" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["/planning/budget/summary", "/planning/budget/transactions"],
+    // The address that opens the add form survives the first setup
+    ["/planning/budget/transactions?add=1", "/planning/budget/transactions?add=1"],
+  ])("opens Transactions after the first setup on %s", async (entry, expected) => {
+    vi.mocked(budgetApi.getLockedBudget).mockResolvedValue(null);
+    vi.mocked(budgetApi.createBudget).mockResolvedValue({ ...unlocked, locked });
+    const Address = () => {
+      const { pathname, search } = useLocation();
+      return <p>{pathname + search}</p>;
+    };
+    const events = userEvent.setup();
+    renderWithProviders(
+      <Routes>
+        <Route
+          path="/planning/budget"
+          element={
+            <BudgetGate>
+              <Outlet />
+            </BudgetGate>
+          }
+        >
+          <Route path="*" element={<Address />} />
+        </Route>
+      </Routes>,
+      { user: alice, i18nInstance: i18n, initialEntries: [entry] },
+    );
+
+    await events.click(await screen.findByRole("button", { name: "test-finish-setup" }));
+
+    expect(await screen.findByText(expected)).toBeInTheDocument();
   });
 });

@@ -13,7 +13,7 @@ import {
 } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
 import { FileUp, Plus, Receipt, SearchX, Upload, WifiOff } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import type {
   BudgetMonth,
@@ -66,11 +66,14 @@ import { BudgetBulkActions, BudgetMonthTotals, BudgetRecurringTab, BudgetTransac
 import { budgetTransactionsViewStyles as styles } from "./BudgetTransactionsView.styles";
 
 const TABS = ["transactions", "recurring"] as const;
+/** Kept in links of an older `core` ("Add a transaction" on Start): never renamed */
+const ADD_PARAM = "add";
 const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /**
  * `/planning/budget/transactions?month=YYYY-MM`: tabs Transactions | Recurring (`#recurring`). The list filters live
  * in the URL too (`q`, `accounts`, `categories`, `direction`, `status`, `relevance`), so a link can open it filtered.
+ * `add=1` opens the add form once: the view takes it out of the address, so a reload or going back does not reopen it.
  */
 export const BudgetTransactionsView = () => {
   const { t, i18n } = usePlanningTranslations();
@@ -151,6 +154,23 @@ export const BudgetTransactionsView = () => {
     setEditing(transaction);
     setIsDialogOpen(true);
   };
+
+  const isAddRequested = searchParams.has(ADD_PARAM);
+  const [wasAddRequested, setWasAddRequested] = useState(false);
+  if (isAddRequested !== wasAddRequested) {
+    setWasAddRequested(isAddRequested);
+    if (isAddRequested) openDialog(null);
+  }
+  useEffect(() => {
+    if (!isAddRequested) return;
+    setSearchParams(
+      (params) => {
+        params.delete(ADD_PARAM);
+        return params;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  }, [isAddRequested, setSearchParams]);
 
   const update = async (updates: BudgetTransactionUpdate[], onDone?: () => void) => {
     try {
@@ -334,6 +354,8 @@ export const BudgetTransactionsView = () => {
   };
 
   const canAdd = !!profile.data && !!accounts.data?.length && !!categories.data;
+  // Without one, LostMainAccountDialog asks for a new main account first
+  const hasMainAccount = !!accounts.data?.some(({ id }) => id === profile.data?.mainAccountId);
 
   return (
     <div className={styles.root}>
@@ -386,7 +408,7 @@ export const BudgetTransactionsView = () => {
 
       {profile.data && accounts.data && categories.data && (
         <BudgetTransactionDialog
-          open={isDialogOpen}
+          open={isDialogOpen && hasMainAccount}
           onOpenChange={setIsDialogOpen}
           transaction={editing}
           profile={profile.data}

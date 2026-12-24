@@ -3,14 +3,14 @@ import type { MutationMeta, QueryKey, QueryMeta } from "@tanstack/react-query";
 import { FirebaseError } from "firebase/app";
 import { fb } from "../../firebase";
 
-export type LogErrorScope = "query" | "mutation" | "listener" | "route" | "widget" | "global";
+export type LogErrorScope = "query" | "mutation" | "listener" | "route" | "widget" | "quickAction" | "global";
 
 export type LogErrorContext = {
   operation?: QueryKey | string;
   meta?: QueryMeta | MutationMeta;
 };
 
-// Single structured error log, called only from the global handlers in core (query / mutation cache, window, route and widget error boundaries).
+// Single structured error log, called only from the global handlers in core (query / mutation cache, window, route, widget and quick action error boundaries).
 // Ids only: never log emails, mutation variables or document contents.
 // Also reported to Sentry (a no-op until core initialises it); the mfe / route tags and the user id are added in core.
 // A failed mutateAsync that nobody catches also rejects as an unhandled promise: the same error object is logged once.

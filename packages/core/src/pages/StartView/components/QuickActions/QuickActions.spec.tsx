@@ -1,0 +1,218 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { loadRemote } from "@module-federation/runtime";
+import type { QuickActionFormProps } from "@flaner/shared/types";
+import { createTestI18n, renderWithProviders } from "@flaner/test-utils";
+import { useLocation } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import en from "../../../../../public/locales/en/common.json";
+import pl from "../../../../../public/locales/pl/common.json";
+import { QuickActions } from "./QuickActions";
+
+vi.mock("@module-federation/runtime", () => ({ registerRemotes: vi.fn(), loadRemote: vi.fn() }));
+
+const IDS = ["addEvent", "addTransaction"];
+
+/** jsdom does no layout: every button is 100 px wide, the row as wide as the test says */
+let rowWidth = 1000;
+const observers = new Set<() => void>();
+class FakeResizeObserver implements ResizeObserver {
+  private readonly notify: () => void;
+  constructor(callback: ResizeObserverCallback) {
+    this.notify = () => callback([], this);
+  }
+  observe() {
+    observers.add(this.notify);
+  }
+  unobserve() {}
+  disconnect() {
+    observers.delete(this.notify);
+  }
+}
+const resizeTo = (width: number) =>
+  act(() => {
+    rowWidth = width;
+    observers.forEach((notify) => notify());
+  });
+
+/** The app's form in place of the remote's */
+const FakeForm = ({ open, onOpenChange }: QuickActionFormProps) =>
+  open ? (
+    <div role="dialog" aria-label="Event form">
+      <button type="button" onClick={() => onOpenChange?.(false)}>
+        Save
+      </button>
+    </div>
+  ) : null;
+
+const Address = () => {
+  const { pathname, search } = useLocation();
+  return <output aria-label="address">{pathname + search}</output>;
+};
+
+const renderStrip = ({ ids = IDS, isLoading = false, lng = "en" } = {}) => {
+  const i18n = createTestI18n({ en: { common: en }, pl: { common: pl } });
+  void i18n.changeLanguage(lng);
+  return renderWithProviders(
+    <>
+      <QuickActions ids={ids} isLoading={isLoading} />
+      <Address />
+    </>,
+    { i18nInstance: i18n },
+  );
+};
+
+const strip = () => screen.getByRole("group", { name: "Quick actions" });
+/** Buttons and links in their order; the ones that do not fit are hidden, not removed */
+const shown = () =>
+  within(strip())
+    .getAllByText(/./, { ignore: "[aria-hidden=true]" })
+    .map((element) => element.textContent);
+
+describe("QuickActions", () => {
+  beforeEach(() => {
+    rowWidth = 1000;
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      // An element taken out of the page has no size
+      if (!this.isConnected) return new DOMRect();
+      return new DOMRect(0, 0, this.matches("[data-slot=quick-actions-row]") ? rowWidth : 100, 36);
+    });
+    vi.mocked(loadRemote).mockReset().mockResolvedValue({ default: FakeForm });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("shows the given actions in the given order, without the unknown ones", () => {
+    renderStrip({ ids: ["addTransaction", "fromTheFuture", "addEvent"] });
+
+    expect(shown()).toEqual(["Add a transaction", "Add an event"]);
+    expect(loadRemote).not.toHaveBeenCalled();
+  });
+
+  it("is in Polish too", () => {
+    renderStrip({ lng: "pl" });
+    expect(screen.getByRole("button", { name: "Dodaj wydarzenie" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Dodaj transakcję" })).toBeInTheDocument();
+  });
+
+  it.each([{ ids: [] }, { ids: ["fromTheFuture"] }])("is hidden when it has nothing to show ($ids)", ({ ids }) => {
+    renderStrip({ ids });
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+  });
+
+  it("shows only a skeleton while the saved dashboard loads", () => {
+    const { container } = renderStrip({ isLoading: true });
+    expect(container.querySelector("[data-slot=skeleton]")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("puts what does not fit under More, and takes it back when the row grows", async () => {
+    const user = userEvent.setup();
+    renderStrip();
+    expect(shown()).toEqual(["Add an event", "Add a transaction"]);
+
+    // Exactly two buttons: no room is needed for More
+    resizeTo(200);
+    expect(shown()).toEqual(["Add an event", "Add a transaction"]);
+
+    resizeTo(199);
+    expect(shown()).toEqual(["More"]);
+
+    resizeTo(1000);
+    expect(shown()).toEqual(["Add an event", "Add a transaction"]);
+
+    resizeTo(150);
+    await user.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.getAllByRole("menuitem").map(({ textContent }) => textContent)).toEqual([
+      "Add an event",
+      "Add a transaction",
+    ]);
+    await user.click(screen.getByRole("menuitem", { name: "Add a transaction" }));
+    expect(screen.getByLabelText("address")).toHaveTextContent("/planning/budget/transactions?add=1");
+  });
+
+  it("measures the new buttons after other actions were chosen", () => {
+    const { rerender } = renderStrip({ ids: ["addEvent"] });
+    rerender(<QuickActions ids={["addTransaction"]} />);
+    expect(shown()).toEqual(["Add a transaction"]);
+
+    resizeTo(99);
+    expect(shown()).toEqual(["More"]);
+  });
+
+  it("opens the app's form from the strip and from More, and stays where it is after a save", async () => {
+    const user = userEvent.setup();
+    renderStrip();
+
+    await user.click(screen.getByRole("button", { name: "Add an event" }));
+    expect(await screen.findByRole("dialog", { name: "Event form" })).toBeInTheDocument();
+    expect(vi.mocked(loadRemote).mock.calls).toEqual([["planning/AddEventForm"]]);
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("address")).toHaveTextContent(/^\/$/);
+
+    resizeTo(100);
+    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(screen.getByRole("menuitem", { name: "Add an event" }));
+    expect(await screen.findByRole("dialog", { name: "Event form" })).toBeInTheDocument();
+  });
+
+  it("leads to Transactions with the add form open", async () => {
+    const user = userEvent.setup();
+    renderStrip();
+
+    await user.click(screen.getByRole("link", { name: "Add a transaction" }));
+    expect(screen.getByLabelText("address")).toHaveTextContent("/planning/budget/transactions?add=1");
+    expect(loadRemote).not.toHaveBeenCalled();
+  });
+
+  it("shows a dialog while the form loads, which can be closed", async () => {
+    vi.mocked(loadRemote).mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    renderStrip();
+
+    await user.click(screen.getByRole("button", { name: "Add an event" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add an event" });
+    await user.click(within(dialog).getByRole("button", { name: /close/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("shows the error in the dialog when the form fails to load, and tries again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(loadRemote).mockRejectedValue(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    renderStrip();
+
+    await user.click(screen.getByRole("button", { name: "Add an event" }));
+    expect(await screen.findByText("The form could not be loaded")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Add an event" })).toBeInTheDocument();
+
+    // Still failing
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("The form could not be loaded")).toBeInTheDocument();
+
+    vi.mocked(loadRemote).mockResolvedValue({ default: FakeForm });
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("dialog", { name: "Event form" })).toBeInTheDocument();
+    expect(screen.queryByText("The form could not be loaded")).not.toBeInTheDocument();
+  });
+
+  it("loads a form that failed anew when its dialog is closed and the action clicked again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(loadRemote).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    renderStrip();
+
+    await user.click(screen.getByRole("button", { name: "Add an event" }));
+    await screen.findByText("The form could not be loaded");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Add an event" }));
+    expect(await screen.findByRole("dialog", { name: "Event form" })).toBeInTheDocument();
+  });
+});
