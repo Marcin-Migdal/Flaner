@@ -39,6 +39,8 @@ Endpoints: `packages/tools/src/api/spools/endpoints.ts`, `templates/endpoints.ts
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
 | `userId == me` | `fetchSpools` | read: owner |
+| `userId == me && isFinished == false` (equality only: no composite index) | `fetchActiveSpools` | read: owner |
+| `userId == me` limit 1 | `fetchHasSpools` | read: owner |
 | `userId == me && templateId == X` | `fetchAssociatedSpools`, `editTemplate`, `deleteTemplate` | read: owner |
 
 ## Rules

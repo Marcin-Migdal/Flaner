@@ -6,6 +6,18 @@
     "summary_few": "{{weight}} na {{count}} szpulach",
     "summary_many": "{{weight}} na {{count}} szpulach",
     "summary_other": "{{weight}} na {{count}} szpulach",
+    "widget": {
+      "low_one": "{{count}} szpula się kończy",
+      "low_few": "{{count}} szpule się kończą",
+      "low_many": "{{count}} szpul się kończy",
+      "low_other": "{{count}} szpuli się kończy",
+      "noneLow": "Nic się nie kończy",
+      "runningLow": "Kończy się",
+      "ofTotal": "z {{total}}",
+      "never": "Nie masz jeszcze żadnych szpul",
+      "goToSpooler": "Przejdź do Spoolera",
+      "noneActive": "Brak aktywnych szpul"
+    },
     "common": {
       "cancel": "Anuluj",
       "save": "Zapisz",

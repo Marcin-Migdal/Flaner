@@ -80,6 +80,10 @@
       "calendar": {
         "name": "Terminarz",
         "description": "Najbliższe wydarzenia i ile dni do nich zostało"
+      },
+      "spooler": {
+        "name": "Spooler",
+        "description": "Szpule, które się kończą, i ile filamentu zostało na pozostałych"
       }
     },
     "quickActions": {

@@ -1,6 +1,6 @@
 import { MFE_NAMES, type MfeName } from "@flaner/shared/constants";
 import type { WidgetProps } from "@flaner/shared/types";
-import { CalendarDays, type LucideIcon } from "lucide-react";
+import { CalendarDays, Disc3, type LucideIcon } from "lucide-react";
 import { renewableProvider } from "../mf";
 import type { Grid } from "../utils/arrangement";
 
@@ -40,6 +40,17 @@ const CONFIG: WidgetConfig[] = [
     path: "/planning/scheduling",
     app: MFE_NAMES.PLANNING,
     module: "CalendarWidget",
+    addedAt: "2026-12-24",
+  },
+  {
+    id: "spooler",
+    nameKey: "start.widgets.spooler.name",
+    descriptionKey: "start.widgets.spooler.description",
+    Icon: Disc3,
+    sizes: DEFAULT_SIZES,
+    path: "/tools/spooler",
+    app: MFE_NAMES.TOOLS,
+    module: "SpoolerWidget",
     addedAt: "2026-12-24",
   },
 ];

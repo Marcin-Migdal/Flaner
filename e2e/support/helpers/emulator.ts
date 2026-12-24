@@ -12,6 +12,7 @@ import {
 import type { AppNotification, NotificationType } from "../../../packages/shared/src/api/notifications/types";
 import type { UsernameReservation } from "../../../packages/shared/src/api/users/types";
 import type { UserProfile, UserType } from "../../../packages/shared/src/types";
+import type { DashboardDoc } from "../../../packages/core/src/api/dashboards/types";
 import type { LookupMaterial } from "../../../packages/tools/src/api/lookups/types";
 import type { FilamentSpool } from "../../../packages/tools/src/api/spools/types";
 import type { FilamentTemplate } from "../../../packages/tools/src/api/templates/types";
@@ -399,6 +400,12 @@ export const seedSpool = async (
   };
   await seedDocument(`spools/${spool.id}`, spool);
   return spool;
+};
+
+/** Saves `owner`'s dashboard on Start with these widgets and no quick actions. */
+export const seedDashboard = async (owner: E2EUser, widgets: NonNullable<DashboardDoc["arrangement"]>["widgets"]) => {
+  const dashboard: DashboardDoc = { arrangement: { widgets, quickActions: [] } };
+  await seedDocument(`dashboards/${owner.uid}`, dashboard);
 };
 
 /** Seeds a custom material in `owner`'s Spooler lookups. */
