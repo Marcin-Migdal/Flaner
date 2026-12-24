@@ -63,6 +63,8 @@ const refs = {
     doc(fb.firestore, `split_groups/${groupId}/expenses`, expenseId).withConverter(firestoreConverter<Expense>()),
   settlements: (groupId: string) =>
     collection(fb.firestore, `split_groups/${groupId}/settlements`).withConverter(firestoreConverter<Settlement>()),
+  /** The settlements of every split group */
+  settlementsGroup: () => collectionGroup(fb.firestore, "settlements").withConverter(firestoreConverter<Settlement>()),
   settlement: (groupId: string, settlementId: string) =>
     doc(fb.firestore, `split_groups/${groupId}/settlements`, settlementId).withConverter(
       firestoreConverter<Settlement>(),
@@ -356,11 +358,7 @@ export const getGroupSettlements = async (groupId: string): Promise<Settlement[]
 };
 
 const pendingSettlementsByPayer = (payerId: string) =>
-  query(
-    collectionGroup(fb.firestore, "settlements").withConverter(firestoreConverter<Settlement>()),
-    where("payerId", "==", payerId),
-    where("status", "==", "pending"),
-  );
+  query(refs.settlementsGroup(), where("payerId", "==", payerId), where("status", "==", "pending"));
 
 /** The user's own settlements the receivers have not confirmed yet, from all split groups. */
 export const getPendingSettlementsByPayer = async (payerId: string): Promise<Settlement[]> => {

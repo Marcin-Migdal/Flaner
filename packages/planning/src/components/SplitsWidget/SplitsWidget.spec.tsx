@@ -157,6 +157,17 @@ describe("SplitsWidget", () => {
     expect(onHeaderChange).toHaveBeenLastCalledWith({ allCount: 2 });
   });
 
+  it("a name still loading after the widget grew is not an unknown user", async () => {
+    const { rerender } = renderWidget([trip, flat], { rows: 4, contentHeight: 10 });
+    expect(await screen.findByText("ann.name")).toBeInTheDocument();
+    vi.mocked(participantsApi.getEventParticipantsProfiles).mockReturnValue(new Promise(() => {}));
+
+    rerender(<SplitsWidget size="medium" rows={5} contentHeight={HEIGHT[5]} />);
+    expect(await links()).toHaveLength(5);
+    expect(screen.getByText("ann.name")).toBeInTheDocument();
+    expect(screen.queryByText("Unknown user")).not.toBeInTheDocument();
+  });
+
   it("falls back to the list when a large widget is too low for people", async () => {
     renderWidget([trip, flat], { size: "large", rows: 2, contentHeight: HEIGHT[2] });
 

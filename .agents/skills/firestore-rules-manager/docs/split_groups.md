@@ -261,6 +261,8 @@ match /expenses/{expenseId} {
 | non-participant | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | participant | ✅ | ✅ | ✅ receiver only | ✅ receiver only | ✅ | ❌ (✅ currency conversion only) |
 
+The payer also lists their own pending settlements across all split groups, without a participant check (collection-group rule, `_global.md` I3), so also those in a split group they have left.
+
 ### Rules
 ```rules
 // ------------------------------------------

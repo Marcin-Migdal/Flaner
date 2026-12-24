@@ -4,13 +4,16 @@ import { getUserBalances, getUserStanding, sortDebtsForUser } from "../../utils/
 
 export type CurrencyAmount = { currency: string; amount: number };
 
+/** A debt between the user and another person */
+export type UserDebt = Debt & { personId: string; isOwn: boolean };
+
 export type UnsettledGroup = {
   id: string;
   name: string;
   /** The user's balance per currency, the main currency first; a zero when their debts cancel out */
   balances: CurrencyAmount[];
-  /** The user's debts, those they pay first */
-  debts: Debt[];
+  /** The user's debts, those they pay first (`isOwn`) */
+  debts: UserDebt[];
 };
 
 export type SplitsOverview = {
@@ -62,7 +65,10 @@ export const getSplitsOverview = (splitGroups: SplitGroup[], userId: string): Sp
       id: group.id,
       name: group.name,
       balances: balances.length > 0 ? balances : [{ currency: debts[0].currency, amount: 0 }],
-      debts: sortDebtsForUser(debts, userId, group.defaultCurrency),
+      debts: sortDebtsForUser(debts, userId, group.defaultCurrency).map((debt) => {
+        const isOwn = debt.from === userId;
+        return { ...debt, isOwn, personId: isOwn ? debt.to : debt.from };
+      }),
     };
   });
 

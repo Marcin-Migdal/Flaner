@@ -1,6 +1,6 @@
 import { cn, cva } from "@flaner/shared/utils";
 
-// The height must match fitGroups.ts. 12.5rem = 200 px, 18.75rem = 300 px, 26.25rem = 420 px at the default font size
+// The height must match fitGroups.ts. 12.5rem = 200 px, 17rem = 272 px, 18.75rem = 300 px, 26.25rem = 420 px at the default font size
 export const personRowStyles = {
   root: cn(
     "flex h-12 items-center gap-3 rounded-lg pl-3",
@@ -11,9 +11,10 @@ export const personRowStyles = {
   body: "flex min-w-0 flex-1 flex-col",
   name: "truncate text-sm leading-5 text-foreground",
   nameSkeleton: "my-1 h-3 w-24 max-w-full rounded-full",
-  waiting: "@max-[18.75rem]/widget:px-1",
+  // Only the icon where the whole dashboard is a single narrow column
+  waiting: "@max-[17rem]/widget:px-1",
   waitingLong: "@max-[26.25rem]/widget:sr-only",
-  waitingShort: "hidden @max-[26.25rem]/widget:inline @max-[18.75rem]/widget:hidden",
+  waitingShort: "hidden @max-[26.25rem]/widget:inline @max-[17rem]/widget:hidden",
 };
 
 /** Not truncated: where it does not fit in one line, the amount goes to the second */

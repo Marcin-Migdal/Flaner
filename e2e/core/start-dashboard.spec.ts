@@ -61,18 +61,18 @@ test.describe("Start dashboard", () => {
     const start = new StartPage(page);
     await start.goto();
 
-    const splits = start.widget("Splits");
-    await expect(splits.getByRole("group", { name: "You owe" })).toContainText("€120.00");
-    await expect(splits.getByRole("group", { name: "You are owed" })).toContainText("€20.00");
+    const person = start.splitsPerson(friend.username, "You pay");
+    await expect(start.splitsTotal("You owe")).toContainText("€120.00");
+    await expect(start.splitsTotal("You are owed")).toContainText("€20.00");
     await expect(start.widgetRows("Splits")).toHaveText([/Mountain trip.*−€120\.00/, /Board games.*\+€20\.00/]);
-    await expect(splits.getByText(friend.username)).toHaveCount(0);
+    await expect(person).toHaveCount(0);
 
     await start.editButton.click();
     await start.openWidgetMenu("Splits");
     await start.menuItem("One row higher").click();
     await start.closeMenu();
     await start.done();
-    const person = splits.getByRole("link", { name: new RegExp(`${friend.username}.*You pay`) });
+    await expect(person).toContainText("You pay €120.00");
     await expect(person).toContainText("Waiting for confirmation");
     await person.click();
     await expect(page).toHaveURL(new RegExp(`/planning/splits#${trip.id}$`));

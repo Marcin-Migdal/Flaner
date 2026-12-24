@@ -56,15 +56,15 @@ export const SplitsWidget = ({
   }, [allCount, onHeaderChange]);
 
   const shownDebts = groups.flatMap(({ debts }, index) => debts.slice(0, fit[index] ?? 0));
-  const peopleIds = [...new Set(shownDebts.map(({ from, to }) => (from === userId ? to : from)))];
-  const { data: profiles, isPending: isNamesPending } = useGetEventParticipantsProfilesQuery(peopleIds, {
+  const peopleIds = [...new Set(shownDebts.map(({ personId }) => personId))];
+  const { data: profiles, isPending, isPlaceholderData } = useGetEventParticipantsProfilesQuery(peopleIds, {
     ...QUERY_OPTIONS,
     placeholderData: keepPreviousData,
   });
   const { data: pendingSettlements = [] } = useGetPendingSettlementsRealtimeQuery({
     ...QUERY_OPTIONS,
     // Only the user's own debts can wait for somebody's confirmation
-    enabled: shownDebts.some(({ from }) => from === userId),
+    enabled: shownDebts.some(({ isOwn }) => isOwn),
   });
 
   if (!data && error) throw error;
@@ -97,9 +97,7 @@ export const SplitsWidget = ({
               {withPeople && (
                 <ul>
                   {group.debts.slice(0, fit[groupIndex]).map((debt, index) => {
-                    const isOwn = debt.from === userId;
-                    const personId = isOwn ? debt.to : debt.from;
-                    const profile = profiles?.find(({ id }) => id === personId);
+                    const profile = profiles?.find(({ id }) => id === debt.personId);
                     const settlements = pendingSettlements.filter(({ groupId }) => groupId === group.id);
                     const pair = { payerId: debt.from, receiverId: debt.to, currency: debt.currency };
                     return (
@@ -110,10 +108,9 @@ export const SplitsWidget = ({
                         <PersonRow
                           groupId={group.id}
                           debt={debt}
-                          isOwn={isOwn}
-                          name={profile?.name ?? (isNamesPending ? undefined : t("splits.unknownUser"))}
+                          name={profile?.name ?? (isPending || isPlaceholderData ? undefined : t("splits.unknownUser"))}
                           avatarUrl={profile?.avatarUrl}
-                          isWaiting={isOwn && getPendingAmount(settlements, pair) > 0}
+                          isWaiting={debt.isOwn && getPendingAmount(settlements, pair) > 0}
                         />
                       </li>
                     );

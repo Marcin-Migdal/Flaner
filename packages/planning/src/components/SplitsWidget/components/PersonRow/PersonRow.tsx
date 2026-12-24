@@ -3,14 +3,12 @@ import { Avatar, Badge, OverflowTooltip, Skeleton } from "@flaner/ui-components"
 import { Clock } from "lucide-react";
 import { Link } from "react-router";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
-import type { Debt } from "../../../../utils/debtSimplification";
+import type { UserDebt } from "../../getSplitsOverview";
 import { personAmountVariants, personRowStyles as styles } from "./PersonRow.styles";
 
 type PersonRowProps = {
   groupId: string;
-  debt: Debt;
-  /** The user pays it */
-  isOwn: boolean;
+  debt: UserDebt;
   /** The other person; undefined while their name loads */
   name?: string;
   avatarUrl?: string;
@@ -19,7 +17,7 @@ type PersonRowProps = {
 };
 
 /** One debt between the user and another person: "anna · You pay 80,00 zł"; leads to the split group. */
-export const PersonRow = ({ groupId, debt, isOwn, name, avatarUrl, isWaiting }: PersonRowProps) => {
+export const PersonRow = ({ groupId, debt, name, avatarUrl, isWaiting }: PersonRowProps) => {
   const { t } = usePlanningTranslations();
   const { format } = useMoneyFormatter();
   const amount = format(debt.amount, debt.currency);
@@ -34,8 +32,8 @@ export const PersonRow = ({ groupId, debt, isOwn, name, avatarUrl, isWaiting }: 
         )}
         <span className={styles.body}>
           {name === undefined ? <Skeleton className={styles.nameSkeleton} /> : <span className={styles.name}>{name}</span>}
-          <span className={personAmountVariants({ isOwn })}>
-            {isOwn ? t("splitsWidget.youPay", { amount }) : t("splitsWidget.paysYou", { amount })}
+          <span className={personAmountVariants({ isOwn: debt.isOwn })}>
+            {debt.isOwn ? t("splitsWidget.youPay", { amount }) : t("splitsWidget.paysYou", { amount })}
           </span>
         </span>
         {isWaiting && (
