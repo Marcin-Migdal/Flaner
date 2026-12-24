@@ -1,5 +1,5 @@
 import { Button } from "@flaner/ui-components";
-import { Undo2 } from "lucide-react";
+import { Plus, Undo2 } from "lucide-react";
 import { useId, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { dashboardEditBarStyles as styles } from "./DashboardEditBar.styles";
@@ -10,11 +10,14 @@ type DashboardEditBarProps = {
   canUndo: boolean;
   onCancel: () => void;
   onUndo: () => void;
+  /** Takes the focus back when the window it opens is closed */
+  addButtonRef: Ref<HTMLButtonElement>;
+  onAddWidget: () => void;
   onDone: () => void;
 };
 
 /** Stands in place of the heading in edit mode and sticks to the top of the window. */
-export const DashboardEditBar = ({ ref, canUndo, onCancel, onUndo, onDone }: DashboardEditBarProps) => {
+export const DashboardEditBar = ({ ref, canUndo, onCancel, onUndo, addButtonRef, onAddWidget, onDone }: DashboardEditBarProps) => {
   const { t } = useTranslation("common");
   const titleId = useId();
 
@@ -31,7 +34,18 @@ export const DashboardEditBar = ({ ref, canUndo, onCancel, onUndo, onDone }: Das
         <span className={styles.undoText}>{t("start.edit.undo")}</span>
       </Button>
       <p className={styles.hint}>{t("start.edit.hint")}</p>
-      <Button size="lg" className={styles.done} onClick={onDone}>
+      <Button
+        ref={addButtonRef}
+        variant="outline"
+        size="lg"
+        className={styles.add}
+        aria-label={t("start.edit.addWidget")}
+        onClick={onAddWidget}
+      >
+        <Plus aria-hidden="true" />
+        {t("start.edit.widget")}
+      </Button>
+      <Button size="lg" onClick={onDone}>
         {t("start.edit.done")}
       </Button>
     </section>

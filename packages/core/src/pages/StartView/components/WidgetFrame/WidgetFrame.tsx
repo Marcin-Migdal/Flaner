@@ -26,7 +26,16 @@ export const WidgetFrame = ({ widget, size, rows, contentHeight, style, editMenu
   const name = t(widget.nameKey);
 
   return (
-    <Card role="region" aria-labelledby={titleId} padding="none" className={styles.root} style={style}>
+    <Card
+      role="region"
+      aria-labelledby={titleId}
+      data-widget={widget.id}
+      // A widget just added takes the focus
+      tabIndex={isEditing ? -1 : undefined}
+      padding="none"
+      className={styles.root}
+      style={style}
+    >
       <header className={styles.header}>
         <span aria-hidden="true" className={styles.icon}>
           <Icon />

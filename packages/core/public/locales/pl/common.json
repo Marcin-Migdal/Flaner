@@ -63,7 +63,12 @@
       "lower": "O wiersz niższy",
       "higher": "O wiersz wyższy",
       "remove": "Usuń z dashboardu",
-      "removed": "Usunięto: {{name}}"
+      "removed": "Usunięto: {{name}}",
+      "widget": "Widżet",
+      "addWidget": "Dodaj widżet",
+      "allAdded": "Wszystkie widżety są już na dashboardzie",
+      "restore": "Przywróć domyślny",
+      "restoreHint": "Zmieni widżety i szybkie akcje, na telefonie i na komputerze."
     },
     "loadFailed": "Nie udało się wczytać Twojego dashboardu",
     "retry": "Spróbuj ponownie",

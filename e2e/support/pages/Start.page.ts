@@ -7,8 +7,16 @@ export class StartPage {
   /** The full text of a clipped name, while it is hovered. */
   readonly tooltip: Locator;
   readonly editButton: Locator;
-  /** In place of the heading while editing: Cancel, Undo, Done. */
+  /** In place of the heading while editing: Cancel, Undo, + Widget, Done. */
   readonly editBar: Locator;
+  /** The window (a sheet on a phone) that lists the widgets missing from the dashboard. */
+  readonly addWidgetWindow: Locator;
+  /** Below the widgets while editing. */
+  readonly restoreDefaultButton: Locator;
+  /** In place of the widgets when there are none. */
+  readonly emptyDashboard: Locator;
+  /** Under the message of an empty dashboard; while editing the bar has one too. */
+  readonly addFirstWidgetButton: Locator;
   /** Quick actions in the strip; one that does not fit is hidden there and listed under More. */
   readonly addEventAction: Locator;
   readonly addTransactionAction: Locator;
@@ -26,6 +34,10 @@ export class StartPage {
     this.tooltip = page.getByRole("tooltip");
     this.editButton = page.getByRole("button", { name: "Edit", exact: true });
     this.editBar = page.getByRole("region", { name: "Editing the dashboard" });
+    this.addWidgetWindow = page.getByRole("dialog", { name: "Add a widget" });
+    this.restoreDefaultButton = page.getByRole("button", { name: "Restore default" });
+    this.emptyDashboard = page.getByRole("heading", { name: "You have no widgets here" });
+    this.addFirstWidgetButton = page.getByRole("button", { name: "Add a widget" });
     const strip = page.getByRole("group", { name: "Quick actions" });
     this.addEventAction = strip.getByRole("button", { name: "Add an event" });
     this.addTransactionAction = strip.getByRole("link", { name: "Add a transaction" });
@@ -88,6 +100,29 @@ export class StartPage {
 
   async closeMenu() {
     await this.page.keyboard.press("Escape");
+  }
+
+  /** Opens the list of widgets from the bar; only in edit mode. */
+  async openAddWidget() {
+    await this.editBar.getByRole("button", { name: "Add a widget" }).click();
+    await this.addWidgetWindow.waitFor();
+  }
+
+  /** Closes the list without picking anything. */
+  async closeAddWidget() {
+    await this.page.keyboard.press("Escape");
+    await this.addWidgetWindow.waitFor({ state: "hidden" });
+  }
+
+  /** Picks a widget in the open list, which closes it. */
+  async pickWidget(name: string) {
+    await this.addWidgetWindow.getByRole("button", { name }).click();
+    await this.addWidgetWindow.waitFor({ state: "hidden" });
+  }
+
+  /** Takes back the last step of edit mode. */
+  async undo() {
+    await this.editBar.getByRole("button", { name: "Undo" }).click();
   }
 
   /** Saves and leaves edit mode. */

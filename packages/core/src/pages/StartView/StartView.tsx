@@ -2,17 +2,20 @@ import { useToday } from "@flaner/shared/hooks";
 import { Button, EmptyState, PageHeader } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
 import { enUS, pl } from "date-fns/locale";
-import { CloudAlert, House, LayoutDashboard, Pencil } from "lucide-react";
+import { CloudAlert, House, LayoutDashboard, Pencil, Plus } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useDashboardQuery, useSaveDashboardMutation } from "../../hooks";
 import { makeRoom } from "../../utils/arrangement";
 import { DEFAULT_ARRANGEMENT, findWidget } from "../../widgetRegistry";
+import { AddWidgetDialog } from "./components/AddWidgetDialog";
 import { DashboardEditBar } from "./components/DashboardEditBar";
 import { DashboardGrid, DashboardSkeleton, type DashboardGridEditing } from "./components/DashboardGrid";
 import { useGridMode } from "./components/DashboardGrid/useGridMode";
 import { QuickActions } from "./components/QuickActions";
+import { RestoreDefault } from "./components/RestoreDefault";
 import { startViewStyles } from "./StartView.styles";
+import { useAddWidget } from "./useAddWidget";
 import { useDashboardEditor } from "./useDashboardEditor";
 import { useRemovedToast } from "./useRemovedToast";
 
@@ -31,6 +34,8 @@ export function StartView() {
   const save = useSaveDashboardMutation({ onShown: editor.close });
   useRemovedToast(removedId, editor.undo);
 
+  const adding = useAddWidget(ref, editor);
+
   const editBarRef = useRef<HTMLElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
@@ -38,10 +43,10 @@ export function StartView() {
   useEffect(() => {
     const bar = editBarRef.current;
     const focused = document.activeElement;
-    if (isEditing && (!bar?.contains(focused) || focused?.matches(":disabled"))) bar?.focus();
+    if (isEditing && (!ref.current?.contains(focused) || focused?.matches(":disabled"))) bar?.focus();
     if (!isEditing && wasEditing.current) editButtonRef.current?.focus();
     wasEditing.current = isEditing;
-  }, [isEditing, canUndo, removedId]);
+  }, [isEditing, canUndo, removedId, ref]);
 
   const editing: DashboardGridEditing = {
     onPlace: (grid, id, to) =>
@@ -65,7 +70,24 @@ export function StartView() {
       );
     }
     if (!isKnown) return <DashboardSkeleton mode={mode} />;
-    if (!arrangement.widgets.some(({ id }) => isShown(id))) return <EmptyState icon={<LayoutDashboard />} title={t("start.empty")} />;
+    if (!arrangement.widgets.some(({ id }) => isShown(id))) {
+      return (
+        <EmptyState
+          variant="card"
+          className={startViewStyles.empty}
+          icon={<LayoutDashboard />}
+          title={t("start.empty")}
+          action={
+            mode !== "single" && (
+              <Button variant={isEditing ? "outline" : "brand"} size="lg" onClick={adding.open}>
+                <Plus aria-hidden="true" />
+                {t("start.edit.addWidget")}
+              </Button>
+            )
+          }
+        />
+      );
+    }
     return <DashboardGrid mode={mode} widgets={arrangement.widgets} editing={isEditing && mode !== "single" ? editing : undefined} />;
   };
 
@@ -77,6 +99,8 @@ export function StartView() {
           canUndo={canUndo}
           onCancel={editor.close}
           onUndo={editor.undo}
+          addButtonRef={adding.buttonRef}
+          onAddWidget={adding.open}
           onDone={() => (editor.hasChanges ? save.mutate(arrangement) : editor.close())}
         />
       ) : (
@@ -99,6 +123,14 @@ export function StartView() {
       {/* Choosing the actions while editing is #422; one that leads away would drop the changes */}
       {!isEditing && (isKnown || !dashboard.isError) && <QuickActions ids={arrangement.quickActions} isLoading={!isKnown} />}
       {renderDashboard()}
+      {isEditing && <RestoreDefault onRestore={() => editor.replace(DEFAULT_ARRANGEMENT)} />}
+      <AddWidgetDialog
+        open={adding.isOpen}
+        widgets={arrangement.widgets}
+        onAdd={adding.add}
+        onClose={adding.close}
+        onClosed={adding.moveFocus}
+      />
     </div>
   );
 }
