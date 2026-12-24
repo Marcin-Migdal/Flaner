@@ -49,7 +49,9 @@
     "edit": {
       "open": "Edytuj",
       "title": "Edycja dashboardu",
-      "hint": "Otwórz menu ⋮ widżetu, żeby zmienić jego rozmiar albo go usunąć.",
+      "hint": "Przeciągnij widżet, żeby go przenieść. Za róg zmienisz jego rozmiar.",
+      "hintTouch": "Przytrzymaj widżet, żeby go przenieść. Za róg zmienisz jego rozmiar.",
+      "dragFailed": "Nie udało się wczytać przeciągania. Odśwież stronę albo użyj menu ⋮ widżetu.",
       "undo": "Cofnij",
       "done": "Gotowe",
       "menu": "Opcje widżetu {{name}}",

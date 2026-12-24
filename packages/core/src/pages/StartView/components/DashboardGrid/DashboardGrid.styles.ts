@@ -10,3 +10,9 @@ export const dashboardGridVariants = cva("grid auto-rows-[5rem]", {
     },
   },
 });
+
+export const dashboardGridStyles = {
+  root: "relative",
+  cells: "pointer-events-none absolute inset-0",
+  cell: "rounded-2xl border border-dashed border-border",
+};

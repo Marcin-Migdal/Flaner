@@ -19,8 +19,8 @@ const DESKTOP_MIN_WIDTH = 43.75;
 const PHONE_MIN_WIDTH = 17.5;
 
 // In rem, drawn by `DashboardGrid.styles.ts` (rows, gaps) and `WidgetFrame.styles.ts` (header, bottom padding)
-const ROW_HEIGHT = 5;
-const GAP: Record<GridMode, number> = { phone: 0.75, desktop: 1, single: 0.75 };
+export const ROW_HEIGHT = 5;
+export const GAP: Record<GridMode, number> = { phone: 0.75, desktop: 1, single: 0.75 };
 const FRAME_HEIGHT = 4;
 
 /** The grid for a dashboard `width` rem wide (the dashboard itself, not the window) */
@@ -29,7 +29,7 @@ export const getGridMode = (width: number): GridMode => {
   return width >= PHONE_MIN_WIDTH ? "phone" : "single";
 };
 
-const GRID_COLUMNS: Record<Grid, number> = { phone: 2, desktop: 6 };
+export const GRID_COLUMNS: Record<Grid, number> = { phone: 2, desktop: 6 };
 
 const SIZES: Record<Grid, { size: WidgetSize; columns: number }[]> = {
   phone: [
@@ -64,8 +64,14 @@ export const arrangeWidgets = (widgets: DashboardWidget[], mode: GridMode): Arra
     .sort((a, b) => inReadingOrder(a.place, b.place));
 };
 
+/** Height in rem of `rows` rows with the gaps between them */
+export const getGridHeight = (rows: number, mode: GridMode) => rows * ROW_HEIGHT + (rows - 1) * GAP[mode];
+
 /** Height in rem left for the content of a widget `rows` high, below the frame's header */
-export const getContentHeight = (rows: number, mode: GridMode) => rows * ROW_HEIGHT + (rows - 1) * GAP[mode] - FRAME_HEIGHT;
+export const getContentHeight = (rows: number, mode: GridMode) => getGridHeight(rows, mode) - FRAME_HEIGHT;
+
+/** Rows down to the bottom of the lowest place */
+export const getRowCount = (places: Place[]) => Math.max(0, ...places.map(({ y, h }) => y + h));
 
 const isColliding = (a: Place, b: Place) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
@@ -111,4 +117,46 @@ export const makeRoom = (widgets: DashboardWidget[], { grid, id, to, isShown }: 
   }
 
   return widgets.map((widget) => ({ ...widget, [grid]: placed.get(widget.id) ?? widget[grid] }));
+};
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+
+/** How many empty rows below the last widget another one can be dragged to */
+const ROWS_BELOW = 2;
+
+/** The nearest position a widget can be dragged to. One that already stands lower than the limit may stay there. */
+export const limitMove = (
+  widgets: DashboardWidget[],
+  { grid, id, isShown }: Omit<WidgetChange, "to">,
+  to: Pick<Place, "x" | "y">,
+): Pick<Place, "x" | "y"> => {
+  const origin = widgets.find((widget) => widget.id === id)?.[grid];
+  if (!origin) return to;
+  const others = widgets.filter((widget) => widget.id !== id && isShown(widget.id)).map((widget) => widget[grid]);
+  return {
+    x: clamp(to.x, 0, GRID_COLUMNS[grid] - origin.w),
+    y: clamp(to.y, 0, Math.max(origin.y, getRowCount(others) + ROWS_BELOW)),
+  };
+};
+
+/** The bottom corner a widget is stretched from */
+export type StretchCorner = "left" | "right";
+
+/** The left one when the widget touches the right edge, where there is no room to stretch (unless it is as wide as the grid) */
+export const getStretchCorner = ({ x, w }: Place, grid: Grid): StretchCorner =>
+  x > 0 && x + w === GRID_COLUMNS[grid] ? "left" : "right";
+
+type StretchLimits = {
+  grid: Grid;
+  corner: StretchCorner;
+  /** The sizes the widget allows on that grid */
+  sizes: { columns: { min: number; max: number }; rows: { min: number; max: number } };
+};
+
+/** The nearest size a widget can be stretched to; the corner opposite the pulled one stays in place. */
+export const limitStretch = (origin: Place, { grid, corner, sizes }: StretchLimits, to: Pick<Place, "w" | "h">): Place => {
+  const right = origin.x + origin.w;
+  const room = corner === "left" ? right : GRID_COLUMNS[grid] - origin.x;
+  const w = clamp(to.w, sizes.columns.min, Math.min(sizes.columns.max, room));
+  return { x: corner === "left" ? right - w : origin.x, y: origin.y, w, h: clamp(to.h, sizes.rows.min, sizes.rows.max) };
 };

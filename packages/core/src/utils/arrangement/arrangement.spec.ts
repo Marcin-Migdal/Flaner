@@ -2,8 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   arrangeWidgets,
   getContentHeight,
+  getGridHeight,
   getGridMode,
+  getRowCount,
   getSizeOptions,
+  getStretchCorner,
+  limitMove,
+  limitStretch,
   makeRoom,
   type DashboardWidget,
   type Grid,
@@ -170,5 +175,82 @@ describe("makeRoom", () => {
     const changed = makeRoom(four, { grid: "desktop", id: "waiting", to: { w: 4 }, isShown: (id) => id !== "splits" && id !== "budget" });
 
     expect(places(changed)).toEqual({ ...places(four), waiting: [0, 0, 4, 3], calendar: [3, 3, 3, 3] });
+  });
+});
+
+describe("limitMove", () => {
+  const everyWidget = () => true;
+  const widgets = [widget("a", [0, 0, 1, 2], [0, 0, 3, 3]), widget("b", [1, 0, 1, 2], [3, 0, 2, 3]), widget("c", [0, 9, 2, 2], [0, 9, 3, 2])];
+
+  it.each([
+    [{ x: 1, y: 2 }, { x: 1, y: 2 }],
+    [{ x: -1, y: -3 }, { x: 0, y: 0 }],
+    // 6 columns, the widget takes 3
+    [{ x: 5, y: 0 }, { x: 3, y: 0 }],
+    // The last of the other widgets ends at row 11
+    [{ x: 0, y: 13 }, { x: 0, y: 13 }],
+    [{ x: 0, y: 20 }, { x: 0, y: 13 }],
+  ])("keeps a widget moved to %o on the grid, at most two rows below the last one", (to, expected) => {
+    expect(limitMove(widgets, { grid: "desktop", id: "a", isShown: everyWidget }, to)).toEqual(expected);
+  });
+
+  it("does not count the moved widget itself, nor the ones that are not shown", () => {
+    expect(limitMove(widgets, { grid: "desktop", id: "c", isShown: everyWidget }, { x: 0, y: 20 })).toEqual({ x: 0, y: 9 });
+    expect(limitMove(widgets, { grid: "desktop", id: "a", isShown: (id) => id !== "c" }, { x: 0, y: 20 })).toEqual({ x: 0, y: 5 });
+  });
+
+  it("never pulls up a widget that already stands lower", () => {
+    const alone = [widget("a", [0, 6, 1, 2], [0, 6, 3, 3])];
+    expect(limitMove(alone, { grid: "phone", id: "a", isShown: everyWidget }, { x: 1, y: 6 })).toEqual({ x: 1, y: 6 });
+  });
+});
+
+describe("getStretchCorner", () => {
+  it.each([
+    ["desktop", [0, 0, 3, 3], "right"],
+    ["desktop", [3, 0, 3, 3], "left"],
+    ["phone", [1, 0, 1, 2], "left"],
+    // As wide as the grid: both sides touch an edge
+    ["phone", [0, 0, 2, 3], "right"],
+  ] as const)("on the %s grid a widget at %o is stretched from the bottom %s", (grid, [x, y, w, h], corner) => {
+    expect(getStretchCorner({ x, y, w, h }, grid)).toBe(corner);
+  });
+});
+
+describe("limitStretch", () => {
+  const sizes = { columns: { min: 2, max: 4 }, rows: { min: 2, max: 8 } };
+  const stretch = ([x, y, w, h]: number[], corner: "left" | "right", to: { w: number; h: number }) => {
+    const place = limitStretch({ x, y, w, h }, { grid: "desktop", corner, sizes }, to);
+    return [place.x, place.y, place.w, place.h];
+  };
+
+  it("stops at the widget's smallest and largest size", () => {
+    expect(stretch([0, 1, 3, 3], "right", { w: 1, h: 1 })).toEqual([0, 1, 2, 2]);
+    expect(stretch([0, 1, 3, 3], "right", { w: 6, h: 12 })).toEqual([0, 1, 4, 8]);
+  });
+
+  it("stops at the edge of the grid", () => {
+    expect(stretch([3, 0, 2, 3], "right", { w: 4, h: 3 })).toEqual([3, 0, 3, 3]);
+    expect(stretch([1, 0, 2, 3], "left", { w: 4, h: 3 })).toEqual([0, 0, 3, 3]);
+  });
+
+  it("keeps the right side in place when stretched from the left corner", () => {
+    expect(stretch([3, 0, 3, 3], "left", { w: 4, h: 4 })).toEqual([2, 0, 4, 4]);
+    expect(stretch([3, 0, 3, 3], "left", { w: 2, h: 3 })).toEqual([4, 0, 2, 3]);
+  });
+});
+
+describe("getRowCount, getGridHeight", () => {
+  it("counts the rows down to the lowest widget", () => {
+    expect(getRowCount([])).toBe(0);
+    expect(getRowCount([{ x: 0, y: 0, w: 3, h: 6 }, { x: 3, y: 1, w: 3, h: 3 }])).toBe(6);
+  });
+
+  // Rows of 80 px with gaps of 16 px on the desktop and 12 px on the phone
+  it.each([
+    ["desktop", 4, 368],
+    ["phone", 3, 264],
+  ] as const)("%s: %s rows are %s px high", (mode, rows, pixels) => {
+    expect(getGridHeight(rows, mode) * 16).toBe(pixels);
   });
 });

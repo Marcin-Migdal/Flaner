@@ -9,6 +9,7 @@ export class StartPage {
   readonly editButton: Locator;
   /** In place of the heading while editing: Cancel, Undo, Done. */
   readonly editBar: Locator;
+  readonly undoButton: Locator;
   /** Quick actions in the strip; one that does not fit is hidden there and listed under More. */
   readonly addEventAction: Locator;
   readonly addTransactionAction: Locator;
@@ -26,6 +27,7 @@ export class StartPage {
     this.tooltip = page.getByRole("tooltip");
     this.editButton = page.getByRole("button", { name: "Edit", exact: true });
     this.editBar = page.getByRole("region", { name: "Editing the dashboard" });
+    this.undoButton = this.editBar.getByRole("button", { name: "Undo" });
     const strip = page.getByRole("group", { name: "Quick actions" });
     this.addEventAction = strip.getByRole("button", { name: "Add an event" });
     this.addTransactionAction = strip.getByRole("link", { name: "Add a transaction" });
@@ -112,5 +114,41 @@ export class StartPage {
   /** "Try again" in a widget that could not be loaded. */
   async retry(name: string) {
     await this.widget(name).getByRole("button", { name: "Try again" }).click();
+  }
+
+  /** Drags a widget with the mouse by whole cells, from the middle of its header. Only in edit mode. */
+  async dragWidget(name: string, columns: number, rows: number) {
+    await this.corner(name).waitFor();
+    const box = await this.boxOf(this.widget(name));
+    await this.dragWithMouse({ x: box.x + box.width / 2, y: box.y + 24 }, columns, rows);
+  }
+
+  /** Stretches a widget from its corner by whole cells. Only in edit mode. */
+  async stretchWidget(name: string, columns: number, rows: number) {
+    const box = await this.boxOf(this.corner(name));
+    await this.dragWithMouse({ x: box.x + box.width / 2, y: box.y + box.height / 2 }, columns, rows);
+  }
+
+  /** The corner a widget is stretched from; there once widgets can be dragged. */
+  corner(name: string): Locator {
+    return this.widget(name).locator("[data-stretch]");
+  }
+
+  /** Where it stands once it has stopped gliding there. */
+  private async boxOf(locator: Locator) {
+    await (await locator.elementHandle())?.waitForElementState("stable");
+    const box = await locator.boundingBox();
+    if (!box) throw new Error("Not on the page");
+    return box;
+  }
+
+  private async dragWithMouse(from: { x: number; y: number }, columns: number, rows: number) {
+    const cell = await this.boxOf(this.page.locator("[data-cell]").first());
+    // With the gap of the desktop grid
+    const to = { x: from.x + columns * (cell.width + 16), y: from.y + rows * (cell.height + 16) };
+    await this.page.mouse.move(from.x, from.y);
+    await this.page.mouse.down();
+    await this.page.mouse.move(to.x, to.y, { steps: 10 });
+    await this.page.mouse.up();
   }
 }

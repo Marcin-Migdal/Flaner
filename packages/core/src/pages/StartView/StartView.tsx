@@ -38,7 +38,7 @@ export function StartView() {
   useEffect(() => {
     const bar = editBarRef.current;
     const focused = document.activeElement;
-    if (isEditing && (!bar?.contains(focused) || focused?.matches(":disabled"))) bar?.focus();
+    if (isEditing && (!bar?.contains(focused) || focused?.matches(":disabled"))) bar?.focus({ preventScroll: true });
     if (!isEditing && wasEditing.current) editButtonRef.current?.focus();
     wasEditing.current = isEditing;
   }, [isEditing, canUndo, removedId]);
@@ -66,7 +66,14 @@ export function StartView() {
     }
     if (!isKnown) return <DashboardSkeleton mode={mode} />;
     if (!arrangement.widgets.some(({ id }) => isShown(id))) return <EmptyState icon={<LayoutDashboard />} title={t("start.empty")} />;
-    return <DashboardGrid mode={mode} widgets={arrangement.widgets} editing={isEditing && mode !== "single" ? editing : undefined} />;
+    return (
+      <DashboardGrid
+        mode={mode}
+        widgets={arrangement.widgets}
+        editing={isEditing && mode !== "single" ? editing : undefined}
+        onHold={mode === "single" ? undefined : editor.open}
+      />
+    );
   };
 
   return (

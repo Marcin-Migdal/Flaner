@@ -4,5 +4,7 @@ export const dashboardEditBarStyles = {
   undoText: "max-md:sr-only",
   // Under the buttons on a phone, between them on a desktop
   hint: "text-xs text-muted-foreground max-md:order-last max-md:w-full md:min-w-0 md:flex-1 md:text-center md:text-sm",
+  hintMouse: "pointer-coarse:hidden",
+  hintTouch: "not-pointer-coarse:hidden",
   done: "max-md:ml-auto",
 };
