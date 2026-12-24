@@ -140,6 +140,8 @@ describe("BudgetSummaryWidget", () => {
     await lockBudget();
   });
   afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
     localStorage.clear();
   });
@@ -278,7 +280,6 @@ describe("BudgetSummaryWidget", () => {
     expect(texts()).toEqual(expected);
     await events.hover(within(screen.getAllByRole("definition")[2]).getByText(/PLN/));
     expect((await screen.findByRole("tooltip")).textContent?.replace(/\s/g, " ")).toBe("-PLN 5,312.48");
-    vi.restoreAllMocks();
   });
 
   it("measures again when the widget gets narrower or wider", async () => {
@@ -310,8 +311,6 @@ describe("BudgetSummaryWidget", () => {
     expect(texts()[0]).toBe("PLN 3,928");
     resizeTo(20);
     expect(texts()[0]).toBe("PLN 3,927.52");
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
   });
 
   it.each([
@@ -324,6 +323,14 @@ describe("BudgetSummaryWidget", () => {
 
     expect(await screen.findByText(sentence)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: link })).toHaveAttribute("href", "/planning/budget/transactions");
+  });
+
+  it("counts a month with only excluded transactions as empty, like the Transactions page", async () => {
+    vi.mocked(budgetDevice.getRememberedBudget).mockResolvedValue(unlocked);
+    vi.mocked(budgetApi.getBudgetTransactions).mockResolvedValue([transaction("own", { amount: 100, amountMain: 100, excluded: true })]);
+    renderWidget();
+
+    expect(await screen.findByText("No transactions in December")).toBeInTheDocument();
   });
 
   it("leads a user without the Budget to its setup", async () => {
@@ -342,6 +349,8 @@ describe("BudgetSummaryWidget", () => {
 
     expect(await screen.findByText("Skeleton")).toBeInTheDocument();
     expect(screen.queryByText(/^No transactions/)).not.toBeInTheDocument();
+    // Left while still offline: the next visit asks again instead of believing the empty answer
+    expect(queryClient.getQueryState(budgetKeys.transactions("alice", "2026-12"))?.isInvalidated).toBe(true);
   });
 
   it.each([
@@ -359,6 +368,5 @@ describe("BudgetSummaryWidget", () => {
     );
 
     expect(await screen.findByText("Frame: Broken")).toBeInTheDocument();
-    vi.mocked(console.error).mockRestore();
   });
 });

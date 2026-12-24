@@ -124,6 +124,16 @@ export class StartPage {
     await this.unlockDialog.getByRole("button", { name: "Unlock" }).click();
   }
 
+  /** The eye in the header of an unlocked Budget widget. */
+  hideAmountsButton(widget: string): Locator {
+    return this.widget(widget).getByRole("button", { name: "Hide amounts" });
+  }
+
+  /** A link of a widget: its title or the button of an empty one. */
+  widgetLink(widget: string, name: string): Locator {
+    return this.widget(widget).getByRole("link", { name, exact: true });
+  }
+
   /** The totals of the Budget Summary: balance, income, expenses. */
   get budgetTotals(): Locator {
     return this.widget("Budget").getByRole("definition");

@@ -67,6 +67,8 @@ const holdBudget = (budget: UnlockedBudget, client: QueryClient) => {
 // "Lock budget" or "Reset budget" in another tab. The message carries no data: every tab has the same signed-in user.
 const lockChannel = new BroadcastChannel("flaner-budget-lock");
 lockChannel.addEventListener("message", () => {
+  // An unlock here may have remembered the device again since the other tab made it forget
+  if (session.budget) void forgetBudget(session.budget.uid).catch(reportError);
   dropBudget();
   // After a reset the stored keys are gone too: the Budget gate then shows onboarding
   void queryClient?.invalidateQueries({ queryKey: [budgetKeys.all[0], "locked"] });

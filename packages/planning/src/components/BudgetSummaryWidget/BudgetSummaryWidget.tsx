@@ -11,16 +11,16 @@ const META = budgetWidgetMeta("budget-summary");
 
 type Total = Pick<BudgetAmountProps, "value" | "tone"> & { label: string };
 
-type SummaryProps = Pick<WidgetProps, "size" | "skeleton" | "isOffline">;
+type SummaryProps = Required<Pick<WidgetProps, "size" | "skeleton" | "isOffline">>;
 
 /** This month's balance, income and expenses. */
 const Summary = ({ size, skeleton, isOffline }: SummaryProps) => {
   const { t } = usePlanningTranslations();
-  const { monthName, data } = useBudgetWidgetMonth(META);
+  const { monthName, data } = useBudgetWidgetMonth(META, isOffline);
 
-  // Offline, an empty month may only mean that it is not saved on this device
-  if (!data || (isOffline && data.transactions.length === 0)) return skeleton;
-  if (data.transactions.length === 0) return <NoTransactions monthName={monthName} />;
+  if (!data) return skeleton;
+  // As on the Transactions page: a month with only excluded rows is empty
+  if (data.ledger.days.length === 0) return <NoTransactions monthName={monthName} />;
 
   const { balance, income, expenses } = data.ledger.totals;
   const isSmall = size === "small";
