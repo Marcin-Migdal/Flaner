@@ -1,6 +1,6 @@
 import { MFE_NAMES, type MfeName } from "@flaner/shared/constants";
 import type { WidgetProps } from "@flaner/shared/types";
-import { CalendarDays, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartPie, type LucideIcon } from "lucide-react";
 import { renewableProvider } from "../mf";
 import type { Grid } from "../utils/arrangement";
 
@@ -40,6 +40,17 @@ const CONFIG: WidgetConfig[] = [
     path: "/planning/scheduling",
     app: MFE_NAMES.PLANNING,
     module: "CalendarWidget",
+    addedAt: "2026-12-24",
+  },
+  {
+    id: "budget-summary",
+    nameKey: "start.widgets.budgetSummary.name",
+    descriptionKey: "start.widgets.budgetSummary.description",
+    Icon: ChartPie,
+    sizes: { phone: DEFAULT_SIZES.phone, desktop: { ...DEFAULT_SIZES.desktop, rows: { min: 2, max: 6 } } },
+    path: "/planning/budget/summary",
+    app: MFE_NAMES.PLANNING,
+    module: "BudgetSummaryWidget",
     addedAt: "2026-12-24",
   },
 ];

@@ -30,7 +30,8 @@ export class AppShellPage {
 
   /** A sidebar link by its exact label. */
   navLink(name: string): Locator {
-    return this.page.getByRole("link", { name, exact: true });
+    // Only the sidebar: a widget on Start may be named like its app
+    return this.page.locator("[data-sidebar=sidebar]").getByRole("link", { name, exact: true });
   }
 
   /** A sidebar section name (Planning, Community, Tools): it folds and unfolds the section (`aria-expanded`). */

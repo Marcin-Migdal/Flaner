@@ -80,6 +80,10 @@
       "calendar": {
         "name": "Calendar",
         "description": "Your next events and how many days are left"
+      },
+      "budgetSummary": {
+        "name": "Budget",
+        "description": "This month's balance, income and expenses"
       }
     },
     "quickActions": {

@@ -34,6 +34,7 @@ export const DashboardGrid = ({ mode, widgets, editing }: DashboardGridProps) =>
               size={size}
               rows={place.h}
               contentHeight={getContentHeight(place.h, mode)}
+              isOneColumnPhone={grid === "phone" && size === "small"}
               style={getCell(place, mode)}
               editMenu={
                 editing && (

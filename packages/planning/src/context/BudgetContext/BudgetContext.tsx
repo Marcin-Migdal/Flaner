@@ -52,6 +52,8 @@ const dropBudget = () => {
 };
 
 const holdBudget = (budget: UnlockedBudget, client: QueryClient) => {
+  // Several Budget widgets on Start hand over the same remembered budget
+  if (budget === session.budget) return;
   stopWatchingUser();
   stopGuardingCache();
   queryClient = client;

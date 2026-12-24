@@ -19,6 +19,8 @@ export class StartPage {
   /** Start's own dialog when a quick action's form could not be loaded. */
   readonly formLoadError: Locator;
   readonly tryAgainButton: Locator;
+  /** The dialog (a bottom sheet on a phone) opened by "Unlock" in a locked Budget widget. */
+  readonly unlockDialog: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -35,6 +37,7 @@ export class StartPage {
     const failedForm = page.getByRole("dialog", { name: "Add an event" });
     this.formLoadError = failedForm.getByText("The form could not be loaded");
     this.tryAgainButton = failedForm.getByRole("button", { name: "Try again" });
+    this.unlockDialog = page.getByRole("dialog", { name: "Unlock your Budget" });
   }
 
   async goto() {
@@ -71,7 +74,7 @@ export class StartPage {
     return this.widget(name).getByRole("link", { name: /^all \(\d+\)$/i });
   }
 
-  /** Opens a widget's ⋮ menu; only in edit mode. */
+  /** Opens a widget's ⋮ menu; outside edit mode only the Budget widgets have one. */
   async openWidgetMenu(name: string) {
     await this.widget(name).getByRole("button", { name: `Options of the widget ${name}` }).click();
   }
@@ -112,5 +115,17 @@ export class StartPage {
   /** "Try again" in a widget that could not be loaded. */
   async retry(name: string) {
     await this.widget(name).getByRole("button", { name: "Try again" }).click();
+  }
+
+  /** Unlocks the Budget from a locked widget, without remembering the device. */
+  async unlockBudget(widget: string, passphrase: string) {
+    await this.widget(widget).getByRole("button", { name: "Unlock" }).click();
+    await this.unlockDialog.getByLabel("Budget passphrase").fill(passphrase);
+    await this.unlockDialog.getByRole("button", { name: "Unlock" }).click();
+  }
+
+  /** The totals of the Budget Summary: balance, income, expenses. */
+  get budgetTotals(): Locator {
+    return this.widget("Budget").getByRole("definition");
   }
 }
