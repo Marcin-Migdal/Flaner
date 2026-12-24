@@ -6,7 +6,7 @@ import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/tes
 import en from "../../../../../public/locales/en/planning.json";
 import * as budgetApi from "../../../../api/budget";
 import type { BudgetCategoryTree, UnlockedBudget } from "../../../../api/budget";
-import { BudgetProvider, useBudgetSession } from "../../../../context/BudgetContext";
+import { useBudgetSession } from "../../../../context/BudgetContext";
 import { BudgetCategoriesSection } from "./BudgetCategoriesSection";
 
 vi.mock("../../../../api/budget", async (importOriginal) => ({
@@ -66,11 +66,9 @@ const Unlocked = ({ children }: { children: ReactNode }) => {
 
 const renderSection = async () => {
   renderWithProviders(
-    <BudgetProvider>
-      <Unlocked>
-        <BudgetCategoriesSection />
-      </Unlocked>
-    </BudgetProvider>,
+    <Unlocked>
+      <BudgetCategoriesSection />
+    </Unlocked>,
     { i18nInstance: i18n, user: createMockUser({ uid: "user-1" }) },
   );
   await screen.findByRole("heading", { name: "Expense categories" });

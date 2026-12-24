@@ -60,6 +60,63 @@ test.describe("Budget lock and unlock", () => {
     await expect(gate.unlockHeading).toBeVisible();
   });
 
+  // #409: the key lives in the tab's memory, outside the Budget pages
+  test("stays unlocked between apps until a reload", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });
+    const gate = new BudgetGatePage(page);
+    const transactions = new BudgetTransactionsPage(page);
+    const shell = new AppShellPage(page, user);
+
+    await page.goto("/planning/budget/transactions");
+    await gate.unlock(PASSPHRASE, { remember: false });
+    await expect(transactions.emptyStateTitle).toBeVisible();
+
+    // To another app and back through the sidebar (no reload): no second prompt
+    await shell.navLink("Shopping").click();
+    await expect(page).toHaveURL(/\/shopping/);
+    await page.goBack();
+    await expect(transactions.emptyStateTitle).toBeVisible();
+    await expect(gate.unlockHeading).toBeHidden();
+
+    // The key was only in memory: a reload asks again
+    await page.reload();
+    await expect(gate.unlockHeading).toBeVisible();
+  });
+
+  test("Lock budget locks every open tab", async ({ page, context }) => {
+    const user = await signInAsNewUser(page);
+    await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });
+    const gate = new BudgetGatePage(page);
+    const transactions = new BudgetTransactionsPage(page);
+    const shell = new AppShellPage(page, user);
+
+    await page.goto("/planning/budget/transactions");
+    await gate.unlock(PASSPHRASE);
+    await expect(transactions.emptyStateTitle).toBeVisible();
+
+    // A second tab opens from the remembered device; this one moves on to another app
+    const otherTab = await context.newPage();
+    const otherGate = new BudgetGatePage(otherTab);
+    const otherSettings = new BudgetSettingsPage(otherTab);
+    await otherTab.goto("/planning/budget/settings");
+    await expect(otherSettings.lockButton).toBeVisible();
+    await shell.navLink("Shopping").click();
+    await expect(page).toHaveURL(/\/shopping/);
+
+    await otherSettings.lockButton.click();
+    await expect(otherGate.unlockHeading).toBeVisible();
+    await page.goBack();
+    await expect(gate.unlockHeading).toBeVisible();
+
+    // And back: a tab showing the Budget locks at once
+    await gate.unlock(PASSPHRASE, { remember: false });
+    await expect(transactions.emptyStateTitle).toBeVisible();
+    await otherGate.unlock(PASSPHRASE, { remember: false });
+    await otherSettings.lockButton.click();
+    await expect(gate.unlockHeading).toBeVisible();
+  });
+
   test("signing out forgets the remembered device", async ({ page }) => {
     const user = await signInAsNewUser(page);
     await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });

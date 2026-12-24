@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import en from "../../../public/locales/en/planning.json";
 import type { BudgetCategoryTree, BudgetSplitOff, BudgetTransaction, UnlockedBudget } from "../../api/budget";
-import { BudgetProvider, useBudgetSession } from "../../context/BudgetContext";
+import { useBudgetSession } from "../../context/BudgetContext";
 import { SplitOffDialog } from "./SplitOffDialog";
 
 let budget: UnlockedBudget;
@@ -56,18 +56,16 @@ const Unlocked = ({ children }: { children: ReactNode }) => {
 const renderDialog = (splitOff?: BudgetSplitOff) => {
   const onSave = vi.fn();
   renderWithProviders(
-    <BudgetProvider>
-      <Unlocked>
-        <SplitOffDialog
-          open
-          onOpenChange={vi.fn()}
-          transaction={transaction}
-          splitOff={splitOff}
-          categories={categories}
-          onSave={onSave}
-        />
-      </Unlocked>
-    </BudgetProvider>,
+    <Unlocked>
+      <SplitOffDialog
+        open
+        onOpenChange={vi.fn()}
+        transaction={transaction}
+        splitOff={splitOff}
+        categories={categories}
+        onSave={onSave}
+      />
+    </Unlocked>,
     { i18nInstance: createTestI18n({ en: { planning: en } }), user: createMockUser({ uid: "user-1" }) },
   );
   return { onSave };

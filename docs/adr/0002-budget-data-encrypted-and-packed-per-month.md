@@ -30,10 +30,11 @@ The budget app stores a user's bank statements: payees, amounts, salary, rent, l
 - Background: research `docs/research/135-private-transaction-data.md` on the throwaway branch `research/135-private-transaction-data`.
 
 ## Addition (2026-12-23): how long the key lives
-Issue: #395 (wayfinder map #363). It takes effect with the Start dashboard; until then the key is dropped on leaving the planning area.
+Issue: #395 (wayfinder map #363). In effect since #409.
 
 - An unlocked budget is unlocked in the whole app, so the Budget widgets on Start can use it. The key stays in the tab's memory until a reload, sign-out, "Lock budget" or a reset. It is written to storage only by "Remember this device", as in point 2.
-- "Lock budget" locks every open tab of the browser. There is no lock after inactivity.
+- The key lives in one module of `planning`, not in a React Context: its pages and Start widgets are separately exposed modules without a common provider of their own.
+- "Lock budget" and a reset lock every open tab of the browser. There is no lock after inactivity.
 - On a remembered device, Start shows amounts without a prompt. Hiding amounts there guards against a glance; it is not a security measure.
 - Rejected: keeping the key inside the Budget, which would leave the widgets useful only on remembered devices and push users to remember devices they should not.
 - Cost: the budget stays unlocked for longer, also outside its own screens, so an unattended open tab or an XSS on any screen can reach it.

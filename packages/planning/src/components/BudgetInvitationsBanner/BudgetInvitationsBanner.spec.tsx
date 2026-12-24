@@ -6,7 +6,7 @@ import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/tes
 import en from "../../../public/locales/en/planning.json";
 import * as budgetApi from "../../api/budget";
 import type { BudgetReceivedInvitation, UnlockedBudget } from "../../api/budget";
-import { BudgetProvider, useBudgetSession } from "../../context/BudgetContext";
+import { useBudgetSession } from "../../context/BudgetContext";
 import { BudgetInvitationsBanner } from "./BudgetInvitationsBanner";
 
 vi.mock("../../api/budget", () => ({
@@ -50,11 +50,9 @@ const openInvitation = async (mainCurrency: string) => {
   vi.mocked(budgetApi.getBudgetProfile).mockResolvedValue({ mainCurrency, mainAccountId: "main", fileAccountMappings: {} });
   vi.mocked(budgetApi.getBudgetInvitations).mockResolvedValue([invitation]);
   renderWithProviders(
-    <BudgetProvider>
-      <Unlocked>
-        <BudgetInvitationsBanner />
-      </Unlocked>
-    </BudgetProvider>,
+    <Unlocked>
+      <BudgetInvitationsBanner />
+    </Unlocked>,
     { i18nInstance: i18n, user: createMockUser({ uid: "user-1" }) },
   );
   const events = userEvent.setup();

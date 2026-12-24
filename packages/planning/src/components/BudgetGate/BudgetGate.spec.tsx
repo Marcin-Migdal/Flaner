@@ -1,12 +1,12 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { Route, Routes } from "react-router";
+import { Link, Route, Routes } from "react-router";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import en from "../../../public/locales/en/planning.json";
 import * as budgetApi from "../../api/budget";
 import type { CreateBudgetInput, LockedBudget, UnlockedBudget } from "../../api/budget";
-import { BudgetProvider, useBudgetSession } from "../../context/BudgetContext";
+import { lockBudget, useBudgetSession } from "../../context/BudgetContext";
 import { useCreateBudgetMutation } from "../../hooks/api/mutation";
 import { budgetKeys } from "../../hooks/api/queryKeys";
 import { BudgetGate } from "./BudgetGate";
@@ -18,10 +18,18 @@ vi.mock("../../api/budget", () => ({
   unlockWithPassphrase: vi.fn(),
   createBudget: vi.fn(),
   openBudget: vi.fn(),
+  getBudgetAccounts: vi.fn().mockResolvedValue([]),
+  getBudgetRecurring: vi.fn().mockResolvedValue({ recurring: [], dismissedKeys: {}, sources: {} }),
+  syncSharedRecurring: vi.fn().mockResolvedValue(null),
 }));
-vi.mock("../../utils/budgetDevice", () => ({ getRememberedBudget: vi.fn() }));
+vi.mock("../../utils/budgetDevice", () => ({
+  getRememberedBudget: vi.fn(),
+  forgetBudget: vi.fn().mockResolvedValue(undefined),
+}));
 
-beforeEach(() => {
+beforeEach(async () => {
+  // The session outlives a render: every test starts locked
+  await lockBudget();
   vi.mocked(budgetDevice.getRememberedBudget).mockResolvedValue(null);
   vi.mocked(budgetApi.openBudget).mockImplementation(async (_locked, budget) => budget);
 });
@@ -70,10 +78,13 @@ const OnboardingProbe = () => {
 };
 
 const ui = (
-  <BudgetProvider>
+  <>
     <UnlockProbe />
     <OnboardingProbe />
+    <Link to="/shopping">test-leave</Link>
+    <Link to="/planning/budget">test-return</Link>
     <Routes>
+      <Route path="/shopping" element={<p>Another app</p>} />
       <Route
         path="/planning/budget"
         element={
@@ -83,10 +94,11 @@ const ui = (
         }
       />
     </Routes>
-  </BudgetProvider>
+  </>
 );
 
-const renderGate = () => renderWithProviders(ui, { user: alice, i18nInstance: i18n, initialEntries: ["/planning/budget"] });
+const renderGate = (entry = "/planning/budget") =>
+  renderWithProviders(ui, { user: alice, i18nInstance: i18n, initialEntries: [entry] });
 
 describe("BudgetGate", () => {
   it("shows onboarding instead of the page for a user without budget keys", async () => {
@@ -128,6 +140,75 @@ describe("BudgetGate", () => {
     expect(budgetDevice.getRememberedBudget).toHaveBeenCalledWith(locked);
     expect(budgetApi.openBudget).toHaveBeenCalledWith(locked, unlocked);
     expect(screen.queryByRole("heading", { name: "Unlock your Budget" })).not.toBeInTheDocument();
+  });
+
+  it("stays unlocked while the user visits another app, and runs the recurring sync once", async () => {
+    vi.mocked(budgetApi.getLockedBudget).mockResolvedValue(locked);
+    const events = userEvent.setup();
+    renderGate();
+    await screen.findByRole("heading", { name: "Unlock your Budget" });
+    expect(budgetApi.syncSharedRecurring).not.toHaveBeenCalled();
+    await events.click(screen.getByRole("button", { name: "test-unlock" }));
+    await waitFor(() => expect(budgetApi.syncSharedRecurring).toHaveBeenCalledTimes(1));
+
+    await events.click(screen.getByRole("link", { name: "test-leave" }));
+    expect(screen.getByText("Another app")).toBeInTheDocument();
+    await events.click(screen.getByRole("link", { name: "test-return" }));
+
+    expect(await screen.findByText("Budget page")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Unlock your Budget" })).not.toBeInTheDocument();
+    expect(budgetApi.syncSharedRecurring).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts the recurring sync on entering the Budget, not on an unlock outside it", async () => {
+    vi.mocked(budgetApi.getLockedBudget).mockResolvedValue(locked);
+    const events = userEvent.setup();
+    renderGate("/shopping");
+    await events.click(screen.getByRole("button", { name: "test-unlock" }));
+    expect(budgetApi.syncSharedRecurring).not.toHaveBeenCalled();
+
+    await events.click(screen.getByRole("link", { name: "test-return" }));
+
+    expect(await screen.findByText("Budget page")).toBeInTheDocument();
+    await waitFor(() => expect(budgetApi.syncSharedRecurring).toHaveBeenCalledTimes(1));
+  });
+
+  it("stays locked when the budget is locked while a remembered device is still opening it", async () => {
+    vi.mocked(budgetApi.getLockedBudget).mockResolvedValue(locked);
+    let finishReading = (_: UnlockedBudget) => {};
+    vi.mocked(budgetDevice.getRememberedBudget).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishReading = resolve;
+      }),
+    );
+    renderGate();
+    await waitFor(() => expect(budgetDevice.getRememberedBudget).toHaveBeenCalled());
+
+    await act(lockBudget);
+    await act(async () => finishReading(unlocked));
+
+    expect(await screen.findByRole("heading", { name: "Unlock your Budget" })).toBeInTheDocument();
+    expect(screen.queryByText("Budget page")).not.toBeInTheDocument();
+  });
+
+  it("stays locked when the budget is locked while the typed passphrase is still being checked", async () => {
+    vi.mocked(budgetApi.getLockedBudget).mockResolvedValue(locked);
+    let finishChecking = (_: UnlockedBudget) => {};
+    vi.mocked(budgetApi.unlockWithPassphrase).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishChecking = resolve;
+      }),
+    );
+    const events = userEvent.setup();
+    renderGate();
+    await events.type(await screen.findByLabelText("Budget passphrase"), "purple tractor sings loudly");
+    await events.click(screen.getByRole("button", { name: "Unlock" }));
+
+    await act(lockBudget);
+    await act(async () => finishChecking(unlocked));
+
+    expect(await screen.findByRole("heading", { name: "Unlock your Budget" })).toBeInTheDocument();
+    expect(screen.queryByText("Budget page")).not.toBeInTheDocument();
   });
 
   it("asks to unlock again when the stored key changed (budget reset on another device)", async () => {

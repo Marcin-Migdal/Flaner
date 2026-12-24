@@ -6,7 +6,7 @@ import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/tes
 import en from "../../../../../public/locales/en/planning.json";
 import * as budgetApi from "../../../../api/budget";
 import type { BudgetCategoryTree, BudgetRule, UnlockedBudget } from "../../../../api/budget";
-import { BudgetProvider, useBudgetSession } from "../../../../context/BudgetContext";
+import { useBudgetSession } from "../../../../context/BudgetContext";
 import { toBudgetBackup } from "../../../../utils/budgetBackup";
 import { BudgetBackupActions } from "./BudgetBackupActions";
 
@@ -42,11 +42,9 @@ const Unlocked = ({ children }: { children: ReactNode }) => {
 
 const renderActions = async () => {
   renderWithProviders(
-    <BudgetProvider>
-      <Unlocked>
-        <BudgetBackupActions />
-      </Unlocked>
-    </BudgetProvider>,
+    <Unlocked>
+      <BudgetBackupActions />
+    </Unlocked>,
     { i18nInstance: i18n, user: createMockUser({ uid: "user-1" }) },
   );
   await waitFor(() => expect(screen.getByRole("button", { name: "Export" })).toBeEnabled());

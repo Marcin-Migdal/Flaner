@@ -5,7 +5,6 @@ import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/tes
 import en from "../../../public/locales/en/planning.json";
 import * as budgetApi from "../../api/budget";
 import type { LockedBudget, UnlockedBudget } from "../../api/budget";
-import { BudgetProvider } from "../../context/BudgetContext";
 import * as budgetDevice from "../../utils/budgetDevice";
 import { BudgetUnlock } from "./BudgetUnlock";
 
@@ -40,9 +39,7 @@ beforeAll(async () => {
 const renderUnlock = () => {
   const onUnlock = vi.fn();
   renderWithProviders(
-    <BudgetProvider>
-      <BudgetUnlock locked={locked} onUnlock={onUnlock} />
-    </BudgetProvider>,
+    <BudgetUnlock locked={locked} onUnlock={onUnlock} />,
     { i18nInstance: i18n, user: createMockUser({ uid: "user-1" }) },
   );
   return { onUnlock, events: userEvent.setup() };

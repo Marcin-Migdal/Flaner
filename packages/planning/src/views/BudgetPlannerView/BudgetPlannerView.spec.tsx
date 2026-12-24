@@ -7,7 +7,7 @@ import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/tes
 import en from "../../../public/locales/en/planning.json";
 import * as budgetApi from "../../api/budget";
 import type { BudgetCategoryTree, BudgetPlan, BudgetRecurring, BudgetTransaction, UnlockedBudget } from "../../api/budget";
-import { BudgetProvider, useBudgetSession } from "../../context/BudgetContext";
+import { useBudgetSession } from "../../context/BudgetContext";
 import { BudgetPlannerView } from "./BudgetPlannerView";
 
 let budget: UnlockedBudget;
@@ -130,11 +130,9 @@ const Unlocked = ({ children }: { children: ReactNode }) => {
 
 const renderView = () =>
   renderWithProviders(
-    <BudgetProvider>
-      <Unlocked>
-        <BudgetPlannerView />
-      </Unlocked>
-    </BudgetProvider>,
+    <Unlocked>
+      <BudgetPlannerView />
+    </Unlocked>,
     { i18nInstance: i18n, initialEntries: ["/planning/budget/planner?month=2026-11"], user },
   );
 

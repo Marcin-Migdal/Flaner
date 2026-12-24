@@ -878,7 +878,7 @@
       },
       "lock": {
         "title": "Lock budget",
-        "description": "This device forgets the remembered key and asks for the passphrase next time.",
+        "description": "Locks the Budget in every open Flaner tab. This device forgets the remembered key and asks for the passphrase next time.",
         "action": "Lock budget",
         "actionShort": "Lock"
       },

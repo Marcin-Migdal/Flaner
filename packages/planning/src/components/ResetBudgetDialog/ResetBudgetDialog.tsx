@@ -11,7 +11,7 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
 import { FormProvider, useForm } from "react-hook-form";
-import { useBudgetSession } from "../../context/BudgetContext";
+import { lockBudget, useBudgetSession } from "../../context/BudgetContext";
 import { useResetBudgetMutation } from "../../hooks/api/mutation";
 import { useGetBudgetSharedAccountCountQuery, useGetBudgetAccountsQuery } from "../../hooks/api/query";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
@@ -57,7 +57,7 @@ const SharedAccountsLeftCount = () => {
  */
 export const ResetBudgetDialog = ({ open, onOpenChange }: ResetBudgetDialogProps) => {
   const { t } = usePlanningTranslations();
-  const { budget, setBudget } = useBudgetSession();
+  const { budget } = useBudgetSession();
   const { mutateAsync: resetBudget, isPending } = useResetBudgetMutation();
   const confirmationWord = t("budget.security.reset.confirmationWord");
 
@@ -74,7 +74,8 @@ export const ResetBudgetDialog = ({ open, onOpenChange }: ResetBudgetDialogProps
     try {
       await resetBudget(budget);
       onOpenChange(false);
-      setBudget(null);
+      // Every open tab drops the deleted budget's key and data
+      await lockBudget();
     } catch {
       // Handled by the mutation's global error toast
     }
