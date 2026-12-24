@@ -1,7 +1,7 @@
 import { MFE_NAMES, type MfeName } from "@flaner/shared/constants";
 import type { WidgetProps } from "@flaner/shared/types";
 import { CalendarDays, type LucideIcon } from "lucide-react";
-import { lazyProvider } from "../mf";
+import { renewableProvider } from "../mf";
 import type { Grid } from "../utils/arrangement";
 
 type Range = { min: number; max: number };
@@ -44,7 +44,22 @@ const CONFIG: WidgetConfig[] = [
   },
 ];
 
-/** The widget catalogue. Each module loads when its widget is first drawn. */
-export const WIDGETS = CONFIG.map((widget) => ({ ...widget, Component: lazyProvider<WidgetProps>(widget.app, widget.module) }));
+export const createWidgetEntry = (widget: WidgetConfig) => {
+  const provider = renewableProvider<WidgetProps>(widget.app, widget.module);
+  return {
+    ...widget,
+    get Component() {
+      return provider.Component;
+    },
+    /** After a failure: the next mount loads the module again */
+    renew: provider.renew,
+  };
+};
 
-export type WidgetEntry = (typeof WIDGETS)[number];
+/** The widget catalogue. Each module loads when its widget is first drawn. */
+export const WIDGETS = CONFIG.map(createWidgetEntry);
+
+export type WidgetEntry = ReturnType<typeof createWidgetEntry>;
+
+/** Undefined for a widget this version does not know: it is not drawn, but stays in the saved dashboard */
+export const findWidget = (id: string): WidgetEntry | undefined => WIDGETS.find((widget) => widget.id === id);

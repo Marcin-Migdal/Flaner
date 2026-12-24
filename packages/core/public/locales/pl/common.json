@@ -46,8 +46,36 @@
   },
   "start": {
     "title": "Start",
+    "edit": {
+      "open": "Edytuj",
+      "title": "Edycja dashboardu",
+      "hint": "Otwórz menu ⋮ widżetu, żeby zmienić jego rozmiar albo go usunąć.",
+      "undo": "Cofnij",
+      "done": "Gotowe",
+      "menu": "Opcje widżetu {{name}}",
+      "size": "Rozmiar",
+      "sizes": {
+        "small": "Mały",
+        "medium": "Średni",
+        "large": "Duży"
+      },
+      "height": "Wysokość: {{rows}}",
+      "lower": "O wiersz niższy",
+      "higher": "O wiersz wyższy",
+      "remove": "Usuń z dashboardu",
+      "removed": "Usunięto: {{name}}"
+    },
+    "loadFailed": "Nie udało się wczytać Twojego dashboardu",
+    "retry": "Spróbuj ponownie",
+    "saveFailed": "Nie udało się zapisać Twojego dashboardu",
+    "empty": "Nie masz tu żadnych widżetów",
     "allCount": "Wszystkie ({{count}})",
     "widgetFailed": "Nie udało się wczytać",
+    "widgetFailedAgain": "Nadal nie udało się wczytać",
+    "widgetSlow": "To trwa dłużej niż zwykle",
+    "widgetOffline": "Niedostępne bez internetu",
+    "widgetRetry": "Spróbuj ponownie",
+    "refreshPage": "Odśwież stronę",
     "widgets": {
       "calendar": {
         "name": "Terminarz",

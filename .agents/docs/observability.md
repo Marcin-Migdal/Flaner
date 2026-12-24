@@ -17,8 +17,9 @@ Errors, performance and error replays of the whole app (host + every MFE) go to 
 | React root errors | `createRoot(..., { onUncaughtError, onCaughtError, onRecoverableError })` → `Sentry.reactErrorHandler` (with the component stack; still printed to the console) |
 | MFE route errors | `MfeRouteErrorBoundary` → `logError("route", …)` (a render error, e.g. a `lazyProvider` remote, is captured first by React's `onCaughtError`; Sentry then skips the repeat, so that event has no `scope` tag) |
 | Remote that fails to load | `RemoteLoadError` (`mf.ts`): message `Failed to load remote module <remote>/<expose>`, field `remote`, the original error as `cause` |
-| Widget that throws or does not load | `WidgetErrorBoundary` on Start → `logError("widget", …)`, the widget id in `operation` (`onCaughtError` captures it first, as above) |
-| Quick action whose form throws or does not load | `QuickActionErrorBoundary` on Start → `logError("quickAction", …)`, the action id in `operation` (`onCaughtError` captures it first, as above) |
+| Widget that throws or does not load | `WidgetErrorBoundary` on Start → `logError("widget", …)`, the widget id in `operation` (`onCaughtError` captures it first, with the same tags: `utils/createCaughtErrorHandler`) |
+| Failed query of a widget on Start | As any query, but with `meta: { widget: { id, remote } }`: the `widget` and `remote` tags and no toast |
+| Quick action whose form throws or does not load | `QuickActionErrorBoundary` on Start → `logError("quickAction", …)`, the action id in `operation` (`onCaughtError` captures it first, so that event has no `scope` tag, like a route error) |
 | Service worker registration failure | `registerSW({ onRegisterError })` → `logError` |
 
 `logError` reports each error object once (a `WeakSet`), and Sentry also skips an exception object it has already captured.
@@ -26,6 +27,7 @@ Errors, performance and error replays of the whole app (host + every MFE) go to 
 ### Tags and user
 
 - `scope` (`query` / `mutation` / `listener` / `route` / `widget` / `global`), `operation` (query key, mutation key, widget id), `code` (Firebase error code): set by `logError`.
+- `widget` (widget id) and `remote` (the app it comes from): errors of a widget on Start, where `mfe` is always `core`.
 - `mfe` (first path segment if it names an MFE, else `core`) and `route` (`location.pathname`): added to every event in `beforeSend` (as tags) and to every span and log in `beforeSendSpan` / `beforeSendLog` (as attributes), so no call site sets them. Spans are streamed (SDK v11 default `traceLifecycle: 'stream'`), which skips `beforeSendTransaction` / `ignoreTransactions`: use `beforeSendSpan` / `ignoreSpans`.
 - `environment`: `production` on `flaner.vercel.app`, `development` on `flaner-dev.vercel.app` (and localhost), `preview` elsewhere.
 - `release`: `VITE_SENTRY_RELEASE`, the commit SHA the *Deploy Vercel* workflow builds (a PR's head commit); the source maps are uploaded under the same release.

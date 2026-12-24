@@ -18,7 +18,17 @@ export type WidgetHeader = {
  * without scrolling. The frame is the CSS container `widget`, so a widget styles its narrow form with
  * `@max-[18.75rem]/widget:` (300 px). Links are absolute: Start is under no app's route.
  *
- * A widget that has nothing to show because its data failed throws; the frame shows the message.
+ * What a widget does in each state; Start's frame draws the messages and the buttons:
+ * - No data yet (loading, or a query paused offline): return `skeleton`. After 8 s it turns into "This is taking longer
+ *   than usual", without a connection into "Not available offline". No timers and no checks of the paused state here.
+ * - The data failed and there is nothing to show: throw the error in render. "Try again" mounts the widget anew, which
+ *   fetches a failed query again (do not use `throwOnError`, it blocks that).
+ * - Data is there but refreshing it failed: keep showing it.
+ * - An empty answer while `isOffline`: return `skeleton`, because Firestore's cache cannot tell "none" from "not saved".
+ *   Back online, Start resets the queries marked as the widget's (below), so they ask again.
+ * - Nothing to show: the widget's own `EmptyState` with `size="compact"`, one sentence and at most one button.
+ *
+ * Its queries pass `meta: { widget: { id, remote } }`: no error toast, and the widget and its app as Sentry tags.
  */
 export type WidgetProps = {
   size?: WidgetSize;
@@ -26,8 +36,10 @@ export type WidgetProps = {
   rows?: number;
   /** Height for the content in rem, to work out how many whole list rows fit */
   contentHeight?: number;
-  /** Shown while the widget's data loads: the same skeleton as while its module loads */
+  /** Returned while there is no data: a skeleton that turns into the slow or offline message by itself */
   skeleton?: ReactNode;
+  /** The widget loads without a connection: an empty answer may only mean that nothing is saved on this device */
+  isOffline?: boolean;
   /** Replaces what the widget has in the header; stable between renders */
   onHeaderChange?: (header: WidgetHeader) => void;
 };

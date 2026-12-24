@@ -1,6 +1,7 @@
 import { useToday } from "@flaner/shared/hooks";
+import { MFE_NAMES } from "@flaner/shared/constants";
 import type { WidgetProps } from "@flaner/shared/types";
-import { Badge, OverflowTooltip } from "@flaner/ui-components";
+import { Badge, EmptyState, OverflowTooltip } from "@flaner/ui-components";
 import { format, getDay, parseISO } from "date-fns";
 import { enUS, pl } from "date-fns/locale";
 import { CalendarX2 } from "lucide-react";
@@ -21,6 +22,8 @@ import { daysBetween, getUpcomingEvents, type UpcomingEvent } from "./getUpcomin
 // In rem, drawn by CalendarWidget.styles.ts (`nextItem`, `item`)
 const NEXT_EVENT_HEIGHT = 6;
 const ROW_HEIGHT = 3;
+
+const QUERY_META = { widget: { id: "calendar", remote: MFE_NAMES.PLANNING } };
 
 const useEventTexts = (today: string) => {
   const { t, i18n } = usePlanningTranslations();
@@ -103,10 +106,10 @@ const EventRow = ({ event, texts }: EventProps) => (
 );
 
 /** The Calendar on Start: the user's next finalized events (loaded by core through the `./CalendarWidget` expose). */
-export const CalendarWidget = ({ size = "medium", contentHeight = 0, skeleton = null, onHeaderChange }: WidgetProps) => {
+export const CalendarWidget = ({ size = "medium", contentHeight = 0, skeleton = null, isOffline = false, onHeaderChange }: WidgetProps) => {
   const today = useToday();
   const texts = useEventTexts(today);
-  const { data, error } = useGetUserSchedulerEventsRealtimeQuery();
+  const { data, error } = useGetUserSchedulerEventsRealtimeQuery({ meta: QUERY_META });
 
   const events = data ? getUpcomingEvents(data, today) : [];
   const isSmall = size === "small";
@@ -120,18 +123,12 @@ export const CalendarWidget = ({ size = "medium", contentHeight = 0, skeleton = 
     onHeaderChange?.(allCount === undefined ? {} : { allCount });
   }, [allCount, onHeaderChange]);
 
-  if (!data) {
-    if (error) throw error;
-    return skeleton;
-  }
+  if (!data && error) throw error;
+  // Offline, no events at all may only mean that none are saved on this device
+  if (!data || (isOffline && data.length === 0)) return skeleton;
 
   if (events.length === 0) {
-    return (
-      <div className={styles.empty}>
-        <CalendarX2 aria-hidden="true" className={styles.emptyIcon} />
-        <p>{texts.t("calendarWidget.noneWithDate")}</p>
-      </div>
-    );
+    return <EmptyState size="compact" icon={<CalendarX2 aria-hidden="true" />} title={texts.t("calendarWidget.noneWithDate")} />;
   }
 
   return (

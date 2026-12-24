@@ -40,6 +40,22 @@ export function lazyProvider<Props = unknown>(alias: string, exposeName: string)
   });
 }
 
+/**
+ * `lazyProvider` that can be asked to load again. React remembers a failed lazy load for good, so a retry needs a new
+ * lazy component: call `renew()` once the failure reached an error boundary, then mount `Component` anew.
+ */
+export function renewableProvider<Props = unknown>(alias: string, exposeName: string) {
+  let Component = lazyProvider<Props>(alias, exposeName);
+  return {
+    get Component() {
+      return Component;
+    },
+    renew: () => {
+      Component = lazyProvider<Props>(alias, exposeName);
+    },
+  };
+}
+
 export function lazyMfeRoutes(alias: string) {
   return async () => {
     const { useRoutes } = await import("react-router");

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { arrangeWidgets, getContentHeight, getGridMode, type DashboardWidget } from "./arrangement";
+import {
+  arrangeWidgets,
+  getContentHeight,
+  getGridMode,
+  getSizeOptions,
+  makeRoom,
+  type DashboardWidget,
+  type Grid,
+  type Place,
+} from "./arrangement";
 
 const widget = (id: string, phone: number[], desktop: number[]): DashboardWidget => {
   const place = ([x, y, w, h]: number[]) => ({ x, y, w, h });
@@ -70,5 +79,96 @@ describe("getContentHeight", () => {
     ["single", 2, 108],
   ] as const)("%s, %s rows: %s px for the content", (mode, rows, pixels) => {
     expect(getContentHeight(rows, mode) * 16).toBe(pixels);
+  });
+});
+
+describe("getSizeOptions", () => {
+  it("names the sizes of each grid with their columns; a phone has no medium", () => {
+    expect(getSizeOptions("desktop", { min: 2, max: 4 })).toEqual([
+      { size: "small", columns: 2 },
+      { size: "medium", columns: 3 },
+      { size: "large", columns: 4 },
+    ]);
+    expect(getSizeOptions("phone", { min: 1, max: 2 })).toEqual([
+      { size: "small", columns: 1 },
+      { size: "large", columns: 2 },
+    ]);
+  });
+
+  it("leaves out the sizes a widget does not allow", () => {
+    expect(getSizeOptions("desktop", { min: 3, max: 3 })).toEqual([{ size: "medium", columns: 3 }]);
+    expect(getSizeOptions("phone", { min: 2, max: 2 })).toEqual([{ size: "large", columns: 2 }]);
+  });
+});
+
+describe("makeRoom", () => {
+  const FAR = [0, 50, 2, 2];
+  const onDesktop = (places: Record<string, number[]>) => Object.entries(places).map(([id, place]) => widget(id, FAR, place));
+  const places = (widgets: DashboardWidget[], grid: Grid = "desktop") =>
+    Object.fromEntries(widgets.map((entry) => [entry.id, [entry[grid].x, entry[grid].y, entry[grid].w, entry[grid].h]]));
+  const everyWidget = () => true;
+  const change = (widgets: DashboardWidget[], id: string, to: Partial<Place>, grid: Grid = "desktop") =>
+    places(makeRoom(widgets, { grid, id, to, isShown: everyWidget }), grid);
+
+  // The default desktop dashboard: two rows of two medium widgets
+  const four = onDesktop({ waiting: [0, 0, 3, 3], calendar: [3, 0, 3, 3], splits: [0, 3, 3, 3], budget: [3, 3, 3, 3] });
+
+  it("pushes the neighbours of a widget that grows wider down, each past everything in its way", () => {
+    expect(change(four, "waiting", { w: 4 })).toEqual({
+      waiting: [0, 0, 4, 3],
+      calendar: [3, 3, 3, 3],
+      splits: [0, 3, 3, 3],
+      budget: [3, 6, 3, 3],
+    });
+  });
+
+  it("pushes only the widgets below one that grows higher", () => {
+    expect(change(four, "waiting", { h: 4 })).toEqual({
+      waiting: [0, 0, 3, 4],
+      calendar: [3, 0, 3, 3],
+      splits: [0, 4, 3, 3],
+      budget: [3, 3, 3, 3],
+    });
+  });
+
+  it("moves a widget that grows at the right edge to the left, so that it stays on the grid", () => {
+    expect(change(four, "calendar", { w: 4 })).toEqual({
+      calendar: [2, 0, 4, 3],
+      waiting: [0, 3, 3, 3],
+      splits: [0, 6, 3, 3],
+      budget: [3, 3, 3, 3],
+    });
+  });
+
+  it("leaves the freed cells empty when a widget shrinks", () => {
+    expect(change(four, "waiting", { w: 2, h: 2 })).toEqual({ ...places(four), waiting: [0, 0, 2, 2] });
+  });
+
+  it("gives a pushed widget the place the moved one left, when it fits there", () => {
+    expect(change(four, "waiting", { x: 3 })).toEqual({ ...places(four), waiting: [3, 0, 3, 3], calendar: [0, 0, 3, 3] });
+  });
+
+  it("sends a pushed widget down when the place the moved one left is too small", () => {
+    const widgets = onDesktop({ small: [0, 0, 2, 2], large: [2, 0, 4, 3], below: [0, 2, 2, 2] });
+    expect(change(widgets, "small", { x: 2 })).toEqual({ small: [2, 0, 2, 2], large: [2, 2, 4, 3], below: [0, 2, 2, 2] });
+  });
+
+  it("returns a pushed widget when the moved one goes on, because each step starts from the same arrangement", () => {
+    expect(change(four, "waiting", { x: 3 }).calendar).toEqual([0, 0, 3, 3]);
+    expect(change(four, "waiting", { x: 0, y: 6 })).toEqual({ ...places(four), waiting: [0, 6, 3, 3] });
+  });
+
+  it("changes one grid only", () => {
+    const widgets = [widget("a", [0, 0, 1, 2], [0, 0, 3, 3]), widget("b", [1, 0, 1, 2], [3, 0, 3, 3])];
+    const changed = makeRoom(widgets, { grid: "phone", id: "a", to: { w: 2 }, isShown: everyWidget });
+
+    expect(places(changed, "phone")).toEqual({ a: [0, 0, 2, 2], b: [1, 2, 1, 2] });
+    expect(places(changed)).toEqual(places(widgets));
+  });
+
+  it("neither moves the widgets that are not shown nor makes the others go round them", () => {
+    const changed = makeRoom(four, { grid: "desktop", id: "waiting", to: { w: 4 }, isShown: (id) => id !== "splits" && id !== "budget" });
+
+    expect(places(changed)).toEqual({ ...places(four), waiting: [0, 0, 4, 3], calendar: [3, 3, 3, 3] });
   });
 });

@@ -47,7 +47,7 @@ registerRoute(
     plugins: [
       new ExpirationPlugin({
         maxEntries: 10,
-        maxAgeSeconds: 60 * 60 * 24, // 1 day
+        maxAgeSeconds: 60 * 60 * 24 * 30, // 30 days, as long as the chunks they point to
       }),
     ],
   })
@@ -61,7 +61,7 @@ registerRoute(
     cacheName: "mfe-assets-cache",
     plugins: [
       new ExpirationPlugin({
-        maxEntries: 150,
+        maxEntries: 300,
         maxAgeSeconds: 60 * 60 * 24 * 30, // 30 days
       }),
     ],

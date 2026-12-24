@@ -1,3 +1,4 @@
+import { Component, type ReactNode } from "react";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
@@ -174,6 +175,48 @@ describe("CalendarWidget", () => {
 
     expect(await screen.findByText("No events with a date")).toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+
+  it("offline, does not claim that there are no events when none are saved on the device", async () => {
+    const skeleton = <p>Skeleton</p>;
+    const { rerender, queryClient } = renderWidget([], { skeleton, isOffline: true });
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.getByText("Skeleton")).toBeInTheDocument();
+
+    rerender(<CalendarWidget skeleton={skeleton} />);
+    expect(screen.getByText("No events with a date")).toBeInTheDocument();
+  });
+
+  it("offline, shows the events saved on the device", async () => {
+    renderWidget(upcoming, { isOffline: true });
+
+    expect(await rows()).toHaveLength(4);
+  });
+
+  it("throws when its events could not load, so that Start shows it, and marks the query as a widget's", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const onCaughtError = vi.fn();
+    class Frame extends Component<{ children: ReactNode }, { hasFailed: boolean }> {
+      override state = { hasFailed: false };
+      static getDerivedStateFromError() {
+        return { hasFailed: true };
+      }
+      override render() {
+        return this.state.hasFailed ? "Failed" : this.props.children;
+      }
+    }
+    vi.mocked(eventsApi.getUserSchedulerEvents).mockRejectedValue(new Error("unavailable"));
+    const { queryClient } = renderWithProviders(
+      <Frame>
+        <CalendarWidget />
+      </Frame>,
+      { user: createMockUser({ uid: "user-1" }), onCaughtError },
+    );
+    const meta = queryClient.getQueryCache().getAll()[0].meta;
+
+    expect(await screen.findByText("Failed")).toBeInTheDocument();
+    expect(onCaughtError).toHaveBeenCalledWith(expect.objectContaining({ message: "unavailable" }), expect.anything());
+    expect(meta).toEqual({ widget: { id: "calendar", remote: "planning" } });
   });
 
   it("follows the events live", async () => {

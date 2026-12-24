@@ -1,3 +1,4 @@
+import type { DashboardArrangement } from "../api/dashboards/types";
 import type { DashboardWidget } from "../utils/arrangement";
 
 /**
@@ -16,3 +17,6 @@ export const DEFAULT_DASHBOARD: DashboardWidget[] = [
  * not built yet and is not drawn (Add an expense #420).
  */
 export const DEFAULT_QUICK_ACTIONS: string[] = ["addExpense", "addEvent", "addTransaction"];
+
+/** What a user who has never edited the dashboard sees */
+export const DEFAULT_ARRANGEMENT: DashboardArrangement = { widgets: DEFAULT_DASHBOARD, quickActions: DEFAULT_QUICK_ACTIONS };

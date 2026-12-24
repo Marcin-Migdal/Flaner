@@ -1,10 +1,16 @@
 import { logError } from "@flaner/shared/utils";
 import { Component, type ReactNode } from "react";
-import { widgetErrorBoundaryStyles } from "./WidgetErrorBoundary.styles";
 
-type WidgetErrorBoundaryProps = { widgetId: string; message: string; children: ReactNode };
+type WidgetErrorBoundaryProps = {
+  widgetId: string;
+  /** The app the widget comes from */
+  remote: string;
+  fallback: ReactNode;
+  onError: () => void;
+  children: ReactNode;
+};
 
-/** Keeps a widget that throws, or whose module does not load, inside its own frame. */
+/** Keeps a widget that throws, or whose module does not load, inside its own frame. A new `key` tries again. */
 export class WidgetErrorBoundary extends Component<WidgetErrorBoundaryProps, { hasFailed: boolean }> {
   override state = { hasFailed: false };
 
@@ -12,12 +18,17 @@ export class WidgetErrorBoundary extends Component<WidgetErrorBoundaryProps, { h
     return { hasFailed: true };
   }
 
+  /** Sentry tags of its errors */
+  get tags() {
+    return { widget: this.props.widgetId, remote: this.props.remote };
+  }
+
   override componentDidCatch(error: Error) {
-    logError("widget", error, { operation: this.props.widgetId });
+    logError("widget", error, { operation: this.props.widgetId, tags: this.tags });
+    this.props.onError();
   }
 
   override render() {
-    if (this.state.hasFailed) return <p className={widgetErrorBoundaryStyles.message}>{this.props.message}</p>;
-    return this.props.children;
+    return this.state.hasFailed ? this.props.fallback : this.props.children;
   }
 }

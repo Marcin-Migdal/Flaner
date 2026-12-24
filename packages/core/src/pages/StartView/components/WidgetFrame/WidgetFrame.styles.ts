@@ -16,7 +16,9 @@ export const widgetFrameStyles = {
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
   ),
   titleText: "truncate",
+  titleEditing: "block truncate",
   all: "-mr-2 shrink-0 text-muted-foreground @max-[18.75rem]/widget:hidden",
   // Bottom: 1rem together with the frame's borders, as utils/arrangement counts it
   content: "min-h-0 flex-1 overflow-hidden px-4 pb-3.5 @max-[12.5rem]/widget:px-3",
+  contentEditing: "opacity-60 select-none",
 };

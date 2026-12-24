@@ -29,20 +29,86 @@ export const getGridMode = (width: number): GridMode => {
   return width >= PHONE_MIN_WIDTH ? "phone" : "single";
 };
 
-/** Columns alone pick the size variant; a phone has no medium */
-const getSize = (columns: number, grid: Grid): WidgetSize => {
-  if (grid === "phone") return columns === 1 ? "small" : "large";
-  if (columns <= 2) return "small";
-  return columns === 3 ? "medium" : "large";
+const GRID_COLUMNS: Record<Grid, number> = { phone: 2, desktop: 6 };
+
+const SIZES: Record<Grid, { size: WidgetSize; columns: number }[]> = {
+  phone: [
+    { size: "small", columns: 1 },
+    { size: "large", columns: 2 },
+  ],
+  desktop: [
+    { size: "small", columns: 2 },
+    { size: "medium", columns: 3 },
+    { size: "large", columns: 4 },
+  ],
 };
+
+/** The size variants a widget allows on a grid, each with the columns it takes */
+export const getSizeOptions = (grid: Grid, { min, max }: { min: number; max: number }) =>
+  SIZES[grid].filter(({ columns }) => columns >= min && columns <= max);
+
+/** Columns alone pick the size variant; a phone has no medium */
+const getSize = (columns: number, grid: Grid): WidgetSize =>
+  [...SIZES[grid]].reverse().find((option) => columns >= option.columns)?.size ?? "small";
+
+/** The arrangement a mode shows: a single column stands in the order of the phone's */
+export const getGrid = (mode: GridMode): Grid => (mode === "desktop" ? "desktop" : "phone");
+
+const inReadingOrder = (a: Place, b: Place) => a.y - b.y || a.x - b.x;
 
 /** The widgets as one grid shows them, in reading order (the order of the DOM) */
 export const arrangeWidgets = (widgets: DashboardWidget[], mode: GridMode): ArrangedWidget[] => {
-  const grid = mode === "desktop" ? "desktop" : "phone";
+  const grid = getGrid(mode);
   return widgets
     .map((widget) => ({ id: widget.id, place: widget[grid], size: getSize(widget[grid].w, grid) }))
-    .sort((a, b) => a.place.y - b.place.y || a.place.x - b.place.x);
+    .sort((a, b) => inReadingOrder(a.place, b.place));
 };
 
 /** Height in rem left for the content of a widget `rows` high, below the frame's header */
 export const getContentHeight = (rows: number, mode: GridMode) => rows * ROW_HEIGHT + (rows - 1) * GAP[mode] - FRAME_HEIGHT;
+
+const isColliding = (a: Place, b: Place) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+type WidgetChange = {
+  grid: Grid;
+  id: string;
+  /** The new position, size, or both */
+  to: Partial<Place>;
+  /** Widgets that are not shown keep their places and are in nobody's way */
+  isShown: (id: string) => boolean;
+};
+
+/**
+ * Moves or resizes a widget on one grid. A widget it hits takes the place it left when that fits, otherwise it goes down
+ * past everything in its way. A gesture calls this with the arrangement it started with, never with the previous
+ * step's result, so pushed widgets return when the moved one goes on.
+ */
+export const makeRoom = (widgets: DashboardWidget[], { grid, id, to, isShown }: WidgetChange): DashboardWidget[] => {
+  const origin = widgets.find((widget) => widget.id === id)?.[grid];
+  if (!origin) return widgets;
+
+  const keepOnGrid = (place: Place): Place => ({ ...place, x: Math.min(place.x, GRID_COLUMNS[grid] - place.w) });
+  const moved = keepOnGrid({ ...origin, ...to });
+  const placed = new Map([[id, moved]]);
+  const waiting = widgets
+    .filter((widget) => widget.id !== id && isShown(widget.id))
+    .map((widget) => ({ id: widget.id, place: widget[grid] }))
+    .sort((a, b) => inReadingOrder(a.place, b.place));
+
+  for (let next = waiting.shift(); next; next = waiting.shift()) {
+    const { id: nextId, place } = next;
+    const freed = keepOnGrid({ ...place, x: origin.x, y: origin.y });
+    const others = [...placed.values(), ...waiting.map((other) => other.place)];
+    if (isColliding(place, moved) && !others.some((other) => isColliding(freed, other))) {
+      placed.set(nextId, freed);
+      continue;
+    }
+
+    let lowered = place;
+    const findObstacle = () => [...placed.values()].find((other) => isColliding(lowered, other));
+    for (let obstacle = findObstacle(); obstacle; obstacle = findObstacle()) lowered = { ...lowered, y: obstacle.y + obstacle.h };
+    placed.set(nextId, lowered);
+  }
+
+  return widgets.map((widget) => ({ ...widget, [grid]: placed.get(widget.id) ?? widget[grid] }));
+};

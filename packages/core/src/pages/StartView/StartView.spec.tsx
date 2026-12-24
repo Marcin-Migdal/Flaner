@@ -3,12 +3,22 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { loadRemote } from "@module-federation/runtime";
 import type { QuickActionFormProps, WidgetProps } from "@flaner/shared/types";
-import { createTestI18n, renderWithProviders } from "@flaner/test-utils";
+import type * as DashboardsApi from "../../api/dashboards";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../../public/locales/en/common.json";
 import pl from "../../../public/locales/pl/common.json";
+// Loaded once before the tests: the first import compiles all of Start, which on a slow CI runner takes longer than a
+// test may. The tests import it again after `vi.resetModules()`, already compiled.
+import "@flaner/test-utils";
+import "./StartView";
 
 vi.mock("@module-federation/runtime", () => ({ registerRemotes: vi.fn(), loadRemote: vi.fn() }));
+
+// A user who has never edited the dashboard; the saved one is in StartView.edit.spec.tsx
+vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
+  getDashboard: () => Promise.resolve({}),
+  saveDashboardArrangement: () => Promise.resolve(),
+}));
 
 /** jsdom does no layout: the dashboard is as wide as the test says, and resizing reaches its ResizeObserver */
 let dashboardWidth = 1152;
@@ -45,13 +55,14 @@ const FakeWidget = ({ size, rows, contentHeight }: WidgetProps) => {
 const serveCalendar = (Widget: (props: WidgetProps) => React.ReactNode) =>
   vi.mocked(loadRemote).mockResolvedValue({ default: Widget });
 
-// The catalogue keeps each widget's lazy component, so every test starts with a fresh one
+// The catalogue keeps each widget's lazy component, so every test starts with a fresh one (and so with fresh providers)
 const renderStart = async (lng = "en") => {
   vi.resetModules();
+  const { createMockUser, createTestI18n, renderWithProviders } = await import("@flaner/test-utils");
   const { StartView } = await import("./StartView");
   const i18n = createTestI18n({ en: { common: en }, pl: { common: pl } });
   void i18n.changeLanguage(lng);
-  return renderWithProviders(<StartView />, { i18nInstance: i18n });
+  return renderWithProviders(<StartView />, { i18nInstance: i18n, user: createMockUser() });
 };
 
 const calendar = (name = "Calendar") => screen.findByRole("region", { name });
@@ -94,7 +105,7 @@ describe("StartView", () => {
   it("shows the default quick actions that exist and keeps the dashboard under an open form", async () => {
     const user = userEvent.setup();
     await renderStart();
-    const strip = screen.getByRole("group", { name: "Quick actions" });
+    const strip = await screen.findByRole("group", { name: "Quick actions" });
     // Add an expense is in the default too, but not built yet
     expect(within(strip).getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Add an event"]);
     expect(within(strip).getByRole("link", { name: "Add a transaction" })).toBeInTheDocument();

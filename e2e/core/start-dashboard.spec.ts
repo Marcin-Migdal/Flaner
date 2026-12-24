@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { addDays, format } from "date-fns";
 import { signInAsNewUser } from "../support/helpers/auth";
-import { seedEvent, type E2EUser } from "../support/helpers/emulator";
+import { readDocument, seedEvent, type E2EUser } from "../support/helpers/emulator";
 import { SchedulerPage } from "../support/pages/Scheduler.page";
 import { StartPage } from "../support/pages/Start.page";
 
@@ -57,5 +57,76 @@ test.describe("Start dashboard", () => {
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(start.widgetRows("Calendar")).toHaveCount(2);
+  });
+
+  test("a widget resized from its menu keeps its size after a reload, on the edited grid only", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    await seedDatedEvent(user, "Dinner", 9);
+    const start = new StartPage(page);
+    await start.goto();
+    const calendar = start.widget("Calendar");
+    const row = start.widgetRows("Calendar").getByRole("link");
+    await expect(row).toBeVisible();
+    const before = await calendar.boundingBox();
+
+    await start.editButton.click();
+    await start.openWidgetMenu("Calendar");
+    await start.sizeOption("Large").click();
+    await start.openWidgetMenu("Calendar");
+    // Up to the limit of 8 rows, so that the page scrolls
+    for (let rows = 4; rows <= 8; rows++) await start.menuItem("One row higher").click();
+    await start.closeMenu();
+    // The content is switched off and the bar stays at the top of the window
+    await expect(row).toBeHidden();
+    await start.scrollDown();
+    await expect.poll(async () => (await start.editBar.boundingBox())?.y).toBe(0);
+
+    await start.done();
+    // Edit mode closes before the server has the arrangement, and a reload would drop it: the emulators' cache is in memory
+    await expect.poll(() => readDocument(`dashboards/${user.uid}`)).toBeDefined();
+    await page.reload();
+    await expect(row).toBeVisible();
+    const after = await calendar.boundingBox();
+    expect(after?.width).toBeGreaterThan(before?.width ?? Infinity);
+    expect(after?.height).toBeGreaterThan(2 * (before?.height ?? Infinity));
+
+    // The phone arrangement is still the default: half of the width
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expect.poll(async () => (await calendar.boundingBox())?.width).toBeLessThan(200);
+  });
+
+  test("a removed widget comes back with Undo", async ({ page }) => {
+    await signInAsNewUser(page);
+    const start = new StartPage(page);
+    await start.goto();
+
+    await start.editButton.click();
+    await start.openWidgetMenu("Calendar");
+    await start.menuItem("Remove from dashboard").click();
+    await expect(start.removedToast("Calendar")).toBeVisible();
+    await expect(start.widget("Calendar")).toBeHidden();
+
+    await start.removedToast("Calendar").getByRole("button", { name: "Undo" }).click();
+    await expect(start.widget("Calendar")).toBeVisible();
+  });
+
+  test("a widget that cannot be loaded says so, and loads after Try again or once the connection is back", async ({ page, context }) => {
+    const user = await signInAsNewUser(page);
+    await seedDatedEvent(user, "Dinner", 9);
+    const start = new StartPage(page);
+    const calendar = start.widget("Calendar");
+    const widgetModule = /CalendarWidget\.tsx/;
+    await page.route(widgetModule, (route) => route.abort());
+    await start.goto();
+    await expect(calendar).toContainText("Could not load");
+
+    await context.setOffline(true);
+    await expect(calendar).toContainText("Not available offline");
+    await context.setOffline(false);
+    await expect(calendar).toContainText("Could not load");
+
+    await page.unroute(widgetModule);
+    await start.retry("Calendar");
+    await expect(start.widgetRows("Calendar")).toHaveText(/Dinner/);
   });
 });

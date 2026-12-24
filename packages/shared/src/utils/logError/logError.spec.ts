@@ -34,6 +34,17 @@ describe("logError", () => {
     expect(JSON.stringify(captureException.mock.calls)).not.toContain("secret@x.pl");
   });
 
+  it("adds the caller's own tags", () => {
+    silenceConsole();
+    const failure = new Error("boom");
+
+    logError("widget", failure, { operation: "calendar", tags: { widget: "calendar", remote: "planning" } });
+
+    expect(captureException).toHaveBeenCalledWith(failure, {
+      tags: { scope: "widget", operation: "calendar", code: undefined, widget: "calendar", remote: "planning" },
+    });
+  });
+
   it("logs one collapsed group with the operation, Firebase code and uid, without the email", () => {
     const group = vi.spyOn(console, "groupCollapsed").mockImplementation(() => {});
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
