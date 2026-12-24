@@ -5,6 +5,7 @@ import { createUser, seedFriendRequest } from "../support/helpers/emulator";
 import { AppShellPage } from "../support/pages/AppShell.page";
 import { LoginPage } from "../support/pages/LoginPage.page";
 import { SettingsPage } from "../support/pages/Settings.page";
+import { StartPage } from "../support/pages/Start.page";
 
 test.describe("Mobile Render Stability", () => {
   test("main landing and navigation have no horizontal overflow on mobile viewport", async ({ page }) => {
@@ -65,6 +66,25 @@ test.describe("Mobile Render Stability", () => {
 
         await expectNoHorizontalScroll(page);
       }
+    });
+
+    test("the edit mode of Start fits a phone, with its bar under the shell's header (#414)", async ({ page }) => {
+      const start = new StartPage(page);
+      await start.goto();
+      await start.editButton.click();
+      await start.openWidgetMenu("Calendar");
+      await start.sizeOption("Large").click();
+      await start.openWidgetMenu("Calendar");
+      // Up to the limit of 6 rows, so that the page scrolls
+      for (let rows = 3; rows <= 6; rows++) await start.menuItem("One row higher").click();
+      await expectNoHorizontalScroll(page);
+      await start.closeMenu();
+      await page.setViewportSize({ width: 375, height: 500 });
+      await start.scrollDown();
+
+      await expectNoHorizontalScroll(page);
+      const header = await shell.header.boundingBox();
+      expect((await start.editBar.boundingBox())?.y).toBe(header?.height);
     });
 
     test("mobile header renders hamburger trigger and toggles mobile drawer cleanly", async ({ page }) => {

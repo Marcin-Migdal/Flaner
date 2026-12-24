@@ -9,9 +9,8 @@ import { useDashboardQuery, useSaveDashboardMutation } from "../../hooks";
 import { makeRoom } from "../../utils/arrangement";
 import { DEFAULT_ARRANGEMENT, findWidget } from "../../widgetRegistry";
 import { DashboardEditBar } from "./components/DashboardEditBar";
-import { DashboardGrid, type DashboardGridEditing } from "./components/DashboardGrid";
+import { DashboardGrid, DashboardSkeleton, type DashboardGridEditing } from "./components/DashboardGrid";
 import { useGridMode } from "./components/DashboardGrid/useGridMode";
-import { DashboardSkeleton } from "./components/DashboardSkeleton";
 import { startViewStyles } from "./StartView.styles";
 import { useDashboardEditor } from "./useDashboardEditor";
 import { useRemovedToast } from "./useRemovedToast";
@@ -27,20 +26,21 @@ export function StartView() {
   const dashboard = useDashboardQuery();
   const isKnown = dashboard.data !== undefined;
   const editor = useDashboardEditor(dashboard.data?.arrangement ?? DEFAULT_ARRANGEMENT);
-  const { arrangement, isEditing, removedId } = editor;
+  const { arrangement, isEditing, canUndo, removedId } = editor;
   const save = useSaveDashboardMutation({ onShown: editor.close });
   useRemovedToast(removedId, editor.undo);
 
   const editBarRef = useRef<HTMLElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
-  // The button that opened, closed or removed something is gone: the focus must not fall back to the top of the page
+  // The button just pressed is gone or disabled: the focus must not fall back to the top of the page
   useEffect(() => {
     const bar = editBarRef.current;
-    if (isEditing && !bar?.contains(document.activeElement)) bar?.focus();
+    const focused = document.activeElement;
+    if (isEditing && (!bar?.contains(focused) || focused?.matches(":disabled"))) bar?.focus();
     if (!isEditing && wasEditing.current) editButtonRef.current?.focus();
     wasEditing.current = isEditing;
-  }, [isEditing, removedId]);
+  }, [isEditing, canUndo, removedId]);
 
   const editing: DashboardGridEditing = {
     onPlace: (grid, id, to) =>
@@ -65,7 +65,7 @@ export function StartView() {
     }
     if (!isKnown) return <DashboardSkeleton mode={mode} />;
     if (!arrangement.widgets.some(({ id }) => isShown(id))) return <EmptyState icon={<LayoutDashboard />} title={t("start.empty")} />;
-    return <DashboardGrid mode={mode} widgets={arrangement.widgets} editing={isEditing ? editing : undefined} />;
+    return <DashboardGrid mode={mode} widgets={arrangement.widgets} editing={isEditing && mode !== "single" ? editing : undefined} />;
   };
 
   return (
@@ -73,7 +73,7 @@ export function StartView() {
       {isEditing ? (
         <DashboardEditBar
           ref={editBarRef}
-          canUndo={editor.canUndo}
+          canUndo={canUndo}
           onCancel={editor.close}
           onUndo={editor.undo}
           onDone={() => (editor.hasChanges ? save.mutate(arrangement) : editor.close())}
@@ -84,7 +84,7 @@ export function StartView() {
           title={t("start.title")}
           description={format(parseISO(today), "EEEE, d MMMM", { locale })}
           actions={
-            // The single column of a very narrow screen is for display only
+            // The single column of a very narrow screen is for display only (the widgets get no `editing` there either)
             !(dashboard.isError && !isKnown) &&
             mode !== "single" && (
               <Button ref={editButtonRef} variant="outline" size="lg" disabled={!isKnown} onClick={editor.open}>

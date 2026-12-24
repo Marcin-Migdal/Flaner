@@ -13,13 +13,13 @@ type WidgetFrameProps = Required<Pick<WidgetProps, "size" | "rows" | "contentHei
   widget: WidgetEntry;
   /** Its cell in the grid */
   style: CSSProperties;
-  /** The content fades and nothing in it works; the header keeps only `editMenu` */
-  isEditing?: boolean;
+  /** Edit mode: the header keeps only this menu, the content fades and nothing in it works */
   editMenu?: ReactNode;
 };
 
 /** What Start draws around every widget: the header and a box of a fixed size for the content. */
-export const WidgetFrame = ({ widget, size, rows, contentHeight, style, isEditing = false, editMenu }: WidgetFrameProps) => {
+export const WidgetFrame = ({ widget, size, rows, contentHeight, style, editMenu }: WidgetFrameProps) => {
+  const isEditing = !!editMenu;
   const { t } = useTranslation("common");
   const titleId = useId();
   const [header, setHeader] = useState<WidgetHeader>({});

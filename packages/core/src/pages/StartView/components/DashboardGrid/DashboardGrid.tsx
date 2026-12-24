@@ -35,11 +35,8 @@ export const DashboardGrid = ({ mode, widgets, editing }: DashboardGridProps) =>
               rows={place.h}
               contentHeight={getContentHeight(place.h, mode)}
               style={getCell(place, mode)}
-              isEditing={!!editing}
-              // The single column is for display only
               editMenu={
-                editing &&
-                mode !== "single" && (
+                editing && (
                   <WidgetEditMenu
                     widget={widget}
                     grid={grid}

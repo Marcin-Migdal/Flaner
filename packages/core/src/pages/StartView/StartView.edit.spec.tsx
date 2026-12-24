@@ -227,6 +227,9 @@ describe("StartView, the saved dashboard and edit mode", () => {
 
     await user.click(button("Undo"));
     expect(await calendar()).toHaveStyle({ gridColumn: "1 / span 4" });
+    // The last step taken back disables the button that had the focus
+    await user.click(button("Undo"));
+    expect(screen.getByRole("region", { name: "Editing the dashboard" })).toHaveFocus();
     await resizeTo("Small");
     await user.click(button("Cancel"));
 

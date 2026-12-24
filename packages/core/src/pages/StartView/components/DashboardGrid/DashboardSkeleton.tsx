@@ -2,8 +2,8 @@ import { Card, Skeleton } from "@flaner/ui-components";
 import { useTranslation } from "react-i18next";
 import { arrangeWidgets, getContentHeight, type GridMode } from "../../../../utils/arrangement";
 import { DEFAULT_DASHBOARD, findWidget } from "../../../../widgetRegistry";
-import { dashboardGridVariants } from "../DashboardGrid/DashboardGrid.styles";
-import { getCell } from "../DashboardGrid/getCell";
+import { dashboardGridVariants } from "./DashboardGrid.styles";
+import { getCell } from "./getCell";
 import { WidgetSkeleton } from "../WidgetSkeleton";
 import { dashboardSkeletonStyles as styles } from "./DashboardSkeleton.styles";
 

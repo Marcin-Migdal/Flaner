@@ -2,7 +2,7 @@ import { useAuth } from "@flaner/shared/context";
 import { useUserMutation } from "@flaner/shared/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { saveDashboardArrangement, type DashboardArrangement, type DashboardDoc } from "../../../../api/dashboards";
-import { dashboardKeys } from "../../queryKeys";
+import { dashboardInvalidation, dashboardKeys } from "../../queryKeys";
 
 /**
  * Saves the whole arrangement. Start shows it at once, without waiting for the server (`onShown`); after a rejected
@@ -11,12 +11,13 @@ import { dashboardKeys } from "../../queryKeys";
 export const useSaveDashboardMutation = ({ onShown }: { onShown: () => void }) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const queryKey = dashboardKeys.dashboard(user?.uid ?? "");
+  const uid = user?.uid ?? "";
+  const queryKey = dashboardKeys.dashboard(uid);
 
   return useUserMutation<void, DashboardArrangement>(
     {
       mutationKey: ["saveDashboardArrangement"],
-      mutationFn: (arrangement, { uid }) => saveDashboardArrangement(uid, arrangement),
+      mutationFn: (arrangement, signedIn) => saveDashboardArrangement(signedIn.uid, arrangement),
       meta: { errorMessageKey: "start.saveFailed" },
     },
     {
@@ -26,7 +27,7 @@ export const useSaveDashboardMutation = ({ onShown }: { onShown: () => void }) =
         queryClient.setQueryData<DashboardDoc>(queryKey, (saved) => ({ ...saved, arrangement }));
         onShown();
       },
-      onError: () => queryClient.invalidateQueries({ queryKey }),
+      onError: () => dashboardInvalidation.saveRejected(uid).forEach((key) => queryClient.invalidateQueries({ queryKey: key })),
     },
   );
 };

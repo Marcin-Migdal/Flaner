@@ -75,18 +75,13 @@ test.describe("Start dashboard", () => {
     await start.openWidgetMenu("Calendar");
     // Up to the limit of 8 rows, so that the page scrolls
     for (let rows = 4; rows <= 8; rows++) await start.menuItem("One row higher").click();
-    await page.keyboard.press("Escape");
+    await start.closeMenu();
     // The content is switched off and the bar stays at the top of the window
     await expect(row).toBeHidden();
-    await expect(async () => {
-      // The open menu locks the scroll until it has closed
-      await page.mouse.wheel(0, 2000);
-      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
-    }).toPass();
+    await start.scrollDown();
     await expect.poll(async () => (await start.editBar.boundingBox())?.y).toBe(0);
 
-    await start.editBar.getByRole("button", { name: "Done" }).click();
-    await expect(start.heading).toBeVisible();
+    await start.done();
     await page.reload();
     await expect(row).toBeVisible();
     const after = await calendar.boundingBox();
@@ -106,10 +101,10 @@ test.describe("Start dashboard", () => {
     await start.editButton.click();
     await start.openWidgetMenu("Calendar");
     await start.menuItem("Remove from dashboard").click();
-    await expect(page.getByText("Removed: Calendar")).toBeVisible();
+    await expect(start.removedToast("Calendar")).toBeVisible();
     await expect(start.widget("Calendar")).toBeHidden();
 
-    await page.getByRole("listitem").filter({ hasText: "Removed: Calendar" }).getByRole("button", { name: "Undo" }).click();
+    await start.removedToast("Calendar").getByRole("button", { name: "Undo" }).click();
     await expect(start.widget("Calendar")).toBeVisible();
   });
 });

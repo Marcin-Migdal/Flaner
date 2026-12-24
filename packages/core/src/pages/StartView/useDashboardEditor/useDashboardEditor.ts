@@ -18,12 +18,20 @@ const isSame = (a: DashboardArrangement, b: DashboardArrangement) => hashKey([a]
 export const useDashboardEditor = (shown: DashboardArrangement) => {
   const [steps, setSteps] = useState<Step[] | null>(null);
   const step = steps?.at(-1);
-  const undo = useCallback(() => setSteps((current) => (current && current.length > 1 ? current.slice(0, -1) : current)), []);
+  const undo = useCallback(
+    () =>
+      setSteps((current) => {
+        const previous = current?.at(-2);
+        // Without its `removedId`: going back to a removal does not remove anything again
+        return current && previous ? [...current.slice(0, -2), { arrangement: previous.arrangement }] : current;
+      }),
+    [],
+  );
 
   return {
     isEditing: steps !== null,
     arrangement: step?.arrangement ?? shown,
-    /** Set while removing a widget is the last step */
+    /** The widget the user has just removed */
     removedId: step?.removedId,
     hasChanges: !!steps && !!step && !isSame(steps[0].arrangement, step.arrangement),
     canUndo: !!steps && steps.length > 1,

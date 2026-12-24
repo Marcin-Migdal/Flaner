@@ -48,11 +48,8 @@ export const getSizeOptions = (grid: Grid, { min, max }: { min: number; max: num
   SIZES[grid].filter(({ columns }) => columns >= min && columns <= max);
 
 /** Columns alone pick the size variant; a phone has no medium */
-const getSize = (columns: number, grid: Grid): WidgetSize => {
-  if (grid === "phone") return columns === 1 ? "small" : "large";
-  if (columns <= 2) return "small";
-  return columns === 3 ? "medium" : "large";
-};
+const getSize = (columns: number, grid: Grid): WidgetSize =>
+  [...SIZES[grid]].reverse().find((option) => columns >= option.columns)?.size ?? "small";
 
 /** The arrangement a mode shows: a single column stands in the order of the phone's */
 export const getGrid = (mode: GridMode): Grid => (mode === "desktop" ? "desktop" : "phone");
