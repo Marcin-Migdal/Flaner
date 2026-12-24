@@ -34,6 +34,7 @@ export default defineConfig({
         './routes': './src/routes.tsx',
         './navigation': './src/navigation.ts',
         './notificationTargets': './src/notificationTargets.ts',
+        './CalendarWidget': './src/components/CalendarWidget/CalendarWidget.tsx',
       },
       shared: sharedFederationConfig,
       dts: federationDts,

@@ -309,11 +309,11 @@ for (const theme of ["light", "dark"] as const) {
     });
 
     await signIn(page, user);
-    await page.getByRole("heading", { name: "Witaj w Flaner" }).waitFor();
+    await page.getByRole("heading", { name: "Start", exact: true }).waitFor();
 
     const main = (text: string | RegExp) => (p: Page) =>
       p.getByRole("main").getByText(text).filter({ visible: true });
-    await shoot("notifications", "/", main("Witaj w Flaner"), async (p) => {
+    await shoot("notifications", "/", main(/^Start$/), async (p) => {
       if ((p.viewportSize()?.width ?? 0) < 768)
         await click(/przełącz panel boczny/i)(p);
       await p.waitForTimeout(400);

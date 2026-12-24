@@ -1,7 +1,7 @@
 import type { Bytes, DocumentReference } from "firebase/firestore";
 import type { FriendRequest, FriendshipDoc } from "../../../packages/community/src/api/users/types";
 import type { Group, GroupInvitation, GroupMember, GroupRole } from "../../../packages/community/src/api/groups/types";
-import type { EventVotes, ProposedDateSlot, SchedulerEvent } from "../../../packages/planning/src/api/events/types";
+import { getSlotKey, type EventVotes, type ProposedDateSlot, type SchedulerEvent } from "../../../packages/planning/src/api/events/types";
 import type { AmountsByCurrency, Expense, Settlement, SplitGroup } from "../../../packages/planning/src/api/splits/types";
 import {
   addToCurrencyTotals,
@@ -328,12 +328,14 @@ export type SeedEventOptions = {
   proposedDates: Pick<ProposedDateSlot, "start" | "end" | "color">[];
   votes?: EventVotes;
   name?: string;
+  /** Finalizes the event on this slot of `proposedDates`. */
+  winningSlot?: Pick<ProposedDateSlot, "start" | "end">;
 };
 
-/** Seeds an open (not finalized) event created by `creator`; `participants` should include the creator. */
+/** Seeds an event created by `creator`, open unless it has a `winningSlot`; `participants` should include the creator. */
 export const seedEvent = async (
   creator: E2EUser,
-  { participants, proposedDates, votes, name = "E2E event" }: SeedEventOptions,
+  { participants, proposedDates, votes, name = "E2E event", winningSlot }: SeedEventOptions,
 ): Promise<SchedulerEvent> => {
   const now = Date.now();
   const event: SchedulerEvent = {
@@ -344,7 +346,8 @@ export const seedEvent = async (
     participants: participants.map((participant) => participant.uid),
     proposedDates,
     votes,
-    isFinalized: false,
+    isFinalized: winningSlot !== undefined,
+    ...(winningSlot && { finalizedSlotKey: getSlotKey(winningSlot) }),
     createdAt: now,
     updatedAt: now,
   };
