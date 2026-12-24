@@ -14,7 +14,7 @@ export const createCaughtErrorHandler =
     const boundary = errorInfo.errorBoundary;
     if (!(boundary instanceof WidgetErrorBoundary)) return report(error, errorInfo);
     withScope((scope) => {
-      scope.setTags({ scope: "widget", ...boundary.tags });
+      scope.setTags({ scope: "widget", ...boundary.tagsOf(error) });
       report(error, errorInfo);
     });
   };

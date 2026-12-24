@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Inbox, PiggyBank, Users } from "lucide-react";
+import { CalendarCheck, Inbox, PiggyBank, Users } from "lucide-react";
 import { Avatar } from "../Avatar";
 import { EmptyState } from "../EmptyState";
+import { TooltipProvider } from "../ui/tooltip";
 import { InvitationList, InvitationRow } from "./InvitationList";
 
 /**
@@ -101,6 +102,54 @@ export const OneAndEmpty: Story = {
       >
         {null}
       </InvitationList>
+    </div>
+  ),
+};
+
+const widgetRows = (layout: "compact" | "stacked") => (
+  <TooltipProvider>
+    <ul className="divide-y">
+      <InvitationRow
+        layout={layout}
+        kind="review"
+        reviewLabel="Vote"
+        name="A bicycle trip around the whole of Lake Solina"
+        meta="20 hours left"
+        leading={<span className="flex size-8 items-center justify-center rounded-lg bg-brand-subtle text-brand-text [&_svg]:size-4"><CalendarCheck /></span>}
+        link={<a href="#details">Details</a>}
+        onReview={noop}
+      />
+      <InvitationRow
+        layout={layout}
+        kind="respond"
+        name="kasia_m"
+        meta="Wants to be your friend"
+        leading={<Avatar name="kasia_m" className="size-8" />}
+        link={<a href="#details">Details</a>}
+        onAccept={noop}
+        onDecline={noop}
+      />
+      <InvitationRow
+        layout={layout}
+        kind="respond"
+        name="maksymilian.wojciechowski-nowak pays back"
+        amount="12,480.50 zł"
+        meta="Shared flat in the Old Town"
+        leading={<Avatar name="maksymilian" className="size-8" />}
+        link={<a href="#details">Details</a>}
+        onAccept={noop}
+        onDecline={noop}
+      />
+    </ul>
+  </TooltipProvider>
+);
+
+/** Rows of a dashboard widget: no strip, a link to the details, a sum that is never clipped; under 300 px the actions go below */
+export const InAWidget: Story = {
+  render: () => (
+    <div className="flex flex-wrap gap-4">
+      <div className="w-80 rounded-2xl border bg-card px-4 py-2">{widgetRows("compact")}</div>
+      <div className="w-44 rounded-2xl border bg-card px-4 py-2">{widgetRows("stacked")}</div>
     </div>
   ),
 };

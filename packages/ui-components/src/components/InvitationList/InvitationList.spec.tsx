@@ -89,6 +89,27 @@ describe("InvitationRow", () => {
     expect(screen.queryByRole("button", { name: "Accept: kasia_m" })).not.toBeInTheDocument();
   });
 
+  it("names the button of a review row after what is waiting", () => {
+    renderRow({ kind: "review", reviewLabel: "Vote" });
+
+    expect(screen.getByRole("button", { name: "Vote" })).toBeInTheDocument();
+  });
+
+  it("opens the details from everything but the actions, in a link that names who and what about", () => {
+    renderRow({ link: <a href="/details">Details</a>, name: "ola pays back", amount: "84.50 zł", meta: "Shared flat" });
+
+    const link = screen.getByRole("link", { name: /ola pays back\s*84\.50 zł\s*Shared flat/ });
+    expect(link).toHaveAttribute("href", "/details");
+    expect(link).not.toContainElement(screen.getByRole("button", { name: "Accept: ola pays back 84.50 zł" }));
+  });
+
+  it("leaves the picture out when the actions are under the text", () => {
+    renderRow({ layout: "stacked", leading: <span>picture</span> });
+
+    expect(screen.queryByText("picture")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Accept: kasia_m" })).toBeInTheDocument();
+  });
+
   it("opens the details of a review row instead of accepting", async () => {
     const user = userEvent.setup();
     const { onReview } = renderRow({ kind: "review" });

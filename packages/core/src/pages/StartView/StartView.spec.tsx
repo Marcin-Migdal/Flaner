@@ -52,8 +52,12 @@ const FakeWidget = ({ size, rows, contentHeight }: WidgetProps) => {
   );
 };
 
-const serveCalendar = (Widget: (props: WidgetProps) => React.ReactNode) =>
-  vi.mocked(loadRemote).mockResolvedValue({ default: Widget });
+/** Waiting for you, which is on the default dashboard too, has its own spec: here its app reports nothing */
+const NoItems = () => null;
+const serveModules = (load: () => Promise<object>) =>
+  vi.mocked(loadRemote).mockImplementation((id) => (id === "community/WaitingItems" ? Promise.resolve({ default: NoItems }) : load()));
+
+const serveCalendar = (Widget: (props: WidgetProps) => React.ReactNode) => serveModules(() => Promise.resolve({ default: Widget }));
 
 // The catalogue keeps each widget's lazy component, so every test starts with a fresh one (and so with fresh providers)
 const renderStart = async (lng = "en") => {
@@ -97,8 +101,9 @@ describe("StartView", () => {
   it("draws only the widgets that exist, each in its own place", async () => {
     await renderStart();
 
-    // The default dashboard also holds Waiting for you, Splits and Budget Summary
-    expect(await screen.findAllByRole("region")).toHaveLength(1);
+    // The default dashboard also holds Splits and Budget Summary
+    expect(await screen.findAllByRole("region")).toHaveLength(2);
+    expect(screen.getByRole("region", { name: "Waiting for you" })).toHaveStyle({ gridColumn: "1 / span 3", gridRow: "1 / span 3" });
     expect(await calendar()).toHaveStyle({ gridColumn: "4 / span 3", gridRow: "1 / span 3" });
   });
 
@@ -112,18 +117,18 @@ describe("StartView", () => {
     await screen.findByText("medium, 3 rows, 13 rem, 0 clicks");
 
     const Form = ({ open }: QuickActionFormProps) => (open ? <div role="dialog" aria-label="Event form" /> : null);
-    vi.mocked(loadRemote).mockResolvedValue({ default: Form });
+    serveModules(() => Promise.resolve({ default: Form }));
     await user.click(within(strip).getByRole("button", { name: "Add an event" }));
 
     expect(await screen.findByRole("dialog", { name: "Event form" })).toBeInTheDocument();
     expect(screen.getByText("medium, 3 rows, 13 rem, 0 clicks")).toBeInTheDocument();
   });
 
-  it("loads only the widget's module, not its whole app", async () => {
+  it("loads only the modules of the widgets, not their whole apps", async () => {
     await renderStart();
     await screen.findByText(/^medium/);
 
-    expect(vi.mocked(loadRemote).mock.calls).toEqual([["planning/CalendarWidget"]]);
+    expect(vi.mocked(loadRemote).mock.calls).toEqual([["community/WaitingItems"], ["planning/CalendarWidget"]]);
   });
 
   it("switches to the phone arrangement and back while the window narrows, without restarting the widgets", async () => {
@@ -182,7 +187,7 @@ describe("StartView", () => {
 
   it("shows a skeleton while the widget's module loads and hands it to the widget for its data", async () => {
     let finishLoading: ((module: { default: typeof FakeWidget }) => void) | undefined;
-    vi.mocked(loadRemote).mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+    serveModules(() => new Promise((resolve) => (finishLoading = resolve)));
     await renderStart();
 
     const region = await calendar();
@@ -202,7 +207,7 @@ describe("StartView", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Start" })).toBeInTheDocument();
     unmount();
 
-    vi.mocked(loadRemote).mockRejectedValue(new TypeError("Failed to fetch"));
+    serveModules(() => Promise.reject(new TypeError("Failed to fetch")));
     await renderStart();
     await waitFor(() => expect(screen.getByText("Could not load")).toBeInTheDocument());
     expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/planning/scheduling");

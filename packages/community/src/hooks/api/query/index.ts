@@ -12,3 +12,4 @@ export * from './useGetUsersQuery';
 export * from './useGetUsersRealtimeQuery';
 export * from './useSearchGlobalGroupsQuery';
 export * from './useSearchUsersQuery';
+export * from './useGetUserJoinRequestsRealtimeQuery';

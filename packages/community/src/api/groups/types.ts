@@ -54,6 +54,9 @@ export type GroupRequest = {
   requestedAt: number;
 };
 
+/** A join request with the group it is for: the user may accept it */
+export type UserJoinRequest = GroupRequest & Pick<GroupInvitation, "groupId" | "groupName">;
+
 export type GroupInvitation = {
   groupId: string;
   groupName: string;

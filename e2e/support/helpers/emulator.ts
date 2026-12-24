@@ -1,6 +1,6 @@
 import type { Bytes, DocumentReference } from "firebase/firestore";
 import type { FriendRequest, FriendshipDoc } from "../../../packages/community/src/api/users/types";
-import type { Group, GroupInvitation, GroupMember, GroupRole } from "../../../packages/community/src/api/groups/types";
+import type { Group, GroupInvitation, GroupMember, GroupRequest, GroupRole } from "../../../packages/community/src/api/groups/types";
 import { getSlotKey, type EventVotes, type ProposedDateSlot, type SchedulerEvent } from "../../../packages/planning/src/api/events/types";
 import type { AmountsByCurrency, Expense, Settlement, SplitGroup } from "../../../packages/planning/src/api/splits/types";
 import {
@@ -321,6 +321,12 @@ export const seedGroupInvitation = async (group: SeededGroup, invitee: E2EUser, 
   };
   await seedDocument(`groups/${group.id}/invitations/${invitee.uid}`, invitation);
   await seedDocument(`users/${invitee.uid}/groupInvitations/${group.id}`, invitation);
+};
+
+/** Seeds `requester`'s pending request to join a group, as `requestJoinGroup` writes it. */
+export const seedJoinRequest = async (group: SeededGroup, requester: E2EUser) => {
+  const request: GroupRequest = { userId: requester.uid, requestedAt: Date.now() };
+  await seedDocument(`groups/${group.id}/requests/${requester.uid}`, request);
 };
 
 export type SeedEventOptions = {
