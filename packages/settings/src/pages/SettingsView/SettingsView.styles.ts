@@ -13,7 +13,7 @@ export const settingsViewStyles = {
   identityEmail: "truncate text-sm text-muted-foreground",
   accountRow: "flex items-center justify-between gap-4 px-4 py-3",
   accountLabel: "text-sm font-semibold",
-  // The shell's main clips its overflow, so `sticky` has nothing to stick to: fixed on a phone, in the page on desktop
+  // Fixed on a phone, in the page on desktop
   bar: "fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-border bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:pb-3 md:rounded-2xl md:border md:shadow-overlay",
   barTitle: "min-w-0 flex-1 text-sm font-medium",
 };

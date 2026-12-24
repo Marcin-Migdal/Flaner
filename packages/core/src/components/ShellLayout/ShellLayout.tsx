@@ -391,7 +391,8 @@ function ShellLayoutContent() {
             <SidebarTrigger label={t("nav.toggleSidebar")} />
           </div>
 
-          <main className="flex-1 py-3 md:py-8 md:pt-16 px-2.5 sm:px-4 md:px-6 overflow-x-hidden">
+          {/* Clipped, not hidden: `hidden` makes it a scroll container, inside which nothing sticks to the window */}
+          <main className="flex-1 py-3 md:py-8 md:pt-16 px-2.5 sm:px-4 md:px-6 overflow-x-clip">
             {isNavigating ? (
               <LoadingFallback />
             ) : (

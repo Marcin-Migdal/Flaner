@@ -3,12 +3,18 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { loadRemote } from "@module-federation/runtime";
 import type { WidgetProps } from "@flaner/shared/types";
-import { createTestI18n, renderWithProviders } from "@flaner/test-utils";
+import type * as DashboardsApi from "../../api/dashboards";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../../public/locales/en/common.json";
 import pl from "../../../public/locales/pl/common.json";
 
 vi.mock("@module-federation/runtime", () => ({ registerRemotes: vi.fn(), loadRemote: vi.fn() }));
+
+// A user who has never edited the dashboard; the saved one is in StartView.edit.spec.tsx
+vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
+  getDashboard: () => Promise.resolve({}),
+  saveDashboardArrangement: () => Promise.resolve(),
+}));
 
 /** jsdom does no layout: the dashboard is as wide as the test says, and resizing reaches its ResizeObserver */
 let dashboardWidth = 1152;
@@ -45,13 +51,14 @@ const FakeWidget = ({ size, rows, contentHeight }: WidgetProps) => {
 const serveCalendar = (Widget: (props: WidgetProps) => React.ReactNode) =>
   vi.mocked(loadRemote).mockResolvedValue({ default: Widget });
 
-// The catalogue keeps each widget's lazy component, so every test starts with a fresh one
+// The catalogue keeps each widget's lazy component, so every test starts with a fresh one (and so with fresh providers)
 const renderStart = async (lng = "en") => {
   vi.resetModules();
+  const { createMockUser, createTestI18n, renderWithProviders } = await import("@flaner/test-utils");
   const { StartView } = await import("./StartView");
   const i18n = createTestI18n({ en: { common: en }, pl: { common: pl } });
   void i18n.changeLanguage(lng);
-  return renderWithProviders(<StartView />, { i18nInstance: i18n });
+  return renderWithProviders(<StartView />, { i18nInstance: i18n, user: createMockUser() });
 };
 
 const calendar = (name = "Calendar") => screen.findByRole("region", { name });

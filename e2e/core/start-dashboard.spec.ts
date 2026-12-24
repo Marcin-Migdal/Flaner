@@ -58,4 +58,58 @@ test.describe("Start dashboard", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(start.widgetRows("Calendar")).toHaveCount(2);
   });
+
+  test("a widget resized from its menu keeps its size after a reload, on the edited grid only", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    await seedDatedEvent(user, "Dinner", 9);
+    const start = new StartPage(page);
+    await start.goto();
+    const calendar = start.widget("Calendar");
+    const row = start.widgetRows("Calendar").getByRole("link");
+    await expect(row).toBeVisible();
+    const before = await calendar.boundingBox();
+
+    await start.editButton.click();
+    await start.openWidgetMenu("Calendar");
+    await start.sizeOption("Large").click();
+    await start.openWidgetMenu("Calendar");
+    // Up to the limit of 8 rows, so that the page scrolls
+    for (let rows = 4; rows <= 8; rows++) await start.menuItem("One row higher").click();
+    await page.keyboard.press("Escape");
+    // The content is switched off and the bar stays at the top of the window
+    await expect(row).toBeHidden();
+    await expect(async () => {
+      // The open menu locks the scroll until it has closed
+      await page.mouse.wheel(0, 2000);
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    }).toPass();
+    await expect.poll(async () => (await start.editBar.boundingBox())?.y).toBe(0);
+
+    await start.editBar.getByRole("button", { name: "Done" }).click();
+    await expect(start.heading).toBeVisible();
+    await page.reload();
+    await expect(row).toBeVisible();
+    const after = await calendar.boundingBox();
+    expect(after?.width).toBeGreaterThan(before?.width ?? Infinity);
+    expect(after?.height).toBeGreaterThan(2 * (before?.height ?? Infinity));
+
+    // The phone arrangement is still the default: half of the width
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expect.poll(async () => (await calendar.boundingBox())?.width).toBeLessThan(200);
+  });
+
+  test("a removed widget comes back with Undo", async ({ page }) => {
+    await signInAsNewUser(page);
+    const start = new StartPage(page);
+    await start.goto();
+
+    await start.editButton.click();
+    await start.openWidgetMenu("Calendar");
+    await start.menuItem("Remove from dashboard").click();
+    await expect(page.getByText("Removed: Calendar")).toBeVisible();
+    await expect(start.widget("Calendar")).toBeHidden();
+
+    await page.getByRole("listitem").filter({ hasText: "Removed: Calendar" }).getByRole("button", { name: "Undo" }).click();
+    await expect(start.widget("Calendar")).toBeVisible();
+  });
 });

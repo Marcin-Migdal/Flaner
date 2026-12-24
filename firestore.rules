@@ -478,6 +478,33 @@ service cloud.firestore {
     }
 
     // ==========================================
+    // START: DASHBOARD (DASHBOARDS)
+    // ==========================================
+    match /dashboards/{uid} {
+      function isListUpTo(value, limit) {
+        return value is list && value.size() <= limit;
+      }
+
+      function isValidArrangement(arrangement) {
+        return arrangement is map &&
+          arrangement.keys().hasOnly(['widgets', 'quickActions']) &&
+          arrangement.keys().hasAll(['widgets', 'quickActions']) &&
+          isListUpTo(arrangement.widgets, 50) &&
+          isListUpTo(arrangement.quickActions, 50);
+      }
+
+      function isValidDashboard() {
+        let data = request.resource.data;
+        return request.resource.data.keys().hasOnly(['arrangement', 'dismissedWidgets']) &&
+          (!('arrangement' in data) || isValidArrangement(data.arrangement)) &&
+          (!('dismissedWidgets' in data) || isListUpTo(data.dismissedWidgets, 200));
+      }
+
+      allow read, delete: if isAuthenticated() && request.auth.uid == uid;
+      allow create, update: if isAuthenticated() && request.auth.uid == uid && isValidDashboard();
+    }
+
+    // ==========================================
     // WYDARZENIA (EVENTS)
     // ==========================================
     match /events/{eventId} {

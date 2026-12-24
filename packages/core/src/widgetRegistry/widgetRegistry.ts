@@ -48,3 +48,6 @@ const CONFIG: WidgetConfig[] = [
 export const WIDGETS = CONFIG.map((widget) => ({ ...widget, Component: lazyProvider<WidgetProps>(widget.app, widget.module) }));
 
 export type WidgetEntry = (typeof WIDGETS)[number];
+
+/** Undefined for a widget this version does not know: it is not drawn, but stays in the saved dashboard */
+export const findWidget = (id: string): WidgetEntry | undefined => WIDGETS.find((widget) => widget.id === id);

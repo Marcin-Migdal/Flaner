@@ -6,11 +6,16 @@ export class StartPage {
   readonly heading: Locator;
   /** The full text of a clipped name, while it is hovered. */
   readonly tooltip: Locator;
+  readonly editButton: Locator;
+  /** In place of the heading while editing: Cancel, Undo, Done. */
+  readonly editBar: Locator;
 
   constructor(page: Page) {
     this.page = page;
     this.heading = page.getByRole("heading", { level: 1, name: "Start", exact: true });
     this.tooltip = page.getByRole("tooltip");
+    this.editButton = page.getByRole("button", { name: "Edit", exact: true });
+    this.editBar = page.getByRole("region", { name: "Editing the dashboard" });
   }
 
   async goto() {
@@ -31,5 +36,20 @@ export class StartPage {
   /** The link in a widget's header to the whole list, shown while the list does not fit. */
   allLink(name: string): Locator {
     return this.widget(name).getByRole("link", { name: /^all \(\d+\)$/i });
+  }
+
+  /** Opens a widget's ⋮ menu; only in edit mode. */
+  async openWidgetMenu(name: string) {
+    await this.widget(name).getByRole("button", { name: `Options of the widget ${name}` }).click();
+  }
+
+  /** Picks a size in the open menu of a widget. */
+  sizeOption(size: "Small" | "Medium" | "Large"): Locator {
+    return this.page.getByRole("menuitemradio", { name: size });
+  }
+
+  /** Any other entry of the open menu. */
+  menuItem(name: string): Locator {
+    return this.page.getByRole("menuitem", { name });
   }
 }
