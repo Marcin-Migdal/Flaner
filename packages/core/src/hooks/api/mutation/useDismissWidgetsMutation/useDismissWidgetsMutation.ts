@@ -14,11 +14,12 @@ export const useDismissWidgetsMutation = () => {
     {
       mutationKey: ["dismissWidgets"],
       mutationFn: (ids, signedIn) => dismissWidgets(signedIn.uid, ids),
-      meta: { errorMessageKey: "start.news.dismissFailed" },
+      meta: { errorMessageKey: "common:errors.dismissWidgets" },
     },
     {
       // Firestore keeps the write and sends it once the connection is back
       networkMode: "always",
+      // No `cancelQueries`: an answer still on its way already includes writes this device has not sent yet
       onMutate: (ids) => {
         queryClient.setQueryData<DashboardDoc>(
           dashboardKeys.dashboard(uid),

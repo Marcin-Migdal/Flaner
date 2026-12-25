@@ -15,6 +15,9 @@ type DefaultDashboard = {
  */
 export const DEFAULT_DASHBOARDS: DefaultDashboard[] = [{ since: "2026-12-24", arrangement: DEFAULT_ARRANGEMENT }];
 
+/** What "Restore default" gives, also to an older account */
+export const getNewestDefault = (): DashboardArrangement => DEFAULT_DASHBOARDS[DEFAULT_DASHBOARDS.length - 1].arrangement;
+
 /** The widgets of the first release: never announced, whatever their `addedAt` */
 export const FIRST_WIDGETS: string[] = [
   "waiting",

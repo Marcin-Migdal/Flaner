@@ -10,7 +10,7 @@ import { FIRST_WIDGETS, WIDGETS } from "../../widgetRegistry";
 export const useNewWidgets = (saved: DashboardDoc | undefined, widgets: DashboardWidget[]) => {
   const { user } = useAuth();
   const { mutate } = useDismissWidgetsMutation();
-  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+  const [badgedIds, setBadgedIds] = useState<string[]>([]);
 
   const announced = saved
     ? getNewWidgets(WIDGETS, {
@@ -24,12 +24,12 @@ export const useNewWidgets = (saved: DashboardDoc | undefined, widgets: Dashboar
   return {
     announced,
     /** The ones whose announcement was dismissed since Start opened: the list of widgets still marks them as new */
-    dismissedIds,
+    badgedIds,
     /** Without an announcement it writes nothing */
     dismiss: () => {
       if (announced.length === 0) return;
       const ids = announced.map(({ id }) => id);
-      setDismissedIds(ids);
+      setBadgedIds(ids);
       mutate(ids);
     },
   };

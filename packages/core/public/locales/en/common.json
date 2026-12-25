@@ -77,7 +77,6 @@
       "widgets_other": "New widgets: {{names}}",
       "add": "Add",
       "dismiss": "Don't show again",
-      "dismissFailed": "Could not hide the announcement",
       "badge": "New"
     },
     "loadFailed": "Could not load your dashboard",
@@ -186,7 +185,8 @@
     "mutationError": "An error occurred while performing the operation.",
     "permissionDenied": "Permission denied. Your role might have changed.",
     "userNotAuthenticated": "User is not authenticated.",
-    "answerNotification": "Couldn't answer the invitation. Please try again."
+    "answerNotification": "Couldn't answer the invitation. Please try again.",
+    "dismissWidgets": "Couldn't hide the announcement. Please try again."
   },
   "success": {
     "mutationSuccess": "Operation completed successfully."

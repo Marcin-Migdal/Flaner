@@ -102,6 +102,13 @@ The arrangement Flaner prepares for everyone who has not saved their own. Which 
 A block on the dashboard that shows one view of an app, or, like "Waiting for you", gathers something from several apps.
 _Avoid_: tile, card, panel
 
+**Withdrawn widget**:
+A widget taken out of Flaner for good. It disappears from every dashboard, unlike an **unknown widget**, which comes from a newer version than the one running and is kept, unseen, until that version is there.
+
+**Announcement**:
+One line on Start that names the widgets added since the user's account was created. Dismissing it, or opening edit mode, hides it for good on all devices.
+_Avoid_: notification, news
+
 **Size variant**:
 One of a widget's forms: small, medium or large. The number of columns the widget takes picks it; the height only decides how much of the content fits. On a phone there is no medium.
 

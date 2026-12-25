@@ -5,6 +5,6 @@ export const dashboardKeys = {
 };
 
 export const dashboardInvalidation = {
-  // The cache holds an arrangement the server did not take
+  // The cache holds an arrangement, or dismissed announcements, the server did not take
   saveRejected: (uid: string) => [dashboardKeys.dashboard(uid)],
 };

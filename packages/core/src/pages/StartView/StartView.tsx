@@ -10,7 +10,7 @@ import type { DashboardArrangement } from "../../api/dashboards";
 import { useDashboardQuery, useSaveDashboardMutation } from "../../hooks";
 import { makeRoom } from "../../utils/arrangement";
 import { fitToCatalogue, moveTakenLast, pickDefault } from "../../utils/releases";
-import { DEFAULT_DASHBOARDS, findWidget, WITHDRAWN_WIDGETS } from "../../widgetRegistry";
+import { DEFAULT_DASHBOARDS, findWidget, getNewestDefault, WITHDRAWN_WIDGETS } from "../../widgetRegistry";
 import { AddWidgetDialog } from "./components/AddWidgetDialog";
 import { DashboardEditBar } from "./components/DashboardEditBar";
 import { DashboardGrid, DashboardSkeleton, type DashboardGridEditing } from "./components/DashboardGrid";
@@ -163,11 +163,11 @@ export function StartView() {
         />
       )}
       {renderDashboard()}
-      {isEditing && <RestoreDefault onRestore={() => editor.replace(fit(DEFAULT_DASHBOARDS[DEFAULT_DASHBOARDS.length - 1].arrangement))} />}
+      {isEditing && <RestoreDefault onRestore={() => editor.replace(fit(getNewestDefault()))} />}
       <AddWidgetDialog
         open={adding.isOpen}
         widgets={arrangement.widgets}
-        newIds={news.dismissedIds}
+        newIds={news.badgedIds}
         onAdd={adding.add}
         onClose={adding.close}
         onClosed={adding.moveFocus}

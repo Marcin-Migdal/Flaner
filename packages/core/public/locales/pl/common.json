@@ -79,7 +79,6 @@
       "widgets_other": "Nowe widżety: {{names}}",
       "add": "Dodaj",
       "dismiss": "Nie pokazuj więcej",
-      "dismissFailed": "Nie udało się ukryć zapowiedzi",
       "badge": "Nowy"
     },
     "loadFailed": "Nie udało się wczytać Twojego dashboardu",
@@ -190,7 +189,8 @@
     "mutationError": "Wystąpił błąd podczas wykonywania operacji.",
     "permissionDenied": "Odmowa dostępu. Twoje uprawnienia mogły ulec zmianie.",
     "userNotAuthenticated": "Użytkownik nie jest uwierzytelniony.",
-    "answerNotification": "Nie udało się odpowiedzieć na zaproszenie. Spróbuj ponownie."
+    "answerNotification": "Nie udało się odpowiedzieć na zaproszenie. Spróbuj ponownie.",
+    "dismissWidgets": "Nie udało się ukryć zapowiedzi. Spróbuj ponownie."
   },
   "success": {
     "mutationSuccess": "Operacja zakończona sukcesem."
