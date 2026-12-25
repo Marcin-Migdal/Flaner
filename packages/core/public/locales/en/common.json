@@ -136,7 +136,15 @@
         "partial": "Not everything could be loaded",
         "partialShort": "Incomplete list",
         "hoursLeft": "{{hours}} h left",
-        "lastHour": "Less than an hour left"
+        "lastHour": "Less than an hour left",
+        "listFailed": "The full list could not be loaded",
+        "filter": {
+          "label": "Show",
+          "all": "All",
+          "invitation": "Invitations and requests",
+          "event": "Events",
+          "settlement": "Settlements"
+        }
       },
       "calendar": {
         "name": "Calendar",

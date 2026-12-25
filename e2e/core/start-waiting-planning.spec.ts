@@ -7,6 +7,7 @@ import {
   readNotifications,
   seedDashboard,
   seedEvent,
+  seedFriendRequest,
   seedNotification,
   seedSplitGroup,
   type E2EUser,
@@ -90,5 +91,28 @@ test.describe("Waiting for you on Start: planning", () => {
     await expect(settings.invitationTerms).toContainText("Household");
     await settings.closeInvitationTerms();
     await expect(page).toHaveURL(/\/planning\/budget\/settings$/);
+  });
+
+  test("the full list filters by kind, and what is answered there leaves the widget", async ({ page }) => {
+    const slot = { start: inDays(20), end: inDays(21), color: "blue" } as const;
+    await Promise.all([
+      seedEvent(user, { participants: [user], proposedDates: [slot], name: "Trip" }),
+      seedFriendRequest(other, user),
+    ]);
+    await signIn(page, user);
+    await start.goto();
+    await expect(start.widgetRows(WIDGET)).toHaveCount(2);
+
+    await start.openWaitingList();
+    const rows = start.waitingListRows;
+    await start.filterWaitingList("Events (1)");
+    await expect(rows).toHaveText([/Trip/]);
+    await start.filterWaitingList("Invitations and requests (1)");
+    await start.answerInWaitingList(other.username, "Decline");
+
+    // Nothing of that kind is left, so everything shows again
+    await expect(rows).toHaveText([/Trip/]);
+    await start.closeWaitingList();
+    await expect(start.widgetRows(WIDGET)).toHaveText([/Trip/]);
   });
 });

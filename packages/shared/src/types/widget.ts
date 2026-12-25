@@ -14,6 +14,11 @@ export type WidgetHeaderAction = {
 export type WidgetHeader = {
   /** Set while the widget's list does not fit: the length of the whole list, shown as "All (N)" leading to the app. */
   allCount?: number;
+  /**
+   * For a widget that has no app of its own to lead to: opens its whole list on Start. The title and "All (N)" become
+   * buttons that call it, with the focus on the title to give back once the list is closed; stable between renders.
+   */
+  onOpenAll?: () => void;
   /** Things that wait for the user, as a badge next to the title */
   count?: number;
   /**
