@@ -1,6 +1,6 @@
 import { MFE_NAMES, type MfeName } from "@flaner/shared/constants";
 import type { WaitingItem, WaitingItemsProps } from "@flaner/shared/types";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { renewableProvider, type RenewableProvider } from "../../../../mf";
 
 export type WaitingSource = { app: MfeName; provider: RenewableProvider<WaitingItemsProps> };
@@ -22,7 +22,7 @@ const FIRST_STATE: SourceState = { attempt: 0 };
 export const useWaitingSources = (isOffline: boolean) => {
   const [states, setStates] = useState<Partial<Record<MfeName, SourceState>>>({});
   const [isOverdue, setIsOverdue] = useState(false);
-  /** The apps that had not answered when the list was first shown; undefined until then */
+  /** The apps that had not answered when the first items were shown; undefined until then */
   const [lateApps, setLateApps] = useState<MfeName[]>();
 
   const sources = SOURCES.map((source) => {
@@ -33,7 +33,14 @@ export const useWaitingSources = (isOffline: boolean) => {
   const isPending = sources.some(({ items, error }) => !items && !error);
   const isAnyKnown = sources.some(({ items }) => items);
   const isShown = isAnyKnown && (lateApps !== undefined || !isPending || isOverdue);
-  if (isShown && !lateApps) setLateApps(sources.filter(({ items }) => !items).map(({ app }) => app));
+  if (isShown && !lateApps && sources.some(({ items }) => items?.length)) setLateApps(sources.filter(({ items }) => !items).map(({ app }) => app));
+
+  // Back online with nothing listed yet: the apps are asked again (see `WidgetBody`), so the wait starts anew
+  const [wasOffline, setWasOffline] = useState(isOffline);
+  if (wasOffline !== isOffline) {
+    setWasOffline(isOffline);
+    if (!isOffline && !lateApps) setIsOverdue(false);
+  }
 
   const missing = sources.filter(({ items }) => !items);
   const attempts = sources.reduce((sum, { attempt }) => sum + attempt, 0);
@@ -49,22 +56,24 @@ export const useWaitingSources = (isOffline: boolean) => {
     [],
   );
 
-  const retry = useCallback((apps: MfeName[]) => {
+  /** Mounts the modules of these apps anew */
+  const restart = (apps: WaitingSource[]) => {
     setIsOverdue(false);
     setStates((current) => {
-      const restarted = apps.map((app): [MfeName, SourceState] => [app, { attempt: (current[app]?.attempt ?? 0) + 1 }]);
+      const restarted = apps.map(({ app }): [MfeName, SourceState] => [app, { attempt: (current[app]?.attempt ?? 0) + 1 }]);
       return { ...current, ...Object.fromEntries(restarted) };
     });
-  }, []);
+  };
 
   // What failed without a connection is asked for again once it is back
-  const failedApps = sources.filter(({ error }) => error).map(({ app }) => app).join();
+  const restartFailed = useEffectEvent(() => restart(sources.filter(({ error }) => error)));
+  const hasFailed = sources.some(({ error }) => error);
   useEffect(() => {
-    if (!failedApps) return;
-    const onOnline = () => retry(SOURCES.map(({ app }) => app).filter((app) => failedApps.split(",").includes(app)));
+    if (!hasFailed) return;
+    const onOnline = () => restartFailed();
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
-  }, [failedApps, retry]);
+  }, [hasFailed]);
 
   const itemsOf = (isLate: boolean) =>
     sources.flatMap(({ app, items }) => (items && !!lateApps?.includes(app) === isLate ? items : []));
@@ -80,7 +89,7 @@ export const useWaitingSources = (isOffline: boolean) => {
     isRetrying: isPending && !isOverdue,
     retry: () => {
       missing.forEach(({ provider, error }) => !error && provider.renew());
-      retry(missing.map(({ app }) => app));
+      restart(missing);
     },
     /** Set when no app could be loaded */
     failure: sources.every(({ error }) => error) ? sources[0].error : undefined,

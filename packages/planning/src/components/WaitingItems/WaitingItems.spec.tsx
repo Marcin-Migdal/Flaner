@@ -64,7 +64,7 @@ const splitGroup: splitsApi.SplitGroup = {
   createdAt: 1,
   updatedAt: 1,
 };
-const invitation: budgetApi.BudgetPendingInvitation = { accountId: "acc-1", inviterId: "ann", createdAt: 20 };
+const invitation: budgetApi.BudgetLockedInvitation = { accountId: "acc-1", inviterId: "ann", createdAt: 20 };
 
 /** What the settlements' listener pushes after the first answer */
 let pushSettlements: (settlements: splitsApi.Settlement[]) => void = () => {};
@@ -104,8 +104,8 @@ describe("WaitingItems", () => {
     });
     vi.mocked(splitsApi.getUserSplitGroups).mockResolvedValue([splitGroup]);
     vi.mocked(splitsApi.subscribeToUserSplitGroups).mockReturnValue(() => {});
-    vi.mocked(budgetApi.getReceivedBudgetInvitations).mockResolvedValue([]);
-    vi.mocked(budgetApi.subscribeToReceivedBudgetInvitations).mockReturnValue(() => {});
+    vi.mocked(budgetApi.getLockedBudgetInvitations).mockResolvedValue([]);
+    vi.mocked(budgetApi.subscribeToLockedBudgetInvitations).mockReturnValue(() => {});
     vi.mocked(participantsApi.getEventParticipantsProfiles).mockImplementation((uids) => Promise.resolve(uids.map(profile)));
   });
   afterEach(() => {
@@ -118,7 +118,7 @@ describe("WaitingItems", () => {
   ])("reports events, settlements and account invitations (%s)", async (lng, vote, payment, account) => {
     vi.mocked(eventsApi.getUserSchedulerEvents).mockResolvedValue([event("trip", { endDate: "2026-12-28" })]);
     vi.mocked(splitsApi.getPendingSettlementsByReceiver).mockResolvedValue([settlement("s1")]);
-    vi.mocked(budgetApi.getReceivedBudgetInvitations).mockResolvedValue([invitation]);
+    vi.mocked(budgetApi.getLockedBudgetInvitations).mockResolvedValue([invitation]);
     const { items } = renderItems(lng);
 
     await waitFor(() => expect(items()).toHaveLength(3));
@@ -228,7 +228,7 @@ describe("WaitingItems", () => {
 
   it("names a deleted account in general terms", async () => {
     vi.mocked(participantsApi.getEventParticipantsProfiles).mockResolvedValue([]);
-    vi.mocked(budgetApi.getReceivedBudgetInvitations).mockResolvedValue([invitation]);
+    vi.mocked(budgetApi.getLockedBudgetInvitations).mockResolvedValue([invitation]);
     const { items } = renderItems();
 
     await waitFor(() => expect(items()?.[0].description).toBe(`Budget invitation from ${en.splits.unknownUser}`));

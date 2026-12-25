@@ -12,6 +12,7 @@ import {
   type E2EUser,
 } from "../support/helpers/emulator";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
+import { BudgetSettingsPage } from "../support/pages/BudgetSettings.page";
 import { SchedulerPage } from "../support/pages/Scheduler.page";
 import { StartPage } from "../support/pages/Start.page";
 
@@ -39,7 +40,7 @@ test.describe("Waiting for you on Start: planning", () => {
     await signIn(page, user);
     await start.goto();
 
-    await start.widget(WIDGET).getByRole("button", { name: "Vote" }).click();
+    await start.openWaitingAction("Vote");
     await expect(page).toHaveURL(new RegExp(`/planning/scheduling#${event.id}$`));
     await new SchedulerPage(page).markRemainingAsNo(1);
     await expect.poll(async () => (await readDocument(`events/${event.id}`))?.votes).toMatchObject({ [user.uid]: {} });
@@ -59,8 +60,6 @@ test.describe("Waiting for you on Start: planning", () => {
     await seedNotification(user, "split_settlement_pending_s0", {
       type: "split_settlement_pending",
       sender: other,
-      splitGroupId: group.id,
-      splitGroupName: group.name,
     });
     await signIn(page, user);
     await start.goto();
@@ -84,13 +83,12 @@ test.describe("Waiting for you on Start: planning", () => {
     await start.goto();
 
     await expect(start.widgetRows(WIDGET)).toContainText([`Budget invitation from ${other.username}`]);
-    await start.widget(WIDGET).getByRole("button", { name: "Check" }).click();
+    await start.openWaitingAction("Check");
     await new BudgetGatePage(page).unlock(PASSPHRASE);
 
-    const terms = page.getByRole("dialog", { name: "Invitation to a shared account" });
-    await expect(terms).toContainText("Household");
-    await page.keyboard.press("Escape");
-    await expect(terms).toBeHidden();
+    const settings = new BudgetSettingsPage(page);
+    await expect(settings.invitationTerms).toContainText("Household");
+    await settings.closeInvitationTerms();
     await expect(page).toHaveURL(/\/planning\/budget\/settings$/);
   });
 });

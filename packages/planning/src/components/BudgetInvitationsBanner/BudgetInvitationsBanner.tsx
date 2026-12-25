@@ -5,10 +5,8 @@ import { useSearchParams } from "react-router";
 import { useGetBudgetInvitationsQuery } from "../../hooks/api/query";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { BudgetInvitationDialog } from "../BudgetInvitationDialog";
+import { INVITATION_PARAM } from "./invitationLink";
 import { budgetInvitationsBannerStyles as styles } from "./BudgetInvitationsBanner.styles";
-
-/** `?invitation={accountId}` opens the terms of that invitation at once ("Check" in "Waiting for you" on Start). */
-const INVITATION_PARAM = "invitation";
 
 /** Pending Account invitations under each Budget page's header; "Check" opens the terms first, so there is no "Accept all". */
 export const BudgetInvitationsBanner = () => {

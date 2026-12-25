@@ -101,6 +101,11 @@ export class StartPage {
     await this.widgetRows("Waiting for you").getByRole("link", { name: title }).click();
   }
 
+  /** The one button of an item of Waiting for you that is dealt with elsewhere. */
+  async openWaitingAction(label: "Vote" | "Choose" | "Check") {
+    await this.widget("Waiting for you").getByRole("button", { name: label }).click();
+  }
+
   /** Accepts or declines an item of Waiting for you in its row; `title` is the group of an invitation, or else the person. */
   async answerWaiting(title: string, answer: "Accept" | "Decline") {
     await this.widget("Waiting for you").getByRole("button", { name: `${answer}: ${title}`, exact: true }).click();

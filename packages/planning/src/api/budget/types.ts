@@ -175,7 +175,7 @@ export type BudgetReceivedInvitation = Omit<BudgetInvitationPayload, "memberIds"
 };
 
 /** A pending invitation as the invitee sees it while their Budget is locked: the account's name is encrypted. */
-export type BudgetPendingInvitation = Pick<BudgetInvitationDoc, "accountId" | "inviterId" | "createdAt">;
+export type BudgetLockedInvitation = Pick<BudgetInvitationDoc, "accountId" | "inviterId" | "createdAt">;
 
 /** A friend in the invite dialog. */
 export type BudgetInviteCandidate = BudgetPerson & { blocked: BudgetInviteBlock };

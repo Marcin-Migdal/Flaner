@@ -295,4 +295,14 @@ export class BudgetSettingsPage {
     await dialog.getByRole("button", { name: /^(yes, delete|tak, usuń)$/i }).click();
     await dialog.waitFor({ state: "hidden" });
   }
+
+  /** The open terms of a received invitation. */
+  get invitationTerms(): Locator {
+    return this.page.getByRole("dialog", { name: "Invitation to a shared account" });
+  }
+
+  async closeInvitationTerms() {
+    await this.page.keyboard.press("Escape");
+    await this.invitationTerms.waitFor({ state: "hidden" });
+  }
 }

@@ -141,7 +141,7 @@ import type {
   BudgetInviteBlock,
   BudgetInviteCandidate,
   BudgetPerson,
-  BudgetPendingInvitation,
+  BudgetLockedInvitation,
   BudgetReceivedInvitation,
   BudgetRecurringPayload,
   BudgetRecurringMatch,
@@ -1121,21 +1121,21 @@ export const cancelBudgetInvitation = async (_budget: UnlockedBudget, accountId:
 /** Pending invitations to one user (rules I2). */
 const receivedInvitationsQuery = (uid: string) => query(refs.invitations(), where("inviteeId", "==", uid));
 
-const toPendingInvitations = ({ docs }: QuerySnapshot<BudgetInvitationDoc>): BudgetPendingInvitation[] =>
+const toLockedInvitations = ({ docs }: QuerySnapshot<BudgetInvitationDoc>): BudgetLockedInvitation[] =>
   docs.map((invitation) => {
     const { accountId, inviterId, createdAt } = invitation.data();
     return { accountId, inviterId, createdAt };
   });
 
 /** The user's pending invitations without what is encrypted, so the Budget may be locked ("Waiting for you" on Start). */
-export const getReceivedBudgetInvitations = async (uid: string): Promise<BudgetPendingInvitation[]> =>
-  toPendingInvitations(await getDocs(receivedInvitationsQuery(uid)));
+export const getLockedBudgetInvitations = async (uid: string): Promise<BudgetLockedInvitation[]> =>
+  toLockedInvitations(await getDocs(receivedInvitationsQuery(uid)));
 
-export const subscribeToReceivedBudgetInvitations = (
+export const subscribeToLockedBudgetInvitations = (
   uid: string,
-  callback: (invitations: BudgetPendingInvitation[]) => void,
+  callback: (invitations: BudgetLockedInvitation[]) => void,
   onError: (error: FirestoreError) => void,
-) => onSnapshot(receivedInvitationsQuery(uid), (snapshot) => callback(toPendingInvitations(snapshot)), onError);
+) => onSnapshot(receivedInvitationsQuery(uid), (snapshot) => callback(toLockedInvitations(snapshot)), onError);
 
 /** The account key (unwrapped with the invitee's private key) and the payload of an invitation to the user. */
 const openInvitation = async ({ uid, privateKey }: UnlockedBudget, invitation: BudgetInvitationDoc) => {

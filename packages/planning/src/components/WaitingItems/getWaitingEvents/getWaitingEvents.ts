@@ -35,7 +35,9 @@ export const getWaitingEvents = (events: SchedulerEvent[], uid: string, today: s
       return [{ id, name, need: "choose", reason: "deadlinePassed", date: endDate ? endOf(endDate) : updatedAt }];
     }
     if (voting.hasVoted) return [];
-    if (voting.isDeadlinePassed) return [{ id, name, need: "vote", reason: "deadlinePassed", date: createdAt }];
+    // Voted on some slots already: the event is back since a slot was added. That time is not stored, the last change is near
+    const date = proposedDates.some((slot) => slot.votes?.[uid]) ? updatedAt : createdAt;
+    if (voting.isDeadlinePassed) return [{ id, name, need: "vote", reason: "deadlinePassed", date }];
     const deadline = endDate ? { deadline: endOf(endDate), deadlineDay: endDate } : {};
-    return [{ id, name, need: "vote", reason: "open", date: createdAt, ...deadline }];
+    return [{ id, name, need: "vote", reason: "open", date, ...deadline }];
   });

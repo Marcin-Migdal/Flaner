@@ -9,17 +9,17 @@ import { useEffect, useMemo } from "react";
 import { confirmSettlement, deleteSettlement } from "../../api/splits";
 import {
   useGetEventParticipantsProfilesQuery,
-  useGetReceivedBudgetInvitationsRealtimeQuery,
+  useGetLockedBudgetInvitationsRealtimeQuery,
   useGetSettlementsToConfirmRealtimeQuery,
   useGetUserSchedulerEventsRealtimeQuery,
   useGetUserSplitGroupsRealtimeQuery,
 } from "../../hooks/api/query";
+import { invitationLink } from "../BudgetInvitationsBanner/invitationLink";
 import { eventLink } from "../CalendarWidget/eventLink";
 import { useEventTexts } from "../CalendarWidget/useEventTexts";
 import { getWaitingEvents, type WaitingEvent } from "./getWaitingEvents";
 
 const OPTIONS = { meta: { widget: { id: "waiting", remote: MFE_NAMES.PLANNING } } };
-const BASE = `/${MFE_NAMES.PLANNING}`;
 
 /**
  * Planning's part of "Waiting for you" on Start (loaded by core through the `./WaitingItems` expose): events to vote on
@@ -33,7 +33,7 @@ export const WaitingItems = ({ onItemsChange }: WaitingItemsProps) => {
   const { format: formatMoney } = useMoneyFormatter();
   const events = useGetUserSchedulerEventsRealtimeQuery(OPTIONS);
   const settlements = useGetSettlementsToConfirmRealtimeQuery(OPTIONS);
-  const invitations = useGetReceivedBudgetInvitationsRealtimeQuery(OPTIONS);
+  const invitations = useGetLockedBudgetInvitationsRealtimeQuery(OPTIONS);
   // Only for their names
   const hasSettlements = !!settlements.data?.length;
   const splitGroups = useGetUserSplitGroupsRealtimeQuery({ ...OPTIONS, enabled: !!user && hasSettlements });
@@ -85,7 +85,7 @@ export const WaitingItems = ({ onItemsChange }: WaitingItemsProps) => {
             amount: formatMoney(amount, currency),
             description: group.name,
             date: createdAt,
-            to: { pathname: `${BASE}/splits`, hash: groupId },
+            to: { pathname: "/planning/splits", hash: groupId },
             action: {
               type: "answer",
               accept: async (me) => {
@@ -105,7 +105,7 @@ export const WaitingItems = ({ onItemsChange }: WaitingItemsProps) => {
           title: t("waitingItems.budgetAccount"),
           description: t("waitingItems.budgetInvitation", { name: nameOf(inviterId) }),
           date: createdAt,
-          to: { pathname: `${BASE}/budget/settings`, search: `?invitation=${accountId}` },
+          to: invitationLink(accountId),
           action: { type: "open", label: t("waitingItems.check") },
         }),
       ),

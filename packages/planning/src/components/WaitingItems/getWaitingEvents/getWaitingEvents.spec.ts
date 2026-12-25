@@ -44,7 +44,8 @@ describe("getWaitingEvents", () => {
   });
 
   it("asks again after a slot is added, but not for a slot that has passed", () => {
-    expect(waiting({ proposedDates: [slot("2027-01-05", ALL), slot("2027-01-06")] })).toMatchObject({ need: "vote" });
+    // It waits since the slot was added, which is about the last change
+    expect(waiting({ proposedDates: [slot("2027-01-05", ALL), slot("2027-01-06")] })).toMatchObject({ need: "vote", date: 200 });
     expect(waiting({ proposedDates: [slot("2026-12-24"), slot("2027-01-05", ["me"])] })).toBeUndefined();
     expect(waiting({ proposedDates: [slot(TODAY)] })).toMatchObject({ need: "vote" });
   });

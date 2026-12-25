@@ -284,6 +284,29 @@ describe("StartView: Waiting for you", () => {
       await waitFor(() => expect(rows(widget)).toHaveLength(2));
     });
 
+    it("silent after an offline start: back online the skeleton waits for both again", async () => {
+      const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      serve({ community: [], planning: [] });
+      const widget = await renderStart();
+      await within(widget).findByText("Not available offline", undefined, { timeout: 3000 });
+
+      // Start asks the queries again, so both apps are loading
+      onLine.mockReturnValue(true);
+      await act(async () => {
+        report(undefined);
+        report(undefined, "planning");
+        window.dispatchEvent(new Event("online"));
+      });
+      await act(async () => report([request("kasia", 1)]));
+      expect(rows(widget)).toHaveLength(0);
+      expect(within(widget).queryByText(PARTIAL)).not.toBeInTheDocument();
+      expect(widget.querySelector("[data-slot=skeleton]")).toBeInTheDocument();
+
+      await act(async () => report([request("trip", 2)], "planning"));
+      expect(names(widget)).toEqual(["trip", "kasia"]);
+      expect(within(widget).queryByText(PARTIAL)).not.toBeInTheDocument();
+    });
+
     it("failed in a narrow widget: a short text, and the row still has its place", async () => {
       vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
         return this.closest("[role=region]") ? 139 : 343;
