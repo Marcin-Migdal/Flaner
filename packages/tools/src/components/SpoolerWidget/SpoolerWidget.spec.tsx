@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import type { WidgetProps } from "@flaner/shared/types";
@@ -9,7 +10,8 @@ import * as spoolsApi from "../../api/spools/endpoints";
 import type { FilamentSpool } from "../../api/spools";
 import { SpoolerWidget } from "./SpoolerWidget";
 
-vi.mock("../../api/spools/endpoints", () => ({ fetchActiveSpools: vi.fn(), fetchHasSpools: vi.fn() }));
+vi.mock("../../api/spools/endpoints", () => ({ fetchActiveSpools: vi.fn(), fetchHasSpools: vi.fn(), recordSpoolUsage: vi.fn() }));
+vi.mock("../../api/settings/endpoints", () => ({ getStartupWaste: vi.fn(async () => 2) }));
 
 const spool = (name: string, currentWeight: number, overrides: Partial<FilamentSpool> = {}): FilamentSpool => ({
   id: name,
@@ -55,7 +57,9 @@ const renderWidget = (props: WidgetProps = {}, lng = "en") => {
   });
 };
 
-const rows = async () => (await screen.findAllByRole("listitem")).map((row) => row.textContent);
+/** The text of each row, without its button */
+const rows = async () =>
+  (await screen.findAllByRole("listitem")).map((row) => within(row).getByRole("link").textContent);
 
 describe("SpoolerWidget", () => {
   beforeEach(() => {
@@ -100,6 +104,43 @@ describe("SpoolerWidget", () => {
     const links = await screen.findAllByRole("link");
     expect(links.length).toBeGreaterThan(1);
     links.forEach((link) => expect(link).toHaveAttribute("href", "/tools/spooler"));
+  });
+
+  it.each(["medium", "large"] as const)("%s: every spool has Record Print, at the lowest height too", async (size) => {
+    setup(spools);
+    renderWidget({ size, contentHeight: PHONE_2_ROWS });
+
+    await rows();
+    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Record Print: White",
+      "Record Print: Black",
+    ]);
+  });
+
+  it("small: has no buttons", async () => {
+    setup(spools);
+    renderWidget({ size: "small" });
+
+    await rows();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("Record Print opens the form with that spool, and the widget then shows the new weight", async () => {
+    setup(spools);
+    const user = userEvent.setup();
+    renderWidget();
+    await user.click(await screen.findByRole("button", { name: "Record Print: Grey" }));
+    expect(await screen.findByText("200 g left")).toBeInTheDocument();
+    await user.type(await screen.findByLabelText("Model weight from the slicer"), "48");
+
+    const printed = spool("Grey", 150);
+    vi.mocked(spoolsApi.recordSpoolUsage).mockResolvedValue({ spool: printed, carryover: 0 });
+    vi.mocked(spoolsApi.fetchActiveSpools).mockResolvedValue([printed]);
+    await user.click(screen.getByRole("button", { name: "Record Print" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(spoolsApi.recordSpoolUsage).toHaveBeenCalledWith("Grey", 50);
+    await waitFor(async () => expect(await rows()).toEqual(["GreyRunning low150 g"]));
   });
 
   it("shows whole rows only and reports the length of the whole list while it does not fit", async () => {

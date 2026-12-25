@@ -1,5 +1,5 @@
 import { MFE_NAMES, type MfeName } from "@flaner/shared/constants";
-import { CalendarPlus, HandCoins, PiggyBank, Receipt, type LucideIcon } from "lucide-react";
+import { CalendarPlus, HandCoins, PackagePlus, PiggyBank, Printer, Receipt, type LucideIcon } from "lucide-react";
 
 type QuickActionBase = {
   /** Kept in saved dashboards: never renamed or reused */
@@ -47,6 +47,22 @@ export const QUICK_ACTIONS: QuickAction[] = [
     Icon: CalendarPlus,
     app: MFE_NAMES.PLANNING,
     module: "AddEventForm",
+  },
+  {
+    id: "recordPrint",
+    labelKey: "start.quickActions.recordPrint",
+    Icon: Printer,
+    app: MFE_NAMES.TOOLS,
+    module: "RecordPrintForm",
+    check: "ActiveSpoolCheck",
+  },
+  {
+    id: "addSpool",
+    labelKey: "start.quickActions.addSpool",
+    Icon: PackagePlus,
+    app: MFE_NAMES.TOOLS,
+    module: "AddSpoolForm",
+    check: "TemplateCheck",
   },
   {
     // In the Budget, behind its own unlock

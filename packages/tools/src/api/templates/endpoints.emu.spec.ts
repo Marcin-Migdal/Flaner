@@ -2,7 +2,7 @@
 import { setupEmulator } from "@flaner/test-utils/emulator";
 import type { FilamentSpool } from "../spools/types";
 import type { FilamentTemplate, TemplateInput } from "./types";
-import { addTemplate, deleteTemplate, editTemplate, fetchAssociatedSpools, fetchTemplates } from "./endpoints";
+import { addTemplate, deleteTemplate, editTemplate, fetchAssociatedSpools, fetchHasTemplate, fetchTemplates } from "./endpoints";
 
 const { signInAs, seed, read, list } = setupEmulator();
 
@@ -61,6 +61,16 @@ describe("tools templates endpoints (emulator)", () => {
     await signInAs("user-1");
 
     await expect(fetchTemplates("user-2")).rejects.toMatchObject(DENIED);
+  });
+
+  it("fetchHasTemplate is true only with a template of the user's own", async () => {
+    await seed({ "templates/tpl-1": template({ userId: "user-2" }) });
+
+    await signInAs("user-1");
+    expect(await fetchHasTemplate("user-1")).toBe(false);
+
+    await signInAs("user-2");
+    expect(await fetchHasTemplate("user-2")).toBe(true);
   });
 
   it("addTemplate stores the template with its owner and a creation time", async () => {

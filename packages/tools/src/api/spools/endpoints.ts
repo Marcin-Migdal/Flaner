@@ -50,6 +50,14 @@ export const fetchHasSpools = async (userId: string): Promise<boolean> => {
   return !snap.empty;
 };
 
+/** Whether the user has an unfinished spool, from one document at most; `null` when that is not known (offline). */
+export const fetchHasActiveSpool = async (userId: string): Promise<boolean | null> => {
+  const q = query(spoolRefs.spools(), where("userId", "==", userId), where("isFinished", "==", false), limit(1));
+  const { empty, metadata } = await getDocs(q);
+  // From the cache, an empty answer may only mean that nothing is saved on this device
+  return empty && metadata.fromCache ? null : !empty;
+};
+
 export const addSpool = async (
   userId: string,
   data: SpoolInput,

@@ -244,6 +244,25 @@ describe("QuickActions", () => {
     expect(loadRemote).toHaveBeenLastCalledWith("planning/AddSettlementForm");
   });
 
+  it("shows Record a print and Add a spool of the Spooler, each with its own form and check", async () => {
+    vi.mocked(loadRemote).mockImplementation((id) => {
+      const Check = ({ onReasonChange }: QuickActionCheckProps) => {
+        useEffect(() => onReasonChange?.(id === "tools/ActiveSpoolCheck" ? "Add a spool first" : undefined), [onReasonChange]);
+        return null;
+      };
+      return Promise.resolve({ default: id?.endsWith("Check") ? Check : FakeForm });
+    });
+    const user = userEvent.setup();
+    renderStrip({ ids: ["recordPrint", "addSpool"] });
+    expect(shown()).toEqual(["Record a print", "Add a spool"]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Record a print" })).toHaveAttribute("aria-disabled", "true"));
+    expect(screen.getByRole("button", { name: "Add a spool" })).not.toHaveAttribute("aria-disabled");
+
+    await user.click(screen.getByRole("button", { name: "Add a spool" }));
+    expect(await screen.findByRole("dialog", { name: "Event form" })).toBeInTheDocument();
+    expect(loadRemote).toHaveBeenLastCalledWith("tools/AddSpoolForm");
+  });
+
   describe("an action that lacks something", () => {
     const REASON = "Create a split group first";
     const expense = () => screen.getByRole("button", { name: "Add an expense" });

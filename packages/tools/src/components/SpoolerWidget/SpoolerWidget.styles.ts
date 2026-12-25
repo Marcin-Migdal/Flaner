@@ -27,7 +27,11 @@ export const spoolerWidgetStyles = {
     "@max-[18.75rem]/widget:order-3 @max-[18.75rem]/widget:flex-col @max-[18.75rem]/widget:flex-nowrap @max-[18.75rem]/widget:justify-center",
   ),
   leadTotal: "text-xs text-muted-foreground",
-  row: cn("flex h-full items-center gap-3 rounded-lg", linkStates, "@max-[18.75rem]/widget:gap-2"),
+  row: "flex h-full items-center gap-2",
+  rowLink: cn("flex h-full min-w-0 flex-1 items-center gap-3 rounded-lg", linkStates, "@max-[18.75rem]/widget:gap-2"),
+  // Only the icon below 30rem = 480 px: on the phone and in a narrow desktop widget
+  record: "max-sm:h-11 @max-[30rem]/widget:w-9 @max-[30rem]/widget:max-sm:w-11",
+  recordText: "@max-[30rem]/widget:hidden",
   rowSpool: "size-8 @max-[18.75rem]/widget:size-7",
   rowName: "truncate text-sm font-medium text-foreground",
   rowMaterial: "truncate text-xs text-muted-foreground",

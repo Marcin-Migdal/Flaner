@@ -9,6 +9,9 @@ export const spoolerKeys = {
   /** Unfinished spools and whether there are any at all (Start's widget); nested, so every spool write refreshes them. */
   activeSpools: (uid: string) => [...spoolerKeys.spools(uid), "active"],
   hasSpools: (uid: string) => [...spoolerKeys.spools(uid), "any"],
+  /** Whether there is an unfinished spool / a template: what greys out Start's quick actions. */
+  hasActiveSpool: (uid: string) => [...spoolerKeys.spools(uid), "anyActive"],
+  hasTemplate: (uid: string) => [...spoolerKeys.templates(uid), "any"],
   /** Spools made from one template; nested under `spools`, so every spool / template write refreshes it. */
   associatedSpools: (uid: string, templateId: string) => [...spoolerKeys.spools(uid), "associated", templateId],
   prints: (spoolId: string) => ["spooler", "prints", spoolId],

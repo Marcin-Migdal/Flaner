@@ -175,6 +175,8 @@
       "addExpense": "Dodaj wydatek",
       "settleUp": "Rozlicz się",
       "addEvent": "Dodaj wydarzenie",
+      "recordPrint": "Zapisz wydruk",
+      "addSpool": "Dodaj szpulę",
       "addTransaction": "Dodaj transakcję"
     }
   },
