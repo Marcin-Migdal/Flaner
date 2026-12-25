@@ -2097,6 +2097,10 @@
     "income": "Income",
     "expenses": "Expenses"
   },
+  "budgetTransactionsWidget": {
+    "toReview": "To review",
+    "allReviewed": "All reviewed"
+  },
   "splitsWidget": {
     "youOwe": "You owe",
     "youAreOwed": "You are owed",

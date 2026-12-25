@@ -1,16 +1,19 @@
 import type { WidgetProps } from "@flaner/shared/types";
 import { parseISO } from "date-fns";
 import { useId } from "react";
+import { useIsWide } from "../../../../hooks/useIsWide";
 import { getLargeLayout } from "../../getLargeLayout";
 import type { UpcomingEvent } from "../../getUpcomingEvents";
 import type { VotingEvent } from "../../getVotingEvents";
 import type { EventTexts } from "../../useEventTexts";
 import { useAllCount } from "../../useAllCount";
-import { useIsWide } from "../../useIsWide";
 import { EventMonth } from "../EventMonth";
 import { EventRow } from "../EventRow";
 import { VotingRow } from "../VotingRow";
 import { largeCalendarStyles as styles, largeMonthVariants, largeVariants } from "./LargeCalendar.styles";
+
+/** In rem: the month (14rem), a gap and a list whose rows still show the days left */
+const WIDE_FROM = 35;
 
 type LargeCalendarProps = {
   events: UpcomingEvent[];
@@ -23,7 +26,7 @@ type LargeCalendarProps = {
 
 /** The large widget: events, the small month (beside them, or under them when narrow) and voting in progress. */
 export const LargeCalendar = ({ events, votings, texts, today, contentHeight, onHeaderChange }: LargeCalendarProps) => {
-  const { ref, isWide } = useIsWide();
+  const { ref, isWide } = useIsWide(WIDE_FROM);
   const votingId = useId();
   const next = events.at(0);
   // An event under way can have begun in a month that is over

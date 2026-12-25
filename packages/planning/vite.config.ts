@@ -36,6 +36,7 @@ export default defineConfig({
         './notificationTargets': './src/notificationTargets.ts',
         './CalendarWidget': './src/components/CalendarWidget/CalendarWidget.tsx',
         './BudgetSummaryWidget': './src/components/BudgetSummaryWidget/BudgetSummaryWidget.tsx',
+        './BudgetTransactionsWidget': './src/components/BudgetTransactionsWidget/BudgetTransactionsWidget.tsx',
         './SplitsWidget': './src/components/SplitsWidget/SplitsWidget.tsx',
         './AddEventForm': './src/components/AddEventForm/AddEventForm.tsx',
       },

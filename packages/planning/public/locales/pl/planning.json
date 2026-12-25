@@ -2190,6 +2190,10 @@
     "income": "Przychody",
     "expenses": "Wydatki"
   },
+  "budgetTransactionsWidget": {
+    "toReview": "Do przejrzenia",
+    "allReviewed": "Wszystko przejrzane"
+  },
   "splitsWidget": {
     "youOwe": "Do oddania",
     "youAreOwed": "Do odzyskania",

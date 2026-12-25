@@ -1,11 +1,10 @@
 import { useIsMobile, useMoneyFormatter } from "@flaner/shared/hooks";
 import { cn, fromMinorUnits, toMinorUnits } from "@flaner/shared/utils";
 import { Badge, Button, ShadcnCheckbox } from "@flaner/ui-components";
-import { ChevronDown, CircleHelp, Repeat, Split } from "lucide-react";
+import { ChevronDown, Repeat, Split } from "lucide-react";
 import { memo, useRef, type ComponentType, type KeyboardEvent, type MouseEvent } from "react";
 import type { BudgetAccount, BudgetCategoryTree, BudgetTransaction, BudgetTransactionPatch } from "../../../../api/budget";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
-import { BUDGET_CATEGORY_COLOR_CLASSES, BUDGET_CATEGORY_ICON_COMPONENTS, categoryIconOf } from "../../../../utils/budgetCategoryIcons";
 import { resolveTransactionCategory, signedAmount } from "../../../../utils/monthLedger";
 import { splitRest } from "../../../../utils/splitOffs";
 import { amountPatch, categoryPatch } from "../../../../utils/transactionEdits";
@@ -13,6 +12,7 @@ import { CategoryPicker } from "../../../CategoryPicker";
 import { InlineEdit } from "../../../InlineEdit";
 import { OverflowTooltip } from "@flaner/ui-components";
 import { SharedAccountMarker } from "../../../SharedAccountMarker";
+import { TransactionIcon } from "../../../TransactionIcon";
 import type { TransactionSplitActions } from "../../types";
 import { SplitOffRow } from "../SplitOffRow";
 import { TransactionDetails } from "../TransactionDetails";
@@ -167,18 +167,10 @@ export const TransactionRow = memo(function TransactionRow({
       <span className="sr-only">{t("budget.transactionList.recurring")}</span>
     </span>
   );
-  const Icon = resolved ? BUDGET_CATEGORY_ICON_COMPONENTS[categoryIconOf(resolved.category, resolved.subcategory)] : CircleHelp;
   const staticIcon = (
-    <span className={cn(styles.icon, resolved ? BUDGET_CATEGORY_COLOR_CLASSES[resolved.category.color] : styles.uncategorizedIcon)}>
-      <Icon aria-hidden="true" />
-      {resolved && !transaction.confirmed && (
-        <span className={styles.unconfirmedMark}>
-          <span aria-hidden="true">?</span>
-          <span className="sr-only">{t("budget.transactionList.unconfirmed")}</span>
-        </span>
-      )}
+    <TransactionIcon resolved={resolved} confirmed={transaction.confirmed}>
       {recurringMark}
-    </span>
+    </TransactionIcon>
   );
   const categoryPicker = onUpdate && (
     <CategoryPicker

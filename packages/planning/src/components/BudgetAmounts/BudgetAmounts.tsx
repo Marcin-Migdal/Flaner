@@ -40,9 +40,11 @@ const FittingGroup = ({ className, children }: { className?: string; children: R
     return () => observer.disconnect();
   }, []);
 
+  const level = LEVELS[fit.step] ?? "full";
   return (
-    <div ref={ref} className={className}>
-      <LevelContext value={LEVELS[fit.step] ?? "full"}>{children}</LevelContext>
+    // `data-level`: what stands beside the amounts can give way too (`in-data-[level=short]:`)
+    <div ref={ref} data-level={level} className={className}>
+      <LevelContext value={level}>{children}</LevelContext>
     </div>
   );
 };

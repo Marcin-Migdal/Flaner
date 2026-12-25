@@ -101,6 +101,10 @@
         "name": "Budżet",
         "description": "Saldo, przychody i wydatki w tym miesiącu"
       },
+      "budgetTransactions": {
+        "name": "Transakcje",
+        "description": "Ostatnie transakcje w tym miesiącu i ile z nich czeka na przejrzenie"
+      },
       "splits": {
         "name": "Rozliczenia",
         "description": "Ile masz do oddania i odzyskania oraz w których rozliczeniach"
