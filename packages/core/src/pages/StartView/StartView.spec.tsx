@@ -102,10 +102,12 @@ describe("StartView", () => {
   it("draws only the widgets that exist, each in its own place", async () => {
     await renderStart();
 
-    // The default dashboard also holds Splits
-    expect(await screen.findAllByRole("region")).toHaveLength(3);
+    expect(await screen.findAllByRole("region")).toHaveLength(4);
     expect(screen.getByRole("region", { name: "Waiting for you" })).toHaveStyle({ gridColumn: "1 / span 3", gridRow: "1 / span 3" });
     expect(await calendar()).toHaveStyle({ gridColumn: "4 / span 3", gridRow: "1 / span 3" });
+    const splits = screen.getByRole("region", { name: "Splits" });
+    expect(splits).toHaveStyle({ gridColumn: "1 / span 3", gridRow: "4 / span 3" });
+    expect(within(splits).getByRole("link", { name: "Splits" })).toHaveAttribute("href", "/planning/splits");
     expect(screen.getByRole("region", { name: "Budget" })).toHaveStyle({ gridColumn: "4 / span 3", gridRow: "4 / span 3" });
   });
 
@@ -133,6 +135,7 @@ describe("StartView", () => {
     expect(vi.mocked(loadRemote).mock.calls).toEqual([
       ["community/WaitingItems"],
       ["planning/CalendarWidget"],
+      ["planning/SplitsWidget"],
       ["planning/BudgetSummaryWidget"],
     ]);
   });

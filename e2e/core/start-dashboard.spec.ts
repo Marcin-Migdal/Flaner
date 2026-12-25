@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { addDays, addMonths, differenceInCalendarDays, format, startOfMonth } from "date-fns";
 import { signInAsNewUser } from "../support/helpers/auth";
-import { createUser, readDocument, seedDashboard, seedEvent, type E2EUser } from "../support/helpers/emulator";
+import { createUser, readDocument, seedDashboard, seedEvent, seedSplitGroup, type E2EUser } from "../support/helpers/emulator";
 import { expectNothingCutOff } from "../support/helpers/viewport";
 import { SchedulerPage } from "../support/pages/Scheduler.page";
+import { SplitGroupPage } from "../support/pages/SplitGroup.page";
 import { StartPage } from "../support/pages/Start.page";
 
 const LONG_NAME = "A bicycle trip around the whole of Lake Solina with the entire team in 2027";
@@ -38,6 +39,45 @@ test.describe("Start dashboard", () => {
     await rows.filter({ hasText: "Dinner" }).getByRole("link").click();
     await expect(page).toHaveURL(new RegExp(`/planning/scheduling#${dinner.id}$`));
     await expect(new SchedulerPage(page).root).toContainText("Dinner");
+  });
+
+  test("Splits shows the totals and the split groups, the people once it is higher, and opens the clicked person's group", async ({ page }) => {
+    const [user, friend] = [await signInAsNewUser(page), await createUser()];
+    // `payer` paid `amount` for the other one
+    const debt = (payer: E2EUser, amount: number) => {
+      const debtor = payer === user ? friend : user;
+      return { amount, currency: "EUR", date: "2026-06-01", paidBy: payer.uid, splits: [{ userId: debtor.uid, amount }] };
+    };
+    const members = [user, friend];
+    await seedSplitGroup(members, { name: "Board games", defaultCurrency: "EUR", expenses: [debt(user, 2000)], settlements: [] });
+    await seedSplitGroup(members, { name: "Nothing left", defaultCurrency: "EUR", expenses: [], settlements: [] });
+    const trip = await seedSplitGroup(members, {
+      name: "Mountain trip",
+      defaultCurrency: "EUR",
+      expenses: [debt(friend, 12000)],
+      settlements: [
+        { payerId: user.uid, receiverId: friend.uid, amount: 12000, currency: "EUR", date: "2026-06-02", status: "pending" },
+      ],
+    });
+    const start = new StartPage(page);
+    await start.goto();
+
+    const person = start.splitsPerson(friend.username, "You pay");
+    await expect(start.splitsTotal("You owe")).toContainText("€120.00");
+    await expect(start.splitsTotal("You are owed")).toContainText("€20.00");
+    await expect(start.widgetRows("Splits")).toHaveText([/Mountain trip.*−€120\.00/, /Board games.*\+€20\.00/]);
+    await expect(person).toHaveCount(0);
+
+    await start.editButton.click();
+    await start.openWidgetMenu("Splits");
+    await start.menuItem("One row higher").click();
+    await start.closeMenu();
+    await start.done();
+    await expect(person).toContainText("You pay €120.00");
+    await expect(person).toContainText("Waiting for confirmation");
+    await person.click();
+    await expect(page).toHaveURL(new RegExp(`/planning/splits#${trip.id}$`));
+    await expect(new SplitGroupPage(page).heading("Mountain trip")).toBeVisible();
   });
 
   test("a narrow window takes the phone arrangement, where the clipped name has a tooltip, and a wide one the desktop's again", async ({

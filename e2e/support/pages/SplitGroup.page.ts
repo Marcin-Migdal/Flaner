@@ -27,6 +27,11 @@ export class SplitGroupPage {
     await this.page.goto(`/planning/splits#${groupId}`);
   }
 
+  /** The name of the open split group. */
+  heading(name: string): Locator {
+    return this.page.getByRole("heading", { level: 1, name, exact: true });
+  }
+
   /** Serves fixed historical rates instead of the Frankfurter API, so conversions are deterministic. */
   async mockExchangeRates(rates: Record<string, number>) {
     await this.page.route("https://api.frankfurter.dev/**", async (route) => {

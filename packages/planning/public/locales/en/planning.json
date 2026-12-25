@@ -2096,5 +2096,18 @@
     "balance": "Balance · {{month}}",
     "income": "Income",
     "expenses": "Expenses"
+  },
+  "splitsWidget": {
+    "youOwe": "You owe",
+    "youAreOwed": "You are owed",
+    "moreCurrencies_one": "{{count}} more currency",
+    "moreCurrencies_other": "{{count}} more currencies",
+    "youPay": "You pay {{amount}}",
+    "paysYou": "Pays you {{amount}}",
+    "waiting": "Waiting for confirmation",
+    "waitingShort": "Waiting",
+    "none": "You have no split groups yet",
+    "goToSplits": "Go to Splits",
+    "allSettled": "All settled"
   }
 }

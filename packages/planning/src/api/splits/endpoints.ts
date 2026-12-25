@@ -5,6 +5,7 @@ import { createNotification, deleteIfUnread, getUnreadNotificationRefs, sourceNo
 import { BATCH_LIMIT, deleteInBatches, firestoreConverter } from "@flaner/shared/utils";
 import {
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   getDoc,
@@ -62,6 +63,8 @@ const refs = {
     doc(fb.firestore, `split_groups/${groupId}/expenses`, expenseId).withConverter(firestoreConverter<Expense>()),
   settlements: (groupId: string) =>
     collection(fb.firestore, `split_groups/${groupId}/settlements`).withConverter(firestoreConverter<Settlement>()),
+  /** The settlements of every split group */
+  settlementsGroup: () => collectionGroup(fb.firestore, "settlements").withConverter(firestoreConverter<Settlement>()),
   settlement: (groupId: string, settlementId: string) =>
     doc(fb.firestore, `split_groups/${groupId}/settlements`, settlementId).withConverter(
       firestoreConverter<Settlement>(),
@@ -353,6 +356,21 @@ export const getGroupSettlements = async (groupId: string): Promise<Settlement[]
   const snapshot = await getDocs(refs.settlements(groupId));
   return sortByDateDesc(snapshot.docs.map((d) => d.data()));
 };
+
+const pendingSettlementsByPayer = (payerId: string) =>
+  query(refs.settlementsGroup(), where("payerId", "==", payerId), where("status", "==", "pending"));
+
+/** The user's own settlements the receivers have not confirmed yet, from all split groups. */
+export const getPendingSettlementsByPayer = async (payerId: string): Promise<Settlement[]> => {
+  const snapshot = await getDocs(pendingSettlementsByPayer(payerId));
+  return snapshot.docs.map((d) => d.data());
+};
+
+export const subscribeToPendingSettlementsByPayer = (
+  payerId: string,
+  callback: (settlements: Settlement[]) => void,
+  onError: (error: FirestoreError) => void,
+) => onSnapshot(pendingSettlementsByPayer(payerId), (snapshot) => callback(snapshot.docs.map((d) => d.data())), onError);
 
 /**
  * Records a settlement: confirmed when the receiver records it, otherwise pending (the receiver is notified

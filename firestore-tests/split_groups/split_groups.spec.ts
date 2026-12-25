@@ -1,6 +1,7 @@
 import { assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
 import {
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   getDoc,
@@ -11,6 +12,7 @@ import {
   where,
   writeBatch,
   type DocumentData,
+  type QueryFieldFilterConstraint,
 } from "firebase/firestore";
 import { useTestEnv } from "../support/testEnv";
 
@@ -589,5 +591,26 @@ describe("split_groups/{groupId}/settlements/{settlementId}", () => {
         () => ({}),
       ),
     );
+  });
+
+  it("lets the payer, and nobody else, query their own pending settlements in every group (Splits widget)", async () => {
+    await seed({
+      [`${GROUP}/settlements/s1`]: settlement("s1", PARTICIPANT, "pending"),
+      [`${GROUP}/settlements/s2`]: settlement("s2", OWNER, "confirmed"),
+      "split_groups/split-2": splitGroup({ id: "split-2", participants: [OWNER, PARTICIPANT] }),
+      "split_groups/split-2/settlements/s3": settlement("s3", PARTICIPANT, "pending"),
+    });
+    const settlementsPaidBy = (uid: string, payerId: string, ...filters: QueryFieldFilterConstraint[]) =>
+      getDocs(query(collectionGroup(as(uid), "settlements"), where("payerId", "==", payerId), ...filters));
+    const isPending = where("status", "==", "pending");
+
+    const own = await assertSucceeds(settlementsPaidBy(PARTICIPANT, PARTICIPANT, isPending));
+    expect(own.docs.map((snap) => snap.id)).toEqual(["s1", "s3"]);
+
+    // A stranger, another participant of the same group, and the payer asking for more than what is pending
+    await assertFails(settlementsPaidBy(OUTSIDER, PARTICIPANT, isPending));
+    await assertFails(settlementsPaidBy(THIRD, PARTICIPANT, isPending));
+    await assertFails(settlementsPaidBy(PARTICIPANT, PARTICIPANT));
+    await assertFails(getDocs(query(collectionGroup(as(PARTICIPANT), "settlements"), isPending)));
   });
 });

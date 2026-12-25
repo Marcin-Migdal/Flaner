@@ -1,10 +1,7 @@
 import type { DashboardArrangement } from "../api/dashboards/types";
 import type { DashboardWidget } from "../utils/arrangement";
 
-/**
- * The first default dashboard, in full. Widgets missing from the catalogue are not built yet and are not drawn
- * (Splits #404).
- */
+/** The first default dashboard, in full. A widget missing from the catalogue is not drawn. */
 export const DEFAULT_DASHBOARD: DashboardWidget[] = [
   { id: "waiting", phone: { x: 0, y: 0, w: 2, h: 3 }, desktop: { x: 0, y: 0, w: 3, h: 3 } },
   { id: "calendar", phone: { x: 0, y: 3, w: 1, h: 2 }, desktop: { x: 3, y: 0, w: 3, h: 3 } },

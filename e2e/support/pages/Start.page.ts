@@ -104,6 +104,16 @@ export class StartPage {
     await this.widget("Waiting for you").getByRole("button", { name: `${answer}: ${title}`, exact: true }).click();
   }
 
+  /** A total of the Splits widget. */
+  splitsTotal(name: "You owe" | "You are owed"): Locator {
+    return this.widget("Splits").getByRole("group", { name });
+  }
+
+  /** A person's row in the Splits widget, shown once the widget is high enough. */
+  splitsPerson(username: string, debt: "You pay" | "Pays you"): Locator {
+    return this.widget("Splits").getByRole("link", { name: new RegExp(`${username}.*${debt}`) });
+  }
+
   /** The link in a widget's header to the whole list, shown while the list does not fit. */
   allLink(name: string): Locator {
     return this.widget(name).getByRole("link", { name: /^all \(\d+\)$/i });

@@ -98,6 +98,10 @@
       "budgetSummary": {
         "name": "Budżet",
         "description": "Saldo, przychody i wydatki w tym miesiącu"
+      },
+      "splits": {
+        "name": "Rozliczenia",
+        "description": "Ile masz do oddania i odzyskania oraz w których rozliczeniach"
       }
     },
     "quickActions": {
