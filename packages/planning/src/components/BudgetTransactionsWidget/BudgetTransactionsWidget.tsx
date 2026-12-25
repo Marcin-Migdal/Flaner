@@ -7,13 +7,13 @@ import { Link } from "react-router";
 import type { BudgetAccount, BudgetCategoryTree, BudgetMonth, BudgetTransaction } from "../../api/budget";
 import { useGetBudgetCategoriesQuery } from "../../hooks/api/query/useGetBudgetCategoriesQuery";
 import { useBudgetWidgetMonth } from "../../hooks/useBudgetWidgetMonth";
-import { useIsWide } from "../../hooks/useIsWide";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { resolveTransactionCategory, signedAmount } from "../../utils/monthLedger";
 import { splitRest } from "../../utils/splitOffs";
 import { absoluteTransactionsHref } from "../../utils/transactionFilters";
 import { BudgetAmount, BudgetAmountGroup } from "../BudgetAmounts";
 import { BudgetWidget, budgetWidgetMeta, NoTransactions } from "../BudgetWidget";
+import { useIsWide } from "../CalendarWidget/useIsWide";
 import { TransactionIcon } from "../TransactionIcon";
 import {
   budgetTransactionsWidgetStyles as styles,
