@@ -3,7 +3,7 @@ import { Button, EmptyState, PageHeader } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
 import { enUS, pl } from "date-fns/locale";
 import { CloudAlert, House, LayoutDashboard, Pencil, Plus } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useDashboardQuery, useSaveDashboardMutation } from "../../hooks";
 import { makeRoom } from "../../utils/arrangement";
@@ -12,6 +12,7 @@ import { AddWidgetDialog } from "./components/AddWidgetDialog";
 import { DashboardEditBar } from "./components/DashboardEditBar";
 import { DashboardGrid, DashboardSkeleton, type DashboardGridEditing } from "./components/DashboardGrid";
 import { useGridMode } from "./components/DashboardGrid/useGridMode";
+import { LiveAnnouncer, useAnnouncement } from "./components/LiveAnnouncer";
 import { QuickActions } from "./components/QuickActions";
 import { RestoreDefault } from "./components/RestoreDefault";
 import { startViewStyles } from "./StartView.styles";
@@ -32,7 +33,13 @@ export function StartView() {
   const editor = useDashboardEditor(dashboard.data?.arrangement ?? DEFAULT_ARRANGEMENT);
   const { arrangement, isEditing, canUndo, removedId } = editor;
   const save = useSaveDashboardMutation({ onShown: editor.close });
-  useRemovedToast(removedId, editor.undo);
+  const [announcement, announce] = useAnnouncement();
+  const { undo: undoStep } = editor;
+  const undo = useCallback(() => {
+    undoStep();
+    announce(t("start.edit.said.undone"));
+  }, [undoStep, announce, t]);
+  const dismissRemovedToast = useRemovedToast(removedId, undo);
 
   const adding = useAddWidget(ref, editor);
 
@@ -51,6 +58,8 @@ export function StartView() {
   const editing: DashboardGridEditing = {
     onPlace: (grid, id, to) =>
       editor.change((current) => ({ ...current, widgets: makeRoom(current.widgets, { grid, id, to, isShown }) })),
+    // Its "Undo" would take back the step that has just begun
+    onPickUp: dismissRemovedToast,
     onRemove: (id) => editor.change((current) => ({ ...current, widgets: current.widgets.filter((widget) => widget.id !== id) })),
   };
 
@@ -94,6 +103,7 @@ export function StartView() {
         widgets={arrangement.widgets}
         editing={isEditing && mode !== "single" ? editing : undefined}
         onHold={mode === "single" ? undefined : editor.open}
+        onAnnounce={announce}
       />
     );
   };
@@ -105,7 +115,7 @@ export function StartView() {
           ref={editBarRef}
           canUndo={canUndo}
           onCancel={editor.close}
-          onUndo={editor.undo}
+          onUndo={undo}
           addButtonRef={adding.buttonRef}
           onAddWidget={adding.open}
           onDone={() => (editor.hasChanges ? save.mutate(arrangement) : editor.close())}
@@ -130,6 +140,7 @@ export function StartView() {
       {/* Choosing the actions while editing is #422; one that leads away would drop the changes */}
       {!isEditing && (isKnown || !dashboard.isError) && <QuickActions ids={arrangement.quickActions} isLoading={!isKnown} />}
       {renderDashboard()}
+      <LiveAnnouncer announcement={announcement} />
       {isEditing && <RestoreDefault onRestore={() => editor.replace(DEFAULT_ARRANGEMENT)} />}
       <AddWidgetDialog
         open={adding.isOpen}

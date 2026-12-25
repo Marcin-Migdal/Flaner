@@ -1,7 +1,7 @@
 import type { WidgetHeader, WidgetProps } from "@flaner/shared/types";
 import { cn } from "@flaner/shared/utils";
 import { Badge, Button, buttonVariants, Card, OverflowTooltip } from "@flaner/ui-components";
-import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { StretchCorner } from "../../../../utils/arrangement";
@@ -22,6 +22,10 @@ type WidgetFrameProps = Required<Pick<WidgetProps, "size" | "rows" | "contentHei
   stretchCorner?: StretchCorner;
   /** The user is moving or stretching it */
   isLifted?: boolean;
+  /** Edit mode: what the keys do with the widget while it has the focus */
+  keyboard?: Pick<ComponentProps<"div">, "onKeyDown" | "onBlur" | "aria-describedby">;
+  /** The arrows over a widget that is moved without dragging */
+  movePad?: ReactNode;
 };
 
 /** What Start draws around every widget: the header and a box of a fixed size for the content. */
@@ -35,6 +39,8 @@ export const WidgetFrame = ({
   editMenu,
   stretchCorner,
   isLifted,
+  keyboard,
+  movePad,
 }: WidgetFrameProps) => {
   const isEditing = !!editMenu;
   const { t } = useTranslation("common");
@@ -51,10 +57,10 @@ export const WidgetFrame = ({
       role="region"
       aria-labelledby={titleId}
       data-widget={widget.id}
-      // A widget just added takes the focus
-      tabIndex={isEditing ? -1 : undefined}
+      tabIndex={isEditing ? 0 : undefined}
+      {...keyboard}
       padding="none"
-      className={cn(styles.root, stretchCorner && styles.draggable, isLifted && styles.lifted)}
+      className={cn(styles.root, stretchCorner && styles.draggable, isLifted && styles.lifted, movePad && styles.carried)}
       style={style}
     >
       <header className={styles.header}>
@@ -88,11 +94,12 @@ export const WidgetFrame = ({
           </Button>
         )}
         {!isEditing && entries.length > 0 && <WidgetMenu name={name} entries={entries} />}
-        {editMenu}
+        {editMenu && <span className={movePad ? styles.editMenuCovered : styles.editMenu}>{editMenu}</span>}
       </header>
       <div inert={isEditing} className={cn(styles.content, isEditing && styles.contentEditing)}>
         <WidgetBody widget={widget} size={size} rows={rows} contentHeight={contentHeight} onHeaderChange={setHeader} />
       </div>
+      {movePad}
       {/* For the mouse and a finger only: the menu changes the size without dragging */}
       {stretchCorner && <span aria-hidden="true" data-stretch className={cn(styles.corner, styles.corners[stretchCorner])} />}
     </Card>

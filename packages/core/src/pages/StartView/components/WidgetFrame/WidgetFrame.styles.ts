@@ -9,9 +9,12 @@ export const widgetFrameStyles = {
     "pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]",
     // While the drag layer moves the widgets
     "in-data-gliding:transition-[translate,width,height,scale] in-data-gliding:duration-200",
+    "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
   ),
   draggable: "cursor-grab select-none",
   lifted: "z-10 scale-[1.03] cursor-grabbing border-brand shadow-modal ring-1 ring-brand transition-[scale]!",
+  // Unlike a dragged one it glides from cell to cell
+  carried: "z-10 border-brand ring-1 ring-brand",
 
   header: "flex h-12 shrink-0 items-center gap-2 px-4 @max-[12.5rem]/widget:px-3",
   icon: cn(
@@ -36,6 +39,9 @@ export const widgetFrameStyles = {
   // Bottom: 1rem together with the frame's borders, as utils/arrangement counts it
   content: "min-h-0 flex-1 overflow-hidden px-4 pb-3.5 @max-[12.5rem]/widget:px-3",
   contentEditing: "opacity-60 select-none",
+  editMenu: "contents",
+  // The arrows lie over it
+  editMenuCovered: "invisible",
   corner: cn(
     // Comfortable to touch, larger than what it shows
     "absolute bottom-0 size-11 touch-none",

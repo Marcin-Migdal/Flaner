@@ -195,6 +195,17 @@ describe("StartView, dragging and stretching widgets", () => {
     expect(places()).toEqual({ ...DEFAULT, Calendar: "1+4, 7+3" });
   });
 
+  it("ignores the keys while a widget is dragged", async () => {
+    await openStart();
+    await startEditing();
+    mouse.press(widget("Waiting"));
+    await mouse.moveBy(3, 0);
+    act(() => widget("Waiting").focus());
+    await user.keyboard("{Delete}");
+    mouse.release();
+    expect(places()).toEqual({ ...DEFAULT, Waiting: "4+3, 1+3", Calendar: "1+3, 1+3" });
+  });
+
   it("shows the cells of the grid with one empty row below the last widget", async () => {
     await openStart();
     expect(document.querySelectorAll("[data-cell]")).toHaveLength(0);
