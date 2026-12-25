@@ -70,7 +70,18 @@
       "addWidget": "Add a widget",
       "allAdded": "All widgets are already on the dashboard",
       "restore": "Restore default",
-      "restoreHint": "Changes the widgets and quick actions, on the phone and on the computer."
+      "restoreHint": "Changes the widgets and quick actions, on the phone and on the computer.",
+      "actions": {
+        "action": "Action",
+        "add": "Add a quick action",
+        "allAdded": "All quick actions are already added",
+        "empty": "No quick actions. Outside editing the strip is hidden.",
+        "move": "Change the position of: {{name}}",
+        "earlier": "Move earlier",
+        "later": "Move later",
+        "moved": "{{name}}: position {{position}} of {{total}}",
+        "remove": "Remove: {{name}}"
+      }
     },
     "loadFailed": "Could not load your dashboard",
     "retry": "Try again",

@@ -37,3 +37,6 @@ export const QUICK_ACTIONS: QuickAction[] = [
     path: "/planning/budget/transactions?add=1",
   },
 ];
+
+/** Ids of actions that existed once: not drawn, and dropped from a dashboard when it is next saved */
+export const WITHDRAWN_QUICK_ACTIONS: string[] = [];

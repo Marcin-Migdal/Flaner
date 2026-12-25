@@ -143,7 +143,7 @@ describe("StartView, the saved dashboard and edit mode", () => {
     expect(await calendar()).toBeInTheDocument();
   });
 
-  it("shows the saved quick actions once they are known, and hides the strip while editing", async () => {
+  it("shows the saved quick actions once they are known, and starts none while editing", async () => {
     let answer: ((dashboard: DashboardDoc) => void) | undefined;
     account.read.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     await openStart();
@@ -156,7 +156,7 @@ describe("StartView, the saved dashboard and edit mode", () => {
     expect(within(strip).queryByRole("button", { name: "Add an event" })).not.toBeInTheDocument();
 
     await startEditing();
-    expect(strip).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add a transaction" })).not.toBeInTheDocument();
     await user.click(button("Cancel"));
     expect(screen.getByRole("group", { name: "Quick actions" })).toBeInTheDocument();
   });

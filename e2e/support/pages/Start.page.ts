@@ -24,6 +24,11 @@ export class StartPage {
   readonly moreActionsButton: Locator;
   /** The actions listed in the open More menu. */
   readonly moreActions: Locator;
+  /** The strip in edit mode: its actions in order, and what stands there without any. */
+  readonly editedActions: Locator;
+  readonly noActionsNote: Locator;
+  readonly addActionButton: Locator;
+  readonly addActionWindow: Locator;
   readonly eventForm: Locator;
   /** The large Calendar's rows of events the user has voted on. */
   readonly calendarVotes: Locator;
@@ -51,6 +56,10 @@ export class StartPage {
     this.addTransactionAction = strip.getByRole("link", { name: "Add a transaction" });
     this.moreActionsButton = strip.getByRole("button", { name: "More" });
     this.moreActions = page.getByRole("menu", { name: "More" }).getByRole("menuitem");
+    this.editedActions = strip.getByRole("listitem");
+    this.noActionsNote = strip.getByText("No quick actions. Outside editing the strip is hidden.");
+    this.addActionButton = strip.getByRole("button", { name: "Add a quick action" });
+    this.addActionWindow = page.getByRole("dialog", { name: "Add a quick action" });
     this.eventForm = page.getByRole("dialog", { name: "Create event" });
     this.calendarVotes = page.getByRole("region", { name: "Voting in progress" }).getByRole("listitem");
     this.calendarDayEvents = page.getByRole("dialog", { name: /^\d+ \w+$/ }).getByRole("link");
@@ -156,6 +165,22 @@ export class StartPage {
   async pickWidget(name: string) {
     await this.addWidgetWindow.getByRole("button", { name }).click();
     await this.addWidgetWindow.waitFor({ state: "hidden" });
+  }
+
+  async removeAction(name: string) {
+    await this.editedActions.getByRole("button", { name: `Remove: ${name}` }).click();
+  }
+
+  /** Picks an action in the list opened by "+ Action", which closes it. */
+  async addAction(name: string) {
+    await this.addActionButton.click();
+    await this.addActionWindow.getByRole("button", { name }).click();
+    await this.addActionWindow.waitFor({ state: "hidden" });
+  }
+
+  /** The handle of an action in edit mode: dragged, or clicked for its menu. */
+  actionHandle(name: string): Locator {
+    return this.editedActions.getByRole("button", { name: `Change the position of: ${name}` });
   }
 
   /** Takes back the last step of edit mode. */
