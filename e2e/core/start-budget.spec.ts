@@ -93,3 +93,40 @@ test.describe("Budget Summary on Start", () => {
     await expect(new BudgetTransactionsPage(page).emptyStateTitle).toBeVisible();
   });
 });
+
+test.describe("Budget Transactions on Start", () => {
+  test.slow();
+
+  test("one unlock opens it with the Budget; the number to review leads to exactly those transactions", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    const { account, categories } = await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });
+    const today = new Date().toLocaleDateString("sv-SE");
+    const [category] = categories.expense;
+    await seedTransactions(account, [
+      { date: today, payee: "Landlord", amount: 531248, categories: { [user.uid]: category.id } },
+      { date: today, payee: "Unknown transfer", amount: 6000 },
+      { date: today, payee: "Corner shop", amount: 1870 },
+    ]);
+    await seedDashboard(user, [
+      { id: "budget-summary", phone: { x: 0, y: 0, w: 2, h: 3 }, desktop: { x: 0, y: 0, w: 2, h: 3 } },
+      { id: "budget-transactions", phone: { x: 0, y: 3, w: 2, h: 3 }, desktop: { x: 2, y: 0, w: 4, h: 3 } },
+    ]);
+    const start = new StartPage(page);
+    await start.goto();
+    await start.unlockBudget("Transactions", PASSPHRASE);
+
+    await expect(start.widgetRows("Transactions")).toHaveText([/Corner shop.*18\.70/, /Unknown transfer.*60\.00/, /Landlord.*Cash.*5,312\.48/]);
+    await expect(start.budgetTotals).toHaveCount(3);
+
+    await start.widgetLink("Transactions", "To review 2").click();
+    const transactions = new BudgetTransactionsPage(page);
+    await expect(transactions.row("Corner shop")).toBeVisible();
+    await expect(transactions.row("Unknown transfer")).toBeVisible();
+    await expect(transactions.row("Landlord")).toBeHidden();
+
+    await page.goBack();
+    await start.openWidgetRow("Transactions", "Landlord");
+    await expect(transactions.row("Landlord")).toBeVisible();
+    await expect(transactions.row("Corner shop")).toBeVisible();
+  });
+});

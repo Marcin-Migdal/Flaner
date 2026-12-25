@@ -103,6 +103,10 @@
         "name": "Budget",
         "description": "This month's balance, income and expenses"
       },
+      "budgetTransactions": {
+        "name": "Transactions",
+        "description": "This month's latest transactions and how many are waiting for review"
+      },
       "splits": {
         "name": "Splits",
         "description": "How much you owe and are owed, and in which split groups"

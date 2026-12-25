@@ -2216,6 +2216,10 @@
     "goToSplits": "Przejdź do Rozliczeń",
     "offline": "Niedostępne bez połączenia"
   },
+  "budgetTransactionsWidget": {
+    "toReview": "Do przejrzenia",
+    "allReviewed": "Wszystko przejrzane"
+  },
   "splitsWidget": {
     "formFailed": "Nie udało się wczytać formularza. Spróbuj ponownie.",
     "settleUpDebt": "Rozlicz się: {{name}}, {{amount}}",

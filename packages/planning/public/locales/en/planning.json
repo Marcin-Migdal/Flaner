@@ -2123,6 +2123,10 @@
     "goToSplits": "Go to Splits",
     "offline": "Not available offline"
   },
+  "budgetTransactionsWidget": {
+    "toReview": "To review",
+    "allReviewed": "All reviewed"
+  },
   "splitsWidget": {
     "formFailed": "The form could not be loaded. Try again.",
     "settleUpDebt": "Settle up: {{name}}, {{amount}}",

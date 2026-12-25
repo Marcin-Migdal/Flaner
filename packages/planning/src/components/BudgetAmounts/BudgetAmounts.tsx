@@ -38,7 +38,7 @@ const FittingGroup = ({ className, children }: { className?: string; children: R
   }, []);
 
   return (
-    <div ref={ref} className={className}>
+    <div ref={ref} data-level={LEVELS[fit.step]} className={className}>
       <LevelContext value={LEVELS[fit.step] ?? "full"}>{children}</LevelContext>
     </div>
   );
@@ -55,6 +55,7 @@ export type BudgetAmountGroupProps = {
  * Amounts that are written alike: when one of them does not fit, all of them drop the decimals (spec #399), and in the
  * extreme get smaller and shorter, because an amount is never cut. Mark a label that shares its row with an amount
  * with `data-fit="label"`: the decimals go before it is cut.
+ * A label beside them can also give way at the shortest level, by `in-data-[level=short]:`.
  */
 export const BudgetAmountGroup = ({ amounts, ...props }: BudgetAmountGroupProps) => {
   const { i18n } = usePlanningTranslations();
