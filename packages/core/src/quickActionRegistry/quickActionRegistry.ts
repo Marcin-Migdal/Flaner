@@ -1,5 +1,5 @@
 import { MFE_NAMES, type MfeName } from "@flaner/shared/constants";
-import { CalendarPlus, PiggyBank, type LucideIcon } from "lucide-react";
+import { CalendarPlus, HandCoins, PiggyBank, Receipt, type LucideIcon } from "lucide-react";
 
 type QuickActionBase = {
   /** Kept in saved dashboards: never renamed or reused */
@@ -12,7 +12,11 @@ type QuickActionBase = {
 };
 
 /** Opens a form on Start: the module the app exposes for it (default export, `QuickActionFormProps`) */
-export type FormQuickAction = QuickActionBase & { module: string };
+export type FormQuickAction = QuickActionBase & {
+  module: string;
+  /** The module that says when the action is greyed out and why (default export, `QuickActionCheckProps`) */
+  check?: string;
+};
 
 /** Leads to an address of the app that opens the form there */
 type LinkQuickAction = QuickActionBase & { path: string };
@@ -21,6 +25,22 @@ export type QuickAction = FormQuickAction | LinkQuickAction;
 
 /** The quick actions that exist: a new one is one more entry in the PR that builds it. */
 export const QUICK_ACTIONS: QuickAction[] = [
+  {
+    id: "addExpense",
+    labelKey: "start.quickActions.addExpense",
+    Icon: Receipt,
+    app: MFE_NAMES.PLANNING,
+    module: "AddExpenseForm",
+    check: "SplitGroupCheck",
+  },
+  {
+    id: "settleUp",
+    labelKey: "start.quickActions.settleUp",
+    Icon: HandCoins,
+    app: MFE_NAMES.PLANNING,
+    module: "AddSettlementForm",
+    check: "SplitGroupCheck",
+  },
   {
     id: "addEvent",
     labelKey: "start.quickActions.addEvent",

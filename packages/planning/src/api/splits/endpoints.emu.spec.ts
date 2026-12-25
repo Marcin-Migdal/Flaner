@@ -15,9 +15,11 @@ import {
   deleteSplitGroup,
   getGroupExpenses,
   getGroupSettlements,
+  getHasSplitGroup,
   getPendingSettlementsByPayer,
   getUserSplitGroups,
   removeParticipantFromGroup,
+  subscribeToHasSplitGroup,
   subscribeToPendingSettlementsByPayer,
   subscribeToUserSplitGroups,
   updateExpense,
@@ -165,6 +167,36 @@ describe("splits endpoints (emulator)", () => {
         subscribeToUserSplitGroups("user-2", vi.fn(), resolve);
       });
       expect(error.code).toBe("permission-denied");
+    });
+  });
+
+  describe("getHasSplitGroup & subscribeToHasSplitGroup", () => {
+    const watch = (userId: string) =>
+      new Promise<boolean>((resolve, reject) => {
+        const unsubscribe = subscribeToHasSplitGroup(
+          userId,
+          (hasSplitGroup) => {
+            unsubscribe();
+            resolve(hasSplitGroup);
+          },
+          reject,
+        );
+      });
+
+    it("tells whether the user has any split group, and ignores other people's", async () => {
+      await seed({ "split_groups/g1": group({ id: "g1", participants: ["user-2"], createdBy: "user-2" }) });
+      await signInAs("user-1");
+      expect(await getHasSplitGroup("user-1")).toBe(false);
+      expect(await watch("user-1")).toBe(false);
+
+      await seed({ "split_groups/g2": group({ id: "g2" }) });
+      expect(await getHasSplitGroup("user-1")).toBe(true);
+      expect(await watch("user-1")).toBe(true);
+    });
+
+    it("is rejected by the rules for another user", async () => {
+      await signInAs("user-1");
+      await expect(getHasSplitGroup("user-2")).rejects.toMatchObject(DENIED);
     });
   });
 

@@ -115,6 +115,8 @@
       "more": "Więcej",
       "loadFailed": "Nie udało się wczytać formularza",
       "tryAgain": "Spróbuj ponownie",
+      "addExpense": "Dodaj wydatek",
+      "settleUp": "Rozlicz się",
       "addEvent": "Dodaj wydarzenie",
       "addTransaction": "Dodaj transakcję"
     }

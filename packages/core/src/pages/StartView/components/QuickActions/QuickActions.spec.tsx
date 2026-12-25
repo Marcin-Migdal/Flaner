@@ -1,8 +1,9 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { loadRemote } from "@module-federation/runtime";
-import type { QuickActionFormProps } from "@flaner/shared/types";
+import type { QuickActionCheckProps, QuickActionFormProps } from "@flaner/shared/types";
 import { createTestI18n, renderWithProviders } from "@flaner/test-utils";
+import { useEffect } from "react";
 import { useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../../../../public/locales/en/common.json";
@@ -44,6 +45,17 @@ const FakeForm = ({ open, onOpenChange }: QuickActionFormProps) =>
       </button>
     </div>
   ) : null;
+
+/** The app's check in place of the remote's: says at once why the actions cannot be used */
+const serveCheck = (reason: string | undefined) => {
+  const Check = ({ onReasonChange }: QuickActionCheckProps) => {
+    useEffect(() => onReasonChange?.(reason), [onReasonChange]);
+    return null;
+  };
+  vi.mocked(loadRemote).mockImplementation((id) =>
+    Promise.resolve({ default: id === "planning/SplitGroupCheck" ? Check : FakeForm }),
+  );
+};
 
 const Address = () => {
   const { pathname, search } = useLocation();
@@ -214,5 +226,109 @@ describe("QuickActions", () => {
 
     await user.click(screen.getByRole("button", { name: "Add an event" }));
     expect(await screen.findByRole("dialog", { name: "Event form" })).toBeInTheDocument();
+  });
+
+  it("shows Add an expense and Settle up, which open their own forms", async () => {
+    serveCheck(undefined);
+    const user = userEvent.setup();
+    renderStrip({ ids: ["addExpense", "settleUp"] });
+    expect(shown()).toEqual(["Add an expense", "Settle up"]);
+
+    await user.click(screen.getByRole("button", { name: "Add an expense" }));
+    expect(await screen.findByRole("dialog", { name: "Event form" })).toBeInTheDocument();
+    expect(loadRemote).toHaveBeenLastCalledWith("planning/AddExpenseForm");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await user.click(screen.getByRole("button", { name: "Settle up" }));
+    expect(await screen.findByRole("dialog", { name: "Event form" })).toBeInTheDocument();
+    expect(loadRemote).toHaveBeenLastCalledWith("planning/AddSettlementForm");
+  });
+
+  describe("an action that lacks something", () => {
+    const REASON = "Create a split group first";
+    const expense = () => screen.getByRole("button", { name: "Add an expense" });
+    const greyedOut = async () => waitFor(() => expect(expense()).toHaveAttribute("aria-disabled", "true"));
+
+    it("is greyed out but focusable, and shows the reason on focus, hover and a tap instead of the form", async () => {
+      serveCheck(REASON);
+      const user = userEvent.setup();
+      renderStrip({ ids: ["addExpense", "addEvent"] });
+      await greyedOut();
+      expect(screen.getByRole("button", { name: "Add an event" })).not.toHaveAttribute("aria-disabled");
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+      await user.tab();
+      expect(expense()).toHaveFocus();
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(REASON);
+      expect(expense()).toHaveAccessibleDescription(REASON);
+      await user.keyboard("{Enter}");
+      expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      await user.tab();
+      await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+
+      await user.hover(expense());
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(REASON);
+      await user.unhover(expense());
+      await user.click(document.body);
+      await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+
+      await user.pointer({ keys: "[TouchA]", target: expense() });
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(REASON);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(loadRemote).not.toHaveBeenCalledWith("planning/AddExpenseForm");
+    });
+
+    it("says why under More too, and the menu stays open", async () => {
+      serveCheck(REASON);
+      const user = userEvent.setup();
+      renderStrip({ ids: ["addExpense", "addEvent"] });
+      await greyedOut();
+      resizeTo(100);
+      await user.click(screen.getByRole("button", { name: "More" }));
+
+      const item = screen.getByRole("menuitem", { name: "Add an expense" });
+      expect(item).toHaveAttribute("aria-disabled", "true");
+      await user.keyboard("{ArrowDown}");
+      expect(item).toHaveFocus();
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(REASON);
+      await user.click(item);
+      expect(screen.getByRole("tooltip")).toHaveTextContent(REASON);
+      expect(item).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("stays active while the check is not known or cannot be loaded", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.mocked(loadRemote).mockImplementation((id) =>
+        id === "planning/SplitGroupCheck" ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve({ default: FakeForm }),
+      );
+      const user = userEvent.setup();
+      renderStrip({ ids: ["addExpense"] });
+      await waitFor(() => expect(loadRemote).toHaveBeenCalledWith("planning/SplitGroupCheck"));
+
+      expect(expense()).not.toHaveAttribute("aria-disabled");
+      await user.click(expense());
+      expect(await screen.findByRole("dialog", { name: "Event form" })).toBeInTheDocument();
+    });
+
+    it("becomes active once nothing is missing", async () => {
+      let report: QuickActionCheckProps["onReasonChange"];
+      const Check = ({ onReasonChange }: QuickActionCheckProps) => {
+        report = onReasonChange;
+        return null;
+      };
+      vi.mocked(loadRemote).mockResolvedValue({ default: Check });
+      renderStrip({ ids: ["addExpense"] });
+      await waitFor(() => expect(report).toBeDefined());
+      act(() => report?.(REASON));
+      await greyedOut();
+      act(() => expense().focus());
+      expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+
+      act(() => report?.(undefined));
+      expect(expense()).not.toHaveAttribute("aria-disabled");
+      expect(expense()).toHaveFocus();
+      expect(document.querySelector("[data-radix-popper-content-wrapper]")).not.toBeInTheDocument();
+    });
   });
 });

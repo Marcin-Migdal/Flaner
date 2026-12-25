@@ -19,12 +19,15 @@ export class StartPage {
   readonly addFirstWidgetButton: Locator;
   readonly undoButton: Locator;
   /** Quick actions in the strip; one that does not fit is hidden there and listed under More. */
+  readonly addExpenseAction: Locator;
   readonly addEventAction: Locator;
   readonly addTransactionAction: Locator;
   readonly moreActionsButton: Locator;
   /** The actions listed in the open More menu. */
   readonly moreActions: Locator;
   readonly eventForm: Locator;
+  readonly expenseForm: Locator;
+  readonly settlementForm: Locator;
   /** The large Calendar's rows of events the user has voted on. */
   readonly calendarVotes: Locator;
   /** The short list opened by a day with several events, named after the day. */
@@ -47,11 +50,14 @@ export class StartPage {
     this.addFirstWidgetButton = page.getByRole("button", { name: "Add a widget" });
     this.undoButton = this.editBar.getByRole("button", { name: "Undo" });
     const strip = page.getByRole("group", { name: "Quick actions" });
+    this.addExpenseAction = strip.getByRole("button", { name: "Add an expense" });
     this.addEventAction = strip.getByRole("button", { name: "Add an event" });
     this.addTransactionAction = strip.getByRole("link", { name: "Add a transaction" });
     this.moreActionsButton = strip.getByRole("button", { name: "More" });
     this.moreActions = page.getByRole("menu", { name: "More" }).getByRole("menuitem");
     this.eventForm = page.getByRole("dialog", { name: "Create event" });
+    this.expenseForm = page.getByRole("dialog", { name: "Add expense" });
+    this.settlementForm = page.getByRole("dialog", { name: "Record a payment" });
     this.calendarVotes = page.getByRole("region", { name: "Voting in progress" }).getByRole("listitem");
     this.calendarDayEvents = page.getByRole("dialog", { name: /^\d+ \w+$/ }).getByRole("link");
     const failedForm = page.getByRole("dialog", { name: "Add an event" });
@@ -72,6 +78,18 @@ export class StartPage {
     await this.eventForm.getByText("15", { exact: true }).click();
     await this.eventForm.getByText("16", { exact: true }).click();
     await this.eventForm.getByRole("button", { name: "Create event" }).click();
+  }
+
+  /** Fills in the open expense form and saves it in the split group it has chosen. */
+  async createExpense(title: string, amount: string) {
+    await this.expenseForm.getByLabel("Expense title").fill(title);
+    await this.expenseForm.getByRole("spinbutton", { name: "Amount" }).fill(amount);
+    await this.expenseForm.getByRole("button", { name: "Add expense" }).click();
+  }
+
+  /** "Settle up" at the user's own debt in the Splits widget, shown once the widget is high enough. */
+  settleUpButton(username: string): Locator {
+    return this.widget("Splits").getByRole("button", { name: `Settle up: ${username}` });
   }
 
   async closeMoreActions() {

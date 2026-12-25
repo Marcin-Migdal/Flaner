@@ -2190,7 +2190,16 @@
     "income": "Przychody",
     "expenses": "Wydatki"
   },
+  "quickActions": {
+    "noSplitGroup": "Najpierw utwórz rozliczenie",
+    "splitGroup": "Rozliczenie",
+    "pickSplitGroup": "Wybierz rozliczenie",
+    "goToSplits": "Przejdź do Rozliczeń",
+    "offline": "Niedostępne bez połączenia"
+  },
   "splitsWidget": {
+    "formFailed": "Nie udało się wczytać formularza. Spróbuj ponownie.",
+    "settleUpDebt": "Rozlicz się: {{name}}, {{amount}}",
     "youOwe": "Do oddania",
     "youAreOwed": "Do odzyskania",
     "moreCurrencies_one": "jeszcze {{count}} waluta",

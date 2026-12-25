@@ -1,3 +1,4 @@
+import type { MfeName } from "@flaner/shared/constants";
 import { cn } from "@flaner/shared/utils";
 import {
   Button,
@@ -9,20 +10,27 @@ import {
   Skeleton,
 } from "@flaner/ui-components";
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { QUICK_ACTIONS, type FormQuickAction, type QuickAction } from "../../../../quickActionRegistry";
+import { QuickActionCheck } from "./components/QuickActionCheck";
 import { QuickActionForm } from "./components/QuickActionForm";
+import { ReasonTooltip } from "./components/ReasonTooltip";
 import { quickActionButtonVariants, quickActionsStyles as styles } from "./QuickActions.styles";
 import { useFittingCount } from "./useFittingCount";
 
-type QuickActionsRowProps = { actions: QuickAction[]; onOpenForm: (action: FormQuickAction) => void };
+/** Why actions cannot be used now, by the module of their check */
+type Reasons = Record<string, string | undefined>;
 
-const QuickActionsRow = ({ actions, onOpenForm }: QuickActionsRowProps) => {
+type QuickActionsRowProps = { actions: QuickAction[]; reasons: Reasons; onOpenForm: (action: FormQuickAction) => void };
+
+const QuickActionsRow = ({ actions, reasons, onOpenForm }: QuickActionsRowProps) => {
   const { t } = useTranslation("common");
   const { ref, fittingCount } = useFittingCount(actions.length);
   const hasMore = fittingCount < actions.length;
+
+  const getReason = (action: FormQuickAction) => (action.check ? reasons[action.check] : undefined);
 
   const renderContent = ({ Icon, labelKey }: QuickAction) => (
     <>
@@ -37,26 +45,32 @@ const QuickActionsRow = ({ actions, onOpenForm }: QuickActionsRowProps) => {
         {actions.map((action, index) => {
           const isShown = index < fittingCount;
           const className = quickActionButtonVariants({ isShown });
-          return "path" in action ? (
-            <Link
-              key={action.id}
-              to={action.path}
-              aria-hidden={!isShown}
-              className={cn(buttonVariants({ variant: "outline", size: "lg" }), className)}
-            >
-              {renderContent(action)}
-            </Link>
-          ) : (
-            <Button
-              key={action.id}
-              variant="outline"
-              size="lg"
-              aria-hidden={!isShown}
-              className={className}
-              onClick={() => onOpenForm(action)}
-            >
-              {renderContent(action)}
-            </Button>
+          if ("path" in action) {
+            return (
+              <Link
+                key={action.id}
+                to={action.path}
+                aria-hidden={!isShown}
+                className={cn(buttonVariants({ variant: "outline", size: "lg" }), className)}
+              >
+                {renderContent(action)}
+              </Link>
+            );
+          }
+          const reason = getReason(action);
+          return (
+            <ReasonTooltip key={action.id} reason={reason} side="bottom">
+              <Button
+                variant="outline"
+                size="lg"
+                aria-hidden={!isShown}
+                aria-disabled={!!reason || undefined}
+                className={cn(className, styles.greyedOut)}
+                onClick={() => !reason && onOpenForm(action)}
+              >
+                {renderContent(action)}
+              </Button>
+            </ReasonTooltip>
           );
         })}
         <DropdownMenu>
@@ -72,17 +86,28 @@ const QuickActionsRow = ({ actions, onOpenForm }: QuickActionsRowProps) => {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            {actions.slice(fittingCount).map((action) =>
-              "path" in action ? (
-                <DropdownMenuItem key={action.id} asChild className={styles.menuItem}>
-                  <Link to={action.path}>{renderContent(action)}</Link>
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem key={action.id} className={styles.menuItem} onSelect={() => onOpenForm(action)}>
-                  {renderContent(action)}
-                </DropdownMenuItem>
-              ),
-            )}
+            {actions.slice(fittingCount).map((action) => {
+              if ("path" in action) {
+                return (
+                  <DropdownMenuItem key={action.id} asChild className={styles.menuItem}>
+                    <Link to={action.path}>{renderContent(action)}</Link>
+                  </DropdownMenuItem>
+                );
+              }
+              const reason = getReason(action);
+              return (
+                <ReasonTooltip key={action.id} reason={reason}>
+                  {/* Not `disabled`: Radix would skip it, and nobody would learn why */}
+                  <DropdownMenuItem
+                    aria-disabled={!!reason || undefined}
+                    className={cn(styles.menuItem, styles.greyedOut)}
+                    onSelect={() => onOpenForm(action)}
+                  >
+                    {renderContent(action)}
+                  </DropdownMenuItem>
+                </ReasonTooltip>
+              );
+            })}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -103,6 +128,16 @@ export const QuickActions = ({ ids, isLoading = false }: QuickActionsProps) => {
   const [form, setForm] = useState<{ action: FormQuickAction; isOpen: boolean } | null>(null);
   const actions = ids.flatMap((id) => QUICK_ACTIONS.find((action) => action.id === id) ?? []);
 
+  const [reasons, setReasons] = useState<Reasons>({});
+  const reportReason = useCallback(
+    (module: string, reason: string | undefined) => setReasons((current) => ({ ...current, [module]: reason })),
+    [],
+  );
+  // Only the actions that are shown are checked; those with the same check share it
+  const checks = new Map(
+    actions.flatMap((action): [string, MfeName][] => ("check" in action && action.check ? [[action.check, action.app]] : [])),
+  );
+
   return (
     <>
       {isLoading && <Skeleton className={styles.skeleton} />}
@@ -111,9 +146,14 @@ export const QuickActions = ({ ids, isLoading = false }: QuickActionsProps) => {
           // Other actions are other buttons to measure
           key={actions.map(({ id }) => id).join()}
           actions={actions}
+          reasons={reasons}
           onOpenForm={(action) => setForm({ action, isOpen: true })}
         />
       )}
+      {!isLoading &&
+        [...checks].map(([module, app]) => (
+          <QuickActionCheck key={module} app={app} module={module} onReasonChange={reportReason} />
+        ))}
       {form && (
         <QuickActionForm
           key={form.action.id}

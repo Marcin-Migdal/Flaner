@@ -52,6 +52,7 @@ All endpoints: `packages/planning/src/api/splits/endpoints.ts`; every group-doc 
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
 | `participants array-contains me` | `getUserSplitGroups`, `subscribeToUserSplitGroups` | read: participant |
+| `participants array-contains me`, `limit(1)` | `getHasSplitGroup`, `subscribeToHasSplitGroup` | read: participant |
 
 ## Access matrix
 | Actor \ operation | read | create | add participant | remove other | leave | edit owner fields | delete |

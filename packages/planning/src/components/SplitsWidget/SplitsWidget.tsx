@@ -1,10 +1,10 @@
-import { MFE_NAMES } from "@flaner/shared/constants";
 import { useAuth } from "@flaner/shared/context";
 import type { WidgetProps } from "@flaner/shared/types";
+import { toast } from "@flaner/shared/utils";
 import { buttonVariants, EmptyState } from "@flaner/ui-components";
 import { keepPreviousData } from "@tanstack/react-query";
 import { CircleCheck, Wallet } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { Link } from "react-router";
 import {
   useGetEventParticipantsProfilesQuery,
@@ -13,11 +13,13 @@ import {
 } from "../../hooks/api/query";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { getDebtKey, getPendingAmount } from "../../utils/splitLedger";
+import { SPLITS_QUERY_OPTIONS } from "../../utils/splitsQueryOptions";
+import type { AddSettlementFormProps } from "../AddSettlementForm";
 import { AmountTotal } from "./components/AmountTotal";
 import { GroupRow } from "./components/GroupRow";
 import { PersonRow } from "./components/PersonRow";
 import { canShowPeople, fitGroups } from "./fitGroups";
-import { getSplitsOverview } from "./getSplitsOverview";
+import { getSplitsOverview, type UserDebt } from "./getSplitsOverview";
 import { splitsGroupVariants, splitsWidgetStyles as styles } from "./SplitsWidget.styles";
 
 // In rem, drawn by SplitsWidget.styles.ts (`totals`)
@@ -25,21 +27,21 @@ const TOTALS_HEIGHT = { wide: 3.5, narrow: 6.75 };
 /** Medium shows the people in each split group from this height; large always does */
 const PEOPLE_FROM_ROWS = 4;
 
-const QUERY_OPTIONS = { meta: { widget: { id: "splits", remote: MFE_NAMES.PLANNING } } };
+type SplitsContentProps = WidgetProps & { onSettle: (groupId: string, debt: UserDebt) => void };
 
-/** Splits on Start: what the user owes and is owed (loaded by core through the `./SplitsWidget` expose). */
-export const SplitsWidget = ({
+const SplitsContent = ({
   size = "medium",
   rows = 0,
   contentHeight = 0,
   skeleton = null,
   isOffline = false,
   onHeaderChange,
-}: WidgetProps) => {
+  onSettle,
+}: SplitsContentProps) => {
   const { t } = usePlanningTranslations();
   const { user } = useAuth();
   const userId = user?.uid ?? "";
-  const { data, error } = useGetUserSplitGroupsRealtimeQuery(QUERY_OPTIONS);
+  const { data, error } = useGetUserSplitGroupsRealtimeQuery(SPLITS_QUERY_OPTIONS);
   const { owes, isOwed, mainCurrency, groups } = useMemo(() => getSplitsOverview(data ?? [], userId), [data, userId]);
 
   const isSmall = size === "small";
@@ -58,11 +60,11 @@ export const SplitsWidget = ({
   const shownDebts = groups.flatMap(({ debts }, index) => debts.slice(0, fit[index] ?? 0));
   const peopleIds = [...new Set(shownDebts.map(({ personId }) => personId))];
   const { data: profiles, isPending, isPlaceholderData } = useGetEventParticipantsProfilesQuery(peopleIds, {
-    ...QUERY_OPTIONS,
+    ...SPLITS_QUERY_OPTIONS,
     placeholderData: keepPreviousData,
   });
-  const { data: pendingSettlements = [] } = useGetPendingSettlementsRealtimeQuery({
-    ...QUERY_OPTIONS,
+  const { data: pendingSettlements = [], isPending: isPendingUnknown } = useGetPendingSettlementsRealtimeQuery({
+    ...SPLITS_QUERY_OPTIONS,
     // Only the user's own debts can wait for somebody's confirmation
     enabled: shownDebts.some(({ isOwn }) => isOwn),
   });
@@ -100,6 +102,8 @@ export const SplitsWidget = ({
                     const profile = profiles?.find(({ id }) => id === debt.personId);
                     const settlements = pendingSettlements.filter(({ groupId }) => groupId === group.id);
                     const pair = { payerId: debt.from, receiverId: debt.to, currency: debt.currency };
+                    const isWaiting = debt.isOwn && getPendingAmount(settlements, pair) > 0;
+                    const canSettle = debt.isOwn && !isWaiting && !isPendingUnknown;
                     return (
                       <li
                         key={getDebtKey(debt)}
@@ -110,7 +114,8 @@ export const SplitsWidget = ({
                           debt={debt}
                           name={profile?.name ?? (isPending || isPlaceholderData ? undefined : t("splits.unknownUser"))}
                           avatarUrl={profile?.avatarUrl}
-                          isWaiting={debt.isOwn && getPendingAmount(settlements, pair) > 0}
+                          isWaiting={isWaiting}
+                          onSettle={canSettle ? () => onSettle(group.id, debt) : undefined}
                         />
                       </li>
                     );
@@ -120,6 +125,36 @@ export const SplitsWidget = ({
             </li>
           ))}
         </ul>
+      )}
+    </>
+  );
+};
+
+/** Splits on Start: what the user owes and is owed (loaded by core through the `./SplitsWidget` expose). */
+export const SplitsWidget = (props: WidgetProps) => {
+  const { t } = usePlanningTranslations();
+  // The form is heavy, so it loads on the first click. It stays mounted whatever the widget shows: the debt may
+  // disappear while the user fills it in
+  const [Form, setForm] = useState<ComponentType<AddSettlementFormProps> | null>(null);
+  const [settled, setSettled] = useState<{ groupId: string; debt: UserDebt }>();
+  const [isFormOpen, setIsFormOpen] = useState(false);
+
+  const openForm = async (groupId: string, debt: UserDebt) => {
+    try {
+      const { AddSettlementForm } = await import("../AddSettlementForm");
+      setForm(() => AddSettlementForm);
+      setSettled({ groupId, debt });
+      setIsFormOpen(true);
+    } catch {
+      toast.failure(t("splitsWidget.formFailed"));
+    }
+  };
+
+  return (
+    <>
+      <SplitsContent {...props} onSettle={(groupId, debt) => void openForm(groupId, debt)} />
+      {Form && (
+        <Form open={isFormOpen} onOpenChange={setIsFormOpen} initialGroupId={settled?.groupId} initialDebt={settled?.debt} />
       )}
     </>
   );
