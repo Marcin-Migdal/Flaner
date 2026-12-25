@@ -2097,6 +2097,28 @@
     "income": "Income",
     "expenses": "Expenses"
   },
+  "budgetPlannerWidget": {
+    "left": "Left",
+    "leftOfMonth": "Left · {{month}}",
+    "overPlan": "Over plan",
+    "outside": "Outside the plan",
+    "monthEnds": "Month ends in",
+    "monthEndsShort": "Ends in",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "daysLeft_one": "{{count}} day left",
+    "daysLeft_other": "{{count}} days left",
+    "used": "Used of the plan",
+    "spentOf": "<spent/> of <limit/>",
+    "ofLimit": "of <limit/>",
+    "overBy": "Over by <amount/>",
+    "exceeded": "Exceeded",
+    "limits": "Limits",
+    "noLimits": "No limits yet",
+    "upcoming": "Upcoming recurring",
+    "noPlan": "No plan for {{month}}",
+    "planMonth": "Plan the month"
+  },
   "splitsWidget": {
     "youOwe": "You owe",
     "youAreOwed": "You are owed",

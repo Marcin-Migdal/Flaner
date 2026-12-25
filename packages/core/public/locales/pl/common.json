@@ -101,6 +101,10 @@
         "name": "Budżet",
         "description": "Saldo, przychody i wydatki w tym miesiącu"
       },
+      "budgetPlanner": {
+        "name": "Planer",
+        "description": "Ile zostało z planu na ten miesiąc, limity i nadchodzące wydatki cykliczne"
+      },
       "splits": {
         "name": "Rozliczenia",
         "description": "Ile masz do oddania i odzyskania oraz w których rozliczeniach"
