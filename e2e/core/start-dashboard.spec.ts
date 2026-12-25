@@ -91,7 +91,7 @@ test.describe("Start dashboard", () => {
     await start.goto();
 
     const rows = start.widgetRows("Spooler");
-    await expect(rows).toHaveText([/^WhiteRunning low86 g$/, /^Grey200 g$/]);
+    await expect(rows).toHaveText([/^WhiteRunning low86 gRecord Print$/, /^Grey200 gRecord Print$/]);
     await expect(start.allLink("Spooler")).toHaveText("All (3)");
 
     await page.setViewportSize({ width: 375, height: 800 });
