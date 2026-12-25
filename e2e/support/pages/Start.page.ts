@@ -42,6 +42,8 @@ export class StartPage {
   readonly tryAgainButton: Locator;
   /** The dialog (a bottom sheet on a phone) opened by "Unlock" in a locked Budget widget. */
   readonly unlockDialog: Locator;
+  /** Asks before leaving Start with unsaved changes. */
+  readonly leaveDialog: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -73,6 +75,7 @@ export class StartPage {
     this.formLoadError = failedForm.getByText("The form could not be loaded");
     this.tryAgainButton = failedForm.getByRole("button", { name: "Try again" });
     this.unlockDialog = page.getByRole("dialog", { name: "Unlock your Budget" });
+    this.leaveDialog = page.getByRole("dialog", { name: "Unsaved Changes" });
   }
 
   async goto() {
@@ -178,6 +181,24 @@ export class StartPage {
     return this.page.getByRole("menuitemradio", { name: size });
   }
 
+  /** Changes a widget's size from its menu; only in edit mode. */
+  async resizeWidget(name: string, size: "Small" | "Medium" | "Large") {
+    await this.openWidgetMenu(name);
+    await this.sizeOption(size).click();
+    await this.sizeOption(size).waitFor({ state: "hidden" });
+  }
+
+  /** Answers the question about leaving with unsaved changes. */
+  async answerLeaving(answer: "Stay on Page" | "Discard Changes") {
+    await this.leaveDialog.getByRole("button", { name: answer }).click();
+    await this.leaveDialog.waitFor({ state: "hidden" });
+  }
+
+  /** A widget's width on the screen, for `expect.poll`. */
+  async widthOf(name: string) {
+    return (await this.widget(name).boundingBox())?.width ?? 0;
+  }
+
   /** Any other entry of the open menu. */
   menuItem(name: string): Locator {
     return this.page.getByRole("menuitem", { name });
@@ -224,6 +245,12 @@ export class StartPage {
   /** Takes back the last step of edit mode. */
   async undo() {
     await this.editBar.getByRole("button", { name: "Undo" }).click();
+  }
+
+  /** Drops all changes and leaves edit mode. */
+  async cancel() {
+    await this.editBar.getByRole("button", { name: "Cancel" }).click();
+    await this.heading.waitFor();
   }
 
   /** Saves and leaves edit mode. */

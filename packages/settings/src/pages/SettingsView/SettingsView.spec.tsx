@@ -5,15 +5,15 @@ import userEvent from "@testing-library/user-event";
 import { FirebaseError } from "firebase/app";
 import { createTestI18n, renderWithProviders, createMockUser } from "@flaner/test-utils";
 import { updateUserProfile } from "@flaner/shared/api";
+import { useUnsavedChangesWarning } from "@flaner/shared/hooks";
 import { compressImage, uploadToCloudinary, toast } from "@flaner/shared/utils";
 import { SettingsView } from "./SettingsView";
-import { useUnsavedChangesWarning } from "../../hooks";
 
 vi.mock("@flaner/shared/api", () => ({ updateUserProfile: vi.fn() }));
 
-// `useBlocker` needs a data router; the real hook has its own spec
-vi.mock("../../hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../hooks")>()),
+// The view's own part: the real hook has its own spec
+vi.mock("@flaner/shared/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@flaner/shared/hooks")>()),
   useUnsavedChangesWarning: vi.fn(),
 }));
 

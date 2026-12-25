@@ -1,6 +1,6 @@
 import { useAuth } from "@flaner/shared/context";
-import { useToday } from "@flaner/shared/hooks";
-import { Button, EmptyState, PageHeader } from "@flaner/ui-components";
+import { useToday, useUnsavedChangesWarning } from "@flaner/shared/hooks";
+import { Button, ConfirmationPopup, EmptyState, PageHeader } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
 import { enUS, pl } from "date-fns/locale";
 import { CloudAlert, House, LayoutDashboard, Pencil, Plus } from "lucide-react";
@@ -26,6 +26,7 @@ import { useAddWidget } from "./useAddWidget";
 import { useDashboardEditor } from "./useDashboardEditor";
 import { useNewWidgets } from "./useNewWidgets";
 import { useRemovedToast } from "./useRemovedToast";
+import { useSaveFailedToast } from "./useSaveFailedToast";
 
 const isShown = (id: string) => !!findWidget(id);
 
@@ -51,7 +52,9 @@ export function StartView() {
   );
   const editor = useDashboardEditor(shown);
   const { arrangement, isEditing, canUndo, removedId } = editor;
-  const save = useSaveDashboardMutation({ onShown: editor.close });
+  const saveFailed = useSaveFailedToast();
+  const save = useSaveDashboardMutation({ onShown: editor.close, onRejected: saveFailed.show });
+  const leaving = useUnsavedChangesWarning(editor.hasChanges);
   const [announcement, announce] = useAnnouncement();
   const { undo: undoStep } = editor;
   const undo = useCallback(() => {
@@ -82,7 +85,8 @@ export function StartView() {
   const done = () => {
     if (!editor.hasChanges) return editor.close();
     const quickActions = arrangement.quickActions.filter((id) => !WITHDRAWN_QUICK_ACTIONS.includes(id));
-    save.mutate({ widgets: moveTakenLast(arrangement.widgets, isShown), quickActions });
+    saveFailed.dismiss();
+    save.mutate({ arrangement: { widgets: moveTakenLast(arrangement.widgets, isShown), quickActions } });
   };
 
   const editing: DashboardGridEditing = {
@@ -195,6 +199,16 @@ export function StartView() {
         onAdd={adding.add}
         onClose={adding.close}
         onClosed={adding.moveFocus}
+      />
+      <ConfirmationPopup
+        open={leaving.state === "blocked"}
+        onOpenChange={(open) => !open && leaving.reset?.()}
+        title={t("start.unsavedChanges.title")}
+        description={t("start.unsavedChanges.description")}
+        confirmLabel={t("start.unsavedChanges.discard")}
+        cancelLabel={t("start.unsavedChanges.stay")}
+        variant="destructive"
+        onConfirm={() => leaving.proceed?.()}
       />
     </div>
   );

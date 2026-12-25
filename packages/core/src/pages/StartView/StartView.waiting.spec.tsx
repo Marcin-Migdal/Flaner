@@ -25,6 +25,8 @@ const ARRANGEMENT: DashboardArrangement = {
 };
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => Promise.resolve({ arrangement: ARRANGEMENT }),
+  getDashboardFromDevice: () => Promise.resolve({ arrangement: ARRANGEMENT }),
+  subscribeToDashboard: () => () => {},
   saveDashboardArrangement: () => Promise.resolve(),
   dismissWidgets: () => Promise.resolve(),
 }));

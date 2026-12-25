@@ -112,6 +112,12 @@
     "loadFailed": "Could not load your dashboard",
     "retry": "Try again",
     "saveFailed": "Could not save your dashboard",
+    "unsavedChanges": {
+      "title": "Unsaved Changes",
+      "description": "You have unsaved changes to your dashboard. If you leave this page, they will be lost.",
+      "discard": "Discard Changes",
+      "stay": "Stay on Page"
+    },
     "empty": "You have no widgets here",
     "allCount": "All ({{count}})",
     "waitingCount_one": "{{count}} waiting",

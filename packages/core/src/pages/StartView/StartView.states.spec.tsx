@@ -18,6 +18,13 @@ vi.mock("@module-federation/runtime", () => ({ registerRemotes: vi.fn(), loadRem
 // A user who has never edited the dashboard sees the default one
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => Promise.resolve({}),
+  // For a Start opened offline
+  getDashboardFromDevice: () => {
+    const place = (x: number) => ({ phone: { x, y: 0, w: 1, h: 2 }, desktop: { x: 3 * x, y: 0, w: 3, h: 3 } });
+    const widgets = ["calendar", "splits"].map((id, index) => ({ id, ...place(index) }));
+    return Promise.resolve({ arrangement: { widgets, quickActions: [] } });
+  },
+  subscribeToDashboard: () => () => {},
   saveDashboardArrangement: () => Promise.resolve(),
   dismissWidgets: () => Promise.resolve(),
 }));

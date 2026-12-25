@@ -1,5 +1,5 @@
-// The saved dashboard is fetched when Start opens. Saving writes the new arrangement into the cache itself, so
-// nothing is stale after a successful save.
+// The saved dashboard is fetched when Start first opens and kept fresh by a listener while it is open. Saving writes the
+// new arrangement into the cache itself, so nothing is stale after a successful save.
 export const dashboardKeys = {
   dashboard: (uid: string) => ["dashboards", uid],
 };
