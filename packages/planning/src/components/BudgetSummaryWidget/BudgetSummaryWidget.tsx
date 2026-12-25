@@ -1,5 +1,7 @@
 import { useToday } from "@flaner/shared/hooks";
 import type { WidgetProps } from "@flaner/shared/types";
+import { cn } from "@flaner/shared/utils";
+import { Skeleton } from "@flaner/ui-components";
 import { lazy, Suspense, useMemo } from "react";
 import type { BudgetCategoryTree, BudgetMonth, BudgetTransaction } from "../../api/budget";
 import { useGetBudgetCategoriesQuery } from "../../hooks/api/query/useGetBudgetCategoriesQuery";
@@ -14,7 +16,12 @@ import { SummaryTotals } from "./components/SummaryTotals";
 import { getSummaryLayout } from "./getSummaryLayout";
 
 // A failed load is remembered until the page is reloaded, so "Try again" could not help: the rest shows without it
-const SpendingDonut = lazy(() => import("./components/SpendingDonut").catch(() => ({ default: () => null })));
+const SpendingDonut = lazy(() =>
+  import("./components/SpendingDonut").catch((error) => {
+    reportError(error);
+    return { default: () => null };
+  }),
+);
 
 const META = budgetWidgetMeta("budget-summary");
 
@@ -48,10 +55,10 @@ const SummaryContent = ({
 }: SummaryContentProps) => {
   const { ref, isWide } = useIsWide(WIDE_FROM[size]);
   const today = useToday();
-  const { mainCurrency: currency, accounts, ledger } = data;
+  const { mainCurrency: currency, accounts, transactions, ledger } = data;
   const comparison = useMemo(
-    () => compareWithPreviousMonth({ totals: ledger.totals, today, transactions: previousTransactions, accounts }),
-    [ledger, today, previousTransactions, accounts],
+    () => compareWithPreviousMonth({ today, transactions: [...previousTransactions, ...transactions], accounts }),
+    [today, previousTransactions, transactions, accounts],
   );
   const breakdown = useMemo(() => buildSpendingBreakdown(ledger.entries, categories), [ledger, categories]);
   // Others is for the donut: the list goes on for as long as it fits
@@ -78,13 +85,12 @@ const SummaryContent = ({
           currency={currency}
         />
         {layout.hasDonut && (
-          <Suspense fallback={<div className={donutClassName} />}>
+          <Suspense fallback={<Skeleton className={cn(donutClassName, "rounded-full")} />}>
             <SpendingDonut
               breakdown={breakdown}
               month={month}
               monthName={monthName}
               currency={currency}
-              isBeside={isBeside}
               className={donutClassName}
             />
           </Suspense>

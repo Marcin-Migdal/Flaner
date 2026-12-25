@@ -10,7 +10,7 @@ export const summaryVariants = cva("h-full", {
   },
 });
 
-/** The donut, and its place while it loads: a square as wide as the column allows */
+/** DONUT_HEIGHT (under the totals). The donut, and its place while it loads: a square as wide as the column allows */
 export const donutVariants = cva("mx-auto mt-4 aspect-square w-full", {
   variants: { isBeside: { true: "max-w-48", false: "max-w-40" } },
 });

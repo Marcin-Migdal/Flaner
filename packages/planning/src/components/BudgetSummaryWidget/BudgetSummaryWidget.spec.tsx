@@ -495,8 +495,9 @@ describe("BudgetSummaryWidget", () => {
 
     it.each([
       ["wide", 700, 9, "PLN 4,600"],
-      // The smaller donut has less room for its total
-      ["narrow", 340, 2, "PLN 4.6K"],
+      ["narrow", 340, 2, "PLN 4,600"],
+      // jsdom gives every element this width: a small donut has less room for its total
+      ["very narrow", 150, 2, "PLN 4.6K"],
     ])("adds the donut to a %s large widget from five rows", async (_name, width, rowCount, spent) => {
       setWidth(width);
       mockMonths({ "2026-12": spending, "2026-11": november });

@@ -126,33 +126,32 @@ export const totalsChange = (current: MonthTotals, previous: MonthTotals): Month
 export type MonthComparison = {
   /** The last day counted of the previous month, `YYYY-MM-DD`. */
   upTo: string;
-  /** This month's totals minus the previous month's up to `upTo`. */
+  /** This month's totals up to today minus the previous month's up to `upTo`. */
   change: MonthTotals;
 };
 
 /**
- * This month's `totals` against the previous month up to the same day as `today` (a shorter month counts whole), so a
- * half-finished month is compared fairly. `null` when nothing counts in the whole previous month.
+ * This month so far against the previous one up to the same day (a shorter month counts whole), so a half-finished month
+ * is compared fairly: what is dated later counts in neither. `null` when nothing counts in the whole previous month.
  */
 export const compareWithPreviousMonth = ({
-  totals,
   today,
   transactions,
   accounts,
 }: {
-  totals: MonthTotals;
   today: string;
-  /** The previous month's; other months' are ignored. */
+  /** Both months' */
   transactions: BudgetTransaction[];
   accounts: BudgetAccount[];
 }): MonthComparison | null => {
   // Stops at the last day of a shorter month
   const upTo = format(subMonths(parseISO(today), 1), "yyyy-MM-dd");
-  const month = monthOfDate(upTo);
-  if (buildMonthLedger({ month, transactions, accounts }).days.length === 0) return null;
+  const previousMonth = monthOfDate(upTo);
+  if (buildMonthLedger({ month: previousMonth, transactions, accounts }).days.length === 0) return null;
 
-  const counted = transactions.filter(({ date }) => date <= upTo);
-  return { upTo, change: totalsChange(totals, buildMonthLedger({ month, transactions: counted, accounts }).totals) };
+  const totalsUpTo = (day: string) =>
+    buildMonthLedger({ month: monthOfDate(day), transactions: transactions.filter(({ date }) => date <= day), accounts }).totals;
+  return { upTo, change: totalsChange(totalsUpTo(today), totalsUpTo(upTo)) };
 };
 
 /** Days of `month` from `today` to its end, today included: all of a future month's, none of a past one's. */

@@ -305,9 +305,12 @@ describe("summarizeRecurringMonth", () => {
 describe("compareWithPreviousMonth", () => {
   const compare = (today: string, previous: BudgetTransaction[]) =>
     compareWithPreviousMonth({
-      totals: { income: 5000, expenses: 3000, balance: 2000 },
       today,
-      transactions: previous,
+      transactions: [
+        ...previous,
+        tx({ date: today, type: "income", categoryId: "salary", amountMain: 5000 }),
+        tx({ date: today, amountMain: 3000 }),
+      ],
       accounts,
     });
 
@@ -333,12 +336,20 @@ describe("compareWithPreviousMonth", () => {
     expect(comparison).toEqual({ upTo: lastDay, change: { income: 5000, expenses: 2000, balance: 3000 } });
   });
 
-  it("counts like the month ledger: no excluded rows, no hidden accounts, no other month", () => {
+  it("leaves out what is already entered for later this month", () => {
+    const comparison = compare("2026-12-05", [
+      tx({ date: "2026-11-28", amountMain: 2500 }),
+      tx({ date: "2026-12-28", amountMain: 2500 }),
+    ]);
+
+    expect(comparison?.change).toEqual({ income: 5000, expenses: 3000, balance: 2000 });
+  });
+
+  it("counts like the month ledger: no excluded rows, no hidden accounts", () => {
     const comparison = compare("2026-12-24", [
       tx({ amountMain: 1000 }),
       tx({ amountMain: 50, excluded: true }),
       tx({ amountMain: 60, accountId: "savings" }),
-      tx({ amountMain: 70, date: "2026-12-01" }),
     ]);
 
     expect(comparison?.change.expenses).toBe(2000);

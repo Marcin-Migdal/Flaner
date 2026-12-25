@@ -5,13 +5,17 @@ import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
 import type { BudgetMonth } from "../../../../api/budget";
 import { useHiddenAmounts } from "../../../../hooks/useHiddenAmounts";
+import { useIsWide } from "../../../../hooks/useIsWide";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import type { SpendingBreakdown } from "../../../../utils/budgetSummary";
+import { formatShortened } from "../../../BudgetAmounts";
 import { spendingLink } from "../../spendingLink";
 
 const OTHERS_ID = "others";
-/** Characters that fit in the hole of the smallest donut in each place (donutVariants) */
-const MAX_LENGTH = { beside: 9, under: 8 };
+/** From this width in rem the hole holds longer amounts */
+const WIDE_FROM = 11.5;
+/** Characters that fit in the hole */
+const MAX_LENGTH = { wide: 10, narrow: 8 };
 
 /** The most exact way to write amounts of up to `largest` that fits in the middle of the donut */
 const useFittingFormatter = (largest: number, currency: string, maxLength: number) => {
@@ -19,12 +23,12 @@ const useFittingFormatter = (largest: number, currency: string, maxLength: numbe
   const { format } = useMoneyFormatter();
   const formatters = [
     (value: number) => format(value, currency),
-    ...[{ maximumFractionDigits: 0 }, { notation: "compact" } as const].map((options) => {
-      const { format: formatShort } = new Intl.NumberFormat(i18n.language, { style: "currency", currency, ...options });
-      return (value: number) => formatShort(fromMinorUnits(value));
-    }),
+    (value: number) => formatShortened(value, currency, i18n.language, "rounded"),
+    (value: number) => formatShortened(value, currency, i18n.language, "short"),
   ];
-  return formatters.find((candidate) => candidate(largest).length <= maxLength) ?? formatters[formatters.length - 1];
+  // "2.9M": the totals next to the donut name the currency
+  const withoutCurrency = new Intl.NumberFormat(i18n.language, { notation: "compact" });
+  return formatters.find((candidate) => candidate(largest).length <= maxLength) ?? ((value: number) => withoutCurrency.format(fromMinorUnits(value)));
 };
 
 export type SpendingDonutProps = {
@@ -32,17 +36,16 @@ export type SpendingDonutProps = {
   month: BudgetMonth;
   monthName: string;
   currency: string;
-  /** In the column of the totals beside the categories, otherwise between them */
-  isBeside: boolean;
   className?: string;
 };
 
 /** The Budget Summary's donut without its drill-down: a slice opens its transactions. Loaded lazily: it brings d3. */
-const SpendingDonut = ({ breakdown, month, monthName, currency, isBeside, className }: SpendingDonutProps): ReactNode => {
+const SpendingDonut = ({ breakdown, month, monthName, currency, className }: SpendingDonutProps): ReactNode => {
   const { t } = usePlanningTranslations();
   const navigate = useNavigate();
+  const { ref, isWide } = useIsWide(WIDE_FROM);
   const isHidden = useHiddenAmounts();
-  const formatAmount = useFittingFormatter(breakdown.total, currency, MAX_LENGTH[isBeside ? "beside" : "under"]);
+  const formatAmount = useFittingFormatter(breakdown.total, currency, MAX_LENGTH[isWide ? "wide" : "narrow"]);
 
   const segments: DonutChartSegment[] = breakdown.top.map(({ id, category, amount }) => ({
     id,
@@ -55,17 +58,18 @@ const SpendingDonut = ({ breakdown, month, monthName, currency, isBeside, classN
   }
 
   return (
-    <DonutChart
-      className={className}
-      label={t("budget.summary.spending.chartLabel", { month: monthName })}
-      segments={segments}
-      formatValue={isHidden ? () => "•••" : formatAmount}
-      totalLabel={t("budget.summary.spending.spent")}
-      onDrillChange={() => {}}
-      onSegmentSelect={({ id }) =>
-        void navigate(spendingLink(month, id === OTHERS_ID ? breakdown.others.map((category) => category.id) : [id]))
-      }
-    />
+    <div ref={ref} className={className}>
+      <DonutChart
+        label={t("budget.summary.spending.chartLabel", { month: monthName })}
+        segments={segments}
+        formatValue={isHidden ? () => "•••" : formatAmount}
+        totalLabel={t("budget.summary.spending.spent")}
+        onDrillChange={() => {}}
+        onSegmentSelect={({ id }) =>
+          void navigate(spendingLink(month, id === OTHERS_ID ? breakdown.others.map((category) => category.id) : [id]))
+        }
+      />
+    </div>
   );
 };
 

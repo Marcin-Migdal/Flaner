@@ -13,7 +13,7 @@ export const spendingListStyles = {
   body: "min-w-0 flex-1",
   line: "flex items-baseline gap-2",
   // Gives way to the amount, but not below a few letters: then the amounts get shorter
-  name: "shrink-0 grow basis-16 truncate text-sm text-foreground @max-[9.5rem]/widget:basis-10",
+  name: "shrink-0 grow basis-16 truncate text-sm text-foreground @max-[9.5rem]/widget:basis-6",
   track: "mt-0.5 block h-1.5 overflow-hidden rounded-full bg-muted",
   bar: "block h-full min-w-1 rounded-full bg-current",
   uncategorizedBar: "text-chart-muted",

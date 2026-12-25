@@ -33,7 +33,7 @@ const Change = ({ change, currency, kind }: ChangeProps) => {
     return (
       <dd className={changeVariants({ kind })}>
         <Equal aria-hidden="true" className={styles.arrow} />
-        {t("budgetSummaryWidget.changeNone")}
+        <span className="truncate">{t("budgetSummaryWidget.changeNone")}</span>
       </dd>
     );
   }
@@ -108,7 +108,7 @@ export const SummaryTotals = ({ form, totals, comparison, monthName, currency }:
       </dl>
       {comparedTo && (
         <OverflowTooltip content={comparedTo}>
-          <p className={comparedToVariants({ form })}>{comparedTo}</p>
+          <p className={comparedToVariants({ isBeside: form === "beside" })}>{comparedTo}</p>
         </OverflowTooltip>
       )}
     </BudgetAmountGroup>

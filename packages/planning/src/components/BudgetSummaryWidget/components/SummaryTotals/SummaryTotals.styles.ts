@@ -33,7 +33,7 @@ export const totalVariants = cva("@container/total min-w-0", {
   },
 });
 
-export const changeVariants = cva("flex min-w-0 max-w-full items-center gap-1 text-xs text-muted-foreground", {
+export const changeVariants = cva("flex min-w-0 max-w-full items-center gap-1 text-xs text-muted-foreground @max-[18.75rem]/widget:gap-0.5", {
   variants: { kind: { lead: "", column: "", row: "col-span-full justify-self-end" } },
 });
 
@@ -49,5 +49,5 @@ export const changeWordVariants = cva("shrink-0", {
 });
 
 export const comparedToVariants = cva("mt-2 truncate text-xs text-muted-foreground", {
-  variants: { form: { columns: "", stacked: "", stackedNarrow: "", beside: "text-right" } },
+  variants: { isBeside: { true: "text-right", false: "" } },
 });
