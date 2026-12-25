@@ -33,7 +33,10 @@ export const DashboardEditBar = ({ ref, canUndo, onCancel, onUndo, addButtonRef,
         <Undo2 aria-hidden="true" />
         <span className={styles.undoText}>{t("start.edit.undo")}</span>
       </Button>
-      <p className={styles.hint}>{t("start.edit.hint")}</p>
+      <p className={styles.hint}>
+        <span className={styles.hintMouse}>{t("start.edit.hint")}</span>
+        <span className={styles.hintTouch}>{t("start.edit.hintTouch")}</span>
+      </p>
       <Button
         ref={addButtonRef}
         variant="outline"

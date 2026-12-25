@@ -4,6 +4,7 @@ import { Badge, Button, buttonVariants, Card, OverflowTooltip } from "@flaner/ui
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import type { StretchCorner } from "../../../../utils/arrangement";
 import type { WidgetEntry } from "../../../../widgetRegistry";
 import { WidgetBody } from "../WidgetBody";
 import { WidgetMenu } from "../WidgetMenu";
@@ -17,10 +18,24 @@ type WidgetFrameProps = Required<Pick<WidgetProps, "size" | "rows" | "contentHei
   style: CSSProperties;
   /** Edit mode: the header keeps only this menu, the content fades and nothing in it works */
   editMenu?: ReactNode;
+  /** The bottom corner that stretches the widget; missing while it cannot be dragged */
+  stretchCorner?: StretchCorner;
+  /** The user is moving or stretching it */
+  isLifted?: boolean;
 };
 
 /** What Start draws around every widget: the header and a box of a fixed size for the content. */
-export const WidgetFrame = ({ widget, size, rows, contentHeight, isOneColumnPhone, style, editMenu }: WidgetFrameProps) => {
+export const WidgetFrame = ({
+  widget,
+  size,
+  rows,
+  contentHeight,
+  isOneColumnPhone,
+  style,
+  editMenu,
+  stretchCorner,
+  isLifted,
+}: WidgetFrameProps) => {
   const isEditing = !!editMenu;
   const { t } = useTranslation("common");
   const titleId = useId();
@@ -39,7 +54,7 @@ export const WidgetFrame = ({ widget, size, rows, contentHeight, isOneColumnPhon
       // A widget just added takes the focus
       tabIndex={isEditing ? -1 : undefined}
       padding="none"
-      className={styles.root}
+      className={cn(styles.root, stretchCorner && styles.draggable, isLifted && styles.lifted)}
       style={style}
     >
       <header className={styles.header}>
@@ -78,6 +93,8 @@ export const WidgetFrame = ({ widget, size, rows, contentHeight, isOneColumnPhon
       <div inert={isEditing} className={cn(styles.content, isEditing && styles.contentEditing)}>
         <WidgetBody widget={widget} size={size} rows={rows} contentHeight={contentHeight} onHeaderChange={setHeader} />
       </div>
+      {/* For the mouse and a finger only: the menu changes the size without dragging */}
+      {stretchCorner && <span aria-hidden="true" data-stretch className={cn(styles.corner, styles.corners[stretchCorner])} />}
     </Card>
   );
 };

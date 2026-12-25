@@ -38,7 +38,7 @@ class FakeResizeObserver implements ResizeObserver {
 
 const FakeWidget = ({ size, rows }: WidgetProps) => <p>{`${size}, ${rows} rows`}</p>;
 
-/** Widgets that are not built yet, added to the real catalogue (the Calendar) for these tests */
+/** Widgets that are not built yet, next to the Calendar, the only real one in these tests */
 const EXTRA_WIDGETS = ["Widget A", "Widget B", "Widget C", "Widget D", "Widget E", "Widget F"];
 const extraTexts = Object.fromEntries(EXTRA_WIDGETS.map((name) => [name, { name, description: `What ${name} shows` }]));
 
@@ -67,7 +67,10 @@ const openStart = async ({ lng = "en", extraWidgets = EXTRA_WIDGETS } = {}) => {
   const { Toaster } = await import("@flaner/ui-components");
   const { createWidgetEntry, WIDGETS } = await import("../../widgetRegistry");
   const { StartView } = await import("./StartView");
-  const [calendar] = WIDGETS;
+  // The rest of the real catalogue would change these tests with every new widget
+  const calendar = WIDGETS.find(({ id }) => id === "calendar");
+  if (!calendar) throw new Error("No Calendar in the catalogue");
+  WIDGETS.splice(0, WIDGETS.length, calendar);
   for (const name of extraWidgets) {
     const keys = { nameKey: `extra.${name}.name`, descriptionKey: `extra.${name}.description` };
     WIDGETS.push(createWidgetEntry({ ...calendar, ...keys, id: name, Icon: Printer, app: MFE_NAMES.TOOLS, module: name }));

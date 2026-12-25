@@ -201,6 +201,38 @@ test.describe("Start dashboard", () => {
     await expect(start.widget("Calendar")).toContainText("No events with a date");
   });
 
+  test("a widget moved and stretched with the mouse stays there after a reload", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    await seedDatedEvent(user, "Dinner", 9);
+    const libraryRequests: string[] = [];
+    page.on("request", (request) => request.url().includes("react-grid-layout") && libraryRequests.push(request.url()));
+    const start = new StartPage(page);
+    await start.goto();
+    const calendar = start.widget("Calendar");
+    await expect(start.widgetRows("Calendar")).toHaveText(/Dinner/);
+    const before = await calendar.boundingBox();
+    expect(libraryRequests).toEqual([]);
+
+    await start.editButton.click();
+    await start.dragWidget("Calendar", -3, 1);
+    await start.stretchWidget("Calendar", 1, 1);
+    // Two steps: the stretching is taken back and done again
+    await start.undoButton.click();
+    await start.stretchWidget("Calendar", 1, 2);
+    await start.done();
+    await expect.poll(() => readDocument(`dashboards/${user.uid}`)).toBeDefined();
+    await page.reload();
+
+    await expect(start.widgetRows("Calendar")).toHaveText(/Dinner/);
+    const after = await calendar.boundingBox();
+    if (!before || !after) throw new Error("No Calendar");
+    // From the right half to the left edge, one row (80 + 16 px) lower; from 3 to 4 columns and from 3 to 5 rows
+    expect(after.x).toBeLessThan(before.x - before.width);
+    expect(after.y - before.y).toBeCloseTo(96, 0);
+    expect(after.width / before.width).toBeCloseTo(4 / 3, 1);
+    expect(after.height - before.height).toBeCloseTo(192, 0);
+  });
+
   test("a removed widget comes back with Undo", async ({ page }) => {
     await signInAsNewUser(page);
     const start = new StartPage(page);
