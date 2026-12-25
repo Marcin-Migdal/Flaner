@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { addDays, format } from "date-fns";
+import { addDays, addMonths, differenceInCalendarDays, format, startOfMonth } from "date-fns";
 import { signInAsNewUser } from "../support/helpers/auth";
-import { readDocument, seedEvent, type E2EUser } from "../support/helpers/emulator";
+import { createUser, readDocument, seedDashboard, seedEvent, type E2EUser } from "../support/helpers/emulator";
+import { expectNothingCutOff } from "../support/helpers/viewport";
 import { SchedulerPage } from "../support/pages/Scheduler.page";
 import { StartPage } from "../support/pages/Start.page";
 
@@ -93,6 +94,49 @@ test.describe("Start dashboard", () => {
     // The phone arrangement is still the default: half of the width
     await page.setViewportSize({ width: 375, height: 800 });
     await expect.poll(async () => (await calendar.boundingBox())?.width).toBeLessThan(200);
+  });
+
+  test("the large Calendar marks the days of events in a small month and lists the events the user has voted on", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    // In one month, whatever today is
+    const month = startOfMonth(addMonths(new Date(), 1));
+    const daysTo = (day: number) => differenceInCalendarDays(addDays(month, day - 1), new Date());
+    const dinner = await seedDatedEvent(user, "Dinner", daysTo(5));
+    await seedDatedEvent(user, "Skiing", daysTo(12), daysTo(14));
+    const concert = await seedDatedEvent(user, "Concert", daysTo(14));
+    const friend = await createUser();
+    const day = format(addDays(month, 19), "yyyy-MM-dd");
+    const open = { participants: [user, friend], proposedDates: [{ start: day, end: day, color: "blue" as const }] };
+    await seedEvent(user, { ...open, name: "Trip", votes: { [user.uid]: { [`${day}_${day}`]: "yes" } } });
+    await seedEvent(user, { ...open, name: "Not voted on" });
+    await seedDashboard(user, [{ id: "calendar", phone: { x: 0, y: 0, w: 2, h: 6 }, desktop: { x: 0, y: 0, w: 4, h: 5 } }]);
+    const start = new StartPage(page);
+    await start.goto();
+
+    await expect(start.calendarVotes).toHaveText([/Trip.*1 of 2 voted/]);
+    await expect(start.calendarDay(5)).toHaveAttribute("href", `/planning/scheduling#${dinner.id}`);
+    await start.calendarDay(14).click();
+    await expect(start.calendarDayEvents).toHaveText([/Skiing/, /Concert/]);
+
+    // On a phone the month stands under the events
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expect(start.calendarVotes).toHaveCount(1);
+    await expectNothingCutOff(page);
+    await start.calendarDay(14).click();
+    await start.calendarDayEvents.filter({ hasText: "Concert" }).click();
+    await expect(page).toHaveURL(new RegExp(`/planning/scheduling#${concert.id}$`));
+  });
+
+  test("a user without events adds the first one from the Calendar", async ({ page }) => {
+    await signInAsNewUser(page);
+    const start = new StartPage(page);
+    await start.goto();
+
+    await start.widget("Calendar").getByRole("button", { name: "Add an event" }).click();
+    await start.createEvent("Dinner at Anna's");
+
+    await expect(start.eventForm).toBeHidden();
+    await expect(start.widget("Calendar")).toContainText("No events with a date");
   });
 
   test("a removed widget comes back with Undo", async ({ page }) => {
