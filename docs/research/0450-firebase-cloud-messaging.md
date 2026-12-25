@@ -173,21 +173,23 @@ If the browser API key has API restrictions, it must allow the FCM Registration 
 
 ## Decisions left for the grilling tickets
 
-Check these against the scope of #451, #452 and #453; they are grouped by topic, not by ticket.
-
-**Sending**
+**#451: how a push is sent, and who may trigger it**
 - FCM or plain Web Push, given the table in section 2.
-- Which notification types send a push, and whether several at once are merged into a summary.
-- What the caller passes to the function (only the recipient and notification ID is recommended) and how repeated calls are prevented.
-- TTL, and whether the function or the client removes stale devices.
+- What the caller passes. Recommended: only the recipient and the notification ID; the function reads the document and checks that `senderUid` is the caller.
+- How a repeated call for the same notification is prevented. A `tag` hides the repeat on the phone but does not stop the send.
+- The TTL, and whether the function (with a delete permission) or the client removes stale devices.
+- The two custom roles, one service account per project.
 
-**Devices and accounts**
-- Where devices are stored and how one FID is kept to one owner.
-- What happens at sign-out when the phone is offline.
-- When a silent device counts as stale.
+**#452: which notifications are pushed, and what they say**
+- The types that send a push, and whether several at once become a summary.
+- The text of each type in both languages, separate from today's in-app texts, with clipping of long names.
+- What a click opens; `/?notification=<id>` resolved by the app is recommended.
+- What happens to a push whose matter is settled in the app. The app or worker can close it on the same phone (`getNotifications()` and `close()`). On another phone it stays until Flaner runs there, because a push that shows nothing is not allowed.
+- Confirm that nothing is shown while Flaner is visible, on Android at least.
 
-**Consent and settings**
+**#453: how a user turns push on, and which devices get it**
 - Where and when the opt-in appears, and whether a plain Chrome tab gets it or only the installed app.
-- What the views show for `denied`, for a withdrawn permission and for an unsupported browser.
-- How the opt-in deals with a waiting service worker.
-- Whether iOS is supported in the MVP or only hidden.
+- What the views show for `denied`, for a permission withdrawn later and for an unsupported browser, iOS included.
+- How the opt-in deals with a waiting service worker (section 3).
+- Where devices are stored, who may read them, and how one FID is kept to one owner.
+- What happens on sign-out while offline, on account switch and on account deletion, and when a silent device counts as stale.
