@@ -1,4 +1,4 @@
-import { addMonths, endOfMonth, format, getDaysInMonth, parseISO } from "date-fns";
+import { addMonths, endOfMonth, format, getDaysInMonth, parseISO, subMonths } from "date-fns";
 import type {
   BudgetAccount,
   BudgetCategory,
@@ -122,6 +122,37 @@ export const totalsChange = (current: MonthTotals, previous: MonthTotals): Month
   expenses: current.expenses - previous.expenses,
   balance: current.balance - previous.balance,
 });
+
+export type MonthComparison = {
+  /** The last day counted of the previous month, `YYYY-MM-DD`. */
+  upTo: string;
+  /** This month's totals up to today minus the previous month's up to `upTo`. */
+  change: MonthTotals;
+};
+
+/**
+ * This month so far against the previous one up to the same day (a shorter month counts whole), so a half-finished month
+ * is compared fairly: what is dated later counts in neither. `null` when nothing counts in the whole previous month.
+ */
+export const compareWithPreviousMonth = ({
+  today,
+  transactions,
+  accounts,
+}: {
+  today: string;
+  /** Both months' */
+  transactions: BudgetTransaction[];
+  accounts: BudgetAccount[];
+}): MonthComparison | null => {
+  // Stops at the last day of a shorter month
+  const upTo = format(subMonths(parseISO(today), 1), "yyyy-MM-dd");
+  const previousMonth = monthOfDate(upTo);
+  if (buildMonthLedger({ month: previousMonth, transactions, accounts }).days.length === 0) return null;
+
+  const totalsUpTo = (day: string) =>
+    buildMonthLedger({ month: monthOfDate(day), transactions: transactions.filter(({ date }) => date <= day), accounts }).totals;
+  return { upTo, change: totalsChange(totalsUpTo(today), totalsUpTo(upTo)) };
+};
 
 /** Days of `month` from `today` to its end, today included: all of a future month's, none of a past one's. */
 export const daysLeftInMonth = (month: BudgetMonth, today: string): number => {

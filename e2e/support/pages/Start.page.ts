@@ -237,7 +237,17 @@ export class StartPage {
     return this.widget(widget).getByRole("link", { name, exact: true });
   }
 
-  /** The totals of the Budget Summary: balance, income, expenses. */
+  /** A category in the Budget Summary's list of the largest ones; opens its transactions. */
+  budgetCategory(name: string): Locator {
+    return this.widget("Budget").getByRole("region", { name: "Largest categories" }).getByRole("link", { name });
+  }
+
+  /** The donut of a large Budget Summary, from five rows. */
+  get budgetDonut(): Locator {
+    return this.widget("Budget").getByLabel(/^Spending by category/);
+  }
+
+  /** The totals of the Budget Summary: balance, income, expenses; each followed by its change when the previous month has transactions. */
   get budgetTotals(): Locator {
     return this.widget("Budget").getByRole("definition");
   }

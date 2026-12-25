@@ -1,14 +1,11 @@
 import { useMoneyFormatter } from "@flaner/shared/hooks";
-import { fromMinorUnits, type VariantProps } from "@flaner/shared/utils";
+import type { VariantProps } from "@flaner/shared/utils";
 import { OverflowTooltip } from "@flaner/ui-components";
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useHiddenAmounts } from "../../hooks/useHiddenAmounts";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { budgetAmountVariants } from "./BudgetAmounts.styles";
-
-/** How a group writes its amounts, from the best. `tight` also takes a smaller font; `short` is "2.9M". */
-const LEVELS = ["full", "rounded", "tight", "short"] as const;
-type Level = (typeof LEVELS)[number];
+import { formatShortened, LEVELS, type Level } from "./formatShortened";
 
 const LevelContext = createContext<Level>("full");
 
@@ -65,13 +62,6 @@ export const BudgetAmountGroup = ({ amounts, ...props }: BudgetAmountGroupProps)
   return <FittingGroup key={[i18n.language, isHidden, ...amounts].join()} {...props} />;
 };
 
-const SHORTENED: Record<Level, Intl.NumberFormatOptions> = {
-  full: {},
-  rounded: { maximumFractionDigits: 0 },
-  tight: { maximumFractionDigits: 0 },
-  short: { notation: "compact" },
-};
-
 export type BudgetAmountProps = Omit<VariantProps<typeof budgetAmountVariants>, "level"> & {
   /** In minor units */
   value: number;
@@ -98,10 +88,7 @@ export const BudgetAmount = ({ value, currency, size, tone }: BudgetAmountProps)
 
   const full = format(value, currency);
   const isShortened = level !== "full";
-  const text = isShortened
-    ? // `|| 0`: no "-0" for a few cents
-      new Intl.NumberFormat(i18n.language, { style: "currency", currency, ...SHORTENED[level] }).format(Math.round(fromMinorUnits(value)) || 0)
-    : full;
+  const text = isShortened ? formatShortened(value, currency, i18n.language, level) : full;
   return (
     <OverflowTooltip content={full} isShortened={isShortened}>
       <span data-fit="amount" className={budgetAmountVariants({ size, tone, level })}>

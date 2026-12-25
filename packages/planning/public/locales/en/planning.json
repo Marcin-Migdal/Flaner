@@ -2108,7 +2108,13 @@
   "budgetSummaryWidget": {
     "balance": "Balance · {{month}}",
     "income": "Income",
-    "expenses": "Expenses"
+    "expenses": "Expenses",
+    "changeUp": "Up",
+    "changeDown": "Down",
+    "changeNone": "No change",
+    "comparedTo": "Compared to {{date}}",
+    "comparedToShort": "vs {{date}}",
+    "categories": "Largest categories"
   },
   "quickActions": {
     "noSplitGroup": "Create a split group first",
