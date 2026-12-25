@@ -140,7 +140,15 @@
         "partial": "Nie wszystko udało się wczytać",
         "partialShort": "Niepełna lista",
         "hoursLeft": "Zostało {{hours}} godz.",
-        "lastHour": "Została mniej niż godzina"
+        "lastHour": "Została mniej niż godzina",
+        "listFailed": "Nie udało się wczytać całej listy",
+        "filter": {
+          "label": "Pokaż",
+          "all": "Wszystkie",
+          "invitation": "Zaproszenia i prośby",
+          "event": "Wydarzenia",
+          "settlement": "Spłaty"
+        }
       },
       "calendar": {
         "name": "Terminarz",

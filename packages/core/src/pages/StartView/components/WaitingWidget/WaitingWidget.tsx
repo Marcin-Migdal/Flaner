@@ -1,61 +1,87 @@
 import type { WidgetProps } from "@flaner/shared/types";
-import { Button, EmptyState, INVITATION_ROW_HEIGHT, OverflowTooltip, TooltipProvider } from "@flaner/ui-components";
-import { CircleCheck, CloudAlert, RotateCw } from "lucide-react";
-import { useEffect } from "react";
+import { toast } from "@flaner/shared/utils";
+import { Button, FilterChips, INVITATION_ROW_HEIGHT, OverflowTooltip, TooltipProvider } from "@flaner/ui-components";
+import { CloudAlert, RotateCw } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { RenewableProvider } from "../../../../mf";
 import { orderWaitingItems } from "../../../../utils/orderWaitingItems";
+import { useHeight } from "./useHeight";
 import { useIsNarrow } from "./useIsNarrow";
 import { useMinute } from "./useMinute";
+import { useWaitingFilter } from "./useWaitingFilter";
 import { useWaitingSources } from "./useWaitingSources";
+import { WaitingEmpty } from "./WaitingEmpty";
+import type * as WaitingListModule from "./WaitingListDialog";
 import { WaitingRow } from "./WaitingRow";
 import { WaitingSourceItems } from "./WaitingSourceItems";
 import { PARTIAL_HEIGHT, waitingPartialVariants, waitingWidgetStyles as styles } from "./WaitingWidget.styles";
 
+/** From this many grid rows a medium or large widget has room for the filters */
+const FILTER_FROM_ROWS = 4;
+
+/** Loaded once somebody opens it */
+const loadFullList = () => import("./WaitingListDialog");
+
 /** "Waiting for you" on Start: the apps say what waits, this widget draws and orders it (see `WaitingItemsProps`). */
-export const WaitingWidget = ({ contentHeight = 0, skeleton = null, isOffline = false, onHeaderChange }: WidgetProps) => {
+export const WaitingWidget = ({
+  size = "small",
+  rows = 0,
+  contentHeight = 0,
+  skeleton = null,
+  isOffline = false,
+  onHeaderChange,
+}: WidgetProps) => {
   const { t } = useTranslation("common");
   const { ref, isNarrow } = useIsNarrow();
   const now = useMinute();
   const { sources, onAnswer, isShown, items, lateItems, isPartial, isRetrying, retry, failure } = useWaitingSources(isOffline);
   const ordered = [...orderWaitingItems(items, now), ...orderWaitingItems(lateItems, now)];
   const count = (isShown && ordered.length) || undefined;
+  const { chips, shown } = useWaitingFilter(ordered, size !== "small" && rows >= FILTER_FROM_ROWS);
+  const { ref: chipsRef, height: chipsHeight } = useHeight();
+
+  const layout = isNarrow ? "stacked" : "compact";
+  // Only whole rows, so nothing is cut or scrolls
+  const fitting = Math.floor(
+    (contentHeight - chipsHeight - (isPartial ? PARTIAL_HEIGHT : 0)) / INVITATION_ROW_HEIGHT[layout],
+  );
+  const visibleCount = Math.max(1, fitting);
+  // Whatever is filtered here, the full list opens with everything
+  const allCount = count && count > visibleCount ? count : undefined;
+
+  const [fullList, setFullList] = useState<typeof WaitingListModule | null>(null);
+  const [isFullListOpen, setIsFullListOpen] = useState(false);
+  const openerRef = useRef<Element>(null);
+  const onOpenAll = useCallback(() => {
+    openerRef.current = document.activeElement;
+    loadFullList().then(
+      (module) => {
+        setFullList(module);
+        setIsFullListOpen(true);
+      },
+      () => toast.failure(t("start.widgets.waiting.listFailed")),
+    );
+  }, [t]);
+  // A retry in the open window may take the widget back to its skeleton: the title stays a button for the focus to return to
+  const canOpenAll = isShown || isFullListOpen;
 
   useEffect(() => {
-    onHeaderChange?.(count === undefined ? {} : { count });
-  }, [count, onHeaderChange]);
+    onHeaderChange?.({ count, allCount, onOpenAll: canOpenAll ? onOpenAll : undefined });
+  }, [count, allCount, canOpenAll, onOpenAll, onHeaderChange]);
 
   if (failure) throw failure;
 
   const renderContent = () => {
     if (!isShown) return skeleton;
-    if (ordered.length === 0) {
-      if (!isPartial) {
-        return <EmptyState size="compact" icon={<CircleCheck aria-hidden="true" />} title={t("start.widgets.waiting.empty")} />;
-      }
-      const retryButton = (
-        <Button variant="outline" isBusy={isRetrying} onClick={retry}>
-          {t("start.widgetRetry")}
-        </Button>
-      );
-      return (
-        <EmptyState
-          size="compact"
-          icon={<CloudAlert aria-hidden="true" />}
-          title={t("start.widgets.waiting.partial")}
-          action={retryButton}
-        />
-      );
-    }
+    if (ordered.length === 0) return <WaitingEmpty isPartial={isPartial} isRetrying={isRetrying} onRetry={retry} />;
 
-    const layout = isNarrow ? "stacked" : "compact";
-    // Only whole rows, so nothing is cut or scrolls
-    const fitting = Math.floor((contentHeight - (isPartial ? PARTIAL_HEIGHT : 0)) / INVITATION_ROW_HEIGHT[layout]);
     const partialText = t(isNarrow ? "start.widgets.waiting.partialShort" : "start.widgets.waiting.partial");
     return (
       <TooltipProvider>
+        {chips && <FilterChips {...chips} ref={chipsRef} className={styles.filter} />}
         <ul className={styles.list}>
-          {ordered.slice(0, Math.max(1, fitting)).map((item) => (
+          {shown.slice(0, visibleCount).map((item) => (
             <WaitingRow key={item.id} item={item} layout={layout} now={now} />
           ))}
         </ul>
@@ -86,6 +112,18 @@ export const WaitingWidget = ({ contentHeight = 0, skeleton = null, isOffline = 
         <WaitingSourceItems key={`${source.app}-${source.attempt}`} source={source} onAnswer={onAnswer} />
       ))}
       {renderContent()}
+      {fullList && (
+        <fullList.WaitingListDialog
+          items={ordered}
+          now={now}
+          isPartial={isPartial}
+          isRetrying={isRetrying}
+          onRetry={retry}
+          open={isFullListOpen}
+          onClose={() => setIsFullListOpen(false)}
+          onClosed={() => openerRef.current instanceof HTMLElement && openerRef.current.focus()}
+        />
+      )}
     </div>
   );
 };

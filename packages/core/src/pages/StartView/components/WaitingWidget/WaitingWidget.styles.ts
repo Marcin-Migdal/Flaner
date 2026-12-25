@@ -5,6 +5,8 @@ export const PARTIAL_HEIGHT = 2.5;
 
 export const waitingWidgetStyles = {
   root: "flex h-full flex-col",
+  // The room under the chips belongs to them: it is measured together
+  filter: "shrink-0 pb-3",
   list: "divide-y divide-border",
   partialIcon: "size-4 shrink-0",
   partialText: "min-w-0 flex-1 truncate",
