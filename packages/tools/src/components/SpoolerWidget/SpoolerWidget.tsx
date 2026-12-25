@@ -1,9 +1,8 @@
-import { MFE_NAMES } from "@flaner/shared/constants";
 import type { WidgetProps, WidgetSize } from "@flaner/shared/types";
-import { cn } from "@flaner/shared/utils";
-import { buttonVariants, EmptyState, OverflowTooltip } from "@flaner/ui-components";
-import { Check, Disc3, PackageOpen, TriangleAlert } from "lucide-react";
-import { useEffect } from "react";
+import { cn, toast } from "@flaner/shared/utils";
+import { Button, buttonVariants, EmptyState, OverflowTooltip } from "@flaner/ui-components";
+import { Check, Disc3, PackageOpen, Printer, TriangleAlert } from "lucide-react";
+import { useEffect, useState, type ComponentType } from "react";
 import { Link } from "react-router";
 import type { FilamentSpool } from "../../api/spools";
 import { useGetActiveSpoolsQuery } from "../../hooks/api/query/useGetActiveSpoolsQuery";
@@ -12,15 +11,16 @@ import { useToolsTranslations } from "../../hooks/useToolsTranslations";
 import { resolveColorHex } from "../../utils/filamentCatalog";
 import { filamentTypeLabel } from "../../utils/filamentNames";
 import { isRunningLow } from "../../utils/spoolLifecycle";
+import { SPOOLER_WIDGET_META } from "../../utils/startQueryMeta";
 import { formatGrams } from "../../utils/weight";
 import { shareLeft } from "../../utils/windingRadius";
+import type { RecordPrintFormProps } from "../RecordPrintForm";
 import { SpoolDrawing } from "../spools/SpoolDrawing";
 import {
   leadGramsVariants,
   leadStateVariants,
   rowBarVariants,
   rowNameBoxVariants,
-  rowTextVariants,
   rowWeightVariants,
   spoolerWidgetStyles as styles,
 } from "./SpoolerWidget.styles";
@@ -30,7 +30,6 @@ const LEAD_HEIGHT = 6;
 const ROW_HEIGHT = 3;
 
 const SPOOLER_PATH = "/tools/spooler";
-const QUERY_META = { widget: { id: "spooler", remote: MFE_NAMES.TOOLS } };
 
 /** The spool's drawing without its own label: the row's text says the same */
 const Drawing = ({ spool, className }: { spool: FilamentSpool; className: string }) => (
@@ -75,7 +74,14 @@ const LeadSpool = ({ spool, lowCount }: { spool: FilamentSpool; lowCount: number
   );
 };
 
-const SpoolRow = ({ spool, size }: { spool: FilamentSpool; size: WidgetSize }) => {
+type SpoolRowProps = {
+  spool: FilamentSpool;
+  size: WidgetSize;
+  /** Without it there is no button */
+  onRecordPrint?: () => void;
+};
+
+const SpoolRow = ({ spool, size, onRecordPrint }: SpoolRowProps) => {
   const { t, i18n } = useToolsTranslations();
   const isLarge = size === "large";
   const isLow = isRunningLow(spool);
@@ -92,34 +98,56 @@ const SpoolRow = ({ spool, size }: { spool: FilamentSpool; size: WidgetSize }) =
   );
 
   return (
-    <OverflowTooltip content={isLarge ? `${spool.name} · ${material}` : spool.name}>
-      <Link to={SPOOLER_PATH} className={styles.row}>
-        <Drawing spool={spool} className={styles.rowSpool} />
-        <span className={rowTextVariants({ size })}>
-          <span className={rowNameBoxVariants({ size })}>
-            <span className={styles.rowName}>{spool.name}</span>
-            {isLarge ? <span className={styles.rowMaterial}>{material}</span> : bar}
+    <div className={styles.row}>
+      <OverflowTooltip content={isLarge ? `${spool.name} · ${material}` : spool.name}>
+        <Link to={SPOOLER_PATH} className={styles.rowLink}>
+          <Drawing spool={spool} className={styles.rowSpool} />
+          <span className={styles.rowText}>
+            <span className={rowNameBoxVariants({ size })}>
+              <span className={styles.rowName}>{spool.name}</span>
+              {isLarge ? <span className={styles.rowMaterial}>{material}</span> : bar}
+            </span>
+            {isLarge && bar}
+            <span className={rowWeightVariants({ isLow })}>
+              {isLow && (
+                <>
+                  <LowIcon />
+                  <span className="sr-only">{t("spooler.widget.runningLow")}</span>
+                </>
+              )}
+              {formatGrams(spool.currentWeight, i18n.language)}
+            </span>
           </span>
-          {isLarge && bar}
-          <span className={rowWeightVariants({ size, isLow })}>
-            {isLow && (
-              <>
-                <LowIcon />
-                <span className="sr-only">{t("spooler.widget.runningLow")}</span>
-              </>
-            )}
-            {formatGrams(spool.currentWeight, i18n.language)}
-          </span>
-        </span>
-      </Link>
-    </OverflowTooltip>
+        </Link>
+      </OverflowTooltip>
+      {onRecordPrint && (
+        <Button
+          variant="outline"
+          size="lg"
+          aria-label={`${t("spooler.spools.recordPrint")}: ${spool.name}`}
+          className={styles.record}
+          onClick={onRecordPrint}
+        >
+          <Printer aria-hidden="true" />
+          <span className={styles.recordText}>{t("spooler.spools.recordPrint")}</span>
+        </Button>
+      )}
+    </div>
   );
 };
 
-/** The Spooler on Start: what is running low and the unfinished spools (loaded by core through the `./SpoolerWidget` expose). */
-export const SpoolerWidget = ({ size = "medium", contentHeight = 0, skeleton = null, isOffline = false, onHeaderChange }: WidgetProps) => {
+type SpoolerContentProps = WidgetProps & { onRecordPrint: (spoolId: string) => void };
+
+const SpoolerContent = ({
+  size = "medium",
+  contentHeight = 0,
+  skeleton = null,
+  isOffline = false,
+  onHeaderChange,
+  onRecordPrint,
+}: SpoolerContentProps) => {
   const { t } = useToolsTranslations();
-  const { data: spools, error, isFetching } = useGetActiveSpoolsQuery({ meta: QUERY_META });
+  const { data: spools, error, isFetching } = useGetActiveSpoolsQuery({ meta: SPOOLER_WIDGET_META });
   const hasNoActive = spools?.length === 0;
   // Asked only when nothing is active (not on an old empty answer that is being checked again):
   // finished spools tell "nothing now" from "never used"
@@ -127,7 +155,7 @@ export const SpoolerWidget = ({ size = "medium", contentHeight = 0, skeleton = n
     data: hasSpools,
     error: hasSpoolsError,
     isFetching: isFetchingHasSpools,
-  } = useGetHasSpoolsQuery({ meta: QUERY_META, enabled: hasNoActive && !isFetching });
+  } = useGetHasSpoolsQuery({ meta: SPOOLER_WIDGET_META, enabled: hasNoActive && !isFetching });
 
   const isSmall = size === "small";
   // The first spool always shows; the rest only as whole rows, so nothing is cut or scrolls
@@ -177,11 +205,39 @@ export const SpoolerWidget = ({ size = "medium", contentHeight = 0, skeleton = n
           </li>
         ) : (
           <li key={spool.id} className={styles.item}>
-            <SpoolRow spool={spool} size={size} />
+            <SpoolRow spool={spool} size={size} onRecordPrint={isSmall ? undefined : () => onRecordPrint(spool.id)} />
           </li>
         ),
       )}
     </ul>
+  );
+};
+
+/** The Spooler on Start: what is running low and the unfinished spools (loaded by core through the `./SpoolerWidget` expose). */
+export const SpoolerWidget = (props: WidgetProps) => {
+  const { t } = useToolsTranslations();
+  // Loaded on the first click. It stays mounted whatever the widget shows: a print may empty the last spool, and then
+  // the form offers the next one
+  const [Form, setForm] = useState<ComponentType<RecordPrintFormProps> | null>(null);
+  const [spoolId, setSpoolId] = useState<string>();
+  const [isFormOpen, setIsFormOpen] = useState(false);
+
+  const openForm = async (id: string) => {
+    try {
+      const { RecordPrintForm } = await import("../RecordPrintForm");
+      setForm(() => RecordPrintForm);
+      setSpoolId(id);
+      setIsFormOpen(true);
+    } catch {
+      toast.failure(t("spooler.widget.formFailed"));
+    }
+  };
+
+  return (
+    <>
+      <SpoolerContent {...props} onRecordPrint={(id) => void openForm(id)} />
+      {Form && <Form open={isFormOpen} onOpenChange={setIsFormOpen} initialSpoolId={spoolId} />}
+    </>
   );
 };
 

@@ -16,7 +16,8 @@
       "ofTotal": "z {{total}}",
       "never": "Nie masz jeszcze żadnych szpul",
       "goToSpooler": "Przejdź do Spoolera",
-      "noneActive": "Brak aktywnych szpul"
+      "noneActive": "Brak aktywnych szpul",
+      "formFailed": "Nie udało się wczytać formularza. Spróbuj ponownie."
     },
     "common": {
       "cancel": "Anuluj",
@@ -216,6 +217,15 @@
         "Neon Yellow": "Neonowy żółty"
       }
     }
+  },
+  "quickActions": {
+    "noActiveSpool": "Najpierw dodaj szpulę",
+    "noTemplate": "Najpierw dodaj szablon",
+    "spool": "Szpula",
+    "pickSpool": "Wybierz szpulę",
+    "loadFailed": "Nie udało się wczytać",
+    "tryAgain": "Spróbuj ponownie",
+    "offline": "Niedostępne bez połączenia"
   },
   "toasts": {
     "templates": {

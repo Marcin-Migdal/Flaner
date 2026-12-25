@@ -179,6 +179,8 @@
       "addExpense": "Add an expense",
       "settleUp": "Settle up",
       "addEvent": "Add an event",
+      "recordPrint": "Record a print",
+      "addSpool": "Add a spool",
       "addTransaction": "Add a transaction"
     }
   },

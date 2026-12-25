@@ -12,7 +12,8 @@
       "ofTotal": "of {{total}}",
       "never": "You have no spools yet",
       "goToSpooler": "Go to the Spooler",
-      "noneActive": "No active spools"
+      "noneActive": "No active spools",
+      "formFailed": "The form could not be loaded. Try again."
     },
     "common": {
       "cancel": "Cancel",
@@ -210,6 +211,15 @@
         "Neon Yellow": "Neon Yellow"
       }
     }
+  },
+  "quickActions": {
+    "noActiveSpool": "Add a spool first",
+    "noTemplate": "Add a template first",
+    "spool": "Spool",
+    "pickSpool": "Choose a spool",
+    "loadFailed": "Could not load",
+    "tryAgain": "Try again",
+    "offline": "Not available offline"
   },
   "toasts": {
     "templates": {

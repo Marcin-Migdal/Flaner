@@ -1,5 +1,5 @@
 // Firestore rules spec: .agents/skills/firestore-rules-manager/docs/templates.md, spools.md (keep their Write flows / Queries in sync).
-import { collection, getDocs, query, where, setDoc, updateDoc, deleteDoc, doc, writeBatch } from "firebase/firestore";
+import { collection, getDocs, query, where, limit, setDoc, updateDoc, deleteDoc, doc, writeBatch } from "firebase/firestore";
 import { fb } from "@flaner/shared/firebase";
 import { deleteInBatches, firestoreConverter } from "@flaner/shared/utils";
 import type { FilamentTemplate, TemplateInput } from "./types";
@@ -19,6 +19,13 @@ export const fetchTemplates = async (userId: string): Promise<FilamentTemplate[]
   return items.sort((a, b) => {
     return b.createdAt - a.createdAt;
   });
+};
+
+/** Whether the user has any template, from one document at most; `null` when that is not known (offline). */
+export const fetchHasTemplate = async (userId: string): Promise<boolean | null> => {
+  const { empty, metadata } = await getDocs(query(templateRefs.templates(), where("userId", "==", userId), limit(1)));
+  // From the cache, an empty answer may only mean that nothing is saved on this device
+  return empty && metadata.fromCache ? null : !empty;
 };
 
 export const addTemplate = async (userId: string, data: TemplateInput): Promise<string> => {

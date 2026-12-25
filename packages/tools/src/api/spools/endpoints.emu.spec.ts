@@ -7,6 +7,7 @@ import {
   deleteSpool,
   editSpool,
   fetchActiveSpools,
+  fetchHasActiveSpool,
   fetchHasSpools,
   fetchLastPrint,
   fetchSpoolPrints,
@@ -98,6 +99,21 @@ describe("tools spools endpoints", () => {
 
       await signInAs("user-2");
       expect(await fetchHasSpools("user-2")).toBe(false);
+    });
+  });
+
+  describe("fetchHasActiveSpool", () => {
+    it("is true only with an unfinished spool of the user's own", async () => {
+      await seed({
+        "spools/finished": spool({ id: "finished", currentWeight: 0, isFinished: true, finishedAt: 42 }),
+        "spools/other": spool({ id: "other", userId: "user-2" }),
+      });
+
+      await signInAs("user-1");
+      expect(await fetchHasActiveSpool("user-1")).toBe(false);
+
+      await signInAs("user-2");
+      expect(await fetchHasActiveSpool("user-2")).toBe(true);
     });
   });
 

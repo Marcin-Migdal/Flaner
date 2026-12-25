@@ -22,6 +22,8 @@ export class StartPage {
   readonly addExpenseAction: Locator;
   readonly addEventAction: Locator;
   readonly addTransactionAction: Locator;
+  readonly recordPrintAction: Locator;
+  readonly addSpoolAction: Locator;
   readonly moreActionsButton: Locator;
   /** The actions listed in the open More menu. */
   readonly moreActions: Locator;
@@ -33,6 +35,8 @@ export class StartPage {
   readonly eventForm: Locator;
   readonly expenseForm: Locator;
   readonly settlementForm: Locator;
+  readonly printForm: Locator;
+  readonly spoolForm: Locator;
   /** The large Calendar's rows of events the user has voted on. */
   readonly calendarVotes: Locator;
   /** The short list opened by a day with several events, named after the day. */
@@ -60,6 +64,8 @@ export class StartPage {
     this.addExpenseAction = strip.getByRole("button", { name: "Add an expense" });
     this.addEventAction = strip.getByRole("button", { name: "Add an event" });
     this.addTransactionAction = strip.getByRole("link", { name: "Add a transaction" });
+    this.recordPrintAction = strip.getByRole("button", { name: "Record a print" });
+    this.addSpoolAction = strip.getByRole("button", { name: "Add a spool" });
     this.moreActionsButton = strip.getByRole("button", { name: "More" });
     this.moreActions = page.getByRole("menu", { name: "More" }).getByRole("menuitem");
     this.editedActions = strip.getByRole("listitem");
@@ -69,6 +75,8 @@ export class StartPage {
     this.eventForm = page.getByRole("dialog", { name: "Create event" });
     this.expenseForm = page.getByRole("dialog", { name: "Add expense" });
     this.settlementForm = page.getByRole("dialog", { name: "Record a payment" });
+    this.printForm = page.getByRole("dialog", { name: "Record Print" });
+    this.spoolForm = page.getByRole("dialog", { name: "Add Spool" });
     this.calendarVotes = page.getByRole("region", { name: "Voting in progress" }).getByRole("listitem");
     this.calendarDayEvents = page.getByRole("dialog", { name: /^\d+ \w+$/ }).getByRole("link");
     const failedForm = page.getByRole("dialog", { name: "Add an event" });
@@ -112,6 +120,30 @@ export class StartPage {
   /** "Settle up" at the user's own debt in the Splits widget, shown once the widget is high enough. */
   settleUpButton(username: string): Locator {
     return this.widget("Splits").getByRole("button", { name: `Settle up: ${username}` });
+  }
+
+  /** Adds a spool from this template in the open spool form, with the name and weight the template suggests. */
+  async createSpool(template: string) {
+    await this.spoolForm.getByRole("combobox", { name: "Template" }).press("ArrowDown");
+    await this.page.getByRole("option", { name: template }).click();
+    await this.spoolForm.getByRole("button", { name: "Add Spool" }).click();
+  }
+
+  /** Chooses the spool in the open print form. */
+  async pickSpool(name: string) {
+    await this.printForm.getByRole("combobox", { name: "Spool" }).press("ArrowDown");
+    await this.page.getByRole("option", { name }).click();
+  }
+
+  /** Fills in the open print form and saves it. */
+  async recordPrint(modelWeight: string) {
+    await this.printForm.getByLabel("Model weight from the slicer").fill(modelWeight);
+    await this.printForm.getByRole("button", { name: "Record Print" }).click();
+  }
+
+  /** "Record Print" at a spool of a medium or large Spooler widget. */
+  recordPrintButton(spool: string): Locator {
+    return this.widget("Spooler").getByRole("button", { name: `Record Print: ${spool}` });
   }
 
   async closeMoreActions() {

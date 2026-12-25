@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
-import { createUser, seedDashboard, seedSplitGroup } from "../support/helpers/emulator";
+import { createUser, seedDashboard, seedSplitGroup, seedSpool, seedTemplate } from "../support/helpers/emulator";
 import { expectNoHorizontalScroll, expectNothingCutOff } from "../support/helpers/viewport";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page";
@@ -9,6 +9,8 @@ import { StartPage } from "../support/pages/Start.page";
 
 /** High enough to list the people in each split group */
 const SPLITS_WITH_PEOPLE = { id: "splits", phone: { x: 0, y: 0, w: 2, h: 4 }, desktop: { x: 0, y: 0, w: 3, h: 4 } };
+
+const MEDIUM_SPOOLER = { id: "spooler", phone: { x: 0, y: 0, w: 2, h: 3 }, desktop: { x: 0, y: 0, w: 3, h: 3 } };
 
 const EVENT_FORM_MODULE = /AddEventForm/;
 
@@ -89,6 +91,55 @@ test.describe("Quick actions on Start", () => {
     // The check of the action has already saved one of them, any of the three, on this device
     await start.addExpenseAction.click();
     await expect(start.expenseForm).toContainText("Latest");
+  });
+
+  test("Add a spool, then Record a print become possible one after the other, and the widget follows", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    await seedDashboard(user, [MEDIUM_SPOOLER], ["recordPrint", "addSpool"]);
+    const start = new StartPage(page);
+    await start.goto();
+    await expect(start.recordPrintAction).toHaveAttribute("aria-disabled", "true");
+    await expect(start.addSpoolAction).toHaveAttribute("aria-disabled", "true");
+    await start.addSpoolAction.hover();
+    await expect(start.tooltip).toHaveText("Add a template first");
+
+    await seedTemplate(user, { type: "Matte", colorName: "Charcoal" });
+    await page.reload();
+    await expect(start.recordPrintAction).toHaveAttribute("aria-disabled", "true");
+    await expect(start.addSpoolAction).not.toHaveAttribute("aria-disabled");
+    await start.addSpoolAction.click();
+    await start.createSpool("PLA Matte · Charcoal");
+    await expect(start.spoolForm).toBeHidden();
+
+    // The only spool is chosen at once
+    await expect(start.recordPrintAction).not.toHaveAttribute("aria-disabled");
+    await start.recordPrintAction.click();
+    await start.recordPrint("98.5");
+    await expect(start.printForm).toBeHidden();
+    // 1000 g − 98.5 g − 1.5 g of startup waste
+    await expect(start.widgetRows("Spooler")).toHaveText([/PLA Matte Charcoal900 g/]);
+    await expect(page).toHaveURL(/:\d+\/$/);
+  });
+
+  test("a print goes to the spool picked in the form, or to the one whose button was clicked in the widget", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    await seedDashboard(user, [MEDIUM_SPOOLER], ["recordPrint"]);
+    await seedSpool(user, { name: "White", currentWeight: 500 });
+    await seedSpool(user, { name: "Red", currentWeight: 700 });
+    const start = new StartPage(page);
+    await start.goto();
+    await expect(start.widgetRows("Spooler")).toHaveText([/White500 g/, /Red700 g/]);
+
+    await start.recordPrintAction.click();
+    await start.pickSpool("Red");
+    await start.recordPrint("298.5");
+    await expect(start.widgetRows("Spooler")).toHaveText([/Red400 g/, /White500 g/]);
+
+    await start.recordPrintButton("White").click();
+    await expect(start.printForm).toContainText("500 g left");
+    await start.recordPrint("98.5");
+    await expect(start.widgetRows("Spooler")).toHaveText([/Red400 g/, /White400 g/]);
+    await expect(page).toHaveURL(/:\d+\/$/);
   });
 
   test("a form that fails to load says so in its dialog and opens after trying again", async ({ page }) => {

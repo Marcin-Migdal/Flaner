@@ -19,9 +19,12 @@ import { quickUsageModalStyles as styles } from "./QuickUsageModal.styles";
 type QuickUsageModalProps = {
   isOpen: boolean;
   onClose: () => void;
-  spool: FilamentSpool;
+  /** Missing on Start until the user chooses one; nothing can be saved before that. */
+  spool?: FilamentSpool;
   /** The print emptied the spool: the result read in the transaction (spool after the print, carryover). */
   onRunOut?: (result: RecordUsageResult) => void;
+  /** Chooses the spool, on Start only. */
+  spoolField?: React.ReactNode;
 };
 
 export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
@@ -29,13 +32,13 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
   onClose,
   spool,
   onRunOut,
+  spoolField,
 }) => {
   const { t, i18n } = useToolsTranslations();
   const { data: startupWaste = 1.5 } = useGetStartupWasteQuery();
 
   const recordUsageMutation = useRecordSpoolUsageMutation({
     onSuccess: (result) => {
-      onClose();
       if (result.spool.isFinished) onRunOut?.(result);
     },
   });
@@ -58,7 +61,7 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
   const totalUsage = (model: number) => model + startupWaste;
   const modelWeight = watch("modelWeight") ?? 0;
   const hasModel = modelWeight > 0;
-  const remaining = hasModel ? applyPrint(spool, totalUsage(modelWeight)).state.currentWeight : spool.currentWeight;
+  const remaining = spool && hasModel ? applyPrint(spool, totalUsage(modelWeight)).state.currentWeight : spool?.currentWeight;
   const grams = (value: number) => formatGrams(value, i18n.language);
 
   const handleClose = () => {
@@ -67,6 +70,7 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
   };
 
   const onFormSubmit = (data: QuickUsageFormData) => {
+    if (!spool) return;
     recordUsageMutation.mutate({ spoolId: spool.id, usage: totalUsage(data.modelWeight) });
     handleClose();
   };
@@ -80,14 +84,17 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
 
         <FormProvider {...methods}>
           <form onSubmit={handleSubmit(onFormSubmit)} className={styles.form}>
-            {/* The drawing already shows the spool after the print */}
-            <SpoolSummary
-              name={spool.name}
-              description={t("spooler.spools.remainingLabel", { weight: grams(spool.currentWeight) })}
-              colorHex={resolveColorHex(spool)}
-              currentWeight={remaining}
-              initialWeight={spool.initialWeight}
-            />
+            {spoolField}
+            {spool && (
+              // The drawing already shows the spool after the print
+              <SpoolSummary
+                name={spool.name}
+                description={t("spooler.spools.remainingLabel", { weight: grams(spool.currentWeight) })}
+                colorHex={resolveColorHex(spool)}
+                currentWeight={remaining ?? spool.currentWeight}
+                initialWeight={spool.initialWeight}
+              />
+            )}
 
             <GramsField
               name="modelWeight"
@@ -106,7 +113,7 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
               </div>
               <div className={styles.total}>
                 <dt>{t("spooler.spools.remainingAfter")}</dt>
-                <dd>{hasModel ? grams(remaining) : "–"}</dd>
+                <dd>{hasModel && remaining !== undefined ? grams(remaining) : "–"}</dd>
               </div>
             </dl>
 
@@ -114,7 +121,7 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
               <Button type="button" variant="outline" onClick={handleClose}>
                 {t("spooler.common.cancel")}
               </Button>
-              <Button type="submit" disabled={isSubmitting || recordUsageMutation.isPending}>
+              <Button type="submit" disabled={!spool || isSubmitting || recordUsageMutation.isPending}>
                 {recordUsageMutation.isPending ? t("spooler.common.saving") : t("spooler.spools.recordPrint")}
               </Button>
             </DialogFooter>

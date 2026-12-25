@@ -31,6 +31,7 @@ Endpoints: `packages/tools/src/api/templates/endpoints.ts`.
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
 | `userId == me` | `fetchTemplates` | read: owner |
+| `userId == me` limit 1 | `fetchHasTemplate` | read: owner |
 
 ## Rules
 ```rules
