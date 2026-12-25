@@ -5,6 +5,7 @@ Emitted first in `firestore.rules`, before any collection. Helpers defined here 
 ## Invariants
 - **I1** Helpers that read optional documents (`get()` of a member doc that may not exist) never raise an evaluation error — they return `null` / `false`. An error inside one branch of an `||` chain denies the whole rule.
 - **I2** A collection-group query (`collectionGroup(...).where("userId", "==", me)`) only ever returns documents that belong to the caller.
+- **I3** The collection-group query on `settlements` returns only the caller's own **pending** settlements: those they pay (Splits widget on Start).
 
 ## Role model (groups)
 | Role | Priority | Default permissions (overridable per group in `groups.rolePermissions`) |
@@ -92,7 +93,7 @@ function roleHasPermission(groupId, role, permission) {
 ```
 
 ## Collection-group rules
-Used by `getUserGroups` / `searchParticipants` / `getParticipantCandidates` (`collectionGroup("members")`) and `getUserGroupInvitations` (`collectionGroup("invitations")`).
+Used by `getUserGroups` / `searchParticipants` / `getParticipantCandidates` (`collectionGroup("members")`), `getUserGroupInvitations` (`collectionGroup("invitations")`), and `getPendingSettlementsByPayer` / `subscribeToPendingSettlementsByPayer` (`collectionGroup("settlements")`, index `payerId` + `status`).
 
 ```rules
 // ==========================================
@@ -105,8 +106,16 @@ match /{path=**}/members/{memberDocId} {
 match /{path=**}/invitations/{invDocId} {
   allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
 }
+
+// Only `list`: single settlements are read through their split group
+match /{path=**}/settlements/{settlementId} {
+  allow list: if isAuthenticated() &&
+    resource.data.status == 'pending' &&
+    resource.data.payerId == request.auth.uid;
+}
 ```
 
 ## Tests
 - `firestore-tests/groups/groups.spec.ts` — collection-group queries for members and invitations.
+- `firestore-tests/split_groups/split_groups.spec.ts` — collection-group query for the payer's pending settlements.
 - `firestore-tests/groups/membership.spec.ts` — `getRole` / `hasRolePermission` through the members rules.

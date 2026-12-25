@@ -220,25 +220,26 @@ export const expenseCategoryId = ({ categories }: SeededBudget, name: string): s
   return found.id;
 };
 
-/** An expense in the account's currency (USD); `categories`: each member's own category (absent: none of their own). */
+/** A transaction in the account's currency (USD), an expense unless `type` says otherwise; `categories`: each member's own category (absent: none of their own). */
 export type SeedTransactionInput = {
   date: string;
   payee: string;
   /** Minor units. */
   amount: number;
+  type?: StoredBudgetTransaction["type"];
   categories?: Record<string, string>;
 };
 
 /**
- * Seeds expenses into an account, one month document per month (replacing what the month held), as `addBudgetTransaction`
+ * Seeds transactions into an account, one month document per month (replacing what the month held), as `addBudgetTransaction`
  * stores them: each member with a category given gets their own confirmed entry. Resolves with the ids, in input order.
  */
 export const seedTransactions = async (account: SeededAccount, inputs: SeedTransactionInput[]): Promise<string[]> => {
   const transactions = inputs.map(
-    ({ date, payee, amount, categories = {} }): StoredBudgetTransaction => ({
+    ({ date, payee, amount, type = "expense", categories = {} }): StoredBudgetTransaction => ({
       id: crypto.randomUUID(),
       date,
-      type: "expense",
+      type,
       amount,
       currency: MAIN_CURRENCY,
       amountMain: amount,

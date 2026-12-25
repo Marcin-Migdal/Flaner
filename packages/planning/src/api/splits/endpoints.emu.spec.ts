@@ -15,8 +15,10 @@ import {
   deleteSplitGroup,
   getGroupExpenses,
   getGroupSettlements,
+  getPendingSettlementsByPayer,
   getUserSplitGroups,
   removeParticipantFromGroup,
+  subscribeToPendingSettlementsByPayer,
   subscribeToUserSplitGroups,
   updateExpense,
   updateSplitGroup,
@@ -427,6 +429,35 @@ describe("splits endpoints (emulator)", () => {
       });
 
       expect((await getGroupSettlements("group-1")).map((s) => s.id)).toEqual(["s2", "s1"]);
+    });
+
+    it("getPendingSettlementsByPayer returns the user's own pending settlements from every group, also live", async () => {
+      await seed({
+        [GROUP]: group(),
+        [`${GROUP}/settlements/s1`]: settlement({ id: "s1", status: "pending" }),
+        [`${GROUP}/settlements/s2`]: settlement({ id: "s2" }),
+        [`${GROUP}/settlements/s3`]: settlement({ id: "s3", status: "pending", payerId: "user-2", receiverId: "user-1" }),
+        "split_groups/group-2": group({ id: "group-2" }),
+        "split_groups/group-2/settlements/s4": settlement({ id: "s4", groupId: "group-2", status: "pending" }),
+      });
+      const ids = (settlements: Settlement[]) => settlements.map((s) => s.id).sort();
+
+      expect(ids(await getPendingSettlementsByPayer("user-1"))).toEqual(["s1", "s4"]);
+      const live = await new Promise<Settlement[]>((resolve, reject) => {
+        const unsubscribe = subscribeToPendingSettlementsByPayer(
+          "user-1",
+          (next) => {
+            unsubscribe();
+            resolve(next);
+          },
+          reject,
+        );
+      });
+      expect(ids(live)).toEqual(["s1", "s4"]);
+    });
+
+    it("getPendingSettlementsByPayer is rejected by the rules for another user's settlements", async () => {
+      await expect(getPendingSettlementsByPayer("user-2")).rejects.toMatchObject(DENIED);
     });
 
     it("createSettlement by the receiver stores a confirmed settlement and applies it", async () => {

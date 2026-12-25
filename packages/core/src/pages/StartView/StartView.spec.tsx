@@ -52,8 +52,13 @@ const FakeWidget = ({ size, rows, contentHeight }: WidgetProps) => {
   );
 };
 
+/** What asking for a widget's module does; the widgets next to it stay empty */
+const serveModule = (module: string, load: () => Promise<unknown>) =>
+  vi.mocked(loadRemote).mockImplementation((id) => (id === module ? load() : Promise.resolve({ default: () => null })));
 const serveCalendar = (Widget: (props: WidgetProps) => React.ReactNode) =>
-  vi.mocked(loadRemote).mockResolvedValue({ default: Widget });
+  serveModule("planning/CalendarWidget", () => Promise.resolve({ default: Widget }));
+const serveBudget = (Widget: (props: WidgetProps) => React.ReactNode) =>
+  serveModule("planning/BudgetSummaryWidget", () => Promise.resolve({ default: Widget }));
 
 // The catalogue keeps each widget's lazy component, so every test starts with a fresh one (and so with fresh providers)
 const renderStart = async (lng = "en") => {
@@ -97,9 +102,13 @@ describe("StartView", () => {
   it("draws only the widgets that exist, each in its own place", async () => {
     await renderStart();
 
-    // The default dashboard also holds Waiting for you, Splits and Budget Summary
-    expect(await screen.findAllByRole("region")).toHaveLength(1);
+    expect(await screen.findAllByRole("region")).toHaveLength(4);
+    expect(screen.getByRole("region", { name: "Waiting for you" })).toHaveStyle({ gridColumn: "1 / span 3", gridRow: "1 / span 3" });
     expect(await calendar()).toHaveStyle({ gridColumn: "4 / span 3", gridRow: "1 / span 3" });
+    const splits = screen.getByRole("region", { name: "Splits" });
+    expect(splits).toHaveStyle({ gridColumn: "1 / span 3", gridRow: "4 / span 3" });
+    expect(within(splits).getByRole("link", { name: "Splits" })).toHaveAttribute("href", "/planning/splits");
+    expect(screen.getByRole("region", { name: "Budget" })).toHaveStyle({ gridColumn: "4 / span 3", gridRow: "4 / span 3" });
   });
 
   it("shows the default quick actions that exist and keeps the dashboard under an open form", async () => {
@@ -112,18 +121,23 @@ describe("StartView", () => {
     await screen.findByText("medium, 3 rows, 13 rem, 0 clicks");
 
     const Form = ({ open }: QuickActionFormProps) => (open ? <div role="dialog" aria-label="Event form" /> : null);
-    vi.mocked(loadRemote).mockResolvedValue({ default: Form });
+    serveModule("planning/AddEventForm", () => Promise.resolve({ default: Form }));
     await user.click(within(strip).getByRole("button", { name: "Add an event" }));
 
     expect(await screen.findByRole("dialog", { name: "Event form" })).toBeInTheDocument();
     expect(screen.getByText("medium, 3 rows, 13 rem, 0 clicks")).toBeInTheDocument();
   });
 
-  it("loads only the widget's module, not its whole app", async () => {
+  it("loads only the widgets' modules, not their whole apps", async () => {
     await renderStart();
     await screen.findByText(/^medium/);
 
-    expect(vi.mocked(loadRemote).mock.calls).toEqual([["planning/CalendarWidget"]]);
+    expect(vi.mocked(loadRemote).mock.calls).toEqual([
+      ["community/WaitingItems"],
+      ["planning/CalendarWidget"],
+      ["planning/SplitsWidget"],
+      ["planning/BudgetSummaryWidget"],
+    ]);
   });
 
   it("switches to the phone arrangement and back while the window narrows, without restarting the widgets", async () => {
@@ -180,9 +194,60 @@ describe("StartView", () => {
     expect(screen.queryByRole("link", { name: /^All/ })).not.toBeInTheDocument();
   });
 
+  it("shows the button and the menu a widget asks for, and only the edit menu while editing", async () => {
+    const hide = vi.fn();
+    const lock = vi.fn();
+    serveBudget(({ onHeaderChange }) => {
+      useEffect(
+        () =>
+          onHeaderChange?.({
+            button: { label: "Hide amounts", icon: <svg />, onSelect: hide },
+            menu: [{ label: "Lock budget", icon: <svg />, onSelect: lock }],
+          }),
+        [onHeaderChange],
+      );
+      return null;
+    });
+    const user = userEvent.setup();
+    await renderStart();
+    const budget = within(await screen.findByRole("region", { name: "Budget" }));
+
+    await user.click(await budget.findByRole("button", { name: "Hide amounts" }));
+    expect(hide).toHaveBeenCalledTimes(1);
+    await user.click(budget.getByRole("button", { name: "Options of the widget Budget" }));
+    expect(screen.getAllByRole("menuitem").map(({ textContent }) => textContent)).toEqual(["Lock budget"]);
+    await user.click(screen.getByRole("menuitem", { name: "Lock budget" }));
+    expect(lock).toHaveBeenCalledTimes(1);
+    // Nothing asked for: no menu
+    expect(within(await calendar()).queryByRole("button", { name: /^Options/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(budget.queryByRole("button", { name: "Hide amounts" })).not.toBeInTheDocument();
+    await user.click(budget.getByRole("button", { name: "Options of the widget Budget" }));
+    expect(screen.getByRole("menuitem", { name: "Remove from dashboard" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Lock budget" })).not.toBeInTheDocument();
+  });
+
+  it("puts a widget's button into the menu in a one-column widget on a phone", async () => {
+    const show = vi.fn();
+    serveCalendar(({ onHeaderChange }) => {
+      useEffect(() => onHeaderChange?.({ button: { label: "Hide amounts", icon: <svg />, onSelect: show } }), [onHeaderChange]);
+      return null;
+    });
+    dashboardWidth = 342;
+    const user = userEvent.setup();
+    await renderStart();
+    const small = within(await calendar());
+
+    await user.click(await small.findByRole("button", { name: "Options of the widget Calendar" }));
+    expect(small.queryByRole("button", { name: "Hide amounts" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("menuitem", { name: "Hide amounts" }));
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
   it("shows a skeleton while the widget's module loads and hands it to the widget for its data", async () => {
     let finishLoading: ((module: { default: typeof FakeWidget }) => void) | undefined;
-    vi.mocked(loadRemote).mockReturnValue(new Promise((resolve) => (finishLoading = resolve)));
+    serveModule("planning/CalendarWidget", () => new Promise((resolve) => (finishLoading = resolve)));
     await renderStart();
 
     const region = await calendar();
@@ -202,7 +267,7 @@ describe("StartView", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Start" })).toBeInTheDocument();
     unmount();
 
-    vi.mocked(loadRemote).mockRejectedValue(new TypeError("Failed to fetch"));
+    serveModule("planning/CalendarWidget", () => Promise.reject(new TypeError("Failed to fetch")));
     await renderStart();
     await waitFor(() => expect(screen.getByText("Could not load")).toBeInTheDocument());
     expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/planning/scheduling");

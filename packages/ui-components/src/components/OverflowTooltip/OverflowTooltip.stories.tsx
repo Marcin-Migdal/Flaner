@@ -36,3 +36,12 @@ export const FitsNoTooltip: Story = {
     </div>
   ),
 };
+
+/** The text itself is shorter than the full one, so it is never cut off. */
+export const Shortened: Story = {
+  render: () => (
+    <OverflowTooltip content="-5312,48 zł" isShortened>
+      <span className="font-semibold tabular-nums">-5312 zł</span>
+    </OverflowTooltip>
+  ),
+};

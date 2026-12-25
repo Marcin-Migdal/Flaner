@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { expectNoHorizontalScroll, expectNothingCutOff } from "../support/helpers/viewport";
 import { signIn, signInAsNewUser } from "../support/helpers/auth";
-import { createUser, seedFriendRequest } from "../support/helpers/emulator";
+import { createUser, seedCalendarOnly, seedFriendRequest, type E2EUser } from "../support/helpers/emulator";
 import { AppShellPage } from "../support/pages/AppShell.page";
 import { LoginPage } from "../support/pages/LoginPage.page";
 import { SettingsPage } from "../support/pages/Settings.page";
@@ -45,10 +45,12 @@ test.describe("Mobile Render Stability", () => {
   });
 
   test.describe("Authenticated Mobile Journeys & Drawers", () => {
+    let user: E2EUser;
     let shell: AppShellPage;
 
     test.beforeEach(async ({ page }) => {
-      shell = new AppShellPage(page, await signInAsNewUser(page, { username: "Mobile Tester" }));
+      user = await signInAsNewUser(page, { username: "Mobile Tester" });
+      shell = new AppShellPage(page, user);
     });
 
     test("authenticated views maintain zero horizontal scroll on mobile viewport", async ({ page }) => {
@@ -88,6 +90,7 @@ test.describe("Mobile Render Stability", () => {
     });
 
     test("widgets are added from a sheet at the bottom of a phone, also on an empty dashboard (#416)", async ({ page }) => {
+      await seedCalendarOnly(user);
       const start = new StartPage(page);
       await start.goto();
       await start.editButton.click();

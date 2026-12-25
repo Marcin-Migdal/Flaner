@@ -49,7 +49,9 @@
     "edit": {
       "open": "Edit",
       "title": "Editing the dashboard",
-      "hint": "Open the ⋮ menu of a widget to change its size or remove it.",
+      "hint": "Drag a widget to move it. Its corner changes the size.",
+      "hintTouch": "Hold a widget to move it. Its corner changes the size.",
+      "dragFailed": "Dragging could not be loaded. Refresh the page or use the ⋮ menu of a widget.",
       "undo": "Undo",
       "done": "Done",
       "menu": "Options of the widget {{name}}",
@@ -75,6 +77,8 @@
     "saveFailed": "Could not save your dashboard",
     "empty": "You have no widgets here",
     "allCount": "All ({{count}})",
+    "waitingCount_one": "{{count}} waiting",
+    "waitingCount_other": "{{count}} waiting",
     "widgetFailed": "Could not load",
     "widgetFailedAgain": "Still could not load",
     "widgetSlow": "This is taking longer than usual",
@@ -82,9 +86,26 @@
     "widgetRetry": "Try again",
     "refreshPage": "Refresh the page",
     "widgets": {
+      "waiting": {
+        "name": "Waiting for you",
+        "description": "Requests and invitations that others are waiting on you for",
+        "empty": "Nothing is waiting for you"
+      },
       "calendar": {
         "name": "Calendar",
         "description": "Your next events and how many days are left"
+      },
+      "budgetSummary": {
+        "name": "Budget",
+        "description": "This month's balance, income and expenses"
+      },
+      "splits": {
+        "name": "Splits",
+        "description": "How much you owe and are owed, and in which split groups"
+      },
+      "spooler": {
+        "name": "Spooler",
+        "description": "Spools running low and how much filament is left on the others"
       }
     },
     "quickActions": {

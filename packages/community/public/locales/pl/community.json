@@ -271,6 +271,11 @@
     "acceptAllDesc": "Wszystkie te osoby dołączą do grupy.",
     "acceptAllConfirm": "Przyjmij wszystkie"
   },
+  "waitingItems": {
+    "friendRequest": "Zaprasza Cię do znajomych",
+    "groupInvitation": "Zaproszenie do grupy od {{name}}",
+    "joinRequest": "Chce dołączyć do: {{group}}"
+  },
   "groupForm": {
     "avatarLabel": "Awatar grupy (opcjonalnie)",
     "photoLabel": "Zdjęcie grupy",

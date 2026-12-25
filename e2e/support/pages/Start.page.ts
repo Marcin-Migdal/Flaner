@@ -17,6 +17,7 @@ export class StartPage {
   readonly emptyDashboard: Locator;
   /** Under the message of an empty dashboard; while editing the bar has one too. */
   readonly addFirstWidgetButton: Locator;
+  readonly undoButton: Locator;
   /** Quick actions in the strip; one that does not fit is hidden there and listed under More. */
   readonly addEventAction: Locator;
   readonly addTransactionAction: Locator;
@@ -24,9 +25,15 @@ export class StartPage {
   /** The actions listed in the open More menu. */
   readonly moreActions: Locator;
   readonly eventForm: Locator;
+  /** The large Calendar's rows of events the user has voted on. */
+  readonly calendarVotes: Locator;
+  /** The short list opened by a day with several events, named after the day. */
+  readonly calendarDayEvents: Locator;
   /** Start's own dialog when a quick action's form could not be loaded. */
   readonly formLoadError: Locator;
   readonly tryAgainButton: Locator;
+  /** The dialog (a bottom sheet on a phone) opened by "Unlock" in a locked Budget widget. */
+  readonly unlockDialog: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -38,15 +45,19 @@ export class StartPage {
     this.restoreDefaultButton = page.getByRole("button", { name: "Restore default" });
     this.emptyDashboard = page.getByRole("heading", { name: "You have no widgets here" });
     this.addFirstWidgetButton = page.getByRole("button", { name: "Add a widget" });
+    this.undoButton = this.editBar.getByRole("button", { name: "Undo" });
     const strip = page.getByRole("group", { name: "Quick actions" });
     this.addEventAction = strip.getByRole("button", { name: "Add an event" });
     this.addTransactionAction = strip.getByRole("link", { name: "Add a transaction" });
     this.moreActionsButton = strip.getByRole("button", { name: "More" });
     this.moreActions = page.getByRole("menu", { name: "More" }).getByRole("menuitem");
     this.eventForm = page.getByRole("dialog", { name: "Create event" });
+    this.calendarVotes = page.getByRole("region", { name: "Voting in progress" }).getByRole("listitem");
+    this.calendarDayEvents = page.getByRole("dialog", { name: /^\d+ \w+$/ }).getByRole("link");
     const failedForm = page.getByRole("dialog", { name: "Add an event" });
     this.formLoadError = failedForm.getByText("The form could not be loaded");
     this.tryAgainButton = failedForm.getByRole("button", { name: "Try again" });
+    this.unlockDialog = page.getByRole("dialog", { name: "Unlock your Budget" });
   }
 
   async goto() {
@@ -78,12 +89,39 @@ export class StartPage {
     return this.widget(name).getByRole("listitem");
   }
 
+  /** A day marked in the Calendar's small month: a link to its event, or a button when there are several. */
+  calendarDay(day: number): Locator {
+    const grid = this.widget("Calendar").getByRole("grid");
+    const name = new RegExp(`^${day} `);
+    return grid.getByRole("link", { name }).or(grid.getByRole("button", { name }));
+  }
+
+  /** Opens the details of an item of Waiting for you by clicking its row. */
+  async openWaiting(title: string) {
+    await this.widgetRows("Waiting for you").getByRole("link", { name: title }).click();
+  }
+
+  /** Accepts or declines an item of Waiting for you in its row; `title` is the group of an invitation, or else the person. */
+  async answerWaiting(title: string, answer: "Accept" | "Decline") {
+    await this.widget("Waiting for you").getByRole("button", { name: `${answer}: ${title}`, exact: true }).click();
+  }
+
+  /** A total of the Splits widget. */
+  splitsTotal(name: "You owe" | "You are owed"): Locator {
+    return this.widget("Splits").getByRole("group", { name });
+  }
+
+  /** A person's row in the Splits widget, shown once the widget is high enough. */
+  splitsPerson(username: string, debt: "You pay" | "Pays you"): Locator {
+    return this.widget("Splits").getByRole("link", { name: new RegExp(`${username}.*${debt}`) });
+  }
+
   /** The link in a widget's header to the whole list, shown while the list does not fit. */
   allLink(name: string): Locator {
     return this.widget(name).getByRole("link", { name: /^all \(\d+\)$/i });
   }
 
-  /** Opens a widget's ⋮ menu; only in edit mode. */
+  /** Opens a widget's ⋮ menu; outside edit mode only the Budget widgets have one. */
   async openWidgetMenu(name: string) {
     await this.widget(name).getByRole("button", { name: `Options of the widget ${name}` }).click();
   }
@@ -147,5 +185,83 @@ export class StartPage {
   /** "Try again" in a widget that could not be loaded. */
   async retry(name: string) {
     await this.widget(name).getByRole("button", { name: "Try again" }).click();
+  }
+
+  /** Unlocks the Budget from a locked widget, without remembering the device. */
+  async unlockBudget(widget: string, passphrase: string) {
+    await this.widget(widget).getByRole("button", { name: "Unlock" }).click();
+    await this.unlockDialog.getByLabel("Budget passphrase").fill(passphrase);
+    await this.unlockDialog.getByRole("button", { name: "Unlock" }).click();
+  }
+
+  /** The eye in the header of an unlocked Budget widget. */
+  hideAmountsButton(widget: string): Locator {
+    return this.widget(widget).getByRole("button", { name: "Hide amounts" });
+  }
+
+  /** A link of a widget: its title or the button of an empty one. */
+  widgetLink(widget: string, name: string): Locator {
+    return this.widget(widget).getByRole("link", { name, exact: true });
+  }
+
+  /** The totals of the Budget Summary: balance, income, expenses. */
+  get budgetTotals(): Locator {
+    return this.widget("Budget").getByRole("definition");
+  }
+
+  /** Drags a widget with the mouse by whole cells, from the middle of its header. Only in edit mode. */
+  async dragWidget(name: string, columns: number, rows: number) {
+    await this.corner(name).waitFor();
+    const box = await this.boxOf(this.widget(name));
+    await this.dragWithMouse({ x: box.x + box.width / 2, y: box.y + 24 }, columns, rows);
+  }
+
+  /** Stretches a widget from its corner by whole cells. Only in edit mode. */
+  async stretchWidget(name: string, columns: number, rows: number) {
+    const box = await this.boxOf(this.corner(name));
+    await this.dragWithMouse({ x: box.x + box.width / 2, y: box.y + box.height / 2 }, columns, rows);
+  }
+
+  /** The corner a widget is stretched from; there once widgets can be dragged. */
+  corner(name: string): Locator {
+    return this.widget(name).locator("[data-stretch]");
+  }
+
+  /** The middle of a widget's title link, outside edit mode. */
+  async titleOf(name: string) {
+    return this.middleOfBox(await this.boxOf(this.widget(name).getByRole("link", { name, exact: true })));
+  }
+
+  /** The middle and width of a widget as it stands now, also under a finger, where it is a little larger. */
+  async middleOf(name: string) {
+    const box = await this.widget(name).boundingBox();
+    if (!box) throw new Error("Not on the page");
+    return this.middleOfBox(box);
+  }
+
+  scrollTop() {
+    return this.page.evaluate(() => window.scrollY);
+  }
+
+  private middleOfBox({ x, y, width, height }: { x: number; y: number; width: number; height: number }) {
+    return { x: x + width / 2, y: y + height / 2, width };
+  }
+
+  /** Where it stands once it has stopped gliding there. */
+  private async boxOf(locator: Locator) {
+    await (await locator.elementHandle())?.waitForElementState("stable");
+    const box = await locator.boundingBox();
+    if (!box) throw new Error("Not on the page");
+    return box;
+  }
+
+  private async dragWithMouse(from: { x: number; y: number }, columns: number, rows: number) {
+    const cell = await this.boxOf(this.page.locator("[data-cell]").first());
+    // With the gap of the desktop grid
+    const to = { x: from.x + columns * (cell.width + 16), y: from.y + rows * (cell.height + 16) };
+    await this.page.mouse.move(from.x, from.y);
+    await this.page.mouse.down();
+    await this.page.mouse.move(to.x, to.y, { steps: 10 });
+    await this.page.mouse.up();
   }
 }

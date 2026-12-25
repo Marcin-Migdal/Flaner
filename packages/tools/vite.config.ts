@@ -33,6 +33,7 @@ export default defineConfig({
         './App': './src/App.tsx',
         './routes': './src/routes.tsx',
         './navigation': './src/navigation.ts',
+        './SpoolerWidget': './src/components/SpoolerWidget/SpoolerWidget.tsx',
       },
       shared: sharedFederationConfig,
       dts: federationDts,

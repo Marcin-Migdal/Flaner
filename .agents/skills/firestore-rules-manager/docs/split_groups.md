@@ -253,12 +253,15 @@ match /expenses/{expenseId} {
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
 | list `settlements` | `getGroupSettlements` | read: participant |
+| collection group `settlements`: `payerId == me`, `status == 'pending'` | `getPendingSettlementsByPayer`, `subscribeToPendingSettlementsByPayer` | list: own pending settlements (`_global.md`, I3) |
 
 ### Access matrix
 | Actor \ operation | read | create pending (with group update) | create confirmed (with group update) | confirm | delete (payer / receiver) | update / delete (third participant) |
 | --- | --- | --- | --- | --- | --- | --- |
 | non-participant | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | participant | ✅ | ✅ | ✅ receiver only | ✅ receiver only | ✅ | ❌ (✅ currency conversion only) |
+
+The payer also lists their own pending settlements across all split groups, without a participant check (collection-group rule, `_global.md` I3), so also those in a split group they have left.
 
 ### Rules
 ```rules
@@ -296,4 +299,4 @@ match /settlements/{settlementId} {
 ```
 
 ### Tests
-- `firestore-tests/split_groups/split_groups.spec.ts` — record by the receiver, request + confirm, delete, confirmed record by the payer / a third participant denied, confirmation by a non-receiver / deletion by a third participant denied, conversion allowed.
+- `firestore-tests/split_groups/split_groups.spec.ts` — record by the receiver, request + confirm, delete, confirmed record by the payer / a third participant denied, confirmation by a non-receiver / deletion by a third participant denied, conversion allowed; the payer's own pending settlements by a collection-group query (another participant, an outsider, and a query without `status` denied).

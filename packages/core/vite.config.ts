@@ -33,7 +33,8 @@ export default defineConfig({
   },
   preview: { port: PORT, strictPort: true, host: '0.0.0.0', cors: true },
   build: { target: 'chrome89' },
-  optimizeDeps: sharedOptimizeDeps,
+  // The grid library loads only in edit mode
+  optimizeDeps: { ...sharedOptimizeDeps, include: [...sharedOptimizeDeps.include, 'react-grid-layout'] },
   plugins: [
     tailwindcss(),
     federation({

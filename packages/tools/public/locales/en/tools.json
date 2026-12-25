@@ -4,6 +4,16 @@
     "title": "Spooler",
     "summary_one": "{{weight}} on {{count}} spool",
     "summary_other": "{{weight}} on {{count}} spools",
+    "widget": {
+      "low_one": "{{count}} spool running low",
+      "low_other": "{{count}} spools running low",
+      "noneLow": "Nothing is running low",
+      "runningLow": "Running low",
+      "ofTotal": "of {{total}}",
+      "never": "You have no spools yet",
+      "goToSpooler": "Go to the Spooler",
+      "noneActive": "No active spools"
+    },
     "common": {
       "cancel": "Cancel",
       "save": "Save",

@@ -1,9 +1,26 @@
-import { arrangeWidgets, getContentHeight, getGrid, type DashboardWidget, type Grid, type GridMode, type Place } from "../../../../utils/arrangement";
+import { cn, toast } from "@flaner/shared/utils";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  arrangeWidgets,
+  getContentHeight,
+  getGrid,
+  getGridHeight,
+  getRowCount,
+  getStretchCorner,
+  GRID_COLUMNS,
+  type DashboardWidget,
+  type Grid,
+  type GridMode,
+  type Place,
+} from "../../../../utils/arrangement";
 import { findWidget } from "../../../../widgetRegistry";
 import { WidgetEditMenu } from "../WidgetEditMenu";
 import { WidgetFrame } from "../WidgetFrame";
-import { dashboardGridVariants } from "./DashboardGrid.styles";
+import { dashboardGridStyles as styles, dashboardGridVariants } from "./DashboardGrid.styles";
+import type * as DragLayerModule from "./DragLayer";
 import { getCell } from "./getCell";
+import { useGestures, type DragEngine } from "./useGestures";
 
 /** What the edit mode can do with a widget; missing outside it */
 export type DashboardGridEditing = {
@@ -16,25 +33,83 @@ type DashboardGridProps = {
   mode: GridMode;
   widgets: DashboardWidget[];
   editing?: DashboardGridEditing;
+  /** Opens edit mode when a widget is held with a finger; missing where nothing can be edited */
+  onHold?: () => void;
 };
 
+/** With the grid library, so only for edit mode */
+const loadDragLayer = () => import("./DragLayer");
+
 /** Draws the arrangement for the given grid. A widget missing from the catalogue is not drawn; its place stays empty. */
-export const DashboardGrid = ({ mode, widgets, editing }: DashboardGridProps) => {
+export const DashboardGrid = ({ mode, widgets, editing, onHold }: DashboardGridProps) => {
+  const { t } = useTranslation("common");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [dragLayer, setDragLayer] = useState<typeof DragLayerModule | null>(null);
+  const [engine, setEngine] = useState<DragEngine | null>(null);
+  const [preview, setPreview] = useState<DragLayerModule.Preview | null>(null);
   const grid = getGrid(mode);
+  const isEditing = !!editing;
+
+  useEffect(() => {
+    if (!isEditing) return;
+    let isCurrent = true;
+    loadDragLayer().then(
+      (module) => isCurrent && setDragLayer(module),
+      () => isCurrent && toast.failure(t("start.edit.dragFailed")),
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [isEditing, t]);
+
+  useGestures({ rootRef, isEditing, engine, onHold });
+
+  const isShown = ({ id }: { id: string }) => !!findWidget(id);
+  const shown = arrangeWidgets(preview?.widgets ?? widgets, mode).filter(isShown);
+  const rows = getRowCount(shown.map(({ place }) => place)) + 1;
 
   return (
-    <div className={dashboardGridVariants({ mode })}>
-      {arrangeWidgets(widgets, mode).map(({ id, place, size }) => {
-        const widget = findWidget(id);
-        return (
-          widget && (
+    <div ref={rootRef} className={styles.root} style={editing && { minHeight: `${getGridHeight(rows, mode)}rem` }}>
+      {editing && (
+        <div aria-hidden="true" className={cn(dashboardGridVariants({ mode }), styles.cells)}>
+          {Array.from({ length: rows * GRID_COLUMNS[grid] }, (_, index) => (
+            <span key={index} data-cell className={styles.cell} />
+          ))}
+        </div>
+      )}
+      {editing && dragLayer && (
+        <dragLayer.DragLayer
+          key={grid}
+          rootRef={rootRef}
+          grid={grid}
+          widgets={widgets}
+          onReady={setEngine}
+          onPreview={setPreview}
+          onPlace={editing.onPlace}
+        />
+      )}
+      <div className={dashboardGridVariants({ mode })}>
+        {/* In the order from before the gesture: a widget under a finger must not change its place in the DOM */}
+        {arrangeWidgets(widgets, mode).map(({ id, place: placeBefore }) => {
+          const widget = findWidget(id);
+          const arranged = shown.find((other) => other.id === id);
+          if (!widget || !arranged) return null;
+          const { place, size } = arranged;
+          const isLifted = preview?.id === id;
+          return (
             <WidgetFrame
               key={id}
               widget={widget}
               size={size}
               rows={place.h}
               contentHeight={getContentHeight(place.h, mode)}
+              isOneColumnPhone={grid === "phone" && size === "small"}
               style={getCell(place, mode)}
+              isLifted={isLifted}
+              stretchCorner={
+                // The pulled corner does not jump to the other side on the way
+                engine ? getStretchCorner(isLifted && preview.kind === "stretch" ? placeBefore : place, grid) : undefined
+              }
               editMenu={
                 editing && (
                   <WidgetEditMenu
@@ -47,9 +122,9 @@ export const DashboardGrid = ({ mode, widgets, editing }: DashboardGridProps) =>
                 )
               }
             />
-          )
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 };

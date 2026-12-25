@@ -2064,6 +2064,14 @@
     "endsToday": "ends today",
     "untilDate": "until {{date}}",
     "noneWithDate": "No events with a date",
+    "events_one": "{{count}} event",
+    "events_other": "{{count}} events",
+    "voted": "{{voted}} of {{total}} voted",
+    "votingInProgress": "Voting in progress",
+    "noneWithDateVoting": "No events with a date. {{count}} in voting",
+    "neverUsed": "You have no events yet",
+    "addEvent": "Add an event",
+    "formFailed": "The form could not be loaded. Try again.",
     "untilWeekday": {
       "0": "until Sunday",
       "1": "until Monday",
@@ -2073,5 +2081,33 @@
       "5": "until Friday",
       "6": "until Saturday"
     }
+  },
+  "budgetWidget": {
+    "locked": "The Budget is locked",
+    "forgotPassphrase": "I forgot the passphrase",
+    "notSetUp": "You have no budget yet",
+    "setUp": "Set up the Budget",
+    "hideAmounts": "Hide amounts",
+    "showAmounts": "Show amounts",
+    "amountHidden": "Amount hidden",
+    "noTransactions": "No transactions in {{month}}"
+  },
+  "budgetSummaryWidget": {
+    "balance": "Balance · {{month}}",
+    "income": "Income",
+    "expenses": "Expenses"
+  },
+  "splitsWidget": {
+    "youOwe": "You owe",
+    "youAreOwed": "You are owed",
+    "moreCurrencies_one": "{{count}} more currency",
+    "moreCurrencies_other": "{{count}} more currencies",
+    "youPay": "You pay {{amount}}",
+    "paysYou": "Pays you {{amount}}",
+    "waiting": "Waiting for confirmation",
+    "waitingShort": "Waiting",
+    "none": "You have no split groups yet",
+    "goToSplits": "Go to Splits",
+    "allSettled": "All settled"
   }
 }

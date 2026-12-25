@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 import { Component, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RemoteLoadError } from "../../mf";
 import { WidgetErrorBoundary } from "../../pages/StartView/components/WidgetErrorBoundary";
 import { createCaughtErrorHandler } from "./createCaughtErrorHandler";
 
@@ -14,6 +15,7 @@ const { scopeTags, withScope } = vi.hoisted(() => {
   return { scopeTags, withScope };
 });
 vi.mock("@sentry/react", () => ({ captureException: vi.fn(), withScope }));
+vi.mock("@module-federation/runtime", () => ({ registerRemotes: vi.fn(), loadRemote: vi.fn() }));
 
 const error = new Error("Broken widget");
 const Broken = (): ReactNode => {
@@ -49,6 +51,21 @@ describe("createCaughtErrorHandler", () => {
     expect(report).toHaveBeenCalledTimes(1);
     expect(report).toHaveBeenCalledWith(error, expect.objectContaining({ componentStack: expect.any(String) }));
     expect(tags).toEqual([{ scope: "widget", widget: "calendar", remote: "planning" }]);
+  });
+
+  it("names the app whose module did not load instead of the widget's own", () => {
+    const tags: Record<string, string>[] = [];
+    const NotLoaded = (): ReactNode => {
+      throw new RemoteLoadError("community", "WaitingItems");
+    };
+    render(
+      <WidgetErrorBoundary widgetId="waiting" remote="core" fallback={null} onError={() => {}}>
+        <NotLoaded />
+      </WidgetErrorBoundary>,
+      { onCaughtError: createCaughtErrorHandler(() => void tags.push(scopeTags.current)) },
+    );
+
+    expect(tags).toEqual([{ scope: "widget", widget: "waiting", remote: "community" }]);
   });
 
   it("passes on an error caught by any other boundary without tags", () => {

@@ -1,7 +1,8 @@
 import { MFE_NAMES, type MfeName } from "@flaner/shared/constants";
 import type { WidgetProps } from "@flaner/shared/types";
-import { CalendarDays, type LucideIcon } from "lucide-react";
-import { renewableProvider } from "../mf";
+import { CalendarDays, ChartPie, Disc3, Inbox, Wallet, type LucideIcon } from "lucide-react";
+import { renewableProvider, type RenewableProvider } from "../mf";
+import { waitingWidgetProvider } from "../pages/StartView/components/WaitingWidget";
 import type { WidgetSizes } from "../utils/arrangement";
 
 type WidgetConfig = {
@@ -12,13 +13,22 @@ type WidgetConfig = {
   descriptionKey: string;
   Icon: LucideIcon;
   sizes: WidgetSizes;
-  /** The app the title leads to */
-  path: string;
+  /** The app the title leads to; none for a widget that gathers things from several apps */
+  path?: string;
+  /** The day it was released, "yyyy-MM-dd" */
+  addedAt: string;
+} & (RemoteContent | LocalContent);
+
+type RemoteContent = {
   /** The app's federation name and the module it exposes for the widget (default export, `WidgetProps`) */
   app: MfeName;
   module: string;
-  /** The day it was released, "yyyy-MM-dd" */
-  addedAt: string;
+};
+
+/** Content that lives here in `core` */
+type LocalContent = {
+  app: "core";
+  provider: RenewableProvider<WidgetProps>;
 };
 
 const DEFAULT_SIZES: WidgetConfig["sizes"] = {
@@ -28,6 +38,16 @@ const DEFAULT_SIZES: WidgetConfig["sizes"] = {
 
 // Only widgets that exist: a new one is one more entry in the PR that builds it
 const CONFIG: WidgetConfig[] = [
+  {
+    id: "waiting",
+    nameKey: "start.widgets.waiting.name",
+    descriptionKey: "start.widgets.waiting.description",
+    Icon: Inbox,
+    sizes: DEFAULT_SIZES,
+    app: "core",
+    provider: waitingWidgetProvider,
+    addedAt: "2026-12-24",
+  },
   {
     id: "calendar",
     nameKey: "start.widgets.calendar.name",
@@ -39,10 +59,43 @@ const CONFIG: WidgetConfig[] = [
     module: "CalendarWidget",
     addedAt: "2026-12-24",
   },
+  {
+    id: "splits",
+    nameKey: "start.widgets.splits.name",
+    descriptionKey: "start.widgets.splits.description",
+    Icon: Wallet,
+    sizes: DEFAULT_SIZES,
+    path: "/planning/splits",
+    app: MFE_NAMES.PLANNING,
+    module: "SplitsWidget",
+    addedAt: "2026-12-24",
+  },
+  {
+    id: "budget-summary",
+    nameKey: "start.widgets.budgetSummary.name",
+    descriptionKey: "start.widgets.budgetSummary.description",
+    Icon: ChartPie,
+    sizes: { phone: DEFAULT_SIZES.phone, desktop: { ...DEFAULT_SIZES.desktop, rows: { min: 2, max: 6 } } },
+    path: "/planning/budget/summary",
+    app: MFE_NAMES.PLANNING,
+    module: "BudgetSummaryWidget",
+    addedAt: "2026-12-24",
+  },
+  {
+    id: "spooler",
+    nameKey: "start.widgets.spooler.name",
+    descriptionKey: "start.widgets.spooler.description",
+    Icon: Disc3,
+    sizes: DEFAULT_SIZES,
+    path: "/tools/spooler",
+    app: MFE_NAMES.TOOLS,
+    module: "SpoolerWidget",
+    addedAt: "2026-12-24",
+  },
 ];
 
 export const createWidgetEntry = (widget: WidgetConfig) => {
-  const provider = renewableProvider<WidgetProps>(widget.app, widget.module);
+  const provider = "provider" in widget ? widget.provider : renewableProvider<WidgetProps>(widget.app, widget.module);
   return {
     ...widget,
     get Component() {

@@ -1,6 +1,7 @@
 import type { Bytes, DocumentReference } from "firebase/firestore";
+import type { DashboardArrangement, DashboardDoc } from "../../../packages/core/src/api/dashboards/types";
 import type { FriendRequest, FriendshipDoc } from "../../../packages/community/src/api/users/types";
-import type { Group, GroupInvitation, GroupMember, GroupRole } from "../../../packages/community/src/api/groups/types";
+import type { Group, GroupInvitation, GroupMember, GroupRequest, GroupRole } from "../../../packages/community/src/api/groups/types";
 import { getSlotKey, type EventVotes, type ProposedDateSlot, type SchedulerEvent } from "../../../packages/planning/src/api/events/types";
 import type { AmountsByCurrency, Expense, Settlement, SplitGroup } from "../../../packages/planning/src/api/splits/types";
 import {
@@ -323,6 +324,12 @@ export const seedGroupInvitation = async (group: SeededGroup, invitee: E2EUser, 
   await seedDocument(`users/${invitee.uid}/groupInvitations/${group.id}`, invitation);
 };
 
+/** Seeds `requester`'s pending request to join a group, as `requestJoinGroup` writes it. */
+export const seedJoinRequest = async (group: SeededGroup, requester: E2EUser) => {
+  const request: GroupRequest = { userId: requester.uid, requestedAt: Date.now() };
+  await seedDocument(`groups/${group.id}/requests/${requester.uid}`, request);
+};
+
 export type SeedEventOptions = {
   participants: E2EUser[];
   proposedDates: Pick<ProposedDateSlot, "start" | "end" | "color">[];
@@ -354,6 +361,20 @@ export const seedEvent = async (
   await seedDocument(`events/${event.id}`, event);
   return event;
 };
+
+/** Seeds the saved arrangement of `owner`'s dashboard: only these widgets, and no quick actions unless given. */
+export const seedDashboard = async (owner: E2EUser, widgets: DashboardArrangement["widgets"], quickActions: string[] = []) => {
+  const dashboard: DashboardDoc = { arrangement: { widgets, quickActions } };
+  await seedDocument(`dashboards/${owner.uid}`, dashboard);
+};
+
+/** Seeds a dashboard with the Calendar alone, in its place on the default one, so new default widgets don't change a test. */
+export const seedCalendarOnly = (owner: E2EUser) =>
+  seedDashboard(
+    owner,
+    [{ id: "calendar", phone: { x: 0, y: 3, w: 1, h: 2 }, desktop: { x: 3, y: 0, w: 3, h: 3 } }],
+    ["addEvent", "addTransaction"],
+  );
 
 export type SeedTemplateOptions = Partial<Pick<FilamentTemplate, "material" | "type" | "colorName" | "colorHex" | "defaultWeight">>;
 

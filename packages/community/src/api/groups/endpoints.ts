@@ -29,7 +29,16 @@ import {
   type QueryDocumentSnapshot,
   type WriteBatch,
 } from "firebase/firestore";
-import type { Group, GroupInvitation, GroupMember, GroupRequest, GroupRole, RolePermissionsMap } from "./types";
+import { hasGroupPermission } from "./permissions";
+import type {
+  Group,
+  GroupInvitation,
+  GroupMember,
+  GroupRequest,
+  GroupRole,
+  RolePermissionsMap,
+  UserJoinRequest,
+} from "./types";
 
 const refs = {
   groups: () => collection(fb.firestore, "groups").withConverter(firestoreConverter<Group>()),
@@ -320,6 +329,35 @@ export const getGroupRequests = async (groupId: string): Promise<GroupRequest[]>
   }
 };
 
+const toUserJoinRequests = (group: Group, requests: GroupRequest[]): UserJoinRequest[] =>
+  requests.map((request) => ({ ...request, groupId: group.id, groupName: group.name }));
+
+// Access just lost is not a failure: there is simply nothing to read any more
+const unlessDenied = async <T>(read: Promise<T>): Promise<T | undefined> => {
+  try {
+    return await read;
+  } catch (error) {
+    if (error instanceof FirebaseError && error.code === "permission-denied") return undefined;
+    throw error;
+  }
+};
+
+// Join requests of every group where the user may accept them; other groups are not asked (the rules would deny it).
+// Unlike `getGroup` / `getGroupRequests` it fails when a read fails, so that nobody is told that nothing waits
+export const getUserJoinRequests = async (userId: string): Promise<UserJoinRequest[]> => {
+  const membersSnap = await getDocs(query(refs.membersGroup(), where("userId", "==", userId)));
+  const requests = await Promise.all(
+    membersSnap.docs.map(async (d) => {
+      const groupId = d.ref.parent.parent?.id;
+      const group = groupId && (await unlessDenied(getDoc(refs.group(groupId))))?.data();
+      if (!group || !hasGroupPermission(group, d.data().role, "manageRequests")) return [];
+      const requestsSnap = await unlessDenied(getDocs(refs.requests(group.id)));
+      return toUserJoinRequests(group, requestsSnap?.docs.map((request) => request.data()) ?? []);
+    }),
+  );
+  return requests.flat();
+};
+
 // Check if user has requested to join a group
 export const getUserGroupRequest = async (groupId: string, userId: string): Promise<GroupRequest | null> => {
   try {
@@ -421,14 +459,8 @@ export const getUserGroupInvitations = async (userId: string): Promise<GroupInvi
     console.warn("Reading user groupInvitations subcollection failed:", _e);
   }
 
-  try {
-    const q = query(refs.invitationsGroup(), where("userId", "==", userId));
-    const cgSnap = await getDocs(q);
-    return cgSnap.docs.map((d) => d.data());
-  } catch (_e) {
-    console.warn("collectionGroup invitations query failed:", _e);
-    return [];
-  }
+  const cgSnap = await getDocs(query(refs.invitationsGroup(), where("userId", "==", userId)));
+  return cgSnap.docs.map((d) => d.data());
 };
 
 export const subscribeToUserGroupInvitations = (
@@ -437,12 +469,18 @@ export const subscribeToUserGroupInvitations = (
   onError: (error: FirestoreError) => void,
 ) => {
   if (!userId) return () => {};
+  let snapshots = 0;
   return onSnapshot(
     refs.userInvitations(userId),
     async (snap) => {
+      snapshots += 1;
+      const current = snapshots;
       let items = snap.docs.map((d) => d.data());
-      if (items.length === 0) {
-        items = await getUserGroupInvitations(userId);
+      // Only the first answer may lack a mirror; later an empty one means that the last invitation was answered
+      if (items.length === 0 && current === 1) {
+        items = await getUserGroupInvitations(userId).catch(() => []);
+        // A newer snapshot came in the meantime
+        if (current !== snapshots) return;
       }
       callback(items);
     },
@@ -508,22 +546,30 @@ export const subscribeToUserGroupRequest = (
     onError,
   );
 
+type Membership = { group: Group; role: GroupRole };
+
 // Memberships come from one collection-group listener; each group doc gets its own listener so renames,
 // type changes etc. show up live. Emits only once every current group has loaded, to avoid a partial list.
 // A group listener error means the user just lost access to it (removed), which the memberships listener
 // reports next, so that group is dropped instead of failing the whole list.
-export const subscribeToUserGroups = (
+const subscribeToMemberships = (
   userId: string,
-  onUpdate: (groups: Group[]) => void,
+  onUpdate: (memberships: Membership[]) => void,
   onError: OnError,
 ): Unsubscribe => {
   const groupListeners = new Map<string, Unsubscribe>();
   const groups = new Map<string, Group | null>();
-  let groupIds: string[] = [];
+  let roles = new Map<string, GroupRole>();
 
   const emit = () => {
-    if (groupIds.some((id) => !groups.has(id))) return;
-    onUpdate(groupIds.flatMap((id) => groups.get(id) ?? []));
+    const entries = [...roles];
+    if (entries.some(([id]) => !groups.has(id))) return;
+    onUpdate(
+      entries.flatMap(([id, role]) => {
+        const group = groups.get(id);
+        return group ? [{ group, role }] : [];
+      }),
+    );
   };
 
   // A new membership from a local, not yet committed write (create, join, accept) is skipped until the server
@@ -532,19 +578,21 @@ export const subscribeToUserGroups = (
     query(refs.membersGroup(), where("userId", "==", userId)),
     { includeMetadataChanges: true },
     (snap) => {
-      groupIds = snap.docs.flatMap((d) => {
-        const id = d.ref.parent.parent?.id;
-        return id && (!d.metadata.hasPendingWrites || groupListeners.has(id)) ? [id] : [];
-      });
+      roles = new Map(
+        snap.docs.flatMap((d): [string, GroupRole][] => {
+          const id = d.ref.parent.parent?.id;
+          return id && (!d.metadata.hasPendingWrites || groupListeners.has(id)) ? [[id, d.data().role]] : [];
+        }),
+      );
 
       groupListeners.forEach((unsubscribe, id) => {
-        if (groupIds.includes(id)) return;
+        if (roles.has(id)) return;
         unsubscribe();
         groupListeners.delete(id);
         groups.delete(id);
       });
 
-      groupIds.forEach((id) => {
+      roles.forEach((_role, id) => {
         if (groupListeners.has(id)) return;
         groupListeners.set(
           id,
@@ -570,5 +618,72 @@ export const subscribeToUserGroups = (
   return () => {
     unsubscribeMembers();
     groupListeners.forEach((unsubscribe) => unsubscribe());
+  };
+};
+
+export const subscribeToUserGroups = (
+  userId: string,
+  onUpdate: (groups: Group[]) => void,
+  onError: OnError,
+): Unsubscribe => subscribeToMemberships(userId, (memberships) => onUpdate(memberships.map(({ group }) => group)), onError);
+
+// One listener per group where the user may accept join requests, started and stopped as their permission changes.
+// Emits only once every such group has answered, to avoid a partial list.
+export const subscribeToUserJoinRequests = (
+  userId: string,
+  onUpdate: (requests: UserJoinRequest[]) => void,
+  onError: OnError,
+): Unsubscribe => {
+  const requestListeners = new Map<string, Unsubscribe>();
+  const requests = new Map<string, GroupRequest[]>();
+  let managedGroups: Group[] = [];
+
+  const emit = () => {
+    if (managedGroups.some(({ id }) => !requests.has(id))) return;
+    onUpdate(managedGroups.flatMap((group) => toUserJoinRequests(group, requests.get(group.id) ?? [])));
+  };
+
+  const unsubscribeMemberships = subscribeToMemberships(
+    userId,
+    (memberships) => {
+      managedGroups = memberships.flatMap(({ group, role }) =>
+        hasGroupPermission(group, role, "manageRequests") ? [group] : [],
+      );
+
+      requestListeners.forEach((unsubscribe, id) => {
+        if (managedGroups.some((group) => group.id === id)) return;
+        unsubscribe();
+        requestListeners.delete(id);
+        requests.delete(id);
+      });
+
+      managedGroups.forEach(({ id }) => {
+        if (requestListeners.has(id)) return;
+        requestListeners.set(
+          id,
+          subscribeToGroupRequests(
+            id,
+            (groupRequests) => {
+              requests.set(id, groupRequests);
+              emit();
+            },
+            (error) => {
+              if (error.code !== "permission-denied") return onError(error);
+              // The permission was just taken away, which the memberships report next
+              requests.set(id, []);
+              emit();
+            },
+          ),
+        );
+      });
+
+      emit();
+    },
+    onError,
+  );
+
+  return () => {
+    unsubscribeMemberships();
+    requestListeners.forEach((unsubscribe) => unsubscribe());
   };
 };

@@ -35,6 +35,7 @@ export default defineConfig({
         './navigation': './src/navigation.ts',
         './notificationTargets': './src/notificationTargets.ts',
         './notificationAnswers': './src/notificationAnswers.ts',
+        './WaitingItems': './src/components/WaitingItems/WaitingItems.tsx',
       },
       shared: sharedFederationConfig,
       dts: federationDts,

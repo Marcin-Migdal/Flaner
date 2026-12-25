@@ -40,11 +40,16 @@ export function lazyProvider<Props = unknown>(alias: string, exposeName: string)
   });
 }
 
+export type RenewableProvider<Props> = {
+  readonly Component: ComponentType<Props>;
+  renew: () => void;
+};
+
 /**
  * `lazyProvider` that can be asked to load again. React remembers a failed lazy load for good, so a retry needs a new
  * lazy component: call `renew()` once the failure reached an error boundary, then mount `Component` anew.
  */
-export function renewableProvider<Props = unknown>(alias: string, exposeName: string) {
+export function renewableProvider<Props = unknown>(alias: string, exposeName: string): RenewableProvider<Props> {
   let Component = lazyProvider<Props>(alias, exposeName);
   return {
     get Component() {

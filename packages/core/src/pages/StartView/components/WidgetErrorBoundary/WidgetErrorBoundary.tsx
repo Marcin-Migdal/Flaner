@@ -1,5 +1,6 @@
 import { logError } from "@flaner/shared/utils";
 import { Component, type ReactNode } from "react";
+import { RemoteLoadError } from "../../../../mf";
 
 type WidgetErrorBoundaryProps = {
   widgetId: string;
@@ -18,13 +19,15 @@ export class WidgetErrorBoundary extends Component<WidgetErrorBoundaryProps, { h
     return { hasFailed: true };
   }
 
-  /** Sentry tags of its errors */
-  get tags() {
-    return { widget: this.props.widgetId, remote: this.props.remote };
+  /** Sentry tags of an error it caught (React types what is thrown as `unknown`) */
+  tagsOf(error: unknown) {
+    const { widgetId, remote } = this.props;
+    // A widget of `core` gathers from several apps: the one that did not load is named
+    return { widget: widgetId, remote: error instanceof RemoteLoadError ? error.remote : remote };
   }
 
   override componentDidCatch(error: Error) {
-    logError("widget", error, { operation: this.props.widgetId, tags: this.tags });
+    logError("widget", error, { operation: this.props.widgetId, tags: this.tagsOf(error) });
     this.props.onError();
   }
 

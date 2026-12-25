@@ -2155,6 +2155,16 @@
     "endsToday": "kończy się dziś",
     "untilDate": "do {{date}}",
     "noneWithDate": "Brak wydarzeń z terminem",
+    "events_one": "{{count}} wydarzenie",
+    "events_few": "{{count}} wydarzenia",
+    "events_many": "{{count}} wydarzeń",
+    "events_other": "{{count}} wydarzenia",
+    "voted": "{{voted}} z {{total}} zagłosowało",
+    "votingInProgress": "Trwa głosowanie",
+    "noneWithDateVoting": "Brak wydarzeń z terminem. W głosowaniu: {{count}}",
+    "neverUsed": "Nie masz jeszcze żadnych wydarzeń",
+    "addEvent": "Dodaj wydarzenie",
+    "formFailed": "Nie udało się wczytać formularza. Spróbuj ponownie.",
     "untilWeekday": {
       "0": "do niedzieli",
       "1": "do poniedziałku",
@@ -2164,5 +2174,35 @@
       "5": "do piątku",
       "6": "do soboty"
     }
+  },
+  "budgetWidget": {
+    "locked": "Budżet jest zablokowany",
+    "forgotPassphrase": "Nie pamiętam hasła",
+    "notSetUp": "Nie masz jeszcze budżetu",
+    "setUp": "Skonfiguruj budżet",
+    "hideAmounts": "Ukryj kwoty",
+    "showAmounts": "Pokaż kwoty",
+    "amountHidden": "Kwota ukryta",
+    "noTransactions": "Brak transakcji: {{month}}"
+  },
+  "budgetSummaryWidget": {
+    "balance": "Saldo · {{month}}",
+    "income": "Przychody",
+    "expenses": "Wydatki"
+  },
+  "splitsWidget": {
+    "youOwe": "Do oddania",
+    "youAreOwed": "Do odzyskania",
+    "moreCurrencies_one": "jeszcze {{count}} waluta",
+    "moreCurrencies_few": "jeszcze {{count}} waluty",
+    "moreCurrencies_many": "jeszcze {{count}} walut",
+    "moreCurrencies_other": "jeszcze {{count}} waluty",
+    "youPay": "Oddajesz {{amount}}",
+    "paysYou": "Oddaje Ci {{amount}}",
+    "waiting": "Czeka na potwierdzenie",
+    "waitingShort": "Czeka",
+    "none": "Nie masz jeszcze rozliczeń",
+    "goToSplits": "Przejdź do Rozliczeń",
+    "allSettled": "Wszystko rozliczone"
   }
 }

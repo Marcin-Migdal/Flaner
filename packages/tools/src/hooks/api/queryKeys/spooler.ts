@@ -6,6 +6,9 @@ import type { RecordUsageInput, UndoPrintInput } from "../../../api/spools";
 // Child keys extend their parent, so invalidating the parent refreshes them too.
 export const spoolerKeys = {
   spools: (uid: string) => ["spooler", "spools", uid],
+  /** Unfinished spools and whether there are any at all (Start's widget); nested, so every spool write refreshes them. */
+  activeSpools: (uid: string) => [...spoolerKeys.spools(uid), "active"],
+  hasSpools: (uid: string) => [...spoolerKeys.spools(uid), "any"],
   /** Spools made from one template; nested under `spools`, so every spool / template write refreshes it. */
   associatedSpools: (uid: string, templateId: string) => [...spoolerKeys.spools(uid), "associated", templateId],
   prints: (spoolId: string) => ["spooler", "prints", spoolId],

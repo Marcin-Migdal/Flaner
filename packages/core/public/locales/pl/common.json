@@ -49,7 +49,9 @@
     "edit": {
       "open": "Edytuj",
       "title": "Edycja dashboardu",
-      "hint": "Otwórz menu ⋮ widżetu, żeby zmienić jego rozmiar albo go usunąć.",
+      "hint": "Przeciągnij widżet, żeby go przenieść. Za róg zmienisz jego rozmiar.",
+      "hintTouch": "Przytrzymaj widżet, żeby go przenieść. Za róg zmienisz jego rozmiar.",
+      "dragFailed": "Nie udało się wczytać przeciągania. Odśwież stronę albo użyj menu ⋮ widżetu.",
       "undo": "Cofnij",
       "done": "Gotowe",
       "menu": "Opcje widżetu {{name}}",
@@ -75,6 +77,10 @@
     "saveFailed": "Nie udało się zapisać Twojego dashboardu",
     "empty": "Nie masz tu żadnych widżetów",
     "allCount": "Wszystkie ({{count}})",
+    "waitingCount_one": "{{count}} sprawa czeka",
+    "waitingCount_few": "{{count}} sprawy czekają",
+    "waitingCount_many": "{{count}} spraw czeka",
+    "waitingCount_other": "{{count}} sprawy czeka",
     "widgetFailed": "Nie udało się wczytać",
     "widgetFailedAgain": "Nadal nie udało się wczytać",
     "widgetSlow": "To trwa dłużej niż zwykle",
@@ -82,9 +88,26 @@
     "widgetRetry": "Spróbuj ponownie",
     "refreshPage": "Odśwież stronę",
     "widgets": {
+      "waiting": {
+        "name": "Czeka na Ciebie",
+        "description": "Prośby i zaproszenia, na które ktoś czeka",
+        "empty": "Nic na Ciebie nie czeka"
+      },
       "calendar": {
         "name": "Terminarz",
         "description": "Najbliższe wydarzenia i ile dni do nich zostało"
+      },
+      "budgetSummary": {
+        "name": "Budżet",
+        "description": "Saldo, przychody i wydatki w tym miesiącu"
+      },
+      "splits": {
+        "name": "Rozliczenia",
+        "description": "Ile masz do oddania i odzyskania oraz w których rozliczeniach"
+      },
+      "spooler": {
+        "name": "Spooler",
+        "description": "Szpule, które się kończą, i ile filamentu zostało na pozostałych"
       }
     },
     "quickActions": {

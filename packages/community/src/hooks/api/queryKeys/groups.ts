@@ -12,6 +12,7 @@ export const groupKeys = {
   pendingInvitations: (groupId: string) => [...groupKeys.group(groupId), "pendingInvitations"],
   userRequest: (groupId: string, uid: string) => [...groupKeys.group(groupId), "userRequest", uid],
   userGroups: (uid: string) => ["groups", "user", uid],
+  userJoinRequests: (uid: string) => ["groups", "userJoinRequests", uid],
   userInvitations: (uid: string) => ["groups", "userInvitations", uid],
   /** Every global search (any query); a search result shows the group's name / avatar / visibility. */
   searchAll: () => ["groups", "search"],

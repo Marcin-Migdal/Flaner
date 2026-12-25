@@ -35,6 +35,21 @@ export const fetchSpools = async (userId: string): Promise<FilamentSpool[]> => {
   });
 };
 
+/** Unfinished spools, the fewest grams first. */
+export const fetchActiveSpools = async (userId: string): Promise<FilamentSpool[]> => {
+  const q = query(spoolRefs.spools(), where("userId", "==", userId), where("isFinished", "==", false));
+  const snap = await getDocs(q);
+  const items = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+
+  return items.sort((a, b) => a.currentWeight - b.currentWeight || a.name.localeCompare(b.name));
+};
+
+/** Whether the user has any spool, finished ones included; reads one document at most. */
+export const fetchHasSpools = async (userId: string): Promise<boolean> => {
+  const snap = await getDocs(query(spoolRefs.spools(), where("userId", "==", userId), limit(1)));
+  return !snap.empty;
+};
+
 export const addSpool = async (
   userId: string,
   data: SpoolInput,
