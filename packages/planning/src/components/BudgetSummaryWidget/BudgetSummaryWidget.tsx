@@ -7,9 +7,9 @@ import type { BudgetCategoryTree, BudgetMonth, BudgetTransaction } from "../../a
 import { useGetBudgetCategoriesQuery } from "../../hooks/api/query/useGetBudgetCategoriesQuery";
 import { useBudgetMonthTransactions } from "../../hooks/useBudgetMonthTransactions";
 import { useBudgetWidgetMonth } from "../../hooks/useBudgetWidgetMonth";
-import { useIsWide } from "../../hooks/useIsWide";
 import { buildSpendingBreakdown, compareWithPreviousMonth, shiftMonth } from "../../utils/budgetSummary";
 import { BudgetWidget, budgetWidgetMeta, NoTransactions } from "../BudgetWidget";
+import { useIsWide } from "../CalendarWidget/useIsWide";
 import { donutVariants, summaryVariants } from "./BudgetSummaryWidget.styles";
 import { SpendingList } from "./components/SpendingList";
 import { SummaryTotals } from "./components/SummaryTotals";

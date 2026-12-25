@@ -44,7 +44,7 @@ const Change = ({ change, currency, kind }: ChangeProps) => {
       <span className={changeWordVariants({ kind })}>
         {t(change > 0 ? "budgetSummaryWidget.changeUp" : "budgetSummaryWidget.changeDown")}{" "}
       </span>
-      <BudgetAmount value={Math.abs(change)} currency={currency} size="change" tone="muted" />
+      <BudgetAmount value={Math.abs(change)} currency={currency} size="note" tone="muted" />
     </dd>
   );
 };

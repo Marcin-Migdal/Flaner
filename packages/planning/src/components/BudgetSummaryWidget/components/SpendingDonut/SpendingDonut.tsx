@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
 import type { BudgetMonth } from "../../../../api/budget";
 import { useHiddenAmounts } from "../../../../hooks/useHiddenAmounts";
-import { useIsWide } from "../../../../hooks/useIsWide";
+import { useIsWide } from "../../../CalendarWidget/useIsWide";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
 import type { SpendingBreakdown } from "../../../../utils/budgetSummary";
 import { formatShortened } from "../../../BudgetAmounts";
