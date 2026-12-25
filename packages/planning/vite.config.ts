@@ -37,6 +37,7 @@ export default defineConfig({
         './CalendarWidget': './src/components/CalendarWidget/CalendarWidget.tsx',
         './BudgetSummaryWidget': './src/components/BudgetSummaryWidget/BudgetSummaryWidget.tsx',
         './BudgetTransactionsWidget': './src/components/BudgetTransactionsWidget/BudgetTransactionsWidget.tsx',
+        './BudgetPlannerWidget': './src/components/BudgetPlannerWidget/BudgetPlannerWidget.tsx',
         './SplitsWidget': './src/components/SplitsWidget/SplitsWidget.tsx',
         './WaitingItems': './src/components/WaitingItems/WaitingItems.tsx',
         './AddEventForm': './src/components/AddEventForm/AddEventForm.tsx',

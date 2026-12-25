@@ -256,8 +256,12 @@ export class BudgetTransactionsPage {
       .click();
   }
 
+  get recurringTab(): Locator {
+    return this.page.getByRole("tab", { name: /^(recurring|cykliczne)$/i });
+  }
+
   async openRecurringTab() {
-    await this.page.getByRole("tab", { name: /^(recurring|cykliczne)$/i }).click();
+    await this.recurringTab.click();
   }
 
   /** Type → Relevance: Excluded, from the filter toolbar (shown in an empty month too). */

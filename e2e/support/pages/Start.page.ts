@@ -257,6 +257,16 @@ export class StartPage {
     return this.widget("Budget").getByRole("definition");
   }
 
+  /** A limit in the Planner widget, by its category. */
+  plannerLimit(category: string): Locator {
+    return this.widget("Planner").getByRole("list", { name: "Limits" }).getByRole("link", { name: category });
+  }
+
+  /** An upcoming recurring expense in the Planner widget. */
+  plannerRecurring(payee: string): Locator {
+    return this.widget("Planner").getByRole("list", { name: "Upcoming recurring" }).getByRole("link", { name: payee });
+  }
+
   /** Drags a widget with the mouse by whole cells, from the middle of its header. Only in edit mode. */
   async dragWidget(name: string, columns: number, rows: number) {
     await this.corner(name).waitFor();

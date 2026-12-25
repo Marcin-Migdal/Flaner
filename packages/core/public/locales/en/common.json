@@ -107,6 +107,10 @@
         "name": "Transactions",
         "description": "This month's latest transactions and how many are waiting for review"
       },
+      "budgetPlanner": {
+        "name": "Planner",
+        "description": "What is left of this month's plan, limits and upcoming recurring expenses"
+      },
       "splits": {
         "name": "Splits",
         "description": "How much you owe and are owed, and in which split groups"

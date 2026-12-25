@@ -1,6 +1,6 @@
 import { MFE_NAMES, type MfeName } from "@flaner/shared/constants";
 import type { WidgetProps } from "@flaner/shared/types";
-import { CalendarDays, ChartPie, Disc3, Inbox, Receipt, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartPie, Disc3, Inbox, PiggyBank, Receipt, Wallet, type LucideIcon } from "lucide-react";
 import { renewableProvider, type RenewableProvider } from "../mf";
 import { waitingWidgetProvider } from "../pages/StartView/components/WaitingWidget";
 import type { WidgetSizes } from "../utils/arrangement";
@@ -91,6 +91,17 @@ const CONFIG: WidgetConfig[] = [
     app: MFE_NAMES.PLANNING,
     module: "BudgetTransactionsWidget",
     addedAt: "2026-12-24",
+  },
+  {
+    id: "budget-planner",
+    nameKey: "start.widgets.budgetPlanner.name",
+    descriptionKey: "start.widgets.budgetPlanner.description",
+    Icon: PiggyBank,
+    sizes: DEFAULT_SIZES,
+    path: "/planning/budget/planner",
+    app: MFE_NAMES.PLANNING,
+    module: "BudgetPlannerWidget",
+    addedAt: "2026-12-25",
   },
   {
     id: "spooler",
