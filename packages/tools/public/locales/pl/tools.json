@@ -223,6 +223,8 @@
     "noTemplate": "Najpierw dodaj szablon",
     "spool": "Szpula",
     "pickSpool": "Wybierz szpulę",
+    "loadFailed": "Nie udało się wczytać",
+    "tryAgain": "Spróbuj ponownie",
     "offline": "Niedostępne bez połączenia"
   },
   "toasts": {

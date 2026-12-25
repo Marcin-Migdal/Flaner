@@ -23,8 +23,8 @@ type QuickUsageModalProps = {
   spool?: FilamentSpool;
   /** The print emptied the spool: the result read in the transaction (spool after the print, carryover). */
   onRunOut?: (result: RecordUsageResult) => void;
-  /** Above the form: Start's choice of the spool. */
-  children?: React.ReactNode;
+  /** Chooses the spool, on Start only. */
+  spoolField?: React.ReactNode;
 };
 
 export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
@@ -32,7 +32,7 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
   onClose,
   spool,
   onRunOut,
-  children,
+  spoolField,
 }) => {
   const { t, i18n } = useToolsTranslations();
   const { data: startupWaste = 1.5 } = useGetStartupWasteQuery();
@@ -65,8 +65,7 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
   const grams = (value: number) => formatGrams(value, i18n.language);
 
   const handleClose = () => {
-    // Without values, so that the input is emptied too: Start keeps this mounted between openings
-    reset();
+    reset({ modelWeight: undefined });
     onClose();
   };
 
@@ -85,7 +84,7 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
 
         <FormProvider {...methods}>
           <form onSubmit={handleSubmit(onFormSubmit)} className={styles.form}>
-            {children}
+            {spoolField}
             {spool && (
               // The drawing already shows the spool after the print
               <SpoolSummary

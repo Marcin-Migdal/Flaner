@@ -157,6 +157,51 @@ describe("RecordPrintForm", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("when the templates for the next spool do not load, says so and keeps what did not fit for another try", async () => {
+    vi.mocked(spoolsApi.recordSpoolUsage).mockResolvedValue({
+      spool: { ...white, currentWeight: 0, isFinished: true, finishedAt: 2 },
+      carryover: 15.5,
+    });
+    vi.mocked(templatesApi.fetchTemplates).mockRejectedValueOnce(new Error("unavailable"));
+    const user = userEvent.setup();
+    const { rerender } = renderForm({ initialSpoolId: "white" });
+    await user.type(await weight(), "100");
+    await user.click(save());
+    rerender(<RecordPrintForm open={false} onOpenChange={onOpenChange} initialSpoolId="white" />);
+    await user.click(await screen.findByRole("button", { name: "Add new spool" }));
+
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByLabelText("Left now")).toHaveValue(984.5);
+  });
+
+  it("asks for the spools at every opening, so one added elsewhere in the meantime is not missed", async () => {
+    vi.mocked(spoolsApi.fetchActiveSpools).mockResolvedValue([white]);
+    const { rerender } = renderForm();
+    await weight();
+    rerender(<RecordPrintForm open={false} onOpenChange={onOpenChange} />);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    vi.mocked(spoolsApi.fetchActiveSpools).mockResolvedValue([white, red]);
+    rerender(<RecordPrintForm open onOpenChange={onOpenChange} />);
+    expect(await screen.findByText("Choose a spool")).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+  });
+
+  it("the next print can be recorded while the previous one is still being saved", async () => {
+    vi.mocked(spoolsApi.recordSpoolUsage).mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    const { rerender } = renderForm({ initialSpoolId: "white" });
+    await user.type(await weight(), "10");
+    await user.click(save());
+    rerender(<RecordPrintForm open={false} onOpenChange={onOpenChange} initialSpoolId="white" />);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    rerender(<RecordPrintForm open onOpenChange={onOpenChange} initialSpoolId="red" />);
+    await user.type(await weight(), "20");
+    await user.click(save());
+    await waitFor(() => expect(spoolsApi.recordSpoolUsage).toHaveBeenLastCalledWith("red", 22));
+  });
+
   it("without an unfinished spool explains what is missing and leads to the Spooler", async () => {
     vi.mocked(spoolsApi.fetchActiveSpools).mockResolvedValue([]);
     renderForm();

@@ -217,6 +217,8 @@
     "noTemplate": "Add a template first",
     "spool": "Spool",
     "pickSpool": "Choose a spool",
+    "loadFailed": "Could not load",
+    "tryAgain": "Try again",
     "offline": "Not available offline"
   },
   "toasts": {

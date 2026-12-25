@@ -1,5 +1,4 @@
 import type { QuickActionFormProps } from "@flaner/shared/types";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@flaner/ui-components";
 import { useState } from "react";
 import type { RecordUsageResult, SpoolInput } from "../../api/spools";
 import { useGetActiveSpoolsQuery } from "../../hooks/api/query/useGetActiveSpoolsQuery";
@@ -19,12 +18,15 @@ export type RecordPrintFormProps = QuickActionFormProps & {
 
 /**
  * "Record a print" on Start: the quick action (loaded by core through the `./RecordPrintForm` expose) and the button at
- * a spool in the Spooler widget. Throws when the spools could not load.
+ * a spool in the Spooler widget.
  */
 export const RecordPrintForm = ({ open = false, onOpenChange, initialSpoolId }: RecordPrintFormProps) => {
   const { t } = useToolsTranslations();
-  const { data, error, fetchStatus } = useGetActiveSpoolsQuery({ meta: SPOOLER_WIDGET_META });
+  // Disabled while closed, so every opening asks again
+  const query = useGetActiveSpoolsQuery({ meta: SPOOLER_WIDGET_META, enabled: open });
   const [hasStarted, setHasStarted] = useState(false);
+  // A new form each time: it starts empty, and a print that is still being saved does not block the next one
+  const [openingCount, setOpeningCount] = useState(0);
   const [spoolId, setSpoolId] = useState<string>();
   // As in the Spooler: a print that emptied its spool offers the next one, with the carryover taken from it
   const [runOut, setRunOut] = useState<RecordUsageResult | null>(null);
@@ -32,37 +34,35 @@ export const RecordPrintForm = ({ open = false, onOpenChange, initialSpoolId }: 
 
   // The only spool of an old list may not be the only one now, so choosing it waits for the new list
   const isChoosing = open && !hasStarted && !initialSpoolId;
-  const spools = isChoosing && fetchStatus === "fetching" ? undefined : data;
+  const spools = isChoosing && query.fetchStatus === "fetching" ? undefined : query.data;
 
   if (open && !hasStarted && spools?.length) {
     setHasStarted(true);
+    setOpeningCount(openingCount + 1);
     // With several, a wrong guess would spoil two weights
     setSpoolId(initialSpoolId ?? (spools.length === 1 ? spools[0].id : undefined));
   }
   if (!open && hasStarted) setHasStarted(false);
 
-  if (!data && error) throw error;
-
   return (
     <>
       {spools?.length ? (
         <QuickUsageModal
+          key={openingCount}
           isOpen={open}
           onClose={() => onOpenChange?.(false)}
           spool={spools.find(({ id }) => id === spoolId)}
           onRunOut={setRunOut}
-        >
-          <SpoolField spools={spools} value={spoolId} onPick={setSpoolId} />
-        </QuickUsageModal>
+          spoolField={<SpoolField spools={spools} value={spoolId} onPick={setSpoolId} />}
+        />
       ) : (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{t("spooler.spools.recordPrint")}</DialogTitle>
-            </DialogHeader>
-            <SpoolerUnavailable fetchStatus={fetchStatus} reason={t("quickActions.noActiveSpool")} />
-          </DialogContent>
-        </Dialog>
+        <SpoolerUnavailable
+          open={open}
+          onOpenChange={onOpenChange}
+          title={t("spooler.spools.recordPrint")}
+          query={query}
+          reason={t("quickActions.noActiveSpool")}
+        />
       )}
       <CloneSpoolPromptModal
         isOpen={!!runOut}
