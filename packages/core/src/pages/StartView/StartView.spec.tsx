@@ -18,6 +18,7 @@ vi.mock("@module-federation/runtime", () => ({ registerRemotes: vi.fn(), loadRem
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => Promise.resolve({}),
   saveDashboardArrangement: () => Promise.resolve(),
+  dismissWidgets: () => Promise.resolve(),
 }));
 
 /** jsdom does no layout: the dashboard is as wide as the test says, and resizing reaches its ResizeObserver */

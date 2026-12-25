@@ -1,6 +1,6 @@
 // Runs against the Firestore + Auth emulators with the real security rules: `npm run test:emulator`.
 import { setupEmulator } from "@flaner/test-utils/emulator";
-import { getDashboard, saveDashboardArrangement } from "./endpoints";
+import { dismissWidgets, getDashboard, saveDashboardArrangement } from "./endpoints";
 import type { DashboardArrangement } from "./types";
 
 const { signInAs, seed, read } = setupEmulator();
@@ -44,11 +44,33 @@ describe("dashboards endpoints", () => {
     });
   });
 
+  it("dismissWidgets adds the ids for a user who never edited, who stays one", async () => {
+    await signInAs("user-1");
+
+    await dismissWidgets("user-1", ["shopping", "recipes"]);
+
+    expect(await read("dashboards/user-1")).toEqual({ dismissedWidgets: ["shopping", "recipes"] });
+    expect(await getDashboard("user-1")).not.toHaveProperty("arrangement");
+  });
+
+  it("dismissWidgets leaves the arrangement and the ids dismissed on another device alone", async () => {
+    await seed({ "dashboards/user-1": { arrangement: arrangement("calendar"), dismissedWidgets: ["shopping"] } });
+    await signInAs("user-1");
+
+    await dismissWidgets("user-1", ["shopping", "recipes"]);
+
+    expect(await read("dashboards/user-1")).toEqual({
+      arrangement: arrangement("calendar"),
+      dismissedWidgets: ["shopping", "recipes"],
+    });
+  });
+
   it("nobody reads or saves someone else's dashboard", async () => {
     await seed({ "dashboards/user-2": { arrangement: arrangement("calendar") } });
     await signInAs("user-1");
 
     await expect(getDashboard("user-2")).rejects.toMatchObject({ code: "permission-denied" });
     await expect(saveDashboardArrangement("user-2", arrangement())).rejects.toMatchObject({ code: "permission-denied" });
+    await expect(dismissWidgets("user-2", ["shopping"])).rejects.toMatchObject({ code: "permission-denied" });
   });
 });

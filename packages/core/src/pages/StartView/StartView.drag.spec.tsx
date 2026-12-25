@@ -21,6 +21,7 @@ const account = vi.hoisted(() => ({ save: vi.fn<(arrangement: DashboardArrangeme
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => Promise.resolve({}),
   saveDashboardArrangement: (_uid, arrangement) => account.save(arrangement),
+  dismissWidgets: () => Promise.resolve(),
 }));
 
 /** Says how it is drawn and counts its own clicks, so a restarted widget shows */

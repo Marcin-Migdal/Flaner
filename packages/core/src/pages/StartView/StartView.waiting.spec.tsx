@@ -26,6 +26,7 @@ const ARRANGEMENT: DashboardArrangement = {
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => Promise.resolve({ arrangement: ARRANGEMENT }),
   saveDashboardArrangement: () => Promise.resolve(),
+  dismissWidgets: () => Promise.resolve(),
 }));
 
 const answered = vi.fn<(id: string, answer: string, uid: string) => Promise<void>>();

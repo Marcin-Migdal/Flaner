@@ -1,25 +1,36 @@
+import { useAuth } from "@flaner/shared/context";
 import { useToday } from "@flaner/shared/hooks";
 import { Button, EmptyState, PageHeader } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
 import { enUS, pl } from "date-fns/locale";
 import { CloudAlert, House, LayoutDashboard, Pencil, Plus } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import type { DashboardArrangement } from "../../api/dashboards";
 import { useDashboardQuery, useSaveDashboardMutation } from "../../hooks";
 import { makeRoom } from "../../utils/arrangement";
-import { DEFAULT_ARRANGEMENT, findWidget } from "../../widgetRegistry";
+import { fitToCatalogue, moveTakenLast, pickDefault } from "../../utils/releases";
+import { DEFAULT_DASHBOARDS, findWidget, WITHDRAWN_WIDGETS } from "../../widgetRegistry";
 import { AddWidgetDialog } from "./components/AddWidgetDialog";
 import { DashboardEditBar } from "./components/DashboardEditBar";
 import { DashboardGrid, DashboardSkeleton, type DashboardGridEditing } from "./components/DashboardGrid";
 import { useGridMode } from "./components/DashboardGrid/useGridMode";
 import { QuickActions } from "./components/QuickActions";
 import { RestoreDefault } from "./components/RestoreDefault";
+import { WidgetAnnouncement } from "./components/WidgetAnnouncement";
 import { startViewStyles } from "./StartView.styles";
 import { useAddWidget } from "./useAddWidget";
 import { useDashboardEditor } from "./useDashboardEditor";
+import { useNewWidgets } from "./useNewWidgets";
 import { useRemovedToast } from "./useRemovedToast";
 
 const isShown = (id: string) => !!findWidget(id);
+
+/** An arrangement from an earlier release as this version shows it */
+const fit = (arrangement: DashboardArrangement): DashboardArrangement => ({
+  ...arrangement,
+  widgets: fitToCatalogue(arrangement.widgets, { getSizes: (id) => findWidget(id)?.sizes, withdrawn: WITHDRAWN_WIDGETS }),
+});
 
 export function StartView() {
   const { t, i18n } = useTranslation("common");
@@ -29,12 +40,23 @@ export function StartView() {
 
   const dashboard = useDashboardQuery();
   const isKnown = dashboard.data !== undefined;
-  const editor = useDashboardEditor(dashboard.data?.arrangement ?? DEFAULT_ARRANGEMENT);
+  const { user } = useAuth();
+  const saved = dashboard.data?.arrangement;
+  const shown = useMemo(
+    () => fit(saved ?? pickDefault(DEFAULT_DASHBOARDS, user?.accountCreatedAt).arrangement),
+    [saved, user?.accountCreatedAt],
+  );
+  const editor = useDashboardEditor(shown);
   const { arrangement, isEditing, canUndo, removedId } = editor;
   const save = useSaveDashboardMutation({ onShown: editor.close });
   useRemovedToast(removedId, editor.undo);
 
-  const adding = useAddWidget(ref, editor);
+  const news = useNewWidgets(dashboard.data, shown.widgets);
+  const startEditing = () => {
+    news.dismiss();
+    editor.open();
+  };
+  const adding = useAddWidget(ref, { ...editor, open: startEditing });
 
   const editBarRef = useRef<HTMLElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
@@ -93,7 +115,7 @@ export function StartView() {
         mode={mode}
         widgets={arrangement.widgets}
         editing={isEditing && mode !== "single" ? editing : undefined}
-        onHold={mode === "single" ? undefined : editor.open}
+        onHold={mode === "single" ? undefined : startEditing}
       />
     );
   };
@@ -108,7 +130,7 @@ export function StartView() {
           onUndo={editor.undo}
           addButtonRef={adding.buttonRef}
           onAddWidget={adding.open}
-          onDone={() => (editor.hasChanges ? save.mutate(arrangement) : editor.close())}
+          onDone={() => (editor.hasChanges ? save.mutate({ ...arrangement, widgets: moveTakenLast(arrangement.widgets, isShown) }) : editor.close())}
         />
       ) : (
         <PageHeader
@@ -119,7 +141,7 @@ export function StartView() {
             // The single column of a very narrow screen is for display only (the widgets get no `editing` there either)
             !(dashboard.isError && !isKnown) &&
             mode !== "single" && (
-              <Button ref={editButtonRef} variant="outline" size="lg" disabled={!isKnown} onClick={editor.open}>
+              <Button ref={editButtonRef} variant="outline" size="lg" disabled={!isKnown} onClick={startEditing}>
                 <Pencil aria-hidden="true" />
                 {t("start.edit.open")}
               </Button>
@@ -129,11 +151,23 @@ export function StartView() {
       )}
       {/* Choosing the actions while editing is #422; one that leads away would drop the changes */}
       {!isEditing && (isKnown || !dashboard.isError) && <QuickActions ids={arrangement.quickActions} isLoading={!isKnown} />}
+      {/* The single column cannot be edited, so there is nowhere to add them */}
+      {!isEditing && mode && mode !== "single" && news.announced.length > 0 && (
+        <WidgetAnnouncement
+          widgets={news.announced}
+          onAdd={adding.open}
+          onDismiss={() => {
+            news.dismiss();
+            editButtonRef.current?.focus();
+          }}
+        />
+      )}
       {renderDashboard()}
-      {isEditing && <RestoreDefault onRestore={() => editor.replace(DEFAULT_ARRANGEMENT)} />}
+      {isEditing && <RestoreDefault onRestore={() => editor.replace(fit(DEFAULT_DASHBOARDS[DEFAULT_DASHBOARDS.length - 1].arrangement))} />}
       <AddWidgetDialog
         open={adding.isOpen}
         widgets={arrangement.widgets}
+        newIds={news.dismissedIds}
         onAdd={adding.add}
         onClose={adding.close}
         onClosed={adding.moveFocus}

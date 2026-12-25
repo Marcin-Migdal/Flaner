@@ -1,7 +1,7 @@
 // Firestore rules spec: .agents/skills/firestore-rules-manager/docs/dashboards.md (keep its Write flows / Queries in sync).
 import { fb } from "@flaner/shared/firebase";
 import { firestoreConverter } from "@flaner/shared/utils";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { arrayUnion, doc, getDoc, setDoc } from "firebase/firestore";
 import type { DashboardArrangement, DashboardDoc } from "./types";
 
 const refs = {
@@ -20,3 +20,7 @@ export const getDashboard = async (uid: string): Promise<DashboardDoc> => {
 /** Replaces the whole arrangement and leaves the rest of the document alone. */
 export const saveDashboardArrangement = (uid: string, arrangement: DashboardArrangement): Promise<void> =>
   setDoc(refs.dashboard(uid), { arrangement }, { mergeFields: ["arrangement"] });
+
+/** Hides the announcements of these widgets for good. Adds to the list, so one dismissed on another device stays. */
+export const dismissWidgets = (uid: string, ids: string[]): Promise<void> =>
+  setDoc(refs.dashboard(uid), { dismissedWidgets: arrayUnion(...ids) }, { merge: true });

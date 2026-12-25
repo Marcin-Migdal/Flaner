@@ -19,6 +19,7 @@ vi.mock("@module-federation/runtime", () => ({ registerRemotes: vi.fn(), loadRem
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => Promise.resolve({}),
   saveDashboardArrangement: () => Promise.resolve(),
+  dismissWidgets: () => Promise.resolve(),
 }));
 vi.mock("@flaner/shared/utils", async () => ({ ...(await vi.importActual("@flaner/shared/utils")), logError }));
 

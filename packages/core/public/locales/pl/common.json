@@ -72,6 +72,16 @@
       "restore": "Przywróć domyślny",
       "restoreHint": "Zmieni widżety i szybkie akcje, na telefonie i na komputerze."
     },
+    "news": {
+      "widgets_one": "Nowy widżet: {{names}}",
+      "widgets_few": "Nowe widżety: {{names}}",
+      "widgets_many": "Nowe widżety: {{names}}",
+      "widgets_other": "Nowe widżety: {{names}}",
+      "add": "Dodaj",
+      "dismiss": "Nie pokazuj więcej",
+      "dismissFailed": "Nie udało się ukryć zapowiedzi",
+      "badge": "Nowy"
+    },
     "loadFailed": "Nie udało się wczytać Twojego dashboardu",
     "retry": "Spróbuj ponownie",
     "saveFailed": "Nie udało się zapisać Twojego dashboardu",
