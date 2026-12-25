@@ -112,3 +112,31 @@ export const makeRoom = (widgets: DashboardWidget[], { grid, id, to, isShown }: 
 
   return widgets.map((widget) => ({ ...widget, [grid]: placed.get(widget.id) ?? widget[grid] }));
 };
+
+type Range = { min: number; max: number };
+
+/** The sizes a widget allows on each grid, in cells */
+export type WidgetSizes = Record<Grid, { columns: Range; rows: Range }>;
+
+type NewWidget = Pick<WidgetChange, "id" | "isShown"> & {
+  sizes: WidgetSizes;
+};
+
+/** A new widget is as wide as a whole phone and medium on a desktop, unless it does not allow that */
+const NEW_WIDGET_SIZE: Record<Grid, { w: number; h: number }> = { phone: { w: 2, h: 3 }, desktop: { w: 3, h: 3 } };
+
+const clamp = (value: number, { min, max }: Range) => Math.min(Math.max(value, min), max);
+
+/** Adds a widget to both grids, in a new row below everything that is shown there. */
+export const addToEnd = (widgets: DashboardWidget[], { id, sizes, isShown }: NewWidget): DashboardWidget[] => {
+  if (widgets.some((widget) => widget.id === id)) return widgets;
+
+  const shown = widgets.filter((widget) => isShown(widget.id));
+  const getEnd = (grid: Grid): Place => ({
+    x: 0,
+    y: Math.max(0, ...shown.map(({ [grid]: { y, h } }) => y + h)),
+    w: clamp(NEW_WIDGET_SIZE[grid].w, sizes[grid].columns),
+    h: clamp(NEW_WIDGET_SIZE[grid].h, sizes[grid].rows),
+  });
+  return [...widgets, { id, phone: getEnd("phone"), desktop: getEnd("desktop") }];
+};

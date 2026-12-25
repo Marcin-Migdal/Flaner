@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addToEnd,
   arrangeWidgets,
   getContentHeight,
   getGridMode,
@@ -170,5 +171,43 @@ describe("makeRoom", () => {
     const changed = makeRoom(four, { grid: "desktop", id: "waiting", to: { w: 4 }, isShown: (id) => id !== "splits" && id !== "budget" });
 
     expect(places(changed)).toEqual({ ...places(four), waiting: [0, 0, 4, 3], calendar: [3, 3, 3, 3] });
+  });
+});
+
+describe("addToEnd", () => {
+  const ALL_SIZES = {
+    phone: { columns: { min: 1, max: 2 }, rows: { min: 2, max: 6 } },
+    desktop: { columns: { min: 2, max: 4 }, rows: { min: 2, max: 8 } },
+  };
+  // The lowest widget is another one on each grid, and neither is the last on the list
+  const widgets = [
+    widget("splits", [0, 0, 1, 2], [0, 3, 3, 4]),
+    widget("budget", [0, 2, 2, 3], [3, 3, 3, 3]),
+    widget("calendar", [1, 0, 1, 2], [0, 0, 6, 3]),
+  ];
+
+  it("starts a new row below the lowest widget of each grid and moves nothing", () => {
+    const added = addToEnd(widgets, { id: "spooler", sizes: ALL_SIZES, isShown: () => true });
+
+    expect(added).toEqual([...widgets, widget("spooler", [0, 5, 2, 3], [0, 7, 3, 3])]);
+  });
+
+  it("starts at the top when no widget is shown: one this version does not know is in nobody's way", () => {
+    const added = addToEnd(widgets, { id: "spooler", sizes: ALL_SIZES, isShown: () => false });
+
+    expect(added.at(-1)).toEqual(widget("spooler", [0, 0, 2, 3], [0, 0, 3, 3]));
+  });
+
+  it("keeps to the sizes the widget allows", () => {
+    const sizes = {
+      phone: { columns: { min: 1, max: 1 }, rows: { min: 4, max: 6 } },
+      desktop: { columns: { min: 4, max: 4 }, rows: { min: 2, max: 2 } },
+    };
+
+    expect(addToEnd([], { id: "spooler", sizes, isShown: () => true })).toEqual([widget("spooler", [0, 0, 1, 4], [0, 0, 4, 2])]);
+  });
+
+  it("does not add the same widget twice", () => {
+    expect(addToEnd(widgets, { id: "calendar", sizes: ALL_SIZES, isShown: () => true })).toEqual(widgets);
   });
 });

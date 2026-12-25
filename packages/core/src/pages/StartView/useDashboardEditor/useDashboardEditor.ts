@@ -46,6 +46,12 @@ export const useDashboardEditor = (shown: DashboardArrangement) => {
         const removedId = last.arrangement.widgets.find(({ id }) => !arrangement.widgets.some((widget) => widget.id === id))?.id;
         return [...current, { arrangement, removedId }];
       }),
+    /** Another arrangement in place of the whole one, as one step: nothing in it counts as removed by the user */
+    replace: (arrangement: DashboardArrangement) =>
+      setSteps((current) => {
+        const last = current?.at(-1);
+        return current && last && !isSame(arrangement, last.arrangement) ? [...current, { arrangement }] : current;
+      }),
     undo,
     close: () => setSteps(null),
   };

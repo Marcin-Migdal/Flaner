@@ -110,6 +110,44 @@ test.describe("Start dashboard", () => {
     await expect(start.widget("Calendar")).toBeVisible();
   });
 
+  test("an emptied dashboard stays empty, and a widget added to it is there after a reload", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    await seedDatedEvent(user, "Dinner", 9);
+    const start = new StartPage(page);
+    await start.goto();
+
+    await start.editButton.click();
+    await start.openAddWidget();
+    await expect(start.addWidgetWindow).not.toContainText("Calendar");
+    await start.closeAddWidget();
+    await start.openWidgetMenu("Calendar");
+    await start.menuItem("Remove from dashboard").click();
+    await start.done();
+    // Edit mode closes before the server has the arrangement, and a reload would drop it
+    await expect.poll(() => readDocument(`dashboards/${user.uid}`)).toBeDefined();
+    const emptied = await readDocument(`dashboards/${user.uid}`);
+    await page.reload();
+    await expect(start.emptyDashboard).toBeVisible();
+    await expect(start.widget("Calendar")).toBeHidden();
+
+    await start.addFirstWidgetButton.click();
+    await start.pickWidget("Calendar");
+    await expect(start.widget("Calendar")).toBeFocused();
+    await expect(start.widget("Calendar")).toBeInViewport({ ratio: 1 });
+    await start.done();
+    await expect.poll(() => readDocument(`dashboards/${user.uid}`)).not.toEqual(emptied);
+    await page.reload();
+    await expect(start.widgetRows("Calendar")).toHaveText(/Dinner/);
+    // At the left edge now; the default has it on the right
+    const added = await start.widget("Calendar").boundingBox();
+
+    await start.editButton.click();
+    await start.restoreDefaultButton.click();
+    await expect.poll(async () => (await start.widget("Calendar").boundingBox())?.x).toBeGreaterThan(added?.x ?? Infinity);
+    await start.undo();
+    await expect.poll(async () => (await start.widget("Calendar").boundingBox())?.x).toBe(added?.x);
+  });
+
   test("a widget that cannot be loaded says so, and loads after Try again or once the connection is back", async ({ page, context }) => {
     const user = await signInAsNewUser(page);
     await seedDatedEvent(user, "Dinner", 9);

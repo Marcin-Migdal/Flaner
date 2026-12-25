@@ -87,6 +87,28 @@ test.describe("Mobile Render Stability", () => {
       expect((await start.editBar.boundingBox())?.y).toBe(header?.height);
     });
 
+    test("widgets are added from a sheet at the bottom of a phone, also on an empty dashboard (#416)", async ({ page }) => {
+      const start = new StartPage(page);
+      await start.goto();
+      await start.editButton.click();
+      await expectNothingCutOff(page);
+      await start.openWidgetMenu("Calendar");
+      await start.menuItem("Remove from dashboard").click();
+      await expect(start.emptyDashboard).toBeVisible();
+      await expectNothingCutOff(page);
+
+      await start.openAddWidget();
+      const { height } = page.viewportSize() ?? { height: 0 };
+      await expect
+        .poll(async () => {
+          const sheet = await start.addWidgetWindow.boundingBox();
+          return sheet && [sheet.x, Math.round(sheet.y + sheet.height)];
+        })
+        .toEqual([0, height]);
+      await start.pickWidget("Calendar");
+      await expect(start.widget("Calendar")).toBeInViewport({ ratio: 1 });
+    });
+
     test("mobile header renders hamburger trigger and toggles mobile drawer cleanly", async ({ page }) => {
       await shell.goto("/");
 
