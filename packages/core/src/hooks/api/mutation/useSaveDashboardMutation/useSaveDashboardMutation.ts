@@ -2,7 +2,7 @@ import { useAuth } from "@flaner/shared/context";
 import { useUserMutation } from "@flaner/shared/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { saveDashboardArrangement, type DashboardArrangement, type DashboardDoc } from "../../../../api/dashboards";
-import { dashboardKeys } from "../../queryKeys";
+import { dashboardInvalidation, dashboardKeys } from "../../queryKeys";
 
 type SaveVariables = {
   arrangement: DashboardArrangement;
@@ -24,7 +24,8 @@ type SaveDashboardOptions = {
 export const useSaveDashboardMutation = ({ onShown, onRejected }: SaveDashboardOptions) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const queryKey = dashboardKeys.dashboard(user?.uid ?? "");
+  const uid = user?.uid ?? "";
+  const queryKey = dashboardKeys.dashboard(uid);
   const mutationKey: [string] = ["saveDashboardArrangement"];
 
   const save = useUserMutation<void, SaveVariables>(
@@ -47,7 +48,7 @@ export const useSaveDashboardMutation = ({ onShown, onRejected }: SaveDashboardO
       },
       onError: (_error, rejected) => {
         // Start is closed: the next opening must not draw the rejected arrangement first
-        queryClient.removeQueries({ queryKey, type: "inactive" });
+        dashboardInvalidation.saveRejected(uid).forEach((key) => queryClient.removeQueries({ queryKey: key, type: "inactive" }));
         // Firestore sends saves in order, so a newer one is still pending here
         const latest = queryClient.getMutationCache().findAll({ mutationKey }).at(-1);
         if (latest?.state.variables !== rejected) return;

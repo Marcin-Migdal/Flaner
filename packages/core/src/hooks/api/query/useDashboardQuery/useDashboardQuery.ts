@@ -2,15 +2,15 @@ import { useAuth } from "@flaner/shared/context";
 import { requireUser, useRealtimeQuery } from "@flaner/shared/hooks";
 import { hashKey, useQueryClient } from "@tanstack/react-query";
 import { FirebaseError } from "firebase/app";
-import { getDashboard, getDashboardFromDevice, subscribeToDashboard, type DashboardDoc } from "../../../../api/dashboards";
+import { getDashboard, getDashboardFromDevice, subscribeToDashboard, type DashboardArrangement, type DashboardDoc } from "../../../../api/dashboards";
 import { dashboardKeys } from "../../queryKeys";
 
 const NO_ANSWER_AFTER = 8000;
 
-/** Dashboards read from this device that the server has not answered about yet */
-const deviceCopies = new WeakSet<DashboardDoc>();
+/** Arrangements read from this device that the server has not answered about yet */
+const deviceCopies = new WeakSet<DashboardArrangement>();
 
-const isSame = (a: DashboardDoc, b: DashboardDoc) => hashKey([a]) === hashKey([b]);
+const isSame = (a?: DashboardArrangement, b?: DashboardArrangement) => hashKey([a]) === hashKey([b]);
 
 /** The server's answer; `undefined` without a connection or after 8 s. */
 const askServer = async (uid: string): Promise<DashboardDoc | undefined> => {
@@ -37,7 +37,7 @@ const loadDashboard = async (uid: string): Promise<DashboardDoc> => {
   const answer = await askServer(uid);
   if (answer) return answer;
   const copy = await getDashboardFromDevice(uid);
-  deviceCopies.add(copy);
+  if (copy.arrangement) deviceCopies.add(copy.arrangement);
   return copy;
 };
 
@@ -52,25 +52,22 @@ export const useDashboardQuery = () => {
   const queryClient = useQueryClient();
   const uid = user?.uid ?? "";
   const queryKey = dashboardKeys.dashboard(uid);
-  const inMemory = () => queryClient.getQueryData<DashboardDoc>(queryKey);
+  const inMemory = () => queryClient.getQueryData<DashboardDoc>(queryKey)?.arrangement;
 
   return useRealtimeQuery<DashboardDoc>(
     {
       queryKey,
       queryFn: () => loadDashboard(requireUser(user).uid),
       subscribe: (onUpdate, onError) => {
-        let late: { copy: DashboardDoc; answer: DashboardDoc } | undefined;
+        let late: { copy: DashboardArrangement; answer: DashboardDoc } | undefined;
         const unsubscribe = subscribeToDashboard(
           uid,
           (dashboard) => {
             const shown = inMemory();
-            if (shown && deviceCopies.delete(shown)) {
-              late = { copy: shown, answer: dashboard };
-              return;
-            }
-            // The connection came back again with nothing new
-            if (late && shown === late.copy && isSame(late.answer, dashboard)) return;
-            onUpdate(dashboard);
+            // The same arrangement once more: the connection came back again with nothing new
+            const isRepeated = late && shown === late.copy && isSame(late.answer.arrangement, dashboard.arrangement);
+            if (shown && (deviceCopies.delete(shown) || isRepeated)) late = { copy: shown, answer: dashboard };
+            else onUpdate(dashboard);
           },
           onError,
         );
