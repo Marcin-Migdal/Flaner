@@ -24,6 +24,8 @@ const account = vi.hoisted(() => ({
 }));
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => account.read(),
+  getDashboardFromDevice: () => Promise.reject(new Error("Not on this device")),
+  subscribeToDashboard: () => () => {},
   saveDashboardArrangement: (_uid, arrangement) => account.save(arrangement),
 }));
 

@@ -31,8 +31,8 @@ export const createQueryClient = () => {
       const widget = query.meta?.widget;
       const tags = widget && { widget: widget.id, remote: widget.remote };
       logError("query", error, { operation: query.queryKey, meta: query.meta, tags });
-      // Its frame on Start shows the failure
-      if (widget) return;
+      // Its frame on Start, or the view itself, shows the failure
+      if (widget || query.meta?.skipErrorToast) return;
 
       // Losing access to data already shown (e.g. removed from a group while a realtime listener runs)
       // is expected: the view handles isError, a toast would only add noise.

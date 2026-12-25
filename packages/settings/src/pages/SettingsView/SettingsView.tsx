@@ -1,5 +1,5 @@
 import { useAuth } from "@flaner/shared/context";
-import { useTheme } from "@flaner/shared/hooks";
+import { useTheme, useUnsavedChangesWarning } from "@flaner/shared/hooks";
 import type { LanguageType } from "@flaner/shared/types";
 import { compressImage, ONE_MB, toast, uploadToCloudinary } from "@flaner/shared/utils";
 import {
@@ -18,7 +18,7 @@ import { LogOut, Moon, Settings, Sun } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { SegmentedToggle } from "../../components";
-import { useSettingsTranslations, useUnsavedChangesWarning, useUpdateSettingsMutation } from "../../hooks";
+import { useSettingsTranslations, useUpdateSettingsMutation } from "../../hooks";
 import getSettingsSchema, { type SettingsFormData } from "../../utils/schemas/settings-schema";
 import { settingsViewStyles as styles } from "./SettingsView.styles";
 

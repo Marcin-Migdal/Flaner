@@ -1,5 +1,5 @@
-import { useToday } from "@flaner/shared/hooks";
-import { Button, EmptyState, PageHeader } from "@flaner/ui-components";
+import { useToday, useUnsavedChangesWarning } from "@flaner/shared/hooks";
+import { Button, ConfirmationPopup, EmptyState, PageHeader } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
 import { enUS, pl } from "date-fns/locale";
 import { CloudAlert, House, LayoutDashboard, Pencil, Plus } from "lucide-react";
@@ -33,6 +33,7 @@ export function StartView() {
   const { arrangement, isEditing, canUndo, removedId } = editor;
   const save = useSaveDashboardMutation({ onShown: editor.close });
   useRemovedToast(removedId, editor.undo);
+  const leaving = useUnsavedChangesWarning(editor.hasChanges);
 
   const adding = useAddWidget(ref, editor);
 
@@ -108,7 +109,7 @@ export function StartView() {
           onUndo={editor.undo}
           addButtonRef={adding.buttonRef}
           onAddWidget={adding.open}
-          onDone={() => (editor.hasChanges ? save.mutate(arrangement) : editor.close())}
+          onDone={() => (editor.hasChanges ? save.mutate({ arrangement }) : editor.close())}
         />
       ) : (
         <PageHeader
@@ -137,6 +138,16 @@ export function StartView() {
         onAdd={adding.add}
         onClose={adding.close}
         onClosed={adding.moveFocus}
+      />
+      <ConfirmationPopup
+        open={leaving.state === "blocked"}
+        onOpenChange={(open) => !open && leaving.reset?.()}
+        title={t("start.unsavedChanges.title")}
+        description={t("start.unsavedChanges.description")}
+        confirmLabel={t("start.unsavedChanges.discard")}
+        cancelLabel={t("start.unsavedChanges.stay")}
+        variant="destructive"
+        onConfirm={() => leaving.proceed?.()}
       />
     </div>
   );

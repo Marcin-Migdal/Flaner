@@ -24,7 +24,9 @@ The user's dashboard on Start (`core`, spec #399): which widgets they keep, wher
 ## Queries
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
-| `get dashboards/{me}` (may not exist) | `getDashboard` | read: self |
+| `get dashboards/{me}` (may not exist), from the server | `getDashboard` | read: self |
+| the same from the device's cache, only with an `arrangement` | `getDashboardFromDevice` | none: does not reach the server |
+| listen to `dashboards/{me}` while Start is open (states confirmed by the server) | `subscribeToDashboard` | read: self |
 
 ## Access matrix
 | Actor \ operation | read | create / update (valid) | write of a wrong shape or over the limits | delete |
@@ -71,4 +73,4 @@ match /dashboards/{uid} {
 
 ## Tests
 - `firestore-tests/dashboards/dashboards.spec.ts` — own read (also of a missing doc), create, replace, dismiss and delete; other users / anonymous denied; unknown ids accepted; wrong shapes and too many entries denied.
-- `packages/core/src/api/dashboards/endpoints.emu.spec.ts` — a never edited dashboard read as empty; an arrangement saved, read back and replaced without touching `dismissedWidgets`; someone else's denied.
+- `packages/core/src/api/dashboards/endpoints.emu.spec.ts` — a never edited dashboard read as empty; an arrangement saved, read back and replaced without touching `dismissedWidgets`; the device's copy; another device's change and a rejected save through the listener; someone else's denied.

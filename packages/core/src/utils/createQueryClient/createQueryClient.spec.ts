@@ -66,6 +66,16 @@ describe("createQueryClient", () => {
     expect(failure).not.toHaveBeenCalled();
   });
 
+  it("only logs a failing query whose view shows the failure itself", async () => {
+    const queryClient = createQueryClient();
+    const queryFn = () => Promise.reject(new Error("boom"));
+
+    await queryClient.prefetchQuery({ queryKey: ["dashboards"], queryFn, meta: { skipErrorToast: true } });
+
+    expect(logError).toHaveBeenCalledTimes(1);
+    expect(failure).not.toHaveBeenCalled();
+  });
+
   it("only logs a failing query of a widget on Start, with the widget and its app, also when it refreshes shown data", async () => {
     const queryClient = createQueryClient();
     const error = new Error("boom");

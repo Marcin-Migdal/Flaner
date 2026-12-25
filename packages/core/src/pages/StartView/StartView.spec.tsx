@@ -17,6 +17,8 @@ vi.mock("@module-federation/runtime", () => ({ registerRemotes: vi.fn(), loadRem
 // A user who has never edited the dashboard; the saved one is in StartView.edit.spec.tsx
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => Promise.resolve({}),
+  getDashboardFromDevice: () => Promise.reject(new Error("Not on this device")),
+  subscribeToDashboard: () => () => {},
   saveDashboardArrangement: () => Promise.resolve(),
 }));
 

@@ -20,6 +20,8 @@ const account = vi.hoisted(() => ({ save: vi.fn<(arrangement: DashboardArrangeme
 // Never edited, so the default: two rows of two medium widgets on a desktop
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => Promise.resolve({}),
+  getDashboardFromDevice: () => Promise.reject(new Error("Not on this device")),
+  subscribeToDashboard: () => () => {},
   saveDashboardArrangement: (_uid, arrangement) => account.save(arrangement),
 }));
 

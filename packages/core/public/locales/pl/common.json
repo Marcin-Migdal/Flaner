@@ -75,6 +75,12 @@
     "loadFailed": "Nie udało się wczytać Twojego dashboardu",
     "retry": "Spróbuj ponownie",
     "saveFailed": "Nie udało się zapisać Twojego dashboardu",
+    "unsavedChanges": {
+      "title": "Niezapisane zmiany",
+      "description": "Masz niezapisane zmiany na dashboardzie. Jeśli opuścisz tę stronę, zostaną utracone.",
+      "discard": "Odrzuć zmiany",
+      "stay": "Zostań na stronie"
+    },
     "empty": "Nie masz tu żadnych widżetów",
     "allCount": "Wszystkie ({{count}})",
     "waitingCount_one": "{{count}} sprawa czeka",
