@@ -6,6 +6,8 @@ import {
   addSpool,
   deleteSpool,
   editSpool,
+  fetchActiveSpools,
+  fetchHasSpools,
   fetchLastPrint,
   fetchSpoolPrints,
   fetchSpools,
@@ -60,6 +62,42 @@ describe("tools spools endpoints", () => {
       await signInAs("user-1");
 
       expect((await fetchSpools("user-1")).map((s) => s.id)).toEqual(["b", "c", "a"]);
+    });
+  });
+
+  describe("fetchActiveSpools", () => {
+    it("returns the user's unfinished spools only, the fewest grams first, equal ones by name", async () => {
+      await seed({
+        "spools/full": spool({ id: "full", currentWeight: 1000 }),
+        "spools/low": spool({ id: "low", currentWeight: 24.5 }),
+        "spools/half-b": spool({ id: "half-b", name: "B", currentWeight: 500 }),
+        "spools/half-a": spool({ id: "half-a", name: "A", currentWeight: 500 }),
+        "spools/finished": spool({ id: "finished", currentWeight: 0, isFinished: true, finishedAt: 42 }),
+        "spools/other": spool({ id: "other", userId: "user-2", currentWeight: 1 }),
+      });
+      await signInAs("user-1");
+
+      expect((await fetchActiveSpools("user-1")).map((s) => s.id)).toEqual(["low", "half-a", "half-b", "full"]);
+    });
+
+    it("cannot list someone else's spools", async () => {
+      await signInAs("user-1");
+
+      await expect(fetchActiveSpools("user-2")).rejects.toMatchObject({ code: "permission-denied" });
+    });
+  });
+
+  describe("fetchHasSpools", () => {
+    it("tells a user whose spools are all finished from one who has never had any", async () => {
+      await seed({
+        "spools/finished": spool({ id: "finished", currentWeight: 0, isFinished: true, finishedAt: 42 }),
+      });
+
+      await signInAs("user-1");
+      expect(await fetchHasSpools("user-1")).toBe(true);
+
+      await signInAs("user-2");
+      expect(await fetchHasSpools("user-2")).toBe(false);
     });
   });
 

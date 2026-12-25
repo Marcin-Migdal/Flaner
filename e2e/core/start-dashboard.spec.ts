@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { addDays, addMonths, differenceInCalendarDays, format, startOfMonth } from "date-fns";
 import { signInAsNewUser } from "../support/helpers/auth";
-import { createUser, readDocument, seedDashboard, seedEvent, seedSplitGroup, type E2EUser } from "../support/helpers/emulator";
+import { createUser, readDocument, seedDashboard, seedEvent, seedSplitGroup, seedSpool, type E2EUser } from "../support/helpers/emulator";
 import { expectNothingCutOff } from "../support/helpers/viewport";
 import { SchedulerPage } from "../support/pages/Scheduler.page";
 import { SplitGroupPage } from "../support/pages/SplitGroup.page";
 import { StartPage } from "../support/pages/Start.page";
+import { ToolsPage } from "../support/pages/Tools.page";
 
 const LONG_NAME = "A bicycle trip around the whole of Lake Solina with the entire team in 2027";
 
@@ -78,6 +79,27 @@ test.describe("Start dashboard", () => {
     await person.click();
     await expect(page).toHaveURL(new RegExp(`/planning/splits#${trip.id}$`));
     await expect(new SplitGroupPage(page).heading("Mountain trip")).toBeVisible();
+  });
+
+  test("the Spooler shows the spools from the least left, marks those running low and opens the app", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    await seedDashboard(user, [{ id: "spooler", phone: { x: 0, y: 0, w: 1, h: 2 }, desktop: { x: 0, y: 0, w: 3, h: 2 } }]);
+    await seedSpool(user, { name: "Grey", currentWeight: 200 });
+    await seedSpool(user, { name: "White", currentWeight: 86 });
+    await seedSpool(user, { name: "Red", currentWeight: 965 });
+    const start = new StartPage(page);
+    await start.goto();
+
+    const rows = start.widgetRows("Spooler");
+    await expect(rows).toHaveText([/^WhiteRunning low86 g$/, /^Grey200 g$/]);
+    await expect(start.allLink("Spooler")).toHaveText("All (3)");
+
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expect(rows).toHaveText([/^1 spool running lowWhite86 g/]);
+
+    await rows.getByRole("link").click();
+    await expect(page).toHaveURL(/\/tools\/spooler$/);
+    await expect(new ToolsPage(page).spoolCard("White")).toBeVisible();
   });
 
   test("a narrow window takes the phone arrangement, where the clipped name has a tooltip, and a wide one the desktop's again", async ({

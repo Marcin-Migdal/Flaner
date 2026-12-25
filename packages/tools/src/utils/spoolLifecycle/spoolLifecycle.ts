@@ -26,6 +26,12 @@ export const finishState = (
   return { currentWeight, isFinished, finishedAt };
 };
 
+const RUNNING_LOW_SHARE = 0.2;
+
+/** "Running low" (GLOSSARY): not finished, with less than 20% of the starting weight left. */
+export const isRunningLow = (spool: Pick<FilamentSpool, "isFinished" | "currentWeight" | "initialWeight">): boolean =>
+  !spool.isFinished && spool.currentWeight < spool.initialWeight * RUNNING_LOW_SHARE;
+
 export type PrintOutcome = {
   /** The spool after the print. */
   state: FinishState;

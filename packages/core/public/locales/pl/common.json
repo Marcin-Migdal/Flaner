@@ -102,6 +102,10 @@
       "splits": {
         "name": "Rozliczenia",
         "description": "Ile masz do oddania i odzyskania oraz w których rozliczeniach"
+      },
+      "spooler": {
+        "name": "Spooler",
+        "description": "Szpule, które się kończą, i ile filamentu zostało na pozostałych"
       }
     },
     "quickActions": {

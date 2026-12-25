@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { FilamentSpool } from "../../api/spools/types";
-import { applyPrint, finishState, nextSpoolPrefill } from "./spoolLifecycle";
+import { applyPrint, finishState, isRunningLow, nextSpoolPrefill } from "./spoolLifecycle";
 
 const NOW = 1_700_000_000_000;
 
@@ -95,5 +95,20 @@ describe("nextSpoolPrefill", () => {
 
   it("leaves the template empty when the template was deleted", () => {
     expect(nextSpoolPrefill(spool({ templateId: null }), 0).templateId).toBe("");
+  });
+});
+
+describe("isRunningLow", () => {
+  it.each([
+    [199.99, 1000, true],
+    [200, 1000, false],
+    [49, 250, true],
+    [90, 250, false],
+  ])("%d g left of %d g: %s (less than 20%% of the starting weight)", (currentWeight, initialWeight, expected) => {
+    expect(isRunningLow(spool({ currentWeight, initialWeight }))).toBe(expected);
+  });
+
+  it("is never true for a finished spool", () => {
+    expect(isRunningLow(spool({ currentWeight: 0, isFinished: true, finishedAt: 42 }))).toBe(false);
   });
 });

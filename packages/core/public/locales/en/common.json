@@ -100,6 +100,10 @@
       "splits": {
         "name": "Splits",
         "description": "How much you owe and are owed, and in which split groups"
+      },
+      "spooler": {
+        "name": "Spooler",
+        "description": "Spools running low and how much filament is left on the others"
       }
     },
     "quickActions": {
