@@ -73,7 +73,7 @@ export const getContentHeight = (rows: number, mode: GridMode) => getGridHeight(
 /** Rows down to the bottom of the lowest place */
 export const getRowCount = (places: Place[]) => Math.max(0, ...places.map(({ y, h }) => y + h));
 
-const isColliding = (a: Place, b: Place) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+export const isColliding = (a: Place, b: Place) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 type WidgetChange = {
   grid: Grid;

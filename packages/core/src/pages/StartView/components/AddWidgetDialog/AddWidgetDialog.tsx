@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle, EmptyState, OverflowTooltip } from "@flaner/ui-components";
+import { Badge, Dialog, DialogContent, DialogHeader, DialogTitle, EmptyState, OverflowTooltip } from "@flaner/ui-components";
 import { CircleCheck, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +10,8 @@ type AddWidgetDialogProps = {
   open: boolean;
   /** What is on the dashboard already */
   widgets: DashboardWidget[];
+  /** Ids of the ones that get the "New" badge */
+  newIds: string[];
   onAdd: (widget: WidgetEntry) => void;
   onClose: () => void;
   /** Once the window is gone: the moment to move the focus */
@@ -17,7 +19,7 @@ type AddWidgetDialogProps = {
 };
 
 /** The widgets that are not on the dashboard. Picking one closes the window. */
-export const AddWidgetDialog = ({ open, widgets, onAdd, onClose, onClosed }: AddWidgetDialogProps) => {
+export const AddWidgetDialog = ({ open, widgets, newIds, onAdd, onClose, onClosed }: AddWidgetDialogProps) => {
   const { t } = useTranslation("common");
   // The list stays as it was while the window closes: another row would slide under the pointer
   const [listed, setListed] = useState(widgets);
@@ -49,9 +51,16 @@ export const AddWidgetDialog = ({ open, widgets, onAdd, onClose, onClosed }: Add
                       <widget.Icon />
                     </span>
                     <span className={styles.text}>
-                      <OverflowTooltip content={name}>
-                        <span className={styles.name}>{name}</span>
-                      </OverflowTooltip>
+                      <span className={styles.heading}>
+                        <OverflowTooltip content={name}>
+                          <span className={styles.name}>{name}</span>
+                        </OverflowTooltip>
+                        {newIds.includes(widget.id) && (
+                          <Badge variant="brand" size="sm">
+                            {t("start.news.badge")}
+                          </Badge>
+                        )}
+                      </span>
                       <span className={styles.description}>{t(widget.descriptionKey)}</span>
                     </span>
                     <Plus aria-hidden="true" className={styles.plus} />

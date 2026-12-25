@@ -15,7 +15,7 @@ type WidgetConfig = {
   sizes: WidgetSizes;
   /** The app the title leads to; none for a widget that gathers things from several apps */
   path?: string;
-  /** The day it was released, "yyyy-MM-dd" */
+  /** The day it was released, "yyyy-MM-dd": announced to the accounts created until then */
   addedAt: string;
 } & (RemoteContent | LocalContent);
 

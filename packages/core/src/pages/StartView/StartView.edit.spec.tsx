@@ -25,6 +25,7 @@ const account = vi.hoisted(() => ({
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => account.read(),
   saveDashboardArrangement: (_uid, arrangement) => account.save(arrangement),
+  dismissWidgets: () => Promise.resolve(),
 }));
 
 /** jsdom does no layout: the dashboard is as wide as the test says */

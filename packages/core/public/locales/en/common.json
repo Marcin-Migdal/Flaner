@@ -102,6 +102,13 @@
         "remove": "Remove: {{name}}"
       }
     },
+    "news": {
+      "widgets_one": "New widget: {{names}}",
+      "widgets_other": "New widgets: {{names}}",
+      "add": "Add",
+      "dismiss": "Don't show again",
+      "badge": "New"
+    },
     "loadFailed": "Could not load your dashboard",
     "retry": "Try again",
     "saveFailed": "Could not save your dashboard",
@@ -222,7 +229,8 @@
     "mutationError": "An error occurred while performing the operation.",
     "permissionDenied": "Permission denied. Your role might have changed.",
     "userNotAuthenticated": "User is not authenticated.",
-    "answerNotification": "Couldn't answer the invitation. Please try again."
+    "answerNotification": "Couldn't answer the invitation. Please try again.",
+    "dismissWidgets": "Couldn't hide the announcement. Please try again."
   },
   "success": {
     "mutationSuccess": "Operation completed successfully."

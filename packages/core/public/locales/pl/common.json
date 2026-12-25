@@ -102,6 +102,15 @@
         "remove": "Usuń: {{name}}"
       }
     },
+    "news": {
+      "widgets_one": "Nowy widżet: {{names}}",
+      "widgets_few": "Nowe widżety: {{names}}",
+      "widgets_many": "Nowe widżety: {{names}}",
+      "widgets_other": "Nowe widżety: {{names}}",
+      "add": "Dodaj",
+      "dismiss": "Nie pokazuj więcej",
+      "badge": "Nowy"
+    },
     "loadFailed": "Nie udało się wczytać Twojego dashboardu",
     "retry": "Spróbuj ponownie",
     "saveFailed": "Nie udało się zapisać Twojego dashboardu",
@@ -224,7 +233,8 @@
     "mutationError": "Wystąpił błąd podczas wykonywania operacji.",
     "permissionDenied": "Odmowa dostępu. Twoje uprawnienia mogły ulec zmianie.",
     "userNotAuthenticated": "Użytkownik nie jest uwierzytelniony.",
-    "answerNotification": "Nie udało się odpowiedzieć na zaproszenie. Spróbuj ponownie."
+    "answerNotification": "Nie udało się odpowiedzieć na zaproszenie. Spróbuj ponownie.",
+    "dismissWidgets": "Nie udało się ukryć zapowiedzi. Spróbuj ponownie."
   },
   "success": {
     "mutationSuccess": "Operacja zakończona sukcesem."

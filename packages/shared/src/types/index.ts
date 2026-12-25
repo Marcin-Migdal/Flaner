@@ -17,6 +17,8 @@ export type UserProfile = {
 /** The signed-in user: their profile plus private data that only Firebase Auth holds. */
 export type UserType = UserProfile & {
   email: string;
+  /** ISO timestamp; missing when Firebase Auth does not say. */
+  accountCreatedAt?: string;
 };
 
 export type SearchedUserType = UserProfile & { invited: boolean; isFriend: boolean };

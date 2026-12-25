@@ -1,14 +1,17 @@
+import { useAuth } from "@flaner/shared/context";
 import { useToday } from "@flaner/shared/hooks";
 import { Button, EmptyState, PageHeader } from "@flaner/ui-components";
 import { format, parseISO } from "date-fns";
 import { enUS, pl } from "date-fns/locale";
 import { CloudAlert, House, LayoutDashboard, Pencil, Plus } from "lucide-react";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import type { DashboardArrangement } from "../../api/dashboards";
 import { useDashboardQuery, useSaveDashboardMutation } from "../../hooks";
 import { WITHDRAWN_QUICK_ACTIONS } from "../../quickActionRegistry";
 import { makeRoom } from "../../utils/arrangement";
-import { DEFAULT_ARRANGEMENT, findWidget } from "../../widgetRegistry";
+import { fitToCatalogue, moveTakenLast, pickDefault } from "../../utils/releases";
+import { DEFAULT_DASHBOARDS, findWidget, getNewestDefault, WITHDRAWN_WIDGETS } from "../../widgetRegistry";
 import { AddWidgetDialog } from "./components/AddWidgetDialog";
 import { DashboardEditBar } from "./components/DashboardEditBar";
 import { DashboardGrid, DashboardSkeleton, type DashboardGridEditing } from "./components/DashboardGrid";
@@ -17,12 +20,20 @@ import { LiveAnnouncer, useAnnouncement } from "./components/LiveAnnouncer";
 import { QuickActions } from "./components/QuickActions";
 import { QuickActionsEdit } from "./components/QuickActionsEdit";
 import { RestoreDefault } from "./components/RestoreDefault";
+import { WidgetAnnouncement } from "./components/WidgetAnnouncement";
 import { startViewStyles } from "./StartView.styles";
 import { useAddWidget } from "./useAddWidget";
 import { useDashboardEditor } from "./useDashboardEditor";
+import { useNewWidgets } from "./useNewWidgets";
 import { useRemovedToast } from "./useRemovedToast";
 
 const isShown = (id: string) => !!findWidget(id);
+
+/** An arrangement from an earlier release as this version shows it */
+const fit = (arrangement: DashboardArrangement): DashboardArrangement => ({
+  ...arrangement,
+  widgets: fitToCatalogue(arrangement.widgets, { getSizes: (id) => findWidget(id)?.sizes, withdrawn: WITHDRAWN_WIDGETS }),
+});
 
 export function StartView() {
   const { t, i18n } = useTranslation("common");
@@ -32,7 +43,13 @@ export function StartView() {
 
   const dashboard = useDashboardQuery();
   const isKnown = dashboard.data !== undefined;
-  const editor = useDashboardEditor(dashboard.data?.arrangement ?? DEFAULT_ARRANGEMENT);
+  const { user } = useAuth();
+  const saved = dashboard.data?.arrangement;
+  const shown = useMemo(
+    () => fit(saved ?? pickDefault(DEFAULT_DASHBOARDS, user?.accountCreatedAt).arrangement),
+    [saved, user?.accountCreatedAt],
+  );
+  const editor = useDashboardEditor(shown);
   const { arrangement, isEditing, canUndo, removedId } = editor;
   const save = useSaveDashboardMutation({ onShown: editor.close });
   const [announcement, announce] = useAnnouncement();
@@ -43,7 +60,12 @@ export function StartView() {
   }, [undoStep, announce, t]);
   const dismissRemovedToast = useRemovedToast(removedId, undo);
 
-  const adding = useAddWidget(ref, editor);
+  const news = useNewWidgets(dashboard.data, shown.widgets);
+  const startEditing = () => {
+    news.dismiss();
+    editor.open();
+  };
+  const adding = useAddWidget(ref, { ...editor, open: startEditing });
 
   const editBarRef = useRef<HTMLElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
@@ -60,7 +82,7 @@ export function StartView() {
   const done = () => {
     if (!editor.hasChanges) return editor.close();
     const quickActions = arrangement.quickActions.filter((id) => !WITHDRAWN_QUICK_ACTIONS.includes(id));
-    save.mutate({ ...arrangement, quickActions });
+    save.mutate({ widgets: moveTakenLast(arrangement.widgets, isShown), quickActions });
   };
 
   const editing: DashboardGridEditing = {
@@ -110,7 +132,7 @@ export function StartView() {
         mode={mode}
         widgets={arrangement.widgets}
         editing={isEditing && mode !== "single" ? editing : undefined}
-        onHold={mode === "single" ? undefined : editor.open}
+        onHold={mode === "single" ? undefined : startEditing}
         onAnnounce={announce}
       />
     );
@@ -137,7 +159,7 @@ export function StartView() {
             // The single column of a very narrow screen is for display only (the widgets get no `editing` there either)
             !(dashboard.isError && !isKnown) &&
             mode !== "single" && (
-              <Button ref={editButtonRef} variant="outline" size="lg" disabled={!isKnown} onClick={editor.open}>
+              <Button ref={editButtonRef} variant="outline" size="lg" disabled={!isKnown} onClick={startEditing}>
                 <Pencil aria-hidden="true" />
                 {t("start.edit.open")}
               </Button>
@@ -152,12 +174,24 @@ export function StartView() {
           onChange={(update) => editor.change((current) => ({ ...current, quickActions: update(current.quickActions) }))}
         />
       )}
+      {/* The single column cannot be edited, so there is nowhere to add them */}
+      {!isEditing && mode && mode !== "single" && news.announced.length > 0 && (
+        <WidgetAnnouncement
+          widgets={news.announced}
+          onAdd={adding.open}
+          onDismiss={() => {
+            news.dismiss();
+            editButtonRef.current?.focus();
+          }}
+        />
+      )}
       {renderDashboard()}
       <LiveAnnouncer announcement={announcement} />
-      {isEditing && <RestoreDefault onRestore={() => editor.replace(DEFAULT_ARRANGEMENT)} />}
+      {isEditing && <RestoreDefault onRestore={() => editor.replace(fit(getNewestDefault()))} />}
       <AddWidgetDialog
         open={adding.isOpen}
         widgets={arrangement.widgets}
+        newIds={news.badgedIds}
         onAdd={adding.add}
         onClose={adding.close}
         onClosed={adding.moveFocus}
