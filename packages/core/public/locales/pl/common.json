@@ -90,8 +90,12 @@
     "widgets": {
       "waiting": {
         "name": "Czeka na Ciebie",
-        "description": "Prośby i zaproszenia, na które ktoś czeka",
-        "empty": "Nic na Ciebie nie czeka"
+        "description": "Prośby, głosowania i spłaty, na które ktoś czeka",
+        "empty": "Nic na Ciebie nie czeka",
+        "partial": "Nie wszystko udało się wczytać",
+        "partialShort": "Niepełna lista",
+        "hoursLeft": "Zostało {{hours}} godz.",
+        "lastHour": "Została mniej niż godzina"
       },
       "calendar": {
         "name": "Terminarz",

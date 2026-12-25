@@ -88,8 +88,12 @@
     "widgets": {
       "waiting": {
         "name": "Waiting for you",
-        "description": "Requests and invitations that others are waiting on you for",
-        "empty": "Nothing is waiting for you"
+        "description": "Requests, votes and settlements that others are waiting on you for",
+        "empty": "Nothing is waiting for you",
+        "partial": "Not everything could be loaded",
+        "partialShort": "Incomplete list",
+        "hoursLeft": "{{hours}} h left",
+        "lastHour": "Less than an hour left"
       },
       "calendar": {
         "name": "Calendar",

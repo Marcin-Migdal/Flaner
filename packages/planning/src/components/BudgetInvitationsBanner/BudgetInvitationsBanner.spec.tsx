@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, type ReactNode } from "react";
+import { useLocation } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import en from "../../../public/locales/en/planning.json";
@@ -62,8 +63,28 @@ const openInvitation = async (mainCurrency: string) => {
   return { events, dialog: await screen.findByRole("dialog") };
 };
 
+const Search = () => <output>{useLocation().search}</output>;
+
 describe("BudgetInvitationsBanner", () => {
   afterEach(() => vi.clearAllMocks());
+
+  it("opens the terms at once when the address names the invitation, and forgets it once they are closed", async () => {
+    vi.mocked(budgetApi.getBudgetProfile).mockResolvedValue({ mainCurrency: "PLN", mainAccountId: "main", fileAccountMappings: {} });
+    vi.mocked(budgetApi.getBudgetInvitations).mockResolvedValue([{ ...invitation, accountId: "acc-0", name: "Other" }, invitation]);
+    renderWithProviders(
+      <Unlocked>
+        <BudgetInvitationsBanner />
+        <Search />
+      </Unlocked>,
+      { i18nInstance: i18n, user: createMockUser({ uid: "user-1" }), initialEntries: ["/planning/budget/settings?invitation=acc-1&x=1"] },
+    );
+
+    expect(within(await screen.findByRole("dialog")).getByText("Household")).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("?x=1")).toBeInTheDocument();
+  });
 
   it("opens the invitation with the account, its currency, the inviter, the members and the history note", async () => {
     const { events, dialog } = await openInvitation("PLN");

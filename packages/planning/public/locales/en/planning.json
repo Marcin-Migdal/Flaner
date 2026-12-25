@@ -2053,6 +2053,19 @@
       "summary": "Available: {{yes}}, maybe: {{maybe}}, unavailable: {{no}}, not voted: {{none}}"
     }
   },
+  "waitingItems": {
+    "vote": "Vote",
+    "choose": "Choose",
+    "check": "Check",
+    "votingUntil": "Voting until {{date}}",
+    "votingOpen": "Voting is open",
+    "deadlinePassed": "The voting deadline has passed",
+    "everyoneVoted": "Everyone has voted",
+    "datesPassed": "The dates have passed",
+    "paysBack": "{{name}} pays back",
+    "budgetAccount": "Shared account",
+    "budgetInvitation": "Budget invitation from {{name}}"
+  },
   "calendarWidget": {
     "people_one": "{{count}} person",
     "people_other": "{{count}} people",

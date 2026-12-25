@@ -76,11 +76,15 @@ service cloud.firestore {
       allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
     }
 
-    // Only `list`: single settlements are read through their split group
+    // Only `list`: single settlements are read through their split group. One statement per query: on the field a query
+    // does not filter by, the rule raises an evaluation error
     match /{path=**}/settlements/{settlementId} {
       allow list: if isAuthenticated() &&
         resource.data.status == 'pending' &&
         resource.data.payerId == request.auth.uid;
+      allow list: if isAuthenticated() &&
+        resource.data.status == 'pending' &&
+        resource.data.receiverId == request.auth.uid;
     }
 
     // ==========================================

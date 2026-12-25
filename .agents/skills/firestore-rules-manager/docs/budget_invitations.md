@@ -37,7 +37,7 @@ Pending invitations count toward the limit of 6 Account members, but the rules c
 ## Queries
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
-| `budget_invitations` where `inviteeId == me` | `getBudgetInvitations` (Budget banner), `resetBudget` | read: invitee (I2) |
+| `budget_invitations` where `inviteeId == me` | `getBudgetInvitations` (Budget banner), `getReceivedBudgetInvitations` / `subscribeToReceivedBudgetInvitations` ("Waiting for you" on Start), `resetBudget` | read: invitee (I2) |
 | `get budget_invitations/{accountId}_{me}` | `acceptBudgetInvitation`, `rejectBudgetInvitation` | read: invitee (I2) |
 | `budget_invitations` where `accountId == X` (`cancelBudgetInvitation`: `and inviteeId == Y`) | `getBudgetAccountMembers`, `getBudgetInviteCandidates`, `inviteToBudgetAccount`, `cancelBudgetInvitation`, `deleteBudgetAccount`, `resetBudget` | read: member of X (I2) |
 

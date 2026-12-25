@@ -40,6 +40,8 @@ import {
   addBudgetSplitOff,
   addBudgetTransaction,
   cancelBudgetInvitation,
+  getReceivedBudgetInvitations,
+  subscribeToReceivedBudgetInvitations,
   changeBudgetPassphrase,
   countBudgetAccountTransactions,
   countBudgetCategoryTransactions,
@@ -2126,6 +2128,28 @@ describe("budget account invitations", () => {
         createdAt: expect.any(Number),
       },
     ]);
+  });
+
+  it("lists the received invitations while the Budget is locked, without what is encrypted, also live", async () => {
+    const { budget, accountId } = await setUp();
+    await inviteToBudgetAccount(budget, accountId, FRIEND);
+    await inviteToBudgetAccount(budget, accountId, FRIEND_2);
+    const expected = [{ accountId, inviterId: ME, createdAt: expect.any(Number) }];
+
+    await signInAs(FRIEND);
+    expect(await getReceivedBudgetInvitations(FRIEND)).toEqual(expected);
+    const live = await new Promise((resolve, reject) => {
+      const unsubscribe = subscribeToReceivedBudgetInvitations(
+        FRIEND,
+        (invitations) => {
+          unsubscribe();
+          resolve(invitations);
+        },
+        reject,
+      );
+    });
+    expect(live).toEqual(expected);
+    await expect(getReceivedBudgetInvitations(FRIEND_2)).rejects.toMatchObject(DENIED);
   });
 
   it("blocks accepting when the invitee's main currency differs from the members'", async () => {

@@ -372,6 +372,21 @@ export const subscribeToPendingSettlementsByPayer = (
   onError: (error: FirestoreError) => void,
 ) => onSnapshot(pendingSettlementsByPayer(payerId), (snapshot) => callback(snapshot.docs.map((d) => d.data())), onError);
 
+const pendingSettlementsByReceiver = (receiverId: string) =>
+  query(refs.settlementsGroup(), where("receiverId", "==", receiverId), where("status", "==", "pending"));
+
+/** The settlements the user has to confirm, from all split groups. */
+export const getPendingSettlementsByReceiver = async (receiverId: string): Promise<Settlement[]> => {
+  const snapshot = await getDocs(pendingSettlementsByReceiver(receiverId));
+  return snapshot.docs.map((d) => d.data());
+};
+
+export const subscribeToPendingSettlementsByReceiver = (
+  receiverId: string,
+  callback: (settlements: Settlement[]) => void,
+  onError: (error: FirestoreError) => void,
+) => onSnapshot(pendingSettlementsByReceiver(receiverId), (snapshot) => callback(snapshot.docs.map((d) => d.data())), onError);
+
 /**
  * Records a settlement: confirmed when the receiver records it, otherwise pending (the receiver is notified
  * and confirms it). Pending settlements count against the debt, so the same debt cannot be settled twice.

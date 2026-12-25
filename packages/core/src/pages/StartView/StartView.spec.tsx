@@ -134,6 +134,7 @@ describe("StartView", () => {
 
     expect(vi.mocked(loadRemote).mock.calls).toEqual([
       ["community/WaitingItems"],
+      ["planning/WaitingItems"],
       ["planning/CalendarWidget"],
       ["planning/SplitsWidget"],
       ["planning/BudgetSummaryWidget"],

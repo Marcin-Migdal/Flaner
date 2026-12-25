@@ -11,6 +11,29 @@ export type VotingEvent = {
 };
 
 /**
+ * How the voting on an event stands; undefined for a finalized one. The one place that says who **has voted**: a vote on
+ * every slot that has not passed. "Waiting for you" uses it too, so the two widgets never disagree.
+ */
+export const getVoting = ({ creatorId, participants, proposedDates, isFinalized, endDate }: SchedulerEvent, uid: string, today: string) => {
+  if (isFinalized) return undefined;
+  const openSlots = proposedDates.filter((slot) => slot.end >= today);
+  const isOpen = openSlots.length > 0;
+  const voters = participants.filter((participant) => openSlots.every((slot) => slot.votes?.[participant]));
+  const isDeadlinePassed = !!endDate && endDate < today;
+  const hasEveryoneVoted = isOpen && voters.length === participants.length;
+  return {
+    /** Some slot has not passed */
+    isOpen,
+    votedCount: voters.length,
+    hasVoted: voters.includes(uid),
+    hasEveryoneVoted,
+    isDeadlinePassed,
+    /** Their own event, ready for a date */
+    isUsersToFinalize: isOpen && creatorId === uid && (isDeadlinePassed || hasEveryoneVoted),
+  };
+};
+
+/**
  * Events whose date is still being decided and that need nothing from the user now: they have voted on every slot that has
  * not passed. The nearest deadline first. What waits for the user is left to "Waiting for you": an event to vote on, and
  * the user's own event to finalize, once everyone has voted or the deadline has passed. Someone else's stays here past its
@@ -18,15 +41,11 @@ export type VotingEvent = {
  */
 export const getVotingEvents = (events: SchedulerEvent[], uid: string, today: string): VotingEvent[] =>
   events
-    .flatMap(({ id, name, creatorId, participants, proposedDates, isFinalized, endDate }) => {
-      const openSlots = proposedDates.filter((slot) => slot.end >= today);
-      if (isFinalized || openSlots.length === 0) return [];
-
-      const voters = participants.filter((participant) => openSlots.every((slot) => slot.votes?.[participant]));
-      const isDeadlinePassed = !!endDate && endDate < today;
-      const isUsersToFinalize = creatorId === uid && (isDeadlinePassed || voters.length === participants.length);
-      if (!voters.includes(uid) || isUsersToFinalize) return [];
-      return [{ id, name, votedCount: voters.length, peopleCount: participants.length, deadline: endDate || undefined }];
+    .flatMap((event) => {
+      const voting = getVoting(event, uid, today);
+      if (!voting?.isOpen || !voting.hasVoted || voting.isUsersToFinalize) return [];
+      const { id, name, participants, endDate } = event;
+      return [{ id, name, votedCount: voting.votedCount, peopleCount: participants.length, deadline: endDate || undefined }];
     })
     .sort(
       (a, b) =>

@@ -613,4 +613,26 @@ describe("split_groups/{groupId}/settlements/{settlementId}", () => {
     await assertFails(settlementsPaidBy(PARTICIPANT, PARTICIPANT));
     await assertFails(getDocs(query(collectionGroup(as(PARTICIPANT), "settlements"), isPending)));
   });
+
+  it("the receiver finds the pending settlements paid to them in every split group, and nobody else does", async () => {
+    await seed({
+      [GROUP]: splitGroup({ settlementsCount: 2 }),
+      // PARTICIPANT pays OWNER
+      [`${GROUP}/settlements/s1`]: settlement("s1", PARTICIPANT, "pending"),
+      [`${GROUP}/settlements/s2`]: settlement("s2", OWNER, "confirmed"),
+      "split_groups/split-2": splitGroup({ id: "split-2", settlementsCount: 1 }),
+      "split_groups/split-2/settlements/s3": settlement("s3", PARTICIPANT, "pending"),
+    });
+    const settlementsPaidTo = (uid: string, receiverId: string, ...filters: QueryFieldFilterConstraint[]) =>
+      getDocs(query(collectionGroup(as(uid), "settlements"), where("receiverId", "==", receiverId), ...filters));
+    const isPending = where("status", "==", "pending");
+
+    const received = await assertSucceeds(settlementsPaidTo(OWNER, OWNER, isPending));
+    expect(received.docs.map((snap) => snap.id)).toEqual(["s1", "s3"]);
+
+    // A stranger, another participant of the same group, and the receiver asking for more than what is pending
+    await assertFails(settlementsPaidTo(OUTSIDER, OWNER, isPending));
+    await assertFails(settlementsPaidTo(THIRD, OWNER, isPending));
+    await assertFails(settlementsPaidTo(OWNER, OWNER));
+  });
 });

@@ -2142,6 +2142,19 @@
       "summary": "Mogę: {{yes}}, ewentualnie: {{maybe}}, nie mogę: {{no}}, bez głosu: {{none}}"
     }
   },
+  "waitingItems": {
+    "vote": "Głosuj",
+    "choose": "Wybierz",
+    "check": "Sprawdź",
+    "votingUntil": "Głosowanie do {{date}}",
+    "votingOpen": "Głosowanie trwa",
+    "deadlinePassed": "Termin głosowania minął",
+    "everyoneVoted": "Wszyscy zagłosowali",
+    "datesPassed": "Terminy minęły",
+    "paysBack": "{{name}} oddaje",
+    "budgetAccount": "Wspólne konto",
+    "budgetInvitation": "Zaproszenie do Budżetu od {{name}}"
+  },
   "calendarWidget": {
     "people_one": "{{count}} osoba",
     "people_few": "{{count}} osoby",
