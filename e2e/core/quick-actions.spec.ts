@@ -108,7 +108,7 @@ test.describe("Quick actions on Start", () => {
     await expect(start.recordPrintAction).toHaveAttribute("aria-disabled", "true");
     await expect(start.addSpoolAction).not.toHaveAttribute("aria-disabled");
     await start.addSpoolAction.click();
-    await start.createSpool("PLA Matte Charcoal");
+    await start.createSpool("PLA Matte · Charcoal");
     await expect(start.spoolForm).toBeHidden();
 
     // The only spool is chosen at once

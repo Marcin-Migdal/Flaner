@@ -25,6 +25,8 @@ export const SpoolField = ({ spools, value, onPick }: SpoolFieldProps) => {
       value={options.find((option) => option.value === value) ?? null}
       onChange={(option) => option && onPick(option.value)}
       isSearchable={options.length > 8}
+      // The room below the field on a phone, where the form is a bottom sheet
+      maxMenuHeight={240}
       // Spools often share a name: the colour and the weight tell them apart
       formatOptionLabel={(option) => {
         const spool = spools.find(({ id }) => id === option.value);

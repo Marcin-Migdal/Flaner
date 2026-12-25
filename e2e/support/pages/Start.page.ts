@@ -124,14 +124,14 @@ export class StartPage {
 
   /** Adds a spool from this template in the open spool form, with the name and weight the template suggests. */
   async createSpool(template: string) {
-    await this.spoolForm.getByRole("combobox", { name: "Template" }).click();
+    await this.spoolForm.getByRole("combobox", { name: "Template" }).press("ArrowDown");
     await this.page.getByRole("option", { name: template }).click();
     await this.spoolForm.getByRole("button", { name: "Add Spool" }).click();
   }
 
   /** Chooses the spool in the open print form. */
   async pickSpool(name: string) {
-    await this.printForm.getByRole("combobox", { name: "Spool" }).click();
+    await this.printForm.getByRole("combobox", { name: "Spool" }).press("ArrowDown");
     await this.page.getByRole("option", { name }).click();
   }
 

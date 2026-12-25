@@ -84,7 +84,7 @@ describe("RecordPrintForm", () => {
     const user = userEvent.setup();
     renderForm();
     await openSpools(user);
-    expect(screen.queryByRole("button", { name: "Record Print" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Record Print" })).toBeDisabled();
     expect(screen.getAllByRole("option").map(({ textContent }) => textContent)).toEqual(["Spool white86.5 g", "Spool red965 g"]);
 
     await user.click(screen.getByRole("option", { name: /white/ }));
@@ -113,7 +113,7 @@ describe("RecordPrintForm", () => {
 
     answer([white, red]);
     expect(await screen.findByLabelText("Spool")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Model weight from the slicer")).not.toBeInTheDocument();
+    expect(save()).toBeDisabled();
   });
 
   it("starts anew at every opening", async () => {

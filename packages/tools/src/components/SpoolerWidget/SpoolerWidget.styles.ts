@@ -33,8 +33,13 @@ export const spoolerWidgetStyles = {
   record: "max-sm:h-11 @max-[30rem]/widget:w-9 @max-[30rem]/widget:max-sm:w-11",
   recordText: "@max-[30rem]/widget:hidden",
   rowSpool: "size-8 @max-[18.75rem]/widget:size-7",
+  // Below 300 px the weight goes under the name, in place of the bar and the material
+  rowText: cn(
+    "flex min-w-0 flex-1 items-center gap-3",
+    "@max-[18.75rem]/widget:flex-col @max-[18.75rem]/widget:items-stretch @max-[18.75rem]/widget:gap-0",
+  ),
   rowName: "truncate text-sm font-medium text-foreground",
-  rowMaterial: "truncate text-xs text-muted-foreground",
+  rowMaterial: "truncate text-xs text-muted-foreground @max-[18.75rem]/widget:hidden",
   bar: "block h-1.5 overflow-hidden rounded-full bg-muted",
   // The edge keeps a light filament visible on the light track
   barFill: "block h-full rounded-full border border-foreground/25",
@@ -67,21 +72,10 @@ export const leadGramsVariants = cva("text-xl leading-7 font-bold @max-[18.75rem
   },
 });
 
-/** The small variant is the only list drawn narrower than 300 px in the grid: there the weight goes under the name */
-export const rowTextVariants = cva("flex min-w-0 flex-1 items-center gap-3", {
+export const rowNameBoxVariants = cva("flex min-w-0 flex-1 flex-col @max-[18.75rem]/widget:flex-none", {
   variants: {
     size: {
-      small: "@max-[18.75rem]/widget:flex-col @max-[18.75rem]/widget:items-stretch @max-[18.75rem]/widget:gap-0",
-      medium: "",
-      large: "",
-    },
-  },
-});
-
-export const rowNameBoxVariants = cva("flex min-w-0 flex-1 flex-col", {
-  variants: {
-    size: {
-      small: "gap-1 @max-[18.75rem]/widget:flex-none",
+      small: "gap-1",
       medium: "gap-1",
       large: "",
     },
@@ -89,10 +83,10 @@ export const rowNameBoxVariants = cva("flex min-w-0 flex-1 flex-col", {
 });
 
 /** Under the name, or in the large variant a column of its own from 35rem (560 px) */
-export const rowBarVariants = cva("", {
+export const rowBarVariants = cva("@max-[18.75rem]/widget:hidden", {
   variants: {
     size: {
-      small: "@max-[18.75rem]/widget:hidden",
+      small: "",
       medium: "",
       large: "w-1/4 shrink-0 @max-[35rem]/widget:hidden",
     },
@@ -100,16 +94,17 @@ export const rowBarVariants = cva("", {
 });
 
 /** As wide as "138.75 g" with its icon, so that the bars of all rows line up */
-export const rowWeightVariants = cva("flex min-w-20 shrink-0 items-center justify-end gap-1 text-sm font-semibold whitespace-nowrap tabular-nums", {
-  variants: {
-    size: {
-      small: "@max-[18.75rem]/widget:min-w-0 @max-[18.75rem]/widget:justify-start @max-[18.75rem]/widget:text-xs",
-      medium: "",
-      large: "",
-    },
-    isLow: {
-      true: "text-warning-text",
-      false: "text-foreground",
+export const rowWeightVariants = cva(
+  cn(
+    "flex min-w-20 shrink-0 items-center justify-end gap-1 text-sm font-semibold whitespace-nowrap tabular-nums",
+    "@max-[18.75rem]/widget:min-w-0 @max-[18.75rem]/widget:justify-start @max-[18.75rem]/widget:text-xs",
+  ),
+  {
+    variants: {
+      isLow: {
+        true: "text-warning-text",
+        false: "text-foreground",
+      },
     },
   },
-});
+);

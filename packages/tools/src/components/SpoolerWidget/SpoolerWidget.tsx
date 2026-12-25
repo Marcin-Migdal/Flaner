@@ -21,7 +21,6 @@ import {
   leadStateVariants,
   rowBarVariants,
   rowNameBoxVariants,
-  rowTextVariants,
   rowWeightVariants,
   spoolerWidgetStyles as styles,
 } from "./SpoolerWidget.styles";
@@ -103,13 +102,13 @@ const SpoolRow = ({ spool, size, onRecordPrint }: SpoolRowProps) => {
       <OverflowTooltip content={isLarge ? `${spool.name} · ${material}` : spool.name}>
         <Link to={SPOOLER_PATH} className={styles.rowLink}>
           <Drawing spool={spool} className={styles.rowSpool} />
-          <span className={rowTextVariants({ size })}>
+          <span className={styles.rowText}>
             <span className={rowNameBoxVariants({ size })}>
               <span className={styles.rowName}>{spool.name}</span>
               {isLarge ? <span className={styles.rowMaterial}>{material}</span> : bar}
             </span>
             {isLarge && bar}
-            <span className={rowWeightVariants({ size, isLow })}>
+            <span className={rowWeightVariants({ isLow })}>
               {isLow && (
                 <>
                   <LowIcon />

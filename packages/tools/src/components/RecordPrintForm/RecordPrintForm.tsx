@@ -1,4 +1,5 @@
 import type { QuickActionFormProps } from "@flaner/shared/types";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@flaner/ui-components";
 import { useState } from "react";
 import type { RecordUsageResult, SpoolInput } from "../../api/spools";
 import { useGetActiveSpoolsQuery } from "../../hooks/api/query/useGetActiveSpoolsQuery";
@@ -44,18 +45,25 @@ export const RecordPrintForm = ({ open = false, onOpenChange, initialSpoolId }: 
 
   return (
     <>
-      <QuickUsageModal
-        isOpen={open}
-        onClose={() => onOpenChange?.(false)}
-        spool={spools?.find(({ id }) => id === spoolId)}
-        onRunOut={setRunOut}
-      >
-        {spools?.length ? (
+      {spools?.length ? (
+        <QuickUsageModal
+          isOpen={open}
+          onClose={() => onOpenChange?.(false)}
+          spool={spools.find(({ id }) => id === spoolId)}
+          onRunOut={setRunOut}
+        >
           <SpoolField spools={spools} value={spoolId} onPick={setSpoolId} />
-        ) : (
-          <SpoolerUnavailable fetchStatus={fetchStatus} reason={t("quickActions.noActiveSpool")} />
-        )}
-      </QuickUsageModal>
+        </QuickUsageModal>
+      ) : (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t("spooler.spools.recordPrint")}</DialogTitle>
+            </DialogHeader>
+            <SpoolerUnavailable fetchStatus={fetchStatus} reason={t("quickActions.noActiveSpool")} />
+          </DialogContent>
+        </Dialog>
+      )}
       <CloneSpoolPromptModal
         isOpen={!!runOut}
         onClose={() => setRunOut(null)}

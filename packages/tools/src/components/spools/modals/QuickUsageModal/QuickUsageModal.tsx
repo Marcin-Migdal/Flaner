@@ -19,7 +19,7 @@ import { quickUsageModalStyles as styles } from "./QuickUsageModal.styles";
 type QuickUsageModalProps = {
   isOpen: boolean;
   onClose: () => void;
-  /** Without it only `children` show: on Start the user may still have to choose one. */
+  /** Missing on Start until the user chooses one; nothing can be saved before that. */
   spool?: FilamentSpool;
   /** The print emptied the spool: the result read in the transaction (spool after the print, carryover). */
   onRunOut?: (result: RecordUsageResult) => void;
@@ -61,6 +61,7 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
   const totalUsage = (model: number) => model + startupWaste;
   const modelWeight = watch("modelWeight") ?? 0;
   const hasModel = modelWeight > 0;
+  const remaining = spool && hasModel ? applyPrint(spool, totalUsage(modelWeight)).state.currentWeight : spool?.currentWeight;
   const grams = (value: number) => formatGrams(value, i18n.language);
 
   const handleClose = () => {
@@ -75,54 +76,6 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
     handleClose();
   };
 
-  const renderForm = (spool: FilamentSpool) => {
-    const remaining = hasModel ? applyPrint(spool, totalUsage(modelWeight)).state.currentWeight : spool.currentWeight;
-    return (
-      <FormProvider {...methods}>
-        <form onSubmit={handleSubmit(onFormSubmit)} className={styles.form}>
-          {/* The drawing already shows the spool after the print */}
-          <SpoolSummary
-            name={spool.name}
-            description={t("spooler.spools.remainingLabel", { weight: grams(spool.currentWeight) })}
-            colorHex={resolveColorHex(spool)}
-            currentWeight={remaining}
-            initialWeight={spool.initialWeight}
-          />
-
-          <GramsField
-            name="modelWeight"
-            label={t("spooler.spools.modelWeight")}
-            placeholder={t("spooler.spools.modelWeightPlaceholder")}
-          />
-
-          <dl className={styles.calculation}>
-            <div className={styles.row}>
-              <dt>{t("spooler.spools.model")}</dt>
-              <dd>{hasModel ? grams(modelWeight) : "–"}</dd>
-            </div>
-            <div className={styles.row}>
-              <dt>{t("spooler.spools.startupWaste")}</dt>
-              <dd>{grams(startupWaste)}</dd>
-            </div>
-            <div className={styles.total}>
-              <dt>{t("spooler.spools.remainingAfter")}</dt>
-              <dd>{hasModel ? grams(remaining) : "–"}</dd>
-            </div>
-          </dl>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={handleClose}>
-              {t("spooler.common.cancel")}
-            </Button>
-            <Button type="submit" disabled={isSubmitting || recordUsageMutation.isPending}>
-              {recordUsageMutation.isPending ? t("spooler.common.saving") : t("spooler.spools.recordPrint")}
-            </Button>
-          </DialogFooter>
-        </form>
-      </FormProvider>
-    );
-  };
-
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="sm:max-w-md">
@@ -130,8 +83,51 @@ export const QuickUsageModal: React.FC<QuickUsageModalProps> = ({
           <DialogTitle>{t("spooler.spools.recordPrint")}</DialogTitle>
         </DialogHeader>
 
-        {children}
-        {spool && renderForm(spool)}
+        <FormProvider {...methods}>
+          <form onSubmit={handleSubmit(onFormSubmit)} className={styles.form}>
+            {children}
+            {spool && (
+              // The drawing already shows the spool after the print
+              <SpoolSummary
+                name={spool.name}
+                description={t("spooler.spools.remainingLabel", { weight: grams(spool.currentWeight) })}
+                colorHex={resolveColorHex(spool)}
+                currentWeight={remaining ?? spool.currentWeight}
+                initialWeight={spool.initialWeight}
+              />
+            )}
+
+            <GramsField
+              name="modelWeight"
+              label={t("spooler.spools.modelWeight")}
+              placeholder={t("spooler.spools.modelWeightPlaceholder")}
+            />
+
+            <dl className={styles.calculation}>
+              <div className={styles.row}>
+                <dt>{t("spooler.spools.model")}</dt>
+                <dd>{hasModel ? grams(modelWeight) : "–"}</dd>
+              </div>
+              <div className={styles.row}>
+                <dt>{t("spooler.spools.startupWaste")}</dt>
+                <dd>{grams(startupWaste)}</dd>
+              </div>
+              <div className={styles.total}>
+                <dt>{t("spooler.spools.remainingAfter")}</dt>
+                <dd>{hasModel && remaining !== undefined ? grams(remaining) : "–"}</dd>
+              </div>
+            </dl>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={handleClose}>
+                {t("spooler.common.cancel")}
+              </Button>
+              <Button type="submit" disabled={!spool || isSubmitting || recordUsageMutation.isPending}>
+                {recordUsageMutation.isPending ? t("spooler.common.saving") : t("spooler.spools.recordPrint")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormProvider>
       </DialogContent>
     </Dialog>
   );
