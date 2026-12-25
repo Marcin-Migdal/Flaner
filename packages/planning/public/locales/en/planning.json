@@ -2081,5 +2081,20 @@
       "5": "until Friday",
       "6": "until Saturday"
     }
+  },
+  "budgetWidget": {
+    "locked": "The Budget is locked",
+    "forgotPassphrase": "I forgot the passphrase",
+    "notSetUp": "You have no budget yet",
+    "setUp": "Set up the Budget",
+    "hideAmounts": "Hide amounts",
+    "showAmounts": "Show amounts",
+    "amountHidden": "Amount hidden",
+    "noTransactions": "No transactions in {{month}}"
+  },
+  "budgetSummaryWidget": {
+    "balance": "Balance · {{month}}",
+    "income": "Income",
+    "expenses": "Expenses"
   }
 }

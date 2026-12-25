@@ -2174,5 +2174,20 @@
       "5": "do piątku",
       "6": "do soboty"
     }
+  },
+  "budgetWidget": {
+    "locked": "Budżet jest zablokowany",
+    "forgotPassphrase": "Nie pamiętam hasła",
+    "notSetUp": "Nie masz jeszcze budżetu",
+    "setUp": "Skonfiguruj budżet",
+    "hideAmounts": "Ukryj kwoty",
+    "showAmounts": "Pokaż kwoty",
+    "amountHidden": "Kwota ukryta",
+    "noTransactions": "Brak transakcji: {{month}}"
+  },
+  "budgetSummaryWidget": {
+    "balance": "Saldo · {{month}}",
+    "income": "Przychody",
+    "expenses": "Wydatki"
   }
 }

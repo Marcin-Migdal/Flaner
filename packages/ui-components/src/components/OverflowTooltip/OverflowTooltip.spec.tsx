@@ -34,6 +34,19 @@ describe("OverflowTooltip", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("A very long payee name");
   });
 
+  it("shows the full text of a shortened one, which is not cut off", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <OverflowTooltip content="-5312,48 zł" isShortened>
+        <span>-5312 zł</span>
+      </OverflowTooltip>,
+    );
+    sized(screen.getByText("-5312 zł"), 40, 80);
+
+    await user.hover(screen.getByText("-5312 zł"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("-5312,48 zł");
+  });
+
   it("shows the full text of a part cut off after a number of lines", async () => {
     const user = userEvent.setup();
     renderWithProviders(

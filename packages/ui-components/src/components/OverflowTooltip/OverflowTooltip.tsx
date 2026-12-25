@@ -17,6 +17,8 @@ export type OverflowTooltipProps = {
   content: ReactNode;
   /** One element that truncates its text (or holds an input that does). */
   children: ReactElement<HTMLAttributes<HTMLElement> & RefAttributes<HTMLElement>>;
+  /** The child already shows a shorter text (an amount without decimals): the tooltip opens although nothing is cut off. */
+  isShortened?: boolean;
 };
 
 /** Radix's own hover delay before a tooltip opens. */
@@ -49,12 +51,13 @@ const anchorBox = (trigger: HTMLElement): CSSProperties => {
 };
 
 /**
- * A tooltip with the full text, opened only while the child (or the input inside it) is too narrow to show it.
+ * A tooltip with the full text, opened only while the child (or the input inside it) is too narrow to show it,
+ * or shows a shortened one (`isShortened`).
  * Radix mounts on the first opening only, at an invisible copy of the child's box, so a long list pays for plain
  * event handlers. On a touch screen a tap opens and closes it, unless the tap has another job there (a link, a
  * button, a row that opens). The child never moves in the tree: an inline field keeps its text and focus.
  */
-export const OverflowTooltip = ({ content, children }: OverflowTooltipProps) => {
+export const OverflowTooltip = ({ content, children, isShortened = false }: OverflowTooltipProps) => {
   const triggerRef = useRef<HTMLElement>(null);
   const timer = useRef<number>(undefined);
   const pointerDown = useRef(false);
@@ -70,7 +73,7 @@ export const OverflowTooltip = ({ content, children }: OverflowTooltipProps) => 
   };
   const show = () => {
     const trigger = triggerRef.current;
-    if (!trigger || !isCutOff(trigger)) return;
+    if (!trigger || !(isShortened || isCutOff(trigger))) return;
     setAnchor(anchorBox(trigger));
     setOpen(true);
   };

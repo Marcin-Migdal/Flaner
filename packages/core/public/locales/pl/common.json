@@ -94,6 +94,10 @@
       "calendar": {
         "name": "Terminarz",
         "description": "Najbliższe wydarzenia i ile dni do nich zostało"
+      },
+      "budgetSummary": {
+        "name": "Budżet",
+        "description": "Saldo, przychody i wydatki w tym miesiącu"
       }
     },
     "quickActions": {

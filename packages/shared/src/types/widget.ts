@@ -3,12 +3,26 @@ import type { ReactNode } from "react";
 /** A widget's form on Start: the columns it takes pick it, its height never does. A phone has no medium. */
 export type WidgetSize = "small" | "medium" | "large";
 
-/** What a widget puts in the header Start draws around it; another button or menu entries are new optional fields here. */
+/** A button or a menu entry of the widget's header; the label is already translated. */
+export type WidgetHeaderAction = {
+  label: string;
+  icon: ReactNode;
+  onSelect: () => void;
+};
+
+/** What a widget puts in the header Start draws around it. Edit mode hides all of it. */
 export type WidgetHeader = {
   /** Set while the widget's list does not fit: the length of the whole list, shown as "All (N)" leading to the app. */
   allCount?: number;
   /** Things that wait for the user, as a badge next to the title */
   count?: number;
+  /**
+   * One icon button, for a widget without `allCount`. In a one-column widget on a phone Start shows it as the first
+   * entry of the menu instead, with `menuIcon` when the icon there differs.
+   */
+  button?: WidgetHeaderAction & { menuIcon?: ReactNode };
+  /** The widget's own entries of the ⋮ menu, which Start shows only when there are some */
+  menu?: WidgetHeaderAction[];
 };
 
 /**
@@ -16,7 +30,7 @@ export type WidgetHeader = {
  * An older `core` runs with newer apps and the other way round, so every prop is optional and is never renamed,
  * removed or given another meaning.
  *
- * Start draws the frame: the header with the icon, the title and "All (N)", and the box the content must fit in
+ * Start draws the frame: the header with the icon, the title and "All (N)" or the widget's own button and menu, and the box the content must fit in
  * without scrolling. The frame is the CSS container `widget`, so a widget styles its narrow form with
  * `@max-[18.75rem]/widget:` (300 px). Links are absolute: Start is under no app's route.
  *

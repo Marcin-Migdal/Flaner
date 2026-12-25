@@ -35,6 +35,7 @@ export default defineConfig({
         './navigation': './src/navigation.ts',
         './notificationTargets': './src/notificationTargets.ts',
         './CalendarWidget': './src/components/CalendarWidget/CalendarWidget.tsx',
+        './BudgetSummaryWidget': './src/components/BudgetSummaryWidget/BudgetSummaryWidget.tsx',
         './AddEventForm': './src/components/AddEventForm/AddEventForm.tsx',
       },
       shared: sharedFederationConfig,
