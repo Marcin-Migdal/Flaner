@@ -2,7 +2,7 @@ import type { WaitingItem } from "@flaner/shared/types";
 import { Avatar, InvitationRow, type InvitationRowProps } from "@flaner/ui-components";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
-import { useAnswerWaitingItemMutation } from "../../../../hooks";
+import { useAnswerWaitingItemMutation, type AnswerAction } from "../../../../hooks";
 import { getHoursLeft } from "../../../../utils/orderWaitingItems";
 import { waitingLeadingVariants, waitingRowStyles as styles } from "./WaitingRow.styles";
 
@@ -22,11 +22,30 @@ const Leading = ({ leading, layout }: Pick<WaitingRowProps, "layout"> & Pick<Wai
   );
 };
 
-/** One waiting item, answered in place; one that closes soon says how much time is left. The app's listener drops an answered row; a failure shows the global error toast. */
+type AnswerRowProps = {
+  id: string;
+  action: AnswerAction;
+  row: Pick<InvitationRowProps, "layout" | "name" | "amount" | "meta" | "leading" | "link">;
+};
+
+/** The app's listener drops an answered row; a failure shows the global error toast. */
+const AnswerRow = ({ id, action, row }: AnswerRowProps) => {
+  const { answer, answering } = useAnswerWaitingItemMutation(id, action);
+  return (
+    <InvitationRow
+      {...row}
+      kind="respond"
+      busy={answering}
+      onAccept={() => answer("accept")}
+      onDecline={() => answer("decline")}
+    />
+  );
+};
+
+/** One waiting item, answered in place or with one button to its details; one that closes soon says how much time is left. */
 export const WaitingRow = ({ item, layout, now }: WaitingRowProps) => {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
-  const { answer, answering } = useAnswerWaitingItemMutation(item);
   const { action, to } = item;
   const hoursLeft = getHoursLeft(item, now);
   const timeLeft =
@@ -40,16 +59,6 @@ export const WaitingRow = ({ item, layout, now }: WaitingRowProps) => {
     link: <Link to={to} />,
   };
 
-  if (action.type === "open") {
-    return <InvitationRow {...row} kind="review" reviewLabel={action.label} onReview={() => navigate(to)} />;
-  }
-  return (
-    <InvitationRow
-      {...row}
-      kind="respond"
-      busy={answering}
-      onAccept={() => answer("accept")}
-      onDecline={() => answer("decline")}
-    />
-  );
+  if (action.type === "answer") return <AnswerRow id={item.id} action={action} row={row} />;
+  return <InvitationRow {...row} kind="review" reviewLabel={action.label} onReview={() => navigate(to)} />;
 };

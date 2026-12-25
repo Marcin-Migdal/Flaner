@@ -161,6 +161,10 @@ export class StartPage {
     return this.page.getByRole("dialog", { name: "Waiting for you" });
   }
 
+  get waitingListRows(): Locator {
+    return this.waitingList.getByRole("listitem");
+  }
+
   /** Opens it from the widget's title. */
   async openWaitingList() {
     await this.widget("Waiting for you").getByRole("button", { name: "Waiting for you", exact: true }).click();

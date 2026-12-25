@@ -104,7 +104,7 @@ test.describe("Waiting for you on Start: planning", () => {
     await expect(start.widgetRows(WIDGET)).toHaveCount(2);
 
     await start.openWaitingList();
-    const rows = start.waitingList.getByRole("listitem");
+    const rows = start.waitingListRows;
     await start.filterWaitingList("Events (1)");
     await expect(rows).toHaveText([/Trip/]);
     await start.filterWaitingList("Invitations and requests (1)");

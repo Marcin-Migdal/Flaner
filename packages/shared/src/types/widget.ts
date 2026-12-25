@@ -16,7 +16,7 @@ export type WidgetHeader = {
   allCount?: number;
   /**
    * For a widget that has no app of its own to lead to: opens its whole list on Start. The title and "All (N)" become
-   * buttons that call it; stable between renders.
+   * buttons that call it, with the focus on the title to give back once the list is closed; stable between renders.
    */
   onOpenAll?: () => void;
   /** Things that wait for the user, as a badge next to the title */

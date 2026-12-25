@@ -52,19 +52,22 @@ export const WaitingWidget = ({
 
   const [fullList, setFullList] = useState<typeof WaitingListModule | null>(null);
   const [isFullListOpen, setIsFullListOpen] = useState(false);
-  const openerRef = useRef<Element>(null);
+  const openerRef = useRef<HTMLElement>(null);
   const onOpenAll = useCallback(() => {
-    openerRef.current = document.activeElement;
+    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     loadFullList().then(
       (module) => {
+        // Edit mode may have started meanwhile, where nothing in a widget works
+        if (!ref.current || ref.current.closest("[inert]")) return;
         setFullList(module);
         setIsFullListOpen(true);
       },
       () => toast.failure(t("start.widgets.waiting.listFailed")),
     );
-  }, [t]);
-  // A retry in the open window may take the widget back to its skeleton: the title stays a button for the focus to return to
-  const canOpenAll = isShown || isFullListOpen;
+  }, [ref, t]);
+  // A retry in the window may take the widget back to its skeleton: once it was opened the title stays a button, for the
+  // focus to return to
+  const canOpenAll = isShown || fullList !== null;
 
   useEffect(() => {
     onHeaderChange?.({ count, allCount, onOpenAll: canOpenAll ? onOpenAll : undefined });
@@ -121,7 +124,7 @@ export const WaitingWidget = ({
           onRetry={retry}
           open={isFullListOpen}
           onClose={() => setIsFullListOpen(false)}
-          onClosed={() => openerRef.current instanceof HTMLElement && openerRef.current.focus()}
+          onClosed={() => openerRef.current?.focus()}
         />
       )}
     </div>

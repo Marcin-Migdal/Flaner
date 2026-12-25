@@ -2,6 +2,7 @@ import { useUserMutation } from "@flaner/shared/hooks";
 import type { WaitingItem } from "@flaner/shared/types";
 import { useMutationState } from "@tanstack/react-query";
 
+export type AnswerAction = Extract<WaitingItem["action"], { type: "answer" }>;
 type Answer = "accept" | "decline";
 
 /**
@@ -11,14 +12,12 @@ type Answer = "accept" | "decline";
  * `answering` is shared by all rows of the item, in the widget and in the full list, so while it is being answered in
  * one place it cannot be answered in the other.
  */
-export const useAnswerWaitingItemMutation = ({ id, action }: Pick<WaitingItem, "id" | "action">) => {
-  const mutationKey = ["answerWaitingItem", id];
+export const useAnswerWaitingItemMutation = (itemId: string, action: AnswerAction) => {
+  const mutationKey = ["answerWaitingItem", itemId];
   const { mutate } = useUserMutation<void, Answer>(
     {
       mutationKey: ["answerWaitingItem"],
-      mutationFn: async (answer, { uid, username, avatarUrl }) => {
-        if (action.type === "answer") await action[answer]({ uid, username, avatarUrl });
-      },
+      mutationFn: (answer, { uid, username, avatarUrl }) => action[answer]({ uid, username, avatarUrl }),
       meta: { errorMessageKey: "common:errors.answerNotification" },
     },
     { mutationKey },

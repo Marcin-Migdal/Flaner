@@ -421,6 +421,39 @@ describe("StartView: Waiting for you", () => {
       await waitFor(() => expect(within(widget).getByRole("button", { name: "Waiting for you" })).toHaveFocus());
     });
 
+    it("shows everything again each time it opens", async () => {
+      serve({ community: requests(9), planning: [vote("trip", 99)] });
+      const widget = await renderStart();
+      const list = await openAll(widget);
+      await userEvent.click(within(list).getByRole("button", { name: "Events (1)" }));
+      expect(rows(list)).toHaveLength(1);
+      await userEvent.keyboard("{Escape}");
+
+      expect(rows(await openAll(widget))).toHaveLength(10);
+    });
+
+    it("gives the focus back to the title also when it is closed during a retry with nothing listed", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      serve({ community: [], planning: new TypeError("Failed to fetch") });
+      const widget = await renderStart();
+      const list = await openAll(widget);
+      serve({ community: [], planning: undefined });
+      await userEvent.click(within(list).getByRole("button", { name: "Try again" }));
+      await userEvent.keyboard("{Escape}");
+
+      await waitFor(() => expect(document.activeElement?.textContent).toBe("Waiting for you"));
+    });
+
+    it("puts the actions under the text on a very narrow phone", async () => {
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.closest("[role=dialog]") ? 248 : 1152;
+      });
+      serve({ community: requests(2) });
+      const list = await openAll(await renderStart());
+      // The avatar goes away with them
+      expect(rows(list)[0]).toMatch(/^person-0/);
+    });
+
     it("says when a part is missing, and loads it on a retry", async () => {
       vi.spyOn(console, "error").mockImplementation(() => {});
       serve({ community: [request("kasia", 1)], planning: new TypeError("Failed to fetch") });
