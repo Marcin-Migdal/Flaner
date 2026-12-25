@@ -10,9 +10,12 @@ import type {
   BudgetKeysDoc,
   BudgetMonthDoc,
   BudgetMonthPayload,
+  BudgetPlanDoc,
+  BudgetPlanPayload,
   BudgetProfileDoc,
   BudgetProfilePayload,
   BudgetPublicKeyDoc,
+  BudgetRecurringDoc,
   BudgetRecurringPayload,
   StoredBudgetRecurring,
   StoredBudgetTransaction,
@@ -272,6 +275,49 @@ export const seedTransactions = async (account: SeededAccount, inputs: SeedTrans
     }),
   );
   return transactions.map(({ id }) => id);
+};
+
+/** Seeds the plan of `month` ("yyyy-MM") with these limits (expense category id → minor units). */
+export const seedPlan = async ({ user, userKey }: SeededBudget, month: string, limits: Record<string, number>): Promise<void> => {
+  const path = `budget_plans/${user.uid}_${month}`;
+  const payload: BudgetPlanPayload = { limits, plannedIncome: {} };
+  const plan: Seed<BudgetPlanDoc> = {
+    ownerId: user.uid,
+    month,
+    payload: await encryptJson(payload, userKey, path),
+    updatedAt: Date.now(),
+  };
+  await seedDocument(path, plan);
+};
+
+export type SeedRecurringInput = { payee: string; amount: number; dueDate: string; categories: Record<string, string> };
+
+/**
+ * Seeds monthly recurring expenses of an account (replacing what it held), first due on `dueDate` and not paid yet;
+ * `categories`: each member's own category.
+ */
+export const seedRecurring = async (account: SeededAccount, inputs: SeedRecurringInput[]): Promise<void> => {
+  const path = recurringPath(account.id);
+  const recurring = inputs.map(
+    ({ payee, amount, dueDate, categories }): StoredBudgetRecurring => ({
+      id: crypto.randomUUID(),
+      type: "expense",
+      payee,
+      amount,
+      currency: MAIN_CURRENCY,
+      amountMain: amount,
+      rule: { pattern: { frequency: "monthly", interval: 1, day: Number(dueDate.slice(8)) }, start: dueDate, end: { type: "never" } },
+      createdAt: Date.now(),
+      members: Object.fromEntries(Object.entries(categories).map(([uid, categoryId]) => [uid, { categoryId, occurrences: {} }])),
+    }),
+  );
+  const payload: BudgetRecurringPayload = { recurring };
+  const recurringDoc: Seed<BudgetRecurringDoc> = {
+    accountId: account.id,
+    memberIds: account.memberIds,
+    payload: await encryptJson(payload, account.key, path),
+  };
+  await seedDocument(path, recurringDoc);
 };
 
 /** Opens a stored payload (read back as base64) with the account key. */

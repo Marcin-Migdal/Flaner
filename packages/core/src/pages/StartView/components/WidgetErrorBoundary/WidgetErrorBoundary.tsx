@@ -7,7 +7,7 @@ type WidgetErrorBoundaryProps = {
   /** The app the widget comes from */
   remote: string;
   fallback: ReactNode;
-  onError: () => void;
+  onError: (error: Error) => void;
   children: ReactNode;
 };
 
@@ -22,13 +22,13 @@ export class WidgetErrorBoundary extends Component<WidgetErrorBoundaryProps, { h
   /** Sentry tags of an error it caught (React types what is thrown as `unknown`) */
   tagsOf(error: unknown) {
     const { widgetId, remote } = this.props;
-    // A widget of `core` gathers from several apps: the one that did not load is named
+    // "Waiting for you" gathers from several apps: when none loaded, the first one is named
     return { widget: widgetId, remote: error instanceof RemoteLoadError ? error.remote : remote };
   }
 
   override componentDidCatch(error: Error) {
     logError("widget", error, { operation: this.props.widgetId, tags: this.tagsOf(error) });
-    this.props.onError();
+    this.props.onError(error);
   }
 
   override render() {

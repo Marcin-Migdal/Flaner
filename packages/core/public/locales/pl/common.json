@@ -64,17 +64,62 @@
       "height": "Wysokość: {{rows}}",
       "lower": "O wiersz niższy",
       "higher": "O wiersz wyższy",
+      "moveWithArrows": "Przenieś strzałkami",
+      "moving": "Przenoszenie widżetu {{name}}",
+      "up": "W górę",
+      "down": "W dół",
+      "left": "W lewo",
+      "right": "W prawo",
+      "drop": "Upuść tutaj",
+      "cancelMove": "Anuluj przenoszenie",
+      "keys": "Enter podnosi widżet, Delete go usuwa.",
+      "said": {
+        "pickedUp": "{{name}}, podniesiono: kolumna {{column}}, wiersz {{row}}. Strzałki przesuwają, Shift ze strzałkami zmienia rozmiar, Enter upuszcza, Escape anuluje.",
+        "moved": "{{name}}: kolumna {{column}}, wiersz {{row}}",
+        "resized": "{{name}}: {{size}}, wysokość {{rows}}, kolumna {{column}}",
+        "edge": "{{name}}: dalej się nie da",
+        "sizeLimit": "{{name}}: w tę stronę nie da się już zmienić rozmiaru",
+        "dropped": "{{name}}, upuszczono: kolumna {{column}}, wiersz {{row}}",
+        "cancelled": "{{name}} z powrotem na swoim miejscu: kolumna {{column}}, wiersz {{row}}",
+        "undone": "Cofnięto ostatni krok"
+      },
       "remove": "Usuń z dashboardu",
       "removed": "Usunięto: {{name}}",
       "widget": "Widżet",
       "addWidget": "Dodaj widżet",
       "allAdded": "Wszystkie widżety są już na dashboardzie",
       "restore": "Przywróć domyślny",
-      "restoreHint": "Zmieni widżety i szybkie akcje, na telefonie i na komputerze."
+      "restoreHint": "Zmieni widżety i szybkie akcje, na telefonie i na komputerze.",
+      "actions": {
+        "action": "Akcja",
+        "add": "Dodaj szybką akcję",
+        "allAdded": "Wszystkie szybkie akcje są już dodane",
+        "empty": "Brak szybkich akcji. Poza edycją paska nie widać.",
+        "move": "Zmień pozycję: {{name}}",
+        "earlier": "Przesuń wcześniej",
+        "later": "Przesuń dalej",
+        "moved": "{{name}}: pozycja {{position}} z {{total}}",
+        "remove": "Usuń: {{name}}"
+      }
+    },
+    "news": {
+      "widgets_one": "Nowy widżet: {{names}}",
+      "widgets_few": "Nowe widżety: {{names}}",
+      "widgets_many": "Nowe widżety: {{names}}",
+      "widgets_other": "Nowe widżety: {{names}}",
+      "add": "Dodaj",
+      "dismiss": "Nie pokazuj więcej",
+      "badge": "Nowy"
     },
     "loadFailed": "Nie udało się wczytać Twojego dashboardu",
     "retry": "Spróbuj ponownie",
     "saveFailed": "Nie udało się zapisać Twojego dashboardu",
+    "unsavedChanges": {
+      "title": "Niezapisane zmiany",
+      "description": "Masz niezapisane zmiany na dashboardzie. Jeśli opuścisz tę stronę, zostaną utracone.",
+      "discard": "Odrzuć zmiany",
+      "stay": "Zostań na stronie"
+    },
     "empty": "Nie masz tu żadnych widżetów",
     "allCount": "Wszystkie ({{count}})",
     "waitingCount_one": "{{count}} sprawa czeka",
@@ -90,8 +135,12 @@
     "widgets": {
       "waiting": {
         "name": "Czeka na Ciebie",
-        "description": "Prośby i zaproszenia, na które ktoś czeka",
-        "empty": "Nic na Ciebie nie czeka"
+        "description": "Prośby, głosowania i spłaty, na które ktoś czeka",
+        "empty": "Nic na Ciebie nie czeka",
+        "partial": "Nie wszystko udało się wczytać",
+        "partialShort": "Niepełna lista",
+        "hoursLeft": "Zostało {{hours}} godz.",
+        "lastHour": "Została mniej niż godzina"
       },
       "calendar": {
         "name": "Terminarz",
@@ -100,6 +149,14 @@
       "budgetSummary": {
         "name": "Budżet",
         "description": "Saldo, przychody i wydatki w tym miesiącu"
+      },
+      "budgetTransactions": {
+        "name": "Transakcje",
+        "description": "Ostatnie transakcje w tym miesiącu i ile z nich czeka na przejrzenie"
+      },
+      "budgetPlanner": {
+        "name": "Planer",
+        "description": "Ile zostało z planu na ten miesiąc, limity i nadchodzące wydatki cykliczne"
       },
       "splits": {
         "name": "Rozliczenia",
@@ -115,6 +172,8 @@
       "more": "Więcej",
       "loadFailed": "Nie udało się wczytać formularza",
       "tryAgain": "Spróbuj ponownie",
+      "addExpense": "Dodaj wydatek",
+      "settleUp": "Rozlicz się",
       "addEvent": "Dodaj wydarzenie",
       "addTransaction": "Dodaj transakcję"
     }
@@ -180,7 +239,8 @@
     "mutationError": "Wystąpił błąd podczas wykonywania operacji.",
     "permissionDenied": "Odmowa dostępu. Twoje uprawnienia mogły ulec zmianie.",
     "userNotAuthenticated": "Użytkownik nie jest uwierzytelniony.",
-    "answerNotification": "Nie udało się odpowiedzieć na zaproszenie. Spróbuj ponownie."
+    "answerNotification": "Nie udało się odpowiedzieć na zaproszenie. Spróbuj ponownie.",
+    "dismissWidgets": "Nie udało się ukryć zapowiedzi. Spróbuj ponownie."
   },
   "success": {
     "mutationSuccess": "Operacja zakończona sukcesem."

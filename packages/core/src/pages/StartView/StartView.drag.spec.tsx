@@ -20,7 +20,10 @@ const account = vi.hoisted(() => ({ save: vi.fn<(arrangement: DashboardArrangeme
 // Never edited, so the default: two rows of two medium widgets on a desktop
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => Promise.resolve({}),
+  getDashboardFromDevice: () => Promise.reject(new Error("Not on this device")),
+  subscribeToDashboard: () => () => {},
   saveDashboardArrangement: (_uid, arrangement) => account.save(arrangement),
+  dismissWidgets: () => Promise.resolve(),
 }));
 
 /** Says how it is drawn and counts its own clicks, so a restarted widget shows */
@@ -193,6 +196,17 @@ describe("StartView, dragging and stretching widgets", () => {
     await mouse.moveBy(1, 0);
     mouse.release();
     expect(places()).toEqual({ ...DEFAULT, Calendar: "1+4, 7+3" });
+  });
+
+  it("ignores the keys while a widget is dragged", async () => {
+    await openStart();
+    await startEditing();
+    mouse.press(widget("Waiting"));
+    await mouse.moveBy(3, 0);
+    act(() => widget("Waiting").focus());
+    await user.keyboard("{Delete}");
+    mouse.release();
+    expect(places()).toEqual({ ...DEFAULT, Waiting: "4+3, 1+3", Calendar: "1+3, 1+3" });
   });
 
   it("shows the cells of the grid with one empty row below the last widget", async () => {

@@ -28,10 +28,14 @@ const createGoogleProfile = (firebaseUser: User, language: LanguageType) =>
     firebaseUser.displayName ?? "",
   );
 
-const toUser = (profile: UserProfile, firebaseUser: User): UserType => ({
-  ...profile,
-  email: firebaseUser.email ?? "",
-});
+const toUser = (profile: UserProfile, firebaseUser: User): UserType => {
+  const { creationTime } = firebaseUser.metadata;
+  return {
+    ...profile,
+    email: firebaseUser.email ?? "",
+    accountCreatedAt: creationTime && new Date(creationTime).toISOString(),
+  };
+};
 
 /** The link in the email brings the user back to the login page, which lets them in once verified. */
 const sendVerificationEmail = async (firebaseUser: User, language: LanguageType) => {

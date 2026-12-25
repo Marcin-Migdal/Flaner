@@ -15,7 +15,7 @@ import {
 } from "@flaner/ui-components";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format, parseISO } from "date-fns";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { FormProvider, useForm, type DefaultValues } from "react-hook-form";
 import {
   EXPENSE_CATEGORIES,
@@ -40,6 +40,8 @@ export type ExpenseModalProps = {
   group: SplitGroup;
   members: SplitGroupMember[];
   expenseToEdit?: Expense | null;
+  /** Start only: the field that chooses `group`. Another split group keeps what is typed, except its people and currency. */
+  groupField?: ReactNode;
 };
 
 const buildDefaultValues = (
@@ -86,7 +88,7 @@ const buildDefaultValues = (
   };
 };
 
-export const ExpenseModal = ({ open, onOpenChange, group, members, expenseToEdit = null }: ExpenseModalProps) => {
+export const ExpenseModal = ({ open, onOpenChange, group, members, expenseToEdit = null, groupField }: ExpenseModalProps) => {
   const { t } = usePlanningTranslations();
   const { user } = useAuth();
   const currentUserId = user?.uid ?? "";
@@ -102,10 +104,20 @@ export const ExpenseModal = ({ open, onOpenChange, group, members, expenseToEdit
     defaultValues: buildDefaultValues(expenseToEdit, group, currentUserId),
   });
 
+  /** The split group of the open form */
+  const openGroupId = useRef<string>(undefined);
   useEffect(() => {
-    if (open) {
-      methods.reset(buildDefaultValues(expenseToEdit, group, currentUserId));
+    if (!open) {
+      openGroupId.current = undefined;
+      return;
     }
+    const isOtherGroup = openGroupId.current !== undefined && openGroupId.current !== group.id;
+    openGroupId.current = group.id;
+    const { title, amount, category, date } = methods.getValues();
+    methods.reset({
+      ...buildDefaultValues(expenseToEdit, group, currentUserId),
+      ...(isOtherGroup && { title, amount, category, date }),
+    });
   }, [open, expenseToEdit, group, currentUserId, methods]);
 
   const membersById = useMemo(() => new Map(members.map((member) => [member.id, member])), [members]);
@@ -204,6 +216,7 @@ export const ExpenseModal = ({ open, onOpenChange, group, members, expenseToEdit
         <FormProvider {...methods}>
           <form onSubmit={methods.handleSubmit(onSubmit, (errors) => console.error("ExpenseForm validation errors:", errors))}>
             <div className={styles.body}>
+              {groupField}
               <FormTextField
                 name="title"
                 label={t("splits.fields.title")}

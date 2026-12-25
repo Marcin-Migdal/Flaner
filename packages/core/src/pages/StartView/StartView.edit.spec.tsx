@@ -24,7 +24,10 @@ const account = vi.hoisted(() => ({
 }));
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => account.read(),
+  getDashboardFromDevice: () => Promise.reject(new Error("Not on this device")),
+  subscribeToDashboard: () => () => {},
   saveDashboardArrangement: (_uid, arrangement) => account.save(arrangement),
+  dismissWidgets: () => Promise.resolve(),
 }));
 
 /** jsdom does no layout: the dashboard is as wide as the test says */
@@ -143,7 +146,7 @@ describe("StartView, the saved dashboard and edit mode", () => {
     expect(await calendar()).toBeInTheDocument();
   });
 
-  it("shows the saved quick actions once they are known, and hides the strip while editing", async () => {
+  it("shows the saved quick actions once they are known, and starts none while editing", async () => {
     let answer: ((dashboard: DashboardDoc) => void) | undefined;
     account.read.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     await openStart();
@@ -156,7 +159,7 @@ describe("StartView, the saved dashboard and edit mode", () => {
     expect(within(strip).queryByRole("button", { name: "Add an event" })).not.toBeInTheDocument();
 
     await startEditing();
-    expect(strip).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add a transaction" })).not.toBeInTheDocument();
     await user.click(button("Cancel"));
     expect(screen.getByRole("group", { name: "Quick actions" })).toBeInTheDocument();
   });
@@ -279,17 +282,6 @@ describe("StartView, the saved dashboard and edit mode", () => {
     await choose("Remove from dashboard");
     await user.click(button("Done"));
     await waitFor(() => expect(account.save).toHaveBeenCalledWith({ ...ARRANGEMENT, widgets: [UNKNOWN] }));
-  });
-
-  it("brings the saved arrangement back when the save is rejected", async () => {
-    account.save.mockRejectedValue(new Error("Rejected"));
-    await openStart();
-    await startEditing();
-    await resizeTo("Large");
-    await user.click(button("Done"));
-
-    await waitFor(() => expect(account.read).toHaveBeenCalledTimes(2));
-    await waitFor(async () => expect(await calendar()).toHaveStyle({ gridColumn: "1 / span 3" }));
   });
 
   it("offers no editing in the single column", async () => {

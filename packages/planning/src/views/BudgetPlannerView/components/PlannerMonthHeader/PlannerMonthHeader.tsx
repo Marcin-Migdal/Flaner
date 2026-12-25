@@ -1,7 +1,7 @@
 import { useMoneyFormatter } from "@flaner/shared/hooks";
 import { MonthTotalsRow } from "../../../../components/MonthTotalsRow";
 import { usePlanningTranslations } from "../../../../hooks/usePlanningTranslations";
-import type { PlannerMonth } from "../../../../utils/plannerMonth";
+import { planProgress, type PlannerMonth } from "../../../../utils/plannerMonth";
 
 export type PlannerMonthHeaderProps = { planner: PlannerMonth; mainCurrency: string };
 
@@ -9,9 +9,8 @@ export type PlannerMonthHeaderProps = { planner: PlannerMonth; mainCurrency: str
 export const PlannerMonthHeader = ({ planner, mainCurrency }: PlannerMonthHeaderProps) => {
   const { t } = usePlanningTranslations();
   const { format } = useMoneyFormatter();
-  const { planned, spent, outsideSpent } = planner;
-  const spentInPlanned = spent - outsideSpent;
-  const left = planned - spentInPlanned;
+  const { planned, spent } = planner;
+  const { spentInPlanned, left } = planProgress(planner);
 
   return (
     <MonthTotalsRow

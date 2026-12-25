@@ -1,5 +1,5 @@
 import { cn, toast } from "@flaner/shared/utils";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   arrangeWidgets,
@@ -15,11 +15,13 @@ import {
   type Place,
 } from "../../../../utils/arrangement";
 import { findWidget } from "../../../../widgetRegistry";
+import { MovePad } from "../MovePad";
 import { WidgetEditMenu } from "../WidgetEditMenu";
 import { WidgetFrame } from "../WidgetFrame";
 import { dashboardGridStyles as styles, dashboardGridVariants } from "./DashboardGrid.styles";
 import type * as DragLayerModule from "./DragLayer";
 import { getCell } from "./getCell";
+import { useCarriedWidget } from "./useCarriedWidget";
 import { useGestures, type DragEngine } from "./useGestures";
 
 /** What the edit mode can do with a widget; missing outside it */
@@ -27,6 +29,8 @@ export type DashboardGridEditing = {
   /** Moves or resizes a widget on one grid */
   onPlace: (grid: Grid, id: string, to: Partial<Place>) => void;
   onRemove: (id: string) => void;
+  /** A widget is going to be moved without dragging */
+  onPickUp: () => void;
 };
 
 type DashboardGridProps = {
@@ -35,13 +39,15 @@ type DashboardGridProps = {
   editing?: DashboardGridEditing;
   /** Opens edit mode when a widget is held with a finger; missing where nothing can be edited */
   onHold?: () => void;
+  /** Tells a screen reader what has just happened to a widget */
+  onAnnounce: (text: string) => void;
 };
 
 /** With the grid library, so only for edit mode */
 const loadDragLayer = () => import("./DragLayer");
 
 /** Draws the arrangement for the given grid. A widget missing from the catalogue is not drawn; its place stays empty. */
-export const DashboardGrid = ({ mode, widgets, editing, onHold }: DashboardGridProps) => {
+export const DashboardGrid = ({ mode, widgets, editing, onHold, onAnnounce }: DashboardGridProps) => {
   const { t } = useTranslation("common");
   const rootRef = useRef<HTMLDivElement>(null);
   const [dragLayer, setDragLayer] = useState<typeof DragLayerModule | null>(null);
@@ -62,10 +68,15 @@ export const DashboardGrid = ({ mode, widgets, editing, onHold }: DashboardGridP
     };
   }, [isEditing, t]);
 
-  useGestures({ rootRef, isEditing, engine, onHold });
+  const keysId = useId();
+  const carrying = useCarriedWidget({ rootRef, grid, widgets, editing, isDragging: !!preview, announce: onAnnounce });
+  const { carried } = carrying;
+  // One way at a time: a carried widget is not dragged, nor is another one meanwhile
+  useGestures({ rootRef, isEditing, engine: carried ? null : engine, onHold });
 
   const isShown = ({ id }: { id: string }) => !!findWidget(id);
-  const shown = arrangeWidgets(preview?.widgets ?? widgets, mode).filter(isShown);
+  const drawn = carried?.widgets ?? widgets;
+  const shown = arrangeWidgets(preview?.widgets ?? drawn, mode).filter(isShown);
   const rows = getRowCount(shown.map(({ place }) => place)) + 1;
 
   return (
@@ -82,11 +93,16 @@ export const DashboardGrid = ({ mode, widgets, editing, onHold }: DashboardGridP
           key={grid}
           rootRef={rootRef}
           grid={grid}
-          widgets={widgets}
+          widgets={drawn}
           onReady={setEngine}
           onPreview={setPreview}
           onPlace={editing.onPlace}
         />
+      )}
+      {editing && (
+        <p id={keysId} hidden>
+          {t("start.edit.keys")}
+        </p>
       )}
       <div className={dashboardGridVariants({ mode })}>
         {/* In the order from before the gesture: a widget under a finger must not change its place in the DOM */}
@@ -96,6 +112,7 @@ export const DashboardGrid = ({ mode, widgets, editing, onHold }: DashboardGridP
           if (!widget || !arranged) return null;
           const { place, size } = arranged;
           const isLifted = preview?.id === id;
+          const isCarried = carried?.id === id;
           return (
             <WidgetFrame
               key={id}
@@ -108,7 +125,7 @@ export const DashboardGrid = ({ mode, widgets, editing, onHold }: DashboardGridP
               isLifted={isLifted}
               stretchCorner={
                 // The pulled corner does not jump to the other side on the way
-                engine ? getStretchCorner(isLifted && preview.kind === "stretch" ? placeBefore : place, grid) : undefined
+                engine && !isCarried ? getStretchCorner(isLifted && preview.kind === "stretch" ? placeBefore : place, grid) : undefined
               }
               editMenu={
                 editing && (
@@ -116,8 +133,22 @@ export const DashboardGrid = ({ mode, widgets, editing, onHold }: DashboardGridP
                     widget={widget}
                     grid={grid}
                     place={place}
-                    onResize={(to) => editing.onPlace(grid, id, to)}
-                    onRemove={() => editing.onRemove(id)}
+                    onResize={(to) => carrying.resize(id, to)}
+                    onMoveWithArrows={() => carrying.pickUp(id)}
+                    onRemove={() => carrying.remove(id)}
+                  />
+                )
+              }
+              keyboard={editing && { ...carrying.getHandlers(id), "aria-describedby": keysId }}
+              movePad={
+                isCarried && (
+                  <MovePad
+                    name={t(widget.nameKey)}
+                    rows={place.h}
+                    canMove={carrying.canMove}
+                    onMove={(direction) => carrying.step(direction, false)}
+                    onDrop={carrying.drop}
+                    onCancel={carrying.cancel}
                   />
                 )
               }

@@ -17,6 +17,8 @@ export type UserProfile = {
 /** The signed-in user: their profile plus private data that only Firebase Auth holds. */
 export type UserType = UserProfile & {
   email: string;
+  /** ISO timestamp; missing when Firebase Auth does not say. */
+  accountCreatedAt?: string;
 };
 
 export type SearchedUserType = UserProfile & { invited: boolean; isFriend: boolean };
@@ -40,6 +42,8 @@ declare module "@tanstack/react-query" {
     };
     queryMeta: {
       errorMessageKey?: string;
+      /** The view shows the failure itself; the global handler only logs. */
+      skipErrorToast?: boolean;
       /** Loaded for a widget on Start: its frame shows the failure, so there is no toast; both ids become Sentry tags. */
       widget?: { id: string; remote: string };
     };

@@ -20,11 +20,14 @@ The user's dashboard on Start (`core`, spec #399): which widgets they keep, wher
 | Flow | Endpoint | Writes | Atomic |
 | --- | --- | --- | --- |
 | "Done" in the edit mode of Start, when something changed | `packages/core/src/api/dashboards/endpoints.ts#saveDashboardArrangement` | set `arrangement` (`mergeFields`: replaced as a whole, `dismissedWidgets` left alone) | single write |
+| ✕ on the announcement of new widgets, or edit mode opened while it shows | `packages/core/src/api/dashboards/endpoints.ts#dismissWidgets` | set `dismissedWidgets` (`merge`, `arrayUnion` of the announced ids; `arrangement` left alone) | single write |
 
 ## Queries
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
-| `get dashboards/{me}` (may not exist) | `getDashboard` | read: self |
+| `get dashboards/{me}` (may not exist), from the server | `getDashboard` | read: self |
+| the same from the device's cache, only with an `arrangement` | `getDashboardFromDevice` | none: does not reach the server |
+| listen to `dashboards/{me}` while Start is open (states confirmed by the server) | `subscribeToDashboard` | read: self |
 
 ## Access matrix
 | Actor \ operation | read | create / update (valid) | write of a wrong shape or over the limits | delete |
@@ -71,4 +74,4 @@ match /dashboards/{uid} {
 
 ## Tests
 - `firestore-tests/dashboards/dashboards.spec.ts` — own read (also of a missing doc), create, replace, dismiss and delete; other users / anonymous denied; unknown ids accepted; wrong shapes and too many entries denied.
-- `packages/core/src/api/dashboards/endpoints.emu.spec.ts` — a never edited dashboard read as empty; an arrangement saved, read back and replaced without touching `dismissedWidgets`; someone else's denied.
+- `packages/core/src/api/dashboards/endpoints.emu.spec.ts` — a never edited dashboard read as empty; an arrangement saved, read back and replaced without touching `dismissedWidgets`; dismissed ids added without touching the arrangement or the earlier ids; the device's copy; another device's change and a rejected save through the listener; someone else's denied.

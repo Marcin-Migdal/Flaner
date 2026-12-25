@@ -17,13 +17,13 @@ export const toast = {
       duration: options?.duration,
     });
   },
-  failure: (message: string, options?: ToastOptions) => {
+  /** Returns the id to `dismiss` it by. */
+  failure: (message: string, options?: ToastOptions) =>
     sonnerToast.error(message, {
       description: options?.description,
       duration: options?.duration,
       action: options?.action,
-    });
-  },
+    }),
   attention: (message: string, options?: ToastOptions) => {
     sonnerToast.warning(message, {
       description: options?.description,

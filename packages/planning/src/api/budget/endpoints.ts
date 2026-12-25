@@ -22,6 +22,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   runTransaction,
@@ -30,7 +31,9 @@ import {
   where,
   writeBatch,
   type DocumentReference,
+  type FirestoreError,
   type QueryDocumentSnapshot,
+  type QuerySnapshot,
   type Transaction,
   type WriteBatch,
 } from "firebase/firestore";
@@ -138,6 +141,7 @@ import type {
   BudgetInviteBlock,
   BudgetInviteCandidate,
   BudgetPerson,
+  BudgetLockedInvitation,
   BudgetReceivedInvitation,
   BudgetRecurringPayload,
   BudgetRecurringMatch,
@@ -510,7 +514,7 @@ const deleteInBatches = async (toDelete: DocumentReference[]) => {
  */
 const deleteOwnInvitations = async (uid: string, accounts: QueryDocumentSnapshot<StoredBudgetAccountDoc>[]) => {
   const [received, ...sent] = await Promise.all([
-    getDocs(query(refs.invitations(), where("inviteeId", "==", uid))),
+    getDocs(receivedInvitationsQuery(uid)),
     ...accounts.filter((account) => account.data().ownerId === uid).map(({ id }) => getDocs(accountInvitationsQuery(id))),
   ]);
   const invitations = [received, ...sent].flatMap(({ docs }) => docs);
@@ -1114,6 +1118,25 @@ export const cancelBudgetInvitation = async (_budget: UnlockedBudget, accountId:
 // Received invitations (ADR 0003 §4): the invitee opens, accepts or rejects them
 // ---------------------------------------------------------------------------
 
+/** Pending invitations to one user (rules I2). */
+const receivedInvitationsQuery = (uid: string) => query(refs.invitations(), where("inviteeId", "==", uid));
+
+const toLockedInvitations = ({ docs }: QuerySnapshot<BudgetInvitationDoc>): BudgetLockedInvitation[] =>
+  docs.map((invitation) => {
+    const { accountId, inviterId, createdAt } = invitation.data();
+    return { accountId, inviterId, createdAt };
+  });
+
+/** The user's pending invitations without what is encrypted, so the Budget may be locked ("Waiting for you" on Start). */
+export const getLockedBudgetInvitations = async (uid: string): Promise<BudgetLockedInvitation[]> =>
+  toLockedInvitations(await getDocs(receivedInvitationsQuery(uid)));
+
+export const subscribeToLockedBudgetInvitations = (
+  uid: string,
+  callback: (invitations: BudgetLockedInvitation[]) => void,
+  onError: (error: FirestoreError) => void,
+) => onSnapshot(receivedInvitationsQuery(uid), (snapshot) => callback(toLockedInvitations(snapshot)), onError);
+
 /** The account key (unwrapped with the invitee's private key) and the payload of an invitation to the user. */
 const openInvitation = async ({ uid, privateKey }: UnlockedBudget, invitation: BudgetInvitationDoc) => {
   if (!privateKey) throw new Error("planning:errors.budget.privateKeyMissing");
@@ -1140,7 +1163,7 @@ const openInvitation = async ({ uid, privateKey }: UnlockedBudget, invitation: B
  */
 export const getBudgetInvitations = async (budget: UnlockedBudget): Promise<BudgetReceivedInvitation[]> => {
   if (!budget.privateKey) return [];
-  const snapshot = await getDocs(query(refs.invitations(), where("inviteeId", "==", budget.uid)));
+  const snapshot = await getDocs(receivedInvitationsQuery(budget.uid));
   const opened = (
     await Promise.all(
       snapshot.docs.map(async (invitationDoc) => {

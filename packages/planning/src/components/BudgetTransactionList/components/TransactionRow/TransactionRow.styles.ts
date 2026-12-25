@@ -61,10 +61,6 @@ export const transactionRowStyles = {
   mobileLine: "flex items-center has-[button[role=checkbox]]:pl-3",
   mobileSummary: "flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5",
   mobileSummaryInteractive: "cursor-pointer select-none",
-  icon: "relative flex size-8 shrink-0 items-center justify-center rounded-md border border-current/40 bg-current/10 [&>svg]:size-4",
-  unconfirmedMark:
-    "absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-warning text-3xs font-bold text-warning-foreground",
-  uncategorizedIcon: "border-dashed text-muted-foreground",
   // Two lines: payee and amount, then category · description and account. Each line shares its own width
   body: "flex min-w-0 flex-1 flex-col gap-0.5",
   mobileRow: "flex min-w-0 items-center gap-2",

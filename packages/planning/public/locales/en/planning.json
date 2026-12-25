@@ -2053,6 +2053,19 @@
       "summary": "Available: {{yes}}, maybe: {{maybe}}, unavailable: {{no}}, not voted: {{none}}"
     }
   },
+  "waitingItems": {
+    "vote": "Vote",
+    "choose": "Choose",
+    "check": "Check",
+    "votingUntil": "Voting until {{date}}",
+    "votingOpen": "Voting is open",
+    "deadlinePassed": "The voting deadline has passed",
+    "everyoneVoted": "Everyone has voted",
+    "datesPassed": "The dates have passed",
+    "paysBack": "{{name}} pays back",
+    "budgetAccount": "Shared account",
+    "budgetInvitation": "Budget invitation from {{name}}"
+  },
   "calendarWidget": {
     "people_one": "{{count}} person",
     "people_other": "{{count}} people",
@@ -2095,9 +2108,50 @@
   "budgetSummaryWidget": {
     "balance": "Balance · {{month}}",
     "income": "Income",
-    "expenses": "Expenses"
+    "expenses": "Expenses",
+    "changeUp": "Up",
+    "changeDown": "Down",
+    "changeNone": "No change",
+    "comparedTo": "Compared to {{date}}",
+    "comparedToShort": "vs {{date}}",
+    "categories": "Largest categories"
+  },
+  "quickActions": {
+    "noSplitGroup": "Create a split group first",
+    "splitGroup": "Split group",
+    "pickSplitGroup": "Choose a split group",
+    "goToSplits": "Go to Splits",
+    "offline": "Not available offline"
+  },
+  "budgetTransactionsWidget": {
+    "toReview": "To review",
+    "allReviewed": "All reviewed"
+  },
+  "budgetPlannerWidget": {
+    "left": "Left",
+    "leftOfMonth": "Left · {{month}}",
+    "overPlan": "Over plan",
+    "outside": "Outside the plan",
+    "monthEnds": "Month ends in",
+    "monthEndsShort": "Ends in",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "daysLeft_one": "{{count}} day left",
+    "daysLeft_other": "{{count}} days left",
+    "used": "Used of the plan",
+    "spentOf": "<spent/> of <limit/>",
+    "ofLimit": "of <limit/>",
+    "overBy": "Over by <amount/>",
+    "exceeded": "Exceeded",
+    "limits": "Limits",
+    "noLimits": "No limits yet",
+    "upcoming": "Upcoming recurring",
+    "noPlan": "No plan for {{month}}",
+    "planMonth": "Plan the month"
   },
   "splitsWidget": {
+    "formFailed": "The form could not be loaded. Try again.",
+    "settleUpDebt": "Settle up: {{name}}, {{amount}}",
     "youOwe": "You owe",
     "youAreOwed": "You are owed",
     "moreCurrencies_one": "{{count}} more currency",

@@ -3,3 +3,4 @@ export * from "./useUpdateUserPreferencesMutation";
 export * from "./useAnswerNotificationMutation";
 export * from "./useSaveDashboardMutation";
 export * from "./useAnswerWaitingItemMutation";
+export * from "./useDismissWidgetsMutation";

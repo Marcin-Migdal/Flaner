@@ -213,6 +213,12 @@ export const buildPlannerMonth = (input: PlannerMonthInput): PlannerMonth => {
   };
 };
 
+/** What the limits have used and what is left of them (negative: over the plan); spending outside the plan does not count. */
+export const planProgress = ({ planned, spent, outsideSpent }: Pick<PlannerMonth, "planned" | "spent" | "outsideSpent">) => {
+  const spentInPlanned = spent - outsideSpent;
+  return { spentInPlanned, left: planned - spentInPlanned };
+};
+
 /** A category or subcategory as the Planner shows it this month: in a card, as a line or outside the plan. */
 export type PlannerRow = RowRecurring & {
   category: BudgetCategory;

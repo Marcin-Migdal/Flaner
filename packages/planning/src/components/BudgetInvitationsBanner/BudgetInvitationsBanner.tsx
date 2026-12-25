@@ -1,16 +1,31 @@
 import { InvitationList, InvitationRow } from "@flaner/ui-components";
 import { PiggyBank } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { useGetBudgetInvitationsQuery } from "../../hooks/api/query";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { BudgetInvitationDialog } from "../BudgetInvitationDialog";
+import { INVITATION_PARAM } from "./invitationLink";
 import { budgetInvitationsBannerStyles as styles } from "./BudgetInvitationsBanner.styles";
 
 /** Pending Account invitations under each Budget page's header; "Check" opens the terms first, so there is no "Accept all". */
 export const BudgetInvitationsBanner = () => {
   const { t, i18n } = usePlanningTranslations();
   const { data: invitations = [] } = useGetBudgetInvitationsQuery();
-  const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [reviewingId, setReviewingId] = useState(searchParams.get(INVITATION_PARAM));
+
+  const closeReview = () => {
+    setReviewingId(null);
+    if (!searchParams.has(INVITATION_PARAM)) return;
+    setSearchParams(
+      (params) => {
+        params.delete(INVITATION_PARAM);
+        return params;
+      },
+      { replace: true },
+    );
+  };
 
   if (invitations.length === 0) return null;
   return (
@@ -37,7 +52,7 @@ export const BudgetInvitationsBanner = () => {
       <p className={styles.hint}>{t("budget.invitation.reviewHint")}</p>
       <BudgetInvitationDialog
         invitation={invitations.find(({ accountId }) => accountId === reviewingId) ?? null}
-        onClose={() => setReviewingId(null)}
+        onClose={closeReview}
       />
     </div>
   );

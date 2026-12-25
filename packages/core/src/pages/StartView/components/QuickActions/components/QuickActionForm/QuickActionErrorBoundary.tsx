@@ -1,7 +1,12 @@
 import { logError } from "@flaner/shared/utils";
 import { Component, type ReactNode } from "react";
 
-type QuickActionErrorBoundaryProps = { actionId: string; fallback: ReactNode; children: ReactNode };
+type QuickActionErrorBoundaryProps = {
+  /** What failed, for the log: the action's id or the module of its check */
+  operation: string;
+  fallback: ReactNode;
+  children: ReactNode;
+};
 
 /** Keeps a form that throws, or whose module does not load, from taking Start down. */
 export class QuickActionErrorBoundary extends Component<QuickActionErrorBoundaryProps, { hasFailed: boolean }> {
@@ -12,7 +17,7 @@ export class QuickActionErrorBoundary extends Component<QuickActionErrorBoundary
   }
 
   override componentDidCatch(error: Error) {
-    logError("quickAction", error, { operation: this.props.actionId });
+    logError("quickAction", error, { operation: this.props.operation });
   }
 
   override render() {

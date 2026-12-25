@@ -64,17 +64,60 @@
       "height": "Height: {{rows}}",
       "lower": "One row lower",
       "higher": "One row higher",
+      "moveWithArrows": "Move with arrows",
+      "moving": "Moving the widget {{name}}",
+      "up": "Up",
+      "down": "Down",
+      "left": "Left",
+      "right": "Right",
+      "drop": "Drop here",
+      "cancelMove": "Cancel moving",
+      "keys": "Enter picks the widget up, Delete removes it.",
+      "said": {
+        "pickedUp": "{{name}} picked up: column {{column}}, row {{row}}. Arrows move it, Shift with arrows changes its size, Enter drops it, Escape cancels.",
+        "moved": "{{name}}: column {{column}}, row {{row}}",
+        "resized": "{{name}}: {{size}}, height {{rows}}, column {{column}}",
+        "edge": "{{name}} cannot go any further",
+        "sizeLimit": "{{name}} cannot be any larger or smaller this way",
+        "dropped": "{{name}} dropped: column {{column}}, row {{row}}",
+        "cancelled": "{{name}} is back in its place: column {{column}}, row {{row}}",
+        "undone": "Last step undone"
+      },
       "remove": "Remove from dashboard",
       "removed": "Removed: {{name}}",
       "widget": "Widget",
       "addWidget": "Add a widget",
       "allAdded": "All widgets are already on the dashboard",
       "restore": "Restore default",
-      "restoreHint": "Changes the widgets and quick actions, on the phone and on the computer."
+      "restoreHint": "Changes the widgets and quick actions, on the phone and on the computer.",
+      "actions": {
+        "action": "Action",
+        "add": "Add a quick action",
+        "allAdded": "All quick actions are already added",
+        "empty": "No quick actions. Outside editing the strip is hidden.",
+        "move": "Change the position of: {{name}}",
+        "earlier": "Move earlier",
+        "later": "Move later",
+        "moved": "{{name}}: position {{position}} of {{total}}",
+        "remove": "Remove: {{name}}"
+      }
+    },
+    "news": {
+      "widgets_one": "New widget: {{names}}",
+      "widgets_other": "New widgets: {{names}}",
+      "add": "Add",
+      "dismiss": "Don't show again",
+      "badge": "New"
     },
     "loadFailed": "Could not load your dashboard",
     "retry": "Try again",
     "saveFailed": "Could not save your dashboard",
+    "unsavedChanges": {
+      "title": "Unsaved Changes",
+      "description": "You have unsaved changes to your dashboard. If you leave this page, they will be lost.",
+      "discard": "Discard Changes",
+      "stay": "Stay on Page"
+    },
     "empty": "You have no widgets here",
     "allCount": "All ({{count}})",
     "waitingCount_one": "{{count}} waiting",
@@ -88,8 +131,12 @@
     "widgets": {
       "waiting": {
         "name": "Waiting for you",
-        "description": "Requests and invitations that others are waiting on you for",
-        "empty": "Nothing is waiting for you"
+        "description": "Requests, votes and settlements that others are waiting on you for",
+        "empty": "Nothing is waiting for you",
+        "partial": "Not everything could be loaded",
+        "partialShort": "Incomplete list",
+        "hoursLeft": "{{hours}} h left",
+        "lastHour": "Less than an hour left"
       },
       "calendar": {
         "name": "Calendar",
@@ -98,6 +145,14 @@
       "budgetSummary": {
         "name": "Budget",
         "description": "This month's balance, income and expenses"
+      },
+      "budgetTransactions": {
+        "name": "Transactions",
+        "description": "This month's latest transactions and how many are waiting for review"
+      },
+      "budgetPlanner": {
+        "name": "Planner",
+        "description": "What is left of this month's plan, limits and upcoming recurring expenses"
       },
       "splits": {
         "name": "Splits",
@@ -113,6 +168,8 @@
       "more": "More",
       "loadFailed": "The form could not be loaded",
       "tryAgain": "Try again",
+      "addExpense": "Add an expense",
+      "settleUp": "Settle up",
       "addEvent": "Add an event",
       "addTransaction": "Add a transaction"
     }
@@ -178,7 +235,8 @@
     "mutationError": "An error occurred while performing the operation.",
     "permissionDenied": "Permission denied. Your role might have changed.",
     "userNotAuthenticated": "User is not authenticated.",
-    "answerNotification": "Couldn't answer the invitation. Please try again."
+    "answerNotification": "Couldn't answer the invitation. Please try again.",
+    "dismissWidgets": "Couldn't hide the announcement. Please try again."
   },
   "success": {
     "mutationSuccess": "Operation completed successfully."

@@ -52,6 +52,7 @@ All endpoints: `packages/planning/src/api/splits/endpoints.ts`; every group-doc 
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
 | `participants array-contains me` | `getUserSplitGroups`, `subscribeToUserSplitGroups` | read: participant |
+| `participants array-contains me`, `limit(1)` | `getHasSplitGroup`, `subscribeToHasSplitGroup` | read: participant |
 
 ## Access matrix
 | Actor \ operation | read | create | add participant | remove other | leave | edit owner fields | delete |
@@ -254,6 +255,7 @@ match /expenses/{expenseId} {
 | --- | --- | --- |
 | list `settlements` | `getGroupSettlements` | read: participant |
 | collection group `settlements`: `payerId == me`, `status == 'pending'` | `getPendingSettlementsByPayer`, `subscribeToPendingSettlementsByPayer` | list: own pending settlements (`_global.md`, I3) |
+| collection group `settlements`: `receiverId == me`, `status == 'pending'` | `getPendingSettlementsByReceiver`, `subscribeToPendingSettlementsByReceiver` | list: own pending settlements (`_global.md`, I3) |
 
 ### Access matrix
 | Actor \ operation | read | create pending (with group update) | create confirmed (with group update) | confirm | delete (payer / receiver) | update / delete (third participant) |
@@ -261,7 +263,7 @@ match /expenses/{expenseId} {
 | non-participant | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | participant | ✅ | ✅ | ✅ receiver only | ✅ receiver only | ✅ | ❌ (✅ currency conversion only) |
 
-The payer also lists their own pending settlements across all split groups, without a participant check (collection-group rule, `_global.md` I3), so also those in a split group they have left.
+The payer and the receiver also list their own pending settlements across all split groups, without a participant check (collection-group rule, `_global.md` I3), so also those in a split group they have left.
 
 ### Rules
 ```rules
@@ -299,4 +301,4 @@ match /settlements/{settlementId} {
 ```
 
 ### Tests
-- `firestore-tests/split_groups/split_groups.spec.ts` — record by the receiver, request + confirm, delete, confirmed record by the payer / a third participant denied, confirmation by a non-receiver / deletion by a third participant denied, conversion allowed; the payer's own pending settlements by a collection-group query (another participant, an outsider, and a query without `status` denied).
+- `firestore-tests/split_groups/split_groups.spec.ts` — record by the receiver, request + confirm, delete, confirmed record by the payer / a third participant denied, confirmation by a non-receiver / deletion by a third participant denied, conversion allowed; the payer's and the receiver's own pending settlements by collection-group queries (another participant, an outsider, and a query without `status` denied).

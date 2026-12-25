@@ -10,12 +10,14 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   onSnapshot,
   query,
   runTransaction,
   where,
   writeBatch,
   type FirestoreError,
+  type QuerySnapshot,
 } from "firebase/firestore";
 import {
   addExpenseToGroup,
@@ -127,6 +129,36 @@ export const subscribeToUserSplitGroups = (
     onError,
   );
 };
+
+const anySplitGroup = (userId: string) =>
+  query(refs.groups(), where("participants", "array-contains", userId), limit(1));
+
+// Offline, an empty answer may only mean that nothing is saved on this device
+const isAnyKnown = ({ empty, metadata }: QuerySnapshot<SplitGroup>) => (empty && metadata.fromCache ? null : !empty);
+
+/**
+ * Whether the user has any split group, from one document at most; `null` when that is not known. One that is being
+ * deleted counts too: telling it apart would take an index.
+ */
+export const getHasSplitGroup = async (userId: string): Promise<boolean | null> =>
+  isAnyKnown(await getDocs(anySplitGroup(userId)));
+
+/** Like `getHasSplitGroup`, but silent while that is not known. */
+export const subscribeToHasSplitGroup = (
+  userId: string,
+  callback: (hasSplitGroup: boolean) => void,
+  onError: (error: FirestoreError) => void,
+) =>
+  onSnapshot(
+    anySplitGroup(userId),
+    // An empty answer from the cache is followed by the server's, which differs only in its metadata
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      const hasSplitGroup = isAnyKnown(snapshot);
+      if (hasSplitGroup !== null) callback(hasSplitGroup);
+    },
+    onError,
+  );
 
 export const createSplitGroup = async (data: CreateSplitGroupInput, user: UserType): Promise<SplitGroup> => {
   const groupRef = doc(refs.groups());
@@ -371,6 +403,21 @@ export const subscribeToPendingSettlementsByPayer = (
   callback: (settlements: Settlement[]) => void,
   onError: (error: FirestoreError) => void,
 ) => onSnapshot(pendingSettlementsByPayer(payerId), (snapshot) => callback(snapshot.docs.map((d) => d.data())), onError);
+
+const pendingSettlementsByReceiver = (receiverId: string) =>
+  query(refs.settlementsGroup(), where("receiverId", "==", receiverId), where("status", "==", "pending"));
+
+/** The settlements the user has to confirm, from all split groups. */
+export const getPendingSettlementsByReceiver = async (receiverId: string): Promise<Settlement[]> => {
+  const snapshot = await getDocs(pendingSettlementsByReceiver(receiverId));
+  return snapshot.docs.map((d) => d.data());
+};
+
+export const subscribeToPendingSettlementsByReceiver = (
+  receiverId: string,
+  callback: (settlements: Settlement[]) => void,
+  onError: (error: FirestoreError) => void,
+) => onSnapshot(pendingSettlementsByReceiver(receiverId), (snapshot) => callback(snapshot.docs.map((d) => d.data())), onError);
 
 /**
  * Records a settlement: confirmed when the receiver records it, otherwise pending (the receiver is notified

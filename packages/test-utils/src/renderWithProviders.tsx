@@ -1,4 +1,4 @@
-import React, { type ReactElement, type ReactNode } from "react";
+import React, { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
 import {
   render,
   renderHook,
@@ -8,7 +8,7 @@ import {
   type RenderResult,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, RouterProvider, useRouteError } from "react-router";
 import { I18nextProvider } from "react-i18next";
 import i18n, { type Resource } from "i18next";
 import { initReactI18next } from "react-i18next";
@@ -60,6 +60,23 @@ export const createMockAuth = (user: UserType | null, overrides: Partial<AuthCon
   ...overrides,
 });
 
+const RoutedChildren = createContext<ReactNode>(null);
+const RoutedContent = () => useContext(RoutedChildren);
+/** An error while rendering reaches the test, not the router's error page. */
+const Rethrow = () => {
+  throw useRouteError();
+};
+
+/** A data router, as in the app: `useBlocker` does not work in `<MemoryRouter>`. Every address shows the children. */
+const TestRouter = ({ initialEntries, children }: { initialEntries: string[]; children: ReactNode }) => {
+  const [router] = useState(() => createMemoryRouter([{ path: "*", element: <RoutedContent />, errorElement: <Rethrow /> }], { initialEntries }));
+  return (
+    <RoutedChildren.Provider value={children}>
+      <RouterProvider router={router} />
+    </RoutedChildren.Provider>
+  );
+};
+
 /** Providers shared by `renderWithProviders` and `renderHookWithProviders`. */
 export type ProvidersOptions = {
   queryClient?: QueryClient;
@@ -91,9 +108,7 @@ export const createProvidersWrapper = (options: ProvidersOptions = {}) => {
     const tree = (
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18nInstance}>
-          <MemoryRouter initialEntries={initialEntries}>
-            {children}
-          </MemoryRouter>
+          <TestRouter initialEntries={initialEntries}>{children}</TestRouter>
         </I18nextProvider>
       </QueryClientProvider>
     );

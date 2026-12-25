@@ -1,14 +1,11 @@
 import { useMoneyFormatter } from "@flaner/shared/hooks";
-import { fromMinorUnits, type VariantProps } from "@flaner/shared/utils";
+import type { VariantProps } from "@flaner/shared/utils";
 import { OverflowTooltip } from "@flaner/ui-components";
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useHiddenAmounts } from "../../hooks/useHiddenAmounts";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
 import { budgetAmountVariants } from "./BudgetAmounts.styles";
-
-/** How a group writes its amounts, from the best. `tight` also takes a smaller font; `short` is "2.9M". */
-const LEVELS = ["full", "rounded", "tight", "short"] as const;
-type Level = (typeof LEVELS)[number];
+import { formatShortened, LEVELS, type Level } from "./formatShortened";
 
 const LevelContext = createContext<Level>("full");
 
@@ -41,7 +38,7 @@ const FittingGroup = ({ className, children }: { className?: string; children: R
   }, []);
 
   return (
-    <div ref={ref} className={className}>
+    <div ref={ref} data-level={LEVELS[fit.step]} className={className}>
       <LevelContext value={LEVELS[fit.step] ?? "full"}>{children}</LevelContext>
     </div>
   );
@@ -58,18 +55,12 @@ export type BudgetAmountGroupProps = {
  * Amounts that are written alike: when one of them does not fit, all of them drop the decimals (spec #399), and in the
  * extreme get smaller and shorter, because an amount is never cut. Mark a label that shares its row with an amount
  * with `data-fit="label"`: the decimals go before it is cut.
+ * A label beside them can also give way at the shortest level, by `in-data-[level=short]:`.
  */
 export const BudgetAmountGroup = ({ amounts, ...props }: BudgetAmountGroupProps) => {
   const { i18n } = usePlanningTranslations();
   const isHidden = useHiddenAmounts();
   return <FittingGroup key={[i18n.language, isHidden, ...amounts].join()} {...props} />;
-};
-
-const SHORTENED: Record<Level, Intl.NumberFormatOptions> = {
-  full: {},
-  rounded: { maximumFractionDigits: 0 },
-  tight: { maximumFractionDigits: 0 },
-  short: { notation: "compact" },
 };
 
 export type BudgetAmountProps = Omit<VariantProps<typeof budgetAmountVariants>, "level"> & {
@@ -98,10 +89,7 @@ export const BudgetAmount = ({ value, currency, size, tone }: BudgetAmountProps)
 
   const full = format(value, currency);
   const isShortened = level !== "full";
-  const text = isShortened
-    ? // `|| 0`: no "-0" for a few cents
-      new Intl.NumberFormat(i18n.language, { style: "currency", currency, ...SHORTENED[level] }).format(Math.round(fromMinorUnits(value)) || 0)
-    : full;
+  const text = isShortened ? formatShortened(value, currency, i18n.language, level) : full;
   return (
     <OverflowTooltip content={full} isShortened={isShortened}>
       <span data-fit="amount" className={budgetAmountVariants({ size, tone, level })}>

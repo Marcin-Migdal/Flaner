@@ -25,7 +25,10 @@ const account = vi.hoisted(() => ({
 }));
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => account.read(),
+  getDashboardFromDevice: () => Promise.reject(new Error("Not on this device")),
+  subscribeToDashboard: () => () => {},
   saveDashboardArrangement: (_uid, arrangement) => account.save(arrangement),
+  dismissWidgets: () => Promise.resolve(),
 }));
 
 /** jsdom does no layout: the dashboard is as wide as the test says */
@@ -160,7 +163,8 @@ describe("StartView, adding widgets, the default and an empty dashboard", () => 
     await waitFor(() => expect(account.save).toHaveBeenCalledOnce());
     expect(account.save).toHaveBeenCalledWith({
       ...ARRANGEMENT,
-      widgets: [CALENDAR, UNKNOWN, widgetAt("Widget B", [0, 2, 2, 3], [0, 3, 3, 3])],
+      // The new one took the unknown one's place, so that one goes behind it (#423)
+      widgets: [CALENDAR, widgetAt("Widget B", [0, 2, 2, 3], [0, 3, 3, 3]), UNKNOWN],
     });
     unmount();
 

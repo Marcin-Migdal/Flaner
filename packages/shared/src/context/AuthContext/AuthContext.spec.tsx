@@ -116,6 +116,7 @@ describe("AuthContext", () => {
       await authStateCallback?.({
         uid: "auto-created-uid",
         emailVerified: true,
+        metadata: {},
         email: "auto@flaner.app",
         displayName: "Auto User",
       });
@@ -136,7 +137,7 @@ describe("AuthContext", () => {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await act(async () => {
-      await authStateCallback?.({ emailVerified: true, uid: "error-uid", email: "err@flaner.app" });
+      await authStateCallback?.({ emailVerified: true, metadata: {}, uid: "error-uid", email: "err@flaner.app" });
     });
 
     expect(result.current.user).toBeNull();
@@ -150,7 +151,7 @@ describe("AuthContext", () => {
     vi.mocked(profiles.getUserProfile).mockResolvedValueOnce(storedProfile({ uid: "user-abc", username: "OldName" }));
 
     await act(async () => {
-      await authStateCallback?.({ emailVerified: true, uid: "user-abc", email: "abc@flaner.app" });
+      await authStateCallback?.({ emailVerified: true, metadata: {}, uid: "user-abc", email: "abc@flaner.app" });
     });
 
     expect(result.current.user?.username).toBe("OldName");
@@ -242,7 +243,7 @@ describe("AuthContext", () => {
   });
 
   it("signs in user with email and loads firestore user profile", async () => {
-    const mockFirebaseUser = { emailVerified: true, uid: "user-123", email: "test@flaner.app" };
+    const mockFirebaseUser = { emailVerified: true, metadata: {}, uid: "user-123", email: "test@flaner.app" };
     vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValueOnce({
       user: mockFirebaseUser as unknown as firebaseAuth.User,
     } as firebaseAuth.UserCredential);
@@ -264,17 +265,28 @@ describe("AuthContext", () => {
     vi.mocked(profiles.getUserProfile).mockResolvedValueOnce(storedProfile({ uid: "auth-uid" }));
 
     await act(async () => {
-      await authStateCallback?.({ emailVerified: true, uid: "auth-uid", email: "current@flaner.app" });
+      await authStateCallback?.({ emailVerified: true, metadata: {}, uid: "auth-uid", email: "current@flaner.app" });
     });
 
     expect(result.current.user?.email).toBe("current@flaner.app");
+  });
+
+  it("knows when the account was created, from Firebase Auth", async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    const metadata = { creationTime: "Thu, 24 Dec 2026 18:30:00 GMT" };
+
+    await act(async () => {
+      await authStateCallback?.({ emailVerified: true, uid: "auth-uid", email: "current@flaner.app", metadata });
+    });
+
+    expect(result.current.user?.accountCreatedAt).toBe("2026-12-24T18:30:00.000Z");
   });
 
   it("does not write an email into new profiles", async () => {
     renderHook(() => useAuth(), { wrapper });
 
     await act(async () => {
-      await authStateCallback?.({ emailVerified: true, uid: "fresh-uid", email: "fresh@flaner.app", displayName: "Fresh" });
+      await authStateCallback?.({ emailVerified: true, metadata: {}, uid: "fresh-uid", email: "fresh@flaner.app", displayName: "Fresh" });
     });
 
     expect(profiles.createUserProfileWithFreeUsername).toHaveBeenCalledWith(
@@ -286,6 +298,7 @@ describe("AuthContext", () => {
   it("signs in with google and creates profile if document does not exist", async () => {
     const mockFirebaseUser = {
       uid: "google-uid-456",
+      metadata: {},
       email: "google@flaner.app",
       displayName: "Google User",
       photoURL: "https://photo.url",
@@ -347,7 +360,7 @@ describe("AuthContext", () => {
   });
 
   it("registers new user with email, sends the verification email and keeps them out of the app", async () => {
-    const mockFirebaseUser = { uid: "new-user-789", email: "new@flaner.app", emailVerified: false };
+    const mockFirebaseUser = { uid: "new-user-789", email: "new@flaner.app", emailVerified: false, metadata: {} };
     vi.mocked(firebaseAuth.createUserWithEmailAndPassword).mockResolvedValueOnce({
       user: mockFirebaseUser as unknown as firebaseAuth.User,
     } as firebaseAuth.UserCredential);
@@ -375,7 +388,7 @@ describe("AuthContext", () => {
 
   it("still shows the verification state when sending the email after sign-up fails", async () => {
     vi.mocked(firebaseAuth.createUserWithEmailAndPassword).mockResolvedValueOnce({
-      user: { uid: "u", email: "u@flaner.app", emailVerified: false },
+      user: { uid: "u", email: "u@flaner.app", emailVerified: false, metadata: {} },
     } as never);
     vi.mocked(firebaseAuth.sendEmailVerification).mockRejectedValueOnce(new Error("quota"));
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -391,7 +404,7 @@ describe("AuthContext", () => {
 
   it("keeps an unverified email account out of the app on sign-in without re-sending the email", async () => {
     vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValueOnce({
-      user: { uid: "unverified-uid", email: "late@flaner.app", emailVerified: false },
+      user: { uid: "unverified-uid", email: "late@flaner.app", emailVerified: false, metadata: {} },
     } as never);
     const { result } = renderHook(() => useAuth(), { wrapper });
 
@@ -410,7 +423,7 @@ describe("AuthContext", () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
 
     await act(async () => {
-      await authStateCallback?.({ uid: "restored-uid", email: "restored@flaner.app", emailVerified: false, reload });
+      await authStateCallback?.({ uid: "restored-uid", email: "restored@flaner.app", emailVerified: false, metadata: {}, reload });
     });
 
     expect(reload).toHaveBeenCalled();
@@ -420,7 +433,7 @@ describe("AuthContext", () => {
   });
 
   it("lets a restored session in when re-reading the account shows the email was verified meanwhile", async () => {
-    const firebaseUser = { uid: "fresh-uid", email: "fresh@flaner.app", displayName: "Fresh", emailVerified: false, reload: vi.fn() };
+    const firebaseUser = { uid: "fresh-uid", email: "fresh@flaner.app", displayName: "Fresh", emailVerified: false, metadata: {}, reload: vi.fn() };
     firebaseUser.reload.mockImplementation(async () => {
       firebaseUser.emailVerified = true;
     });
@@ -435,7 +448,7 @@ describe("AuthContext", () => {
   });
 
   it("re-sends the verification email to the signed-in account in the given language", async () => {
-    const currentUser = { uid: "u", email: "u@flaner.app", emailVerified: false };
+    const currentUser = { uid: "u", email: "u@flaner.app", emailVerified: false, metadata: {} };
     mockAuth.currentUser = currentUser;
     const { result } = renderHook(() => useAuth(), { wrapper });
 
@@ -448,7 +461,7 @@ describe("AuthContext", () => {
   });
 
   it("sends the plain link when the origin is not an authorized continue URL domain", async () => {
-    const currentUser = { uid: "u", email: "u@flaner.app", emailVerified: false };
+    const currentUser = { uid: "u", email: "u@flaner.app", emailVerified: false, metadata: {} };
     mockAuth.currentUser = currentUser;
     vi.mocked(firebaseAuth.sendEmailVerification).mockRejectedValueOnce(
       new FirebaseError("auth/unauthorized-continue-uri", "Domain not allowlisted by project"),
@@ -464,7 +477,7 @@ describe("AuthContext", () => {
   });
 
   it("confirms the verification only once the account reports a verified email", async () => {
-    const currentUser = { uid: "user-123", email: "test@flaner.app", emailVerified: false, reload: vi.fn().mockResolvedValue(undefined) };
+    const currentUser = { uid: "user-123", email: "test@flaner.app", emailVerified: false, metadata: {}, reload: vi.fn().mockResolvedValue(undefined) };
     mockAuth.currentUser = currentUser;
     vi.mocked(profiles.getUserProfile).mockResolvedValue(storedProfile());
     const { result } = renderHook(() => useAuth(), { wrapper });
@@ -520,7 +533,7 @@ describe("AuthContext", () => {
   });
 
   it("signs in existing user with Google without overwriting profile", async () => {
-    const mockFirebaseUser = { uid: "google-existing-uid" };
+    const mockFirebaseUser = { uid: "google-existing-uid", metadata: {} };
     vi.mocked(firebaseAuth.signInWithPopup).mockResolvedValueOnce({
       user: mockFirebaseUser as unknown as firebaseAuth.User,
     } as firebaseAuth.UserCredential);
@@ -555,7 +568,7 @@ describe("AuthContext", () => {
   });
 
   it("throws error in signInWithEmailUser when user profile is missing in database", async () => {
-    const mockFirebaseUser = { emailVerified: true, uid: "user-no-profile", email: "noprofile@flaner.app" };
+    const mockFirebaseUser = { emailVerified: true, metadata: {}, uid: "user-no-profile", email: "noprofile@flaner.app" };
     vi.mocked(firebaseAuth.signInWithEmailAndPassword).mockResolvedValueOnce({
       user: mockFirebaseUser as unknown as firebaseAuth.User,
     } as firebaseAuth.UserCredential);
@@ -635,6 +648,7 @@ describe("AuthContext", () => {
       await authStateCallback?.({
         uid: "fallback-uid",
         emailVerified: true,
+        metadata: {},
         displayName: null,
         email: null,
         photoURL: null,
@@ -649,6 +663,7 @@ describe("AuthContext", () => {
     vi.mocked(firebaseAuth.signInWithPopup).mockResolvedValueOnce({
       user: {
         uid: "google-fallback-uid",
+        metadata: {},
         displayName: null,
         email: null,
         photoURL: null,

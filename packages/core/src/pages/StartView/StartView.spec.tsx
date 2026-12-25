@@ -17,7 +17,10 @@ vi.mock("@module-federation/runtime", () => ({ registerRemotes: vi.fn(), loadRem
 // A user who has never edited the dashboard; the saved one is in StartView.edit.spec.tsx
 vi.mock("../../api/dashboards", (): typeof DashboardsApi => ({
   getDashboard: () => Promise.resolve({}),
+  getDashboardFromDevice: () => Promise.reject(new Error("Not on this device")),
+  subscribeToDashboard: () => () => {},
   saveDashboardArrangement: () => Promise.resolve(),
+  dismissWidgets: () => Promise.resolve(),
 }));
 
 /** jsdom does no layout: the dashboard is as wide as the test says, and resizing reaches its ResizeObserver */
@@ -111,12 +114,11 @@ describe("StartView", () => {
     expect(screen.getByRole("region", { name: "Budget" })).toHaveStyle({ gridColumn: "4 / span 3", gridRow: "4 / span 3" });
   });
 
-  it("shows the default quick actions that exist and keeps the dashboard under an open form", async () => {
+  it("shows the default quick actions and keeps the dashboard under an open form", async () => {
     const user = userEvent.setup();
     await renderStart();
     const strip = await screen.findByRole("group", { name: "Quick actions" });
-    // Add an expense is in the default too, but not built yet
-    expect(within(strip).getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Add an event"]);
+    expect(within(strip).getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Add an expense", "Add an event"]);
     expect(within(strip).getByRole("link", { name: "Add a transaction" })).toBeInTheDocument();
     await screen.findByText("medium, 3 rows, 13 rem, 0 clicks");
 
@@ -128,12 +130,14 @@ describe("StartView", () => {
     expect(screen.getByText("medium, 3 rows, 13 rem, 0 clicks")).toBeInTheDocument();
   });
 
-  it("loads only the widgets' modules, not their whole apps", async () => {
+  it("loads only the widgets' modules and the check of the shown quick actions, not their whole apps", async () => {
     await renderStart();
     await screen.findByText(/^medium/);
 
     expect(vi.mocked(loadRemote).mock.calls).toEqual([
+      ["planning/SplitGroupCheck"],
       ["community/WaitingItems"],
+      ["planning/WaitingItems"],
       ["planning/CalendarWidget"],
       ["planning/SplitsWidget"],
       ["planning/BudgetSummaryWidget"],

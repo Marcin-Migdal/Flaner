@@ -19,12 +19,20 @@ export class StartPage {
   readonly addFirstWidgetButton: Locator;
   readonly undoButton: Locator;
   /** Quick actions in the strip; one that does not fit is hidden there and listed under More. */
+  readonly addExpenseAction: Locator;
   readonly addEventAction: Locator;
   readonly addTransactionAction: Locator;
   readonly moreActionsButton: Locator;
   /** The actions listed in the open More menu. */
   readonly moreActions: Locator;
+  /** The strip in edit mode: its actions in order, and what stands there without any. */
+  readonly editedActions: Locator;
+  readonly noActionsNote: Locator;
+  readonly addActionButton: Locator;
+  readonly addActionWindow: Locator;
   readonly eventForm: Locator;
+  readonly expenseForm: Locator;
+  readonly settlementForm: Locator;
   /** The large Calendar's rows of events the user has voted on. */
   readonly calendarVotes: Locator;
   /** The short list opened by a day with several events, named after the day. */
@@ -34,6 +42,8 @@ export class StartPage {
   readonly tryAgainButton: Locator;
   /** The dialog (a bottom sheet on a phone) opened by "Unlock" in a locked Budget widget. */
   readonly unlockDialog: Locator;
+  /** Asks before leaving Start with unsaved changes. */
+  readonly leaveDialog: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -47,17 +57,25 @@ export class StartPage {
     this.addFirstWidgetButton = page.getByRole("button", { name: "Add a widget" });
     this.undoButton = this.editBar.getByRole("button", { name: "Undo" });
     const strip = page.getByRole("group", { name: "Quick actions" });
+    this.addExpenseAction = strip.getByRole("button", { name: "Add an expense" });
     this.addEventAction = strip.getByRole("button", { name: "Add an event" });
     this.addTransactionAction = strip.getByRole("link", { name: "Add a transaction" });
     this.moreActionsButton = strip.getByRole("button", { name: "More" });
     this.moreActions = page.getByRole("menu", { name: "More" }).getByRole("menuitem");
+    this.editedActions = strip.getByRole("listitem");
+    this.noActionsNote = strip.getByText("No quick actions. Outside editing the strip is hidden.");
+    this.addActionButton = strip.getByRole("button", { name: "Add a quick action" });
+    this.addActionWindow = page.getByRole("dialog", { name: "Add a quick action" });
     this.eventForm = page.getByRole("dialog", { name: "Create event" });
+    this.expenseForm = page.getByRole("dialog", { name: "Add expense" });
+    this.settlementForm = page.getByRole("dialog", { name: "Record a payment" });
     this.calendarVotes = page.getByRole("region", { name: "Voting in progress" }).getByRole("listitem");
     this.calendarDayEvents = page.getByRole("dialog", { name: /^\d+ \w+$/ }).getByRole("link");
     const failedForm = page.getByRole("dialog", { name: "Add an event" });
     this.formLoadError = failedForm.getByText("The form could not be loaded");
     this.tryAgainButton = failedForm.getByRole("button", { name: "Try again" });
     this.unlockDialog = page.getByRole("dialog", { name: "Unlock your Budget" });
+    this.leaveDialog = page.getByRole("dialog", { name: "Unsaved Changes" });
   }
 
   async goto() {
@@ -72,6 +90,28 @@ export class StartPage {
     await this.eventForm.getByText("15", { exact: true }).click();
     await this.eventForm.getByText("16", { exact: true }).click();
     await this.eventForm.getByRole("button", { name: "Create event" }).click();
+  }
+
+  /** Fills in the open expense form and saves it in the split group it has chosen. */
+  async createExpense(title: string, amount: string) {
+    await this.expenseForm.getByLabel("Expense title").fill(title);
+    await this.expenseForm.getByRole("spinbutton", { name: "Amount" }).fill(amount);
+    await this.expenseForm.getByRole("button", { name: "Add expense" }).click();
+  }
+
+  /** The amount in the open payment form. */
+  get settlementAmount(): Locator {
+    return this.settlementForm.getByRole("spinbutton", { name: "Amount" });
+  }
+
+  /** Saves the open payment form as it is filled in. */
+  async recordPayment() {
+    await this.settlementForm.getByRole("button", { name: "Record a payment" }).click();
+  }
+
+  /** "Settle up" at the user's own debt in the Splits widget, shown once the widget is high enough. */
+  settleUpButton(username: string): Locator {
+    return this.widget("Splits").getByRole("button", { name: `Settle up: ${username}` });
   }
 
   async closeMoreActions() {
@@ -89,6 +129,11 @@ export class StartPage {
     return this.widget(name).getByRole("listitem");
   }
 
+  /** Follows the link of the row of a widget's list with this text. */
+  async openWidgetRow(name: string, text: string) {
+    await this.widgetRows(name).filter({ hasText: text }).getByRole("link").click();
+  }
+
   /** A day marked in the Calendar's small month: a link to its event, or a button when there are several. */
   calendarDay(day: number): Locator {
     const grid = this.widget("Calendar").getByRole("grid");
@@ -99,6 +144,11 @@ export class StartPage {
   /** Opens the details of an item of Waiting for you by clicking its row. */
   async openWaiting(title: string) {
     await this.widgetRows("Waiting for you").getByRole("link", { name: title }).click();
+  }
+
+  /** The one button of an item of Waiting for you that is dealt with elsewhere. */
+  async openWaitingAction(label: "Vote" | "Choose" | "Check") {
+    await this.widget("Waiting for you").getByRole("button", { name: label }).click();
   }
 
   /** Accepts or declines an item of Waiting for you in its row; `title` is the group of an invitation, or else the person. */
@@ -131,6 +181,24 @@ export class StartPage {
     return this.page.getByRole("menuitemradio", { name: size });
   }
 
+  /** Changes a widget's size from its menu; only in edit mode. */
+  async resizeWidget(name: string, size: "Small" | "Medium" | "Large") {
+    await this.openWidgetMenu(name);
+    await this.sizeOption(size).click();
+    await this.sizeOption(size).waitFor({ state: "hidden" });
+  }
+
+  /** Answers the question about leaving with unsaved changes. */
+  async answerLeaving(answer: "Stay on Page" | "Discard Changes") {
+    await this.leaveDialog.getByRole("button", { name: answer }).click();
+    await this.leaveDialog.waitFor({ state: "hidden" });
+  }
+
+  /** A widget's width on the screen, for `expect.poll`. */
+  async widthOf(name: string) {
+    return (await this.widget(name).boundingBox())?.width ?? 0;
+  }
+
   /** Any other entry of the open menu. */
   menuItem(name: string): Locator {
     return this.page.getByRole("menuitem", { name });
@@ -158,9 +226,31 @@ export class StartPage {
     await this.addWidgetWindow.waitFor({ state: "hidden" });
   }
 
+  async removeAction(name: string) {
+    await this.editedActions.getByRole("button", { name: `Remove: ${name}` }).click();
+  }
+
+  /** Picks an action in the list opened by "+ Action", which closes it. */
+  async addAction(name: string) {
+    await this.addActionButton.click();
+    await this.addActionWindow.getByRole("button", { name }).click();
+    await this.addActionWindow.waitFor({ state: "hidden" });
+  }
+
+  /** The handle of an action in edit mode: dragged, or clicked for its menu. */
+  actionHandle(name: string): Locator {
+    return this.editedActions.getByRole("button", { name: `Change the position of: ${name}` });
+  }
+
   /** Takes back the last step of edit mode. */
   async undo() {
     await this.editBar.getByRole("button", { name: "Undo" }).click();
+  }
+
+  /** Drops all changes and leaves edit mode. */
+  async cancel() {
+    await this.editBar.getByRole("button", { name: "Cancel" }).click();
+    await this.heading.waitFor();
   }
 
   /** Saves and leaves edit mode. */
@@ -204,9 +294,29 @@ export class StartPage {
     return this.widget(widget).getByRole("link", { name, exact: true });
   }
 
-  /** The totals of the Budget Summary: balance, income, expenses. */
+  /** A category in the Budget Summary's list of the largest ones; opens its transactions. */
+  budgetCategory(name: string): Locator {
+    return this.widget("Budget").getByRole("region", { name: "Largest categories" }).getByRole("link", { name });
+  }
+
+  /** The donut of a large Budget Summary, from five rows. */
+  get budgetDonut(): Locator {
+    return this.widget("Budget").getByLabel(/^Spending by category/);
+  }
+
+  /** The totals of the Budget Summary: balance, income, expenses; each followed by its change when the previous month has transactions. */
   get budgetTotals(): Locator {
     return this.widget("Budget").getByRole("definition");
+  }
+
+  /** A limit in the Planner widget, by its category. */
+  plannerLimit(category: string): Locator {
+    return this.widget("Planner").getByRole("list", { name: "Limits" }).getByRole("link", { name: category });
+  }
+
+  /** An upcoming recurring expense in the Planner widget. */
+  plannerRecurring(payee: string): Locator {
+    return this.widget("Planner").getByRole("list", { name: "Upcoming recurring" }).getByRole("link", { name: payee });
   }
 
   /** Drags a widget with the mouse by whole cells, from the middle of its header. Only in edit mode. */

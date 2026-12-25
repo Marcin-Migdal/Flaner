@@ -13,6 +13,7 @@ import {
   buildMonthlyTotals,
   buildPlanProgress,
   buildSpendingBreakdown,
+  compareWithPreviousMonth,
   countToReview,
   daysLeftInMonth,
   monthsEndingOn,
@@ -298,5 +299,72 @@ describe("summarizeRecurringMonth", () => {
     ]);
     expect(month.done).toBe(1);
     expect(month.stillExpected).toBe(900000 - 4500);
+  });
+});
+
+describe("compareWithPreviousMonth", () => {
+  const compare = (today: string, previous: BudgetTransaction[]) =>
+    compareWithPreviousMonth({
+      today,
+      transactions: [
+        ...previous,
+        tx({ date: today, type: "income", categoryId: "salary", amountMain: 5000 }),
+        tx({ date: today, amountMain: 3000 }),
+      ],
+      accounts,
+    });
+
+  it("counts the previous month up to the same day, that day included", () => {
+    const comparison = compare("2026-12-24", [
+      tx({ date: "2026-11-01", type: "income", categoryId: "salary", amountMain: 4000 }),
+      tx({ date: "2026-11-24", amountMain: 1000 }),
+      tx({ date: "2026-11-25", amountMain: 700 }),
+    ]);
+
+    expect(comparison).toEqual({ upTo: "2026-11-24", change: { income: 1000, expenses: 2000, balance: -1000 } });
+  });
+
+  it.each([
+    ["2026-03-31", "2026-02-28"],
+    ["2026-03-28", "2026-02-28"],
+    ["2028-03-30", "2028-02-29"],
+    ["2026-07-31", "2026-06-30"],
+    ["2026-01-31", "2025-12-31"],
+  ])("counts a shorter previous month whole (on %s up to %s)", (today, lastDay) => {
+    const comparison = compare(today, [tx({ date: lastDay, amountMain: 1000 })]);
+
+    expect(comparison).toEqual({ upTo: lastDay, change: { income: 5000, expenses: 2000, balance: 3000 } });
+  });
+
+  it("leaves out what is already entered for later this month", () => {
+    const comparison = compare("2026-12-05", [
+      tx({ date: "2026-11-28", amountMain: 2500 }),
+      tx({ date: "2026-12-28", amountMain: 2500 }),
+    ]);
+
+    expect(comparison?.change).toEqual({ income: 5000, expenses: 3000, balance: 2000 });
+  });
+
+  it("counts like the month ledger: no excluded rows, no hidden accounts", () => {
+    const comparison = compare("2026-12-24", [
+      tx({ amountMain: 1000 }),
+      tx({ amountMain: 50, excluded: true }),
+      tx({ amountMain: 60, accountId: "savings" }),
+    ]);
+
+    expect(comparison?.change.expenses).toBe(2000);
+  });
+
+  it("compares with nothing when the previous month began later than the same day", () => {
+    const comparison = compare("2026-12-05", [tx({ date: "2026-11-20", amountMain: 1000 })]);
+
+    expect(comparison).toEqual({ upTo: "2026-11-05", change: { income: 5000, expenses: 3000, balance: 2000 } });
+  });
+
+  it.each([
+    ["no transactions", []],
+    ["only transactions that do not count", [tx({ excluded: true }), tx({ accountId: "savings" })]],
+  ])("gives no comparison when the previous month has %s", (_name, previous) => {
+    expect(compare("2026-12-24", previous)).toBeNull();
   });
 });

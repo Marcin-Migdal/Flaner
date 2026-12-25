@@ -34,7 +34,7 @@ export const QuickActionForm = ({ action, open, onOpenChange, onDismiss }: Quick
   return (
     <QuickActionErrorBoundary
       key={attempt}
-      actionId={action.id}
+      operation={action.id}
       fallback={renderDialog(
         <EmptyState
           role="alert"

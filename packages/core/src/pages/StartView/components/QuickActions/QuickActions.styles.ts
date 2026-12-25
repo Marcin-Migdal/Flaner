@@ -5,6 +5,7 @@ export const quickActionsStyles = {
   clip: "-m-1 overflow-hidden p-1",
   row: "relative flex gap-2",
   skeleton: "h-10 w-60 max-w-full rounded-lg sm:h-9 sm:w-120",
+  greyedOut: "aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
   menuItem: "max-sm:py-2.5",
 };
 

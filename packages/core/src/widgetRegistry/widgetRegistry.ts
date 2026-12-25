@@ -1,6 +1,6 @@
 import { MFE_NAMES, type MfeName } from "@flaner/shared/constants";
 import type { WidgetProps } from "@flaner/shared/types";
-import { CalendarDays, ChartPie, Disc3, Inbox, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartPie, Disc3, Inbox, PiggyBank, Receipt, Wallet, type LucideIcon } from "lucide-react";
 import { renewableProvider, type RenewableProvider } from "../mf";
 import { waitingWidgetProvider } from "../pages/StartView/components/WaitingWidget";
 import type { WidgetSizes } from "../utils/arrangement";
@@ -15,7 +15,7 @@ type WidgetConfig = {
   sizes: WidgetSizes;
   /** The app the title leads to; none for a widget that gathers things from several apps */
   path?: string;
-  /** The day it was released, "yyyy-MM-dd" */
+  /** The day it was released, "yyyy-MM-dd": announced to the accounts created until then */
   addedAt: string;
 } & (RemoteContent | LocalContent);
 
@@ -80,6 +80,28 @@ const CONFIG: WidgetConfig[] = [
     app: MFE_NAMES.PLANNING,
     module: "BudgetSummaryWidget",
     addedAt: "2026-12-24",
+  },
+  {
+    id: "budget-transactions",
+    nameKey: "start.widgets.budgetTransactions.name",
+    descriptionKey: "start.widgets.budgetTransactions.description",
+    Icon: Receipt,
+    sizes: DEFAULT_SIZES,
+    path: "/planning/budget/transactions",
+    app: MFE_NAMES.PLANNING,
+    module: "BudgetTransactionsWidget",
+    addedAt: "2026-12-24",
+  },
+  {
+    id: "budget-planner",
+    nameKey: "start.widgets.budgetPlanner.name",
+    descriptionKey: "start.widgets.budgetPlanner.description",
+    Icon: PiggyBank,
+    sizes: DEFAULT_SIZES,
+    path: "/planning/budget/planner",
+    app: MFE_NAMES.PLANNING,
+    module: "BudgetPlannerWidget",
+    addedAt: "2026-12-25",
   },
   {
     id: "spooler",

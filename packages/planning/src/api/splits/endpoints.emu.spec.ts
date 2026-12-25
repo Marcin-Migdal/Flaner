@@ -15,10 +15,14 @@ import {
   deleteSplitGroup,
   getGroupExpenses,
   getGroupSettlements,
+  getHasSplitGroup,
   getPendingSettlementsByPayer,
+  getPendingSettlementsByReceiver,
   getUserSplitGroups,
   removeParticipantFromGroup,
+  subscribeToHasSplitGroup,
   subscribeToPendingSettlementsByPayer,
+  subscribeToPendingSettlementsByReceiver,
   subscribeToUserSplitGroups,
   updateExpense,
   updateSplitGroup,
@@ -165,6 +169,36 @@ describe("splits endpoints (emulator)", () => {
         subscribeToUserSplitGroups("user-2", vi.fn(), resolve);
       });
       expect(error.code).toBe("permission-denied");
+    });
+  });
+
+  describe("getHasSplitGroup & subscribeToHasSplitGroup", () => {
+    const watch = (userId: string) =>
+      new Promise<boolean>((resolve, reject) => {
+        const unsubscribe = subscribeToHasSplitGroup(
+          userId,
+          (hasSplitGroup) => {
+            unsubscribe();
+            resolve(hasSplitGroup);
+          },
+          reject,
+        );
+      });
+
+    it("tells whether the user has any split group, and ignores other people's", async () => {
+      await seed({ "split_groups/g1": group({ id: "g1", participants: ["user-2"], createdBy: "user-2" }) });
+      await signInAs("user-1");
+      expect(await getHasSplitGroup("user-1")).toBe(false);
+      expect(await watch("user-1")).toBe(false);
+
+      await seed({ "split_groups/g2": group({ id: "g2" }) });
+      expect(await getHasSplitGroup("user-1")).toBe(true);
+      expect(await watch("user-1")).toBe(true);
+    });
+
+    it("is rejected by the rules for another user", async () => {
+      await signInAs("user-1");
+      await expect(getHasSplitGroup("user-2")).rejects.toMatchObject(DENIED);
     });
   });
 
@@ -458,6 +492,33 @@ describe("splits endpoints (emulator)", () => {
 
     it("getPendingSettlementsByPayer is rejected by the rules for another user's settlements", async () => {
       await expect(getPendingSettlementsByPayer("user-2")).rejects.toMatchObject(DENIED);
+    });
+
+    it("getPendingSettlementsByReceiver returns the settlements waiting for the user in every group, also live", async () => {
+      const toMe = { status: "pending", payerId: "user-2", receiverId: "user-1" } as const;
+      await seed({
+        [GROUP]: group(),
+        [`${GROUP}/settlements/s1`]: settlement({ id: "s1", ...toMe }),
+        [`${GROUP}/settlements/s2`]: settlement({ id: "s2", ...toMe, status: "confirmed" }),
+        [`${GROUP}/settlements/s3`]: settlement({ id: "s3", status: "pending" }),
+        "split_groups/group-2": group({ id: "group-2" }),
+        "split_groups/group-2/settlements/s4": settlement({ id: "s4", groupId: "group-2", ...toMe }),
+      });
+      const ids = (settlements: Settlement[]) => settlements.map((s) => s.id).sort();
+
+      expect(ids(await getPendingSettlementsByReceiver("user-1"))).toEqual(["s1", "s4"]);
+      const live = await new Promise<Settlement[]>((resolve, reject) => {
+        const unsubscribe = subscribeToPendingSettlementsByReceiver(
+          "user-1",
+          (next) => {
+            unsubscribe();
+            resolve(next);
+          },
+          reject,
+        );
+      });
+      expect(ids(live)).toEqual(["s1", "s4"]);
+      await expect(getPendingSettlementsByReceiver("user-2")).rejects.toMatchObject(DENIED);
     });
 
     it("createSettlement by the receiver stores a confirmed settlement and applies it", async () => {
