@@ -193,7 +193,7 @@ To switch the user inside one test (sign out, sign in as someone else), use `set
 
 The standard `renderWithProviders` must ensure:
 1. `QueryClient`: configured with `queries: { retry: false, gcTime: 0 }` so failures fail immediately and cache is not leaked between tests.
-2. `MemoryRouter`: provides isolated URL state.
+2. A data router (`createMemoryRouter`), as in the app: isolated URL state, and `useBlocker` works. Every address shows the rendered UI.
 3. `I18nextProvider`: initialized with mock or real locale keys, preventing `react-i18next` missing translation warnings in tests.
 
 ---

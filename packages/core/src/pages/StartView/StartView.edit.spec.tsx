@@ -283,17 +283,6 @@ describe("StartView, the saved dashboard and edit mode", () => {
     await waitFor(() => expect(account.save).toHaveBeenCalledWith({ ...ARRANGEMENT, widgets: [UNKNOWN] }));
   });
 
-  it("brings the saved arrangement back when the save is rejected", async () => {
-    account.save.mockRejectedValue(new Error("Rejected"));
-    await openStart();
-    await startEditing();
-    await resizeTo("Large");
-    await user.click(button("Done"));
-
-    await waitFor(() => expect(account.read).toHaveBeenCalledTimes(2));
-    await waitFor(async () => expect(await calendar()).toHaveStyle({ gridColumn: "1 / span 3" }));
-  });
-
   it("offers no editing in the single column", async () => {
     dashboardWidth = 279;
     await openStart();

@@ -7,7 +7,7 @@ import { dashboardKeys } from "../../queryKeys";
 
 const NO_ANSWER_AFTER = 8000;
 
-/** Dashboards read from this device while the server did not answer */
+/** Dashboards read from this device that the server has not answered about yet */
 const deviceCopies = new WeakSet<DashboardDoc>();
 
 const isSame = (a: DashboardDoc, b: DashboardDoc) => hashKey([a]) === hashKey([b]);
@@ -64,12 +64,12 @@ export const useDashboardQuery = () => {
           uid,
           (dashboard) => {
             const shown = inMemory();
-            if (!late && shown && deviceCopies.has(shown)) {
+            if (shown && deviceCopies.delete(shown)) {
               late = { copy: shown, answer: dashboard };
               return;
             }
             // The connection came back again with nothing new
-            if (late && isSame(late.answer, dashboard)) return;
+            if (late && shown === late.copy && isSame(late.answer, dashboard)) return;
             onUpdate(dashboard);
           },
           onError,

@@ -2,8 +2,6 @@ import type { ReactElement } from "react";
 import { toast as sonnerToast } from "sonner";
 
 export type ToastOptions = {
-  /** Only for `failure`: the same id replaces the toast instead of stacking, and `dismiss` takes it away */
-  id?: string;
   description?: string;
   duration?: number;
   action?: { label: string; onClick: () => void };
@@ -19,14 +17,13 @@ export const toast = {
       duration: options?.duration,
     });
   },
-  failure: (message: string, options?: ToastOptions) => {
+  /** Returns the id to `dismiss` it by. */
+  failure: (message: string, options?: ToastOptions) =>
     sonnerToast.error(message, {
-      id: options?.id,
       description: options?.description,
       duration: options?.duration,
       action: options?.action,
-    });
-  },
+    }),
   attention: (message: string, options?: ToastOptions) => {
     sonnerToast.warning(message, {
       description: options?.description,

@@ -18,6 +18,7 @@ import { startViewStyles } from "./StartView.styles";
 import { useAddWidget } from "./useAddWidget";
 import { useDashboardEditor } from "./useDashboardEditor";
 import { useRemovedToast } from "./useRemovedToast";
+import { useSaveFailedToast } from "./useSaveFailedToast";
 
 const isShown = (id: string) => !!findWidget(id);
 
@@ -31,7 +32,8 @@ export function StartView() {
   const isKnown = dashboard.data !== undefined;
   const editor = useDashboardEditor(dashboard.data?.arrangement ?? DEFAULT_ARRANGEMENT);
   const { arrangement, isEditing, canUndo, removedId } = editor;
-  const save = useSaveDashboardMutation({ onShown: editor.close });
+  const saveFailed = useSaveFailedToast();
+  const save = useSaveDashboardMutation({ onShown: editor.close, onRejected: saveFailed.show });
   useRemovedToast(removedId, editor.undo);
   const leaving = useUnsavedChangesWarning(editor.hasChanges);
 
@@ -109,7 +111,11 @@ export function StartView() {
           onUndo={editor.undo}
           addButtonRef={adding.buttonRef}
           onAddWidget={adding.open}
-          onDone={() => (editor.hasChanges ? save.mutate({ arrangement }) : editor.close())}
+          onDone={() => {
+            if (!editor.hasChanges) return editor.close();
+            saveFailed.dismiss();
+            save.mutate({ arrangement });
+          }}
         />
       ) : (
         <PageHeader

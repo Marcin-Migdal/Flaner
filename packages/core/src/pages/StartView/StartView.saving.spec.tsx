@@ -195,6 +195,24 @@ describe("StartView: loading, saving and leaving", () => {
 
       await push(MEDIUM);
       await expectCalendar(3);
+      // Back to what that late answer was
+      await push(calendarOf(4));
+      await expectCalendar(4);
+    });
+
+    it("treats the device's copy as any other arrangement once the server has confirmed it", async () => {
+      await setOnline(false);
+      account.readFromDevice.mockResolvedValue(SMALL);
+      openStart();
+      await expectCalendar(2);
+      await setOnline(true);
+      await push(calendarOf(2));
+      await goToSettings();
+
+      await click("To Start", "link");
+      await expectCalendar(2);
+      await push(LARGE);
+      await expectCalendar(4);
     });
 
     it("keeps an arrangement saved over the device's copy, whatever answer was waiting", async () => {
@@ -278,6 +296,7 @@ describe("StartView: loading, saving and leaving", () => {
       await saveLarge();
 
       const message = await screen.findByText("Could not save your dashboard");
+      await push(MEDIUM);
       await expectCalendar(3);
 
       // Without closing the edit mode opened meanwhile
@@ -288,6 +307,57 @@ describe("StartView: loading, saving and leaving", () => {
       await waitFor(() => expect(message).not.toBeInTheDocument());
       expect(screen.getByRole("region", { name: "Editing the dashboard" })).toBeInTheDocument();
       await click("Cancel");
+      await expectCalendar(4);
+    });
+
+    it("says so again when the second try is rejected at once", async () => {
+      account.save.mockRejectedValue(new Error("Rejected"));
+      openStart();
+      await saveLarge();
+      await screen.findByText("Could not save your dashboard");
+
+      await click("Try again");
+      await waitFor(() => expect(account.save).toHaveBeenCalledTimes(2));
+      // Longer than the pressed message takes to disappear
+      await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+      expect(screen.getByText("Could not save your dashboard")).toBeInTheDocument();
+    });
+
+    it("does not offer to repeat a rejected save when a newer one is on its way", async () => {
+      let rejectFirst = (_error: Error) => {};
+      account.save.mockReturnValueOnce(new Promise((_resolve, onReject) => (rejectFirst = onReject))).mockImplementation(never);
+      openStart();
+      await saveLarge();
+      await expectCalendar(4);
+      await click("Edit");
+      await resizeTo("Small");
+      await click("Done");
+      await waitFor(() => expect(account.save).toHaveBeenCalledTimes(2));
+
+      await act(async () => {
+        rejectFirst(new Error("Rejected"));
+        // A message would need a moment to appear
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      });
+      expect(screen.queryByText("Could not save your dashboard")).not.toBeInTheDocument();
+      await expectCalendar(2);
+    });
+
+    it("still loads the dashboard when a save is tried again meanwhile", async () => {
+      let reject = (_error: Error) => {};
+      account.save.mockReturnValueOnce(new Promise((_resolve, onReject) => (reject = onReject)));
+      openStart();
+      await saveLarge();
+      await goToSettings();
+      await act(async () => reject(new Error("Rejected")));
+      await screen.findByText("Could not save your dashboard");
+
+      let answer = (_dashboard: DashboardDoc) => {};
+      account.read.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      await click("To Start", "link");
+      await click("Try again");
+      await waitFor(() => expect(account.save).toHaveBeenCalledTimes(2));
+      await act(async () => answer(LARGE));
       await expectCalendar(4);
     });
 

@@ -36,11 +36,6 @@ describe("toast utility", () => {
     });
   });
 
-  it("replaces a failure with the same id", () => {
-    toast.failure("Not saved", { id: "save" });
-    expect(sonnerToast.error).toHaveBeenCalledWith("Not saved", expect.objectContaining({ id: "save" }));
-  });
-
   it("calls sonnerToast.warning with message and options", () => {
     toast.attention("Warning!", { description: "Check input" });
     expect(sonnerToast.warning).toHaveBeenCalledWith("Warning!", {
