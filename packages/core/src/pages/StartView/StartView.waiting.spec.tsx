@@ -323,15 +323,197 @@ describe("StartView: Waiting for you", () => {
     });
   });
 
-  it("has a plain title, as it belongs to no single app, and no count while editing", async () => {
+  describe("the full list", () => {
+    const vote = (name: string, date: number) => request(name, date, { kind: "event", action: { type: "open", label: "Vote" } });
+    const settlement = (name: string, date: number) => request(name, date, { kind: "settlement", amount: "€5.00" });
+    const openAll = async (widget: HTMLElement, name: string | RegExp = "Waiting for you") => {
+      await userEvent.click(await within(widget).findByRole("button", { name }));
+      return screen.findByRole("dialog", { name: "Waiting for you" });
+    };
+    const chips = (container: HTMLElement) =>
+      within(container)
+        .queryAllByRole("button", { pressed: false })
+        .concat(within(container).queryAllByRole("button", { pressed: true }))
+        .filter((button) => button.hasAttribute("aria-pressed"))
+        .map(({ textContent }) => textContent);
+    const pressed = (container: HTMLElement) => within(container).getByRole("button", { pressed: true });
+
+    it("opens from the title and from All (N), which shows while the list does not fit, with every item in it", async () => {
+      serve({ community: requests(9) });
+      const widget = await renderStart();
+      const list = await openAll(widget, "All (9)");
+
+      expect(rows(list)).toHaveLength(9);
+      expect(within(list).getByLabelText("9 waiting")).toBeInTheDocument();
+      expect(chips(list)).toEqual([]);
+
+      await userEvent.keyboard("{Escape}");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      // Not on "All (N)": it may be gone once the list has been dealt with
+      await waitFor(() => expect(within(widget).getByRole("button", { name: "Waiting for you" })).toHaveFocus());
+
+      await act(async () => report(requests(4)));
+      expect(within(widget).queryByRole("button", { name: /^All/ })).not.toBeInTheDocument();
+      expect(rows(await openAll(widget))).toHaveLength(4);
+    });
+
+    it("answers as the widget does, and an answered item is gone from both", async () => {
+      let finish = () => {};
+      answered.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      serve({ community: [request("kasia", 2), request("tomek", 1)] });
+      const widget = await renderStart();
+      const list = await openAll(widget);
+
+      await userEvent.click(within(list).getByRole("button", { name: "Decline: kasia" }));
+      expect(answered).toHaveBeenCalledWith("kasia", "decline", "me");
+
+      // Still being answered after the window has closed: the widget's own row cannot answer it again
+      await userEvent.keyboard("{Escape}");
+      expect(within(widget).getByRole("button", { name: "Accept: kasia" })).toBeDisabled();
+      expect(within(widget).getByRole("button", { name: "Accept: tomek" })).toBeEnabled();
+
+      const reopened = await openAll(widget);
+      await act(async () => {
+        finish();
+        report([request("tomek", 1)]);
+      });
+      expect(names(reopened)).toEqual(["tomek"]);
+      await userEvent.keyboard("{Escape}");
+      expect(names(widget)).toEqual(["tomek"]);
+    });
+
+    it("filters by the kinds that wait, and goes back to all once the chosen kind is dealt with", async () => {
+      const others = [request("kasia", 5), settlement("ola", 3)];
+      serve({ community: others, planning: [vote("trip", 4)] });
+      const widget = await renderStart();
+      const list = await openAll(widget);
+      expect(within(list).getByRole("group", { name: "Show" })).toBeInTheDocument();
+      expect(chips(list).sort()).toEqual(["All (3)", "Events (1)", "Invitations and requests (1)", "Settlements (1)"]);
+      expect(pressed(list)).toHaveTextContent("All (3)");
+
+      await userEvent.click(within(list).getByRole("button", { name: "Events (1)" }));
+      expect(rows(list)).toHaveLength(1);
+      expect(rows(list)[0]).toContain("trip");
+
+      await act(async () => report([], "planning"));
+      expect(pressed(list)).toHaveTextContent("All (2)");
+      expect(rows(list)).toHaveLength(2);
+
+      // Does not come back on its own with the next item of that kind
+      await act(async () => report([vote("dinner", 6)], "planning"));
+      expect(pressed(list)).toHaveTextContent("All (3)");
+    });
+
+    it("has no filters for one kind, and says that nothing waits after the last answer", async () => {
+      serve({ community: [request("kasia", 5)], planning: [vote("trip", 4)] });
+      const widget = await renderStart();
+      const list = await openAll(widget);
+      await userEvent.click(within(list).getByRole("button", { name: "Events (1)" }));
+
+      await act(async () => report([]));
+      expect(chips(list)).toEqual([]);
+      expect(rows(list)).toHaveLength(1);
+
+      await act(async () => report([], "planning"));
+      expect(within(list).getByText("Nothing is waiting for you")).toBeInTheDocument();
+      expect(within(list).queryByLabelText(/waiting$/)).not.toBeInTheDocument();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(within(widget).getByRole("button", { name: "Waiting for you" })).toHaveFocus());
+    });
+
+    it("shows everything again each time it opens", async () => {
+      serve({ community: requests(9), planning: [vote("trip", 99)] });
+      const widget = await renderStart();
+      const list = await openAll(widget);
+      await userEvent.click(within(list).getByRole("button", { name: "Events (1)" }));
+      expect(rows(list)).toHaveLength(1);
+      await userEvent.keyboard("{Escape}");
+
+      expect(rows(await openAll(widget))).toHaveLength(10);
+    });
+
+    it("gives the focus back to the title also when it is closed during a retry with nothing listed", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      serve({ community: [], planning: new TypeError("Failed to fetch") });
+      const widget = await renderStart();
+      const list = await openAll(widget);
+      serve({ community: [], planning: undefined });
+      await userEvent.click(within(list).getByRole("button", { name: "Try again" }));
+      await userEvent.keyboard("{Escape}");
+
+      await waitFor(() => expect(document.activeElement?.textContent).toBe("Waiting for you"));
+    });
+
+    it("puts the actions under the text on a very narrow phone", async () => {
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.closest("[role=dialog]") ? 248 : 1152;
+      });
+      serve({ community: requests(2) });
+      const list = await openAll(await renderStart());
+      // The avatar goes away with them
+      expect(rows(list)[0]).toMatch(/^person-0/);
+    });
+
+    it("says when a part is missing, and loads it on a retry", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      serve({ community: [request("kasia", 1)], planning: new TypeError("Failed to fetch") });
+      const widget = await renderStart();
+      const list = await openAll(widget);
+      expect(within(list).getByText("Not everything could be loaded")).toBeInTheDocument();
+
+      serve({ planning: [vote("trip", 4)] });
+      await userEvent.click(within(list).getByRole("button", { name: "Try again" }));
+      await waitFor(() => expect(rows(list)).toHaveLength(2));
+      expect(within(list).queryByText("Not everything could be loaded")).not.toBeInTheDocument();
+    });
+
+    describe("filters in the widget", () => {
+      const place = ARRANGEMENT.widgets[0].desktop;
+      afterEach(() => void Object.assign(place, { w: 3, h: 3 }));
+      const items = { community: requests(6), planning: [vote("trip", 99)] };
+
+      it.each([
+        ["medium, 4 rows", { w: 3, h: 4 }, true],
+        ["large, 4 rows", { w: 4, h: 4 }, true],
+        ["medium, 3 rows", { w: 3, h: 3 }, false],
+        ["small, 8 rows", { w: 2, h: 8 }, false],
+      ])("%s", async (_, size, hasFilters) => {
+        Object.assign(place, size);
+        serve(items);
+        const widget = await renderStart();
+        await within(widget).findByLabelText("7 waiting");
+        expect(within(widget).queryByRole("group", { name: "Show" }) !== null).toBe(hasFilters);
+      });
+
+      it("take their room from the rows, and choose on their own, not for the full list", async () => {
+        // 4 rows leave 304 px: 6 rows of 48 px without the filters
+        Object.assign(place, { h: 4 });
+        vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(44);
+        serve(items);
+        const widget = await renderStart();
+        await waitFor(() => expect(rows(widget)).toHaveLength(5));
+
+        await userEvent.click(within(widget).getByRole("button", { name: "Events (1)" }));
+        expect(rows(widget)).toHaveLength(1);
+        expect(within(widget).getByLabelText("7 waiting")).toBeInTheDocument();
+
+        // The first one is in the header, the other is the filter
+        await userEvent.click(within(widget).getAllByRole("button", { name: "All (7)" })[0]);
+        const list = await screen.findByRole("dialog", { name: "Waiting for you" });
+        expect(rows(list)).toHaveLength(7);
+      });
+    });
+  });
+
+  it("has a plain title and no count while editing", async () => {
     serve({ community: requests(9) });
     const widget = await renderStart();
     await within(widget).findByLabelText("9 waiting");
     expect(within(widget).getByRole("heading", { name: "Waiting for you" })).toBeInTheDocument();
-    expect(within(widget).queryByRole("link", { name: "Waiting for you" })).not.toBeInTheDocument();
-    expect(within(widget).queryByRole("link", { name: /^All/ })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(within(widget).queryByLabelText("9 waiting")).not.toBeInTheDocument();
+    expect(within(widget).queryByRole("button", { name: "Waiting for you" })).not.toBeInTheDocument();
+    expect(within(widget).queryByRole("button", { name: /^All/ })).not.toBeInTheDocument();
   });
 });

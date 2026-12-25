@@ -1,11 +1,12 @@
 import type { WidgetHeader, WidgetProps } from "@flaner/shared/types";
 import { cn } from "@flaner/shared/utils";
-import { Badge, Button, buttonVariants, Card, OverflowTooltip } from "@flaner/ui-components";
-import { useId, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { Button, buttonVariants, Card, OverflowTooltip } from "@flaner/ui-components";
+import { useId, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import type { StretchCorner } from "../../../../utils/arrangement";
 import type { WidgetEntry } from "../../../../widgetRegistry";
+import { WaitingCount } from "../WaitingCount";
 import { WidgetBody } from "../WidgetBody";
 import { WidgetMenu } from "../WidgetMenu";
 import { widgetFrameStyles as styles } from "./WidgetFrame.styles";
@@ -49,8 +50,48 @@ export const WidgetFrame = ({
   const { Icon } = widget;
   const name = t(widget.nameKey);
   const count = isEditing ? undefined : header.count;
-  const { button, menu = [] } = header;
+  const { button, menu = [], onOpenAll } = header;
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const openAll = () => {
+    // The window gives the focus back to what had it when it opened, and "All (N)" may be gone by then
+    titleRef.current?.querySelector("button")?.focus();
+    onOpenAll?.();
+  };
   const entries = isOneColumnPhone && button ? [{ ...button, icon: button.menuIcon ?? button.icon }, ...menu] : menu;
+
+  const renderTitle = () => {
+    if (!isEditing && onOpenAll) {
+      return (
+        <button type="button" className={styles.titleLink} onClick={openAll}>
+          <span className={styles.titleText}>{name}</span>
+        </button>
+      );
+    }
+    if (isEditing || !widget.path) return <span className={styles.titlePlain}>{name}</span>;
+    return (
+      <Link to={widget.path} className={styles.titleLink}>
+        <span className={styles.titleText}>{name}</span>
+      </Link>
+    );
+  };
+
+  const renderAll = () => {
+    if (isEditing || header.allCount === undefined) return null;
+    const label = t("start.allCount", { count: header.allCount });
+    if (onOpenAll) {
+      return (
+        <Button variant="ghost" size="sm" className={styles.all} onClick={openAll}>
+          {label}
+        </Button>
+      );
+    }
+    if (!widget.path) return null;
+    return (
+      <Link to={widget.path} className={buttonVariants({ variant: "ghost", size: "sm", className: styles.all })}>
+        {label}
+      </Link>
+    );
+  };
 
   return (
     <Card
@@ -67,27 +108,15 @@ export const WidgetFrame = ({
         <span aria-hidden="true" className={cn(styles.icon, count !== undefined && styles.iconWithCount)}>
           <Icon />
         </span>
-        <h2 id={titleId} className={cn(styles.title, count === undefined && styles.titleAlone)}>
+        <h2 ref={titleRef} id={titleId} className={cn(styles.title, count === undefined && styles.titleAlone)}>
           <OverflowTooltip content={name}>
-            {isEditing || !widget.path ? (
-              <span className={styles.titlePlain}>{name}</span>
-            ) : (
-              <Link to={widget.path} className={styles.titleLink}>
-                <span className={styles.titleText}>{name}</span>
-              </Link>
-            )}
+            {renderTitle()}
           </OverflowTooltip>
         </h2>
         {count !== undefined && (
-          <Badge shape="count" variant="solid-danger" className={styles.count} aria-label={t("start.waitingCount", { count })}>
-            {count > 99 ? "99+" : count}
-          </Badge>
+          <WaitingCount count={count} className={styles.count} />
         )}
-        {!isEditing && widget.path && header.allCount !== undefined && (
-          <Link to={widget.path} className={buttonVariants({ variant: "ghost", size: "sm", className: styles.all })}>
-            {t("start.allCount", { count: header.allCount })}
-          </Link>
-        )}
+        {renderAll()}
         {!isEditing && button && !isOneColumnPhone && (
           <Button variant="ghost" size="icon" className={styles.button} aria-label={button.label} onClick={button.onSelect}>
             {button.icon}

@@ -2,18 +2,9 @@ import type { WaitingItem } from "@flaner/shared/types";
 import { Avatar, InvitationRow, type InvitationRowProps } from "@flaner/ui-components";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
-import { useAnswerWaitingItemMutation } from "../../../../hooks";
+import { useAnswerWaitingItemMutation, type AnswerAction } from "../../../../hooks";
 import { getHoursLeft } from "../../../../utils/orderWaitingItems";
-import { waitingRowStyles as styles } from "./WaitingRow.styles";
-
-const Leading = ({ leading }: Pick<WaitingItem, "leading">) => {
-  if ("avatar" in leading) return <Avatar name={leading.avatar.name} src={leading.avatar.url} className={styles.avatar} />;
-  return (
-    <span className={styles.tile}>
-      <leading.Icon aria-hidden="true" />
-    </span>
-  );
-};
+import { waitingLeadingVariants, waitingRowStyles as styles } from "./WaitingRow.styles";
 
 type WaitingRowProps = Pick<InvitationRowProps, "layout"> & {
   item: WaitingItem;
@@ -21,11 +12,40 @@ type WaitingRowProps = Pick<InvitationRowProps, "layout"> & {
   now: number;
 };
 
-/** One waiting item, answered in place; one that closes soon says how much time is left. The app's listener drops an answered row; a failure shows the global error toast. */
+const Leading = ({ leading, layout }: Pick<WaitingRowProps, "layout"> & Pick<WaitingItem, "leading">) => {
+  const className = waitingLeadingVariants({ layout, kind: "avatar" in leading ? "avatar" : "tile" });
+  if ("avatar" in leading) return <Avatar name={leading.avatar.name} src={leading.avatar.url} className={className} />;
+  return (
+    <span className={className}>
+      <leading.Icon aria-hidden="true" />
+    </span>
+  );
+};
+
+type AnswerRowProps = {
+  id: string;
+  action: AnswerAction;
+  row: Pick<InvitationRowProps, "layout" | "name" | "amount" | "meta" | "leading" | "link">;
+};
+
+/** The app's listener drops an answered row; a failure shows the global error toast. */
+const AnswerRow = ({ id, action, row }: AnswerRowProps) => {
+  const { answer, answering } = useAnswerWaitingItemMutation(id, action);
+  return (
+    <InvitationRow
+      {...row}
+      kind="respond"
+      busy={answering}
+      onAccept={() => answer("accept")}
+      onDecline={() => answer("decline")}
+    />
+  );
+};
+
+/** One waiting item, answered in place or with one button to its details; one that closes soon says how much time is left. */
 export const WaitingRow = ({ item, layout, now }: WaitingRowProps) => {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
-  const { mutate, isPending, variables } = useAnswerWaitingItemMutation();
   const { action, to } = item;
   const hoursLeft = getHoursLeft(item, now);
   const timeLeft =
@@ -35,20 +55,10 @@ export const WaitingRow = ({ item, layout, now }: WaitingRowProps) => {
     name: item.title,
     amount: item.amount,
     meta: hoursLeft === undefined ? item.description : <span className={styles.timeLeft}>{timeLeft}</span>,
-    leading: <Leading leading={item.leading} />,
+    leading: <Leading leading={item.leading} layout={layout} />,
     link: <Link to={to} />,
   };
 
-  if (action.type === "open") {
-    return <InvitationRow {...row} kind="review" reviewLabel={action.label} onReview={() => navigate(to)} />;
-  }
-  return (
-    <InvitationRow
-      {...row}
-      kind="respond"
-      busy={isPending ? variables.answer : undefined}
-      onAccept={() => mutate({ action, answer: "accept" })}
-      onDecline={() => mutate({ action, answer: "decline" })}
-    />
-  );
+  if (action.type === "answer") return <AnswerRow id={item.id} action={action} row={row} />;
+  return <InvitationRow {...row} kind="review" reviewLabel={action.label} onReview={() => navigate(to)} />;
 };

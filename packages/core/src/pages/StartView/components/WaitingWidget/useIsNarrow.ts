@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 /** A widget 300 px wide without its frame's padding and borders, in rem */
 const NARROW_BELOW = 16.625;
 
-/** Whether the widget is too narrow for actions beside the text, known before the first paint. */
+/** Whether the widget, or the full list, is too narrow for actions beside the text, known before the first paint. */
 export const useIsNarrow = () => {
   const ref = useRef<HTMLDivElement>(null);
   const [isNarrow, setIsNarrow] = useState(false);

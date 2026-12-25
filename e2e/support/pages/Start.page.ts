@@ -188,6 +188,36 @@ export class StartPage {
     await this.widget("Waiting for you").getByRole("button", { name: `${answer}: ${title}`, exact: true }).click();
   }
 
+  /** The window with everything that waits (a sheet on a phone). */
+  get waitingList(): Locator {
+    return this.page.getByRole("dialog", { name: "Waiting for you" });
+  }
+
+  get waitingListRows(): Locator {
+    return this.waitingList.getByRole("listitem");
+  }
+
+  /** Opens it from the widget's title. */
+  async openWaitingList() {
+    await this.widget("Waiting for you").getByRole("button", { name: "Waiting for you", exact: true }).click();
+    await this.waitingList.waitFor();
+  }
+
+  /** Shows only one kind in the open list, or everything; `name` with the count, e.g. "Events (1)". */
+  async filterWaitingList(name: string) {
+    await this.waitingList.getByRole("button", { name, exact: true }).click();
+  }
+
+  /** Accepts or declines an item in the open list. */
+  async answerInWaitingList(title: string, answer: "Accept" | "Decline") {
+    await this.waitingList.getByRole("button", { name: `${answer}: ${title}`, exact: true }).click();
+  }
+
+  async closeWaitingList() {
+    await this.page.keyboard.press("Escape");
+    await this.waitingList.waitFor({ state: "hidden" });
+  }
+
   /** A total of the Splits widget. */
   splitsTotal(name: "You owe" | "You are owed"): Locator {
     return this.widget("Splits").getByRole("group", { name });

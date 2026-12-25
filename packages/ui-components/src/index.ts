@@ -5,6 +5,7 @@ export * from "./components/DonutChart";
 export * from "./components/BarChart";
 export * from "./components/RankedList";
 export * from "./components/EmptyState";
+export * from "./components/FilterChips";
 export * from "./components/ListItem";
 export * from "./components/SidePanel";
 export * from "./components/PageHeader";
