@@ -63,7 +63,7 @@ const SplitsContent = ({
     ...SPLITS_QUERY_OPTIONS,
     placeholderData: keepPreviousData,
   });
-  const { data: pendingSettlements = [], isPending: isPendingUnknown } = useGetPendingSettlementsRealtimeQuery({
+  const { data: pendingSettlements } = useGetPendingSettlementsRealtimeQuery({
     ...SPLITS_QUERY_OPTIONS,
     // Only the user's own debts can wait for somebody's confirmation
     enabled: shownDebts.some(({ isOwn }) => isOwn),
@@ -100,10 +100,10 @@ const SplitsContent = ({
                 <ul>
                   {group.debts.slice(0, fit[groupIndex]).map((debt, index) => {
                     const profile = profiles?.find(({ id }) => id === debt.personId);
-                    const settlements = pendingSettlements.filter(({ groupId }) => groupId === group.id);
+                    const settlements = (pendingSettlements ?? []).filter(({ groupId }) => groupId === group.id);
                     const pair = { payerId: debt.from, receiverId: debt.to, currency: debt.currency };
                     const isWaiting = debt.isOwn && getPendingAmount(settlements, pair) > 0;
-                    const canSettle = debt.isOwn && !isWaiting && !isPendingUnknown;
+                    const canSettle = debt.isOwn && !!pendingSettlements && !isWaiting;
                     return (
                       <li
                         key={getDebtKey(debt)}
@@ -136,14 +136,14 @@ export const SplitsWidget = (props: WidgetProps) => {
   // The form is heavy, so it loads on the first click. It stays mounted whatever the widget shows: the debt may
   // disappear while the user fills it in
   const [Form, setForm] = useState<ComponentType<AddSettlementFormProps> | null>(null);
-  const [settled, setSettled] = useState<{ groupId: string; debt: UserDebt }>();
+  const [debtToSettle, setDebtToSettle] = useState<AddSettlementFormProps["initial"]>();
   const [isFormOpen, setIsFormOpen] = useState(false);
 
   const openForm = async (groupId: string, debt: UserDebt) => {
     try {
       const { AddSettlementForm } = await import("../AddSettlementForm");
       setForm(() => AddSettlementForm);
-      setSettled({ groupId, debt });
+      setDebtToSettle({ groupId, debt });
       setIsFormOpen(true);
     } catch {
       toast.failure(t("splitsWidget.formFailed"));
@@ -153,9 +153,7 @@ export const SplitsWidget = (props: WidgetProps) => {
   return (
     <>
       <SplitsContent {...props} onSettle={(groupId, debt) => void openForm(groupId, debt)} />
-      {Form && (
-        <Form open={isFormOpen} onOpenChange={setIsFormOpen} initialGroupId={settled?.groupId} initialDebt={settled?.debt} />
-      )}
+      {Form && <Form open={isFormOpen} onOpenChange={setIsFormOpen} initial={debtToSettle} />}
     </>
   );
 };

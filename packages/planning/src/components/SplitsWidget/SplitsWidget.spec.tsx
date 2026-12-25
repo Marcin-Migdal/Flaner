@@ -200,15 +200,11 @@ describe("SplitsWidget", () => {
     expect(settleButtons()).toEqual(["Settle up: ann.name, PLN 80.00"]);
   });
 
-  it("has no button before it is known which debts wait, but has it when that could not load", async () => {
-    let fail: (error: Error) => void = () => {};
-    vi.mocked(splitsApi.getPendingSettlementsByPayer).mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  it("has no button while it is not known which debts wait", async () => {
+    vi.mocked(splitsApi.getPendingSettlementsByPayer).mockRejectedValue(new Error("unavailable"));
     renderWidget([trip], { size: "large", rows: 4, contentHeight: HEIGHT[4] });
     await screen.findByText("ann.name");
     expect(settleButtons()).toEqual([]);
-
-    fail(new Error("unavailable"));
-    await waitFor(() => expect(settleButtons()).toHaveLength(2));
   });
 
   it.each([

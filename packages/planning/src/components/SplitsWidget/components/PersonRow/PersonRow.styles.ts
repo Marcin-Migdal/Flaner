@@ -15,7 +15,7 @@ export const personRowStyles = {
   // Only the icon where the whole dashboard is a single narrow column
   waiting: "@max-[17rem]/widget:px-1",
   waitingLong: "@max-[26.25rem]/widget:sr-only",
-  settle: "max-sm:h-10",
+  settle: "max-sm:h-11",
   settleIcon: "hidden @max-[17rem]/widget:block",
   settleText: "@max-[17rem]/widget:hidden",
   waitingShort: "hidden @max-[26.25rem]/widget:inline @max-[17rem]/widget:hidden",

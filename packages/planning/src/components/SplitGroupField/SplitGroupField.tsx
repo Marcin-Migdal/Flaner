@@ -21,7 +21,8 @@ export const SplitGroupField = ({ groups, value, onPick }: SplitGroupFieldProps)
       placeholder={t("quickActions.pickSplitGroup")}
       options={options}
       value={options.find((option) => option.value === value) ?? null}
-      onChange={(option) => option && onPick(option.value)}
+      // Choosing the chosen one again is no change
+      onChange={(option) => option && option.value !== value && onPick(option.value)}
       isSearchable={options.length > 8}
       formatOptionLabel={({ label }) => (
         <OverflowTooltip content={label}>

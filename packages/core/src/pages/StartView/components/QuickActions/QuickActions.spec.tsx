@@ -328,7 +328,7 @@ describe("QuickActions", () => {
       act(() => report?.(undefined));
       expect(expense()).not.toHaveAttribute("aria-disabled");
       expect(expense()).toHaveFocus();
-      expect(document.querySelector("[data-radix-popper-content-wrapper]")).not.toBeInTheDocument();
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     });
   });
 });

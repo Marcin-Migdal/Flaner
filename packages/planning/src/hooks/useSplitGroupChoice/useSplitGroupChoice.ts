@@ -8,10 +8,13 @@ import { useGetUserSplitGroupsRealtimeQuery } from "../api/query";
  * recently changed first); later changes of the list never switch the picked one. Throws when the list could not load.
  */
 export const useSplitGroupChoice = (open: boolean, getInitial: (groups: SplitGroup[]) => SplitGroup | undefined) => {
-  const { data: groups, error } = useGetUserSplitGroupsRealtimeQuery(SPLITS_QUERY_OPTIONS);
+  // Always asks: what is there may be only the split groups this device has saved, or a list from an earlier visit in
+  // Splits. Nothing more is read while something else listens to the same list.
+  const { data, error, isFetching } = useGetUserSplitGroupsRealtimeQuery({ ...SPLITS_QUERY_OPTIONS, refetchOnMount: "always" });
   const [hasStarted, setHasStarted] = useState(false);
   /** As it was when picked */
   const [group, setGroup] = useState<SplitGroup>();
+  const groups = isFetching && !hasStarted ? undefined : data;
 
   if (open && !hasStarted && groups?.length) {
     setHasStarted(true);
@@ -19,7 +22,7 @@ export const useSplitGroupChoice = (open: boolean, getInitial: (groups: SplitGro
   }
   if (!open && hasStarted) setHasStarted(false);
 
-  if (!groups && error) throw error;
+  if (!data && error) throw error;
 
   return { groups, group, pick: (id: string) => setGroup(groups?.find((candidate) => candidate.id === id)) };
 };

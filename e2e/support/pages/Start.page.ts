@@ -87,6 +87,16 @@ export class StartPage {
     await this.expenseForm.getByRole("button", { name: "Add expense" }).click();
   }
 
+  /** The amount in the open payment form. */
+  get settlementAmount(): Locator {
+    return this.settlementForm.getByRole("spinbutton", { name: "Amount" });
+  }
+
+  /** Saves the open payment form as it is filled in. */
+  async recordPayment() {
+    await this.settlementForm.getByRole("button", { name: "Record a payment" }).click();
+  }
+
   /** "Settle up" at the user's own debt in the Splits widget, shown once the widget is high enough. */
   settleUpButton(username: string): Locator {
     return this.widget("Splits").getByRole("button", { name: `Settle up: ${username}` });

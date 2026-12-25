@@ -42,8 +42,8 @@ const flat = group("flat", { participants: ["me", "ola"], updatedAt: 2 });
 
 const onOpenChange = vi.fn();
 /** `groups` in the order the endpoint gives them: the most recently changed first */
-const renderForm = (groups: SplitGroup[]) => {
-  vi.mocked(splitsApi.getUserSplitGroups).mockResolvedValue(groups);
+const renderForm = (groups: SplitGroup[] | Promise<SplitGroup[]>) => {
+  vi.mocked(splitsApi.getUserSplitGroups).mockImplementation(async () => groups);
   return renderWithProviders(<AddExpenseForm open onOpenChange={onOpenChange} />, {
     i18nInstance: createTestI18n({ en: { planning: en } }),
     user: createMockUser({ uid: "me" }),
@@ -61,6 +61,7 @@ const chosenGroup = (name: string) => within(screen.getByRole("dialog")).findByT
 describe("AddExpenseForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(splitsApi.subscribeToUserSplitGroups).mockImplementation(() => vi.fn());
     vi.mocked(participantsApi.getEventParticipantsProfiles).mockImplementation(async (ids) =>
       ids.map((id) => ({ type: "user", id, name: `${id}.name`, username: `${id}.name`, usernameLower: `${id}.name` })),
     );
@@ -133,6 +134,37 @@ describe("AddExpenseForm", () => {
 
     act(() => onGroups?.([{ ...flat, updatedAt: 9 }, { ...trip }]));
     expect(await chosenGroup("Group trip")).toBeInTheDocument();
+    expect(screen.getByLabelText("Expense title")).toHaveValue("Dinner");
+  });
+
+  it("chooses only once the whole list is here, not from what this device has saved", async () => {
+    // The listener first gives the split groups in Firestore's cache, which may be only some of them
+    vi.mocked(splitsApi.subscribeToUserSplitGroups).mockImplementationOnce((_uid, callback) => {
+      callback([flat]);
+      return vi.fn();
+    });
+    let answer: (groups: SplitGroup[]) => void = () => {};
+    renderForm(new Promise((resolve) => (answer = resolve)));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.queryByLabelText("Expense title")).not.toBeInTheDocument();
+
+    answer([trip, flat]);
+    await screen.findByLabelText("Expense title");
+    expect(await chosenGroup("Group trip")).toBeInTheDocument();
+  });
+
+  it("choosing the chosen split group again clears nothing", async () => {
+    let onGroups: ((groups: SplitGroup[]) => void) | undefined;
+    vi.mocked(splitsApi.subscribeToUserSplitGroups).mockImplementation((_uid, callback) => {
+      onGroups = callback;
+      return vi.fn();
+    });
+    const user = userEvent.setup();
+    renderForm([trip, flat]);
+    await user.type(await screen.findByLabelText("Expense title"), "Dinner");
+    act(() => onGroups?.([{ ...trip, updatedAt: 9 }, flat]));
+
+    await pickGroup(user, "Group trip");
     expect(screen.getByLabelText("Expense title")).toHaveValue("Dinner");
   });
 

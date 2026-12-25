@@ -69,13 +69,26 @@ test.describe("Quick actions on Start", () => {
 
     await start.settleUpButton(friend.username).click();
     await expect(start.settlementForm).toContainText("Mountain trip");
-    await expect(start.settlementForm.getByRole("spinbutton", { name: "Amount" })).toHaveValue("80");
-    await start.settlementForm.getByRole("button", { name: "Record a payment" }).click();
+    await expect(start.settlementAmount).toHaveValue("80");
+    await start.recordPayment();
 
     await expect(start.settlementForm).toBeHidden();
     await expect(page).toHaveURL(/:\d+\/$/);
     await expect(start.splitsPerson(friend.username, "You pay")).toContainText("Waiting for confirmation");
     await expect(start.settleUpButton(friend.username)).toHaveCount(0);
+  });
+
+  test("without the Splits widget the expense form preselects the most recently changed of several split groups", async ({ page }) => {
+    const [user, friend] = [await signInAsNewUser(page), await createUser()];
+    await seedDashboard(user, [], ["addExpense"]);
+    for (const name of ["Oldest", "Middle", "Latest"]) {
+      await seedSplitGroup([friend, user], { name, defaultCurrency: "EUR", expenses: [], settlements: [] });
+    }
+    const start = new StartPage(page);
+    await start.goto();
+    // The check of the action has already saved one of them, any of the three, on this device
+    await start.addExpenseAction.click();
+    await expect(start.expenseForm).toContainText("Latest");
   });
 
   test("a form that fails to load says so in its dialog and opens after trying again", async ({ page }) => {

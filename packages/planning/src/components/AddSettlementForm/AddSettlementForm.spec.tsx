@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
@@ -120,7 +120,7 @@ describe("AddSettlementForm", () => {
   });
 
   it("opens filled in with the given debt", async () => {
-    renderForm([flat, trip], { initialGroupId: "trip", initialDebt: { from: "me", to: "bob", amount: 4000, currency: "PLN" } });
+    renderForm([flat, trip], { initial: { groupId: "trip", debt: { from: "me", to: "bob", amount: 4000, currency: "PLN" } } });
 
     expect(await amount()).toHaveValue(40);
     expect(screen.getByRole("radio", { name: /bob\.name/ })).toBeChecked();

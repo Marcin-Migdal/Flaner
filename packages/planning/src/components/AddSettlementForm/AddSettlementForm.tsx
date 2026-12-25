@@ -13,20 +13,19 @@ import { GroupSettlement } from "./components/GroupSettlement";
 
 export type AddSettlementFormProps = QuickActionFormProps & {
   /** What the Splits widget fills in: the debt whose button was clicked */
-  initialGroupId?: string;
-  initialDebt?: Debt;
+  initial?: { groupId: string; debt: Debt };
 };
 
 /**
  * "Settle up" on Start: the quick action (loaded by core through the `./AddSettlementForm` expose) and the button at a
  * debt in the Splits widget.
  */
-export const AddSettlementForm = ({ open = false, onOpenChange, initialGroupId, initialDebt }: AddSettlementFormProps) => {
+export const AddSettlementForm = ({ open = false, onOpenChange, initial }: AddSettlementFormProps) => {
   const { t } = usePlanningTranslations();
   const { user } = useAuth();
   const { groups, group, pick } = useSplitGroupChoice(open, (all) =>
     // Which of several debts to pay is not for us to guess
-    all.length === 1 ? all[0] : all.find(({ id }) => id === initialGroupId),
+    all.length === 1 ? all[0] : all.find(({ id }) => id === initial?.groupId),
   );
 
   const hasDebts = (candidate: SplitGroup) => getUserStanding(candidate, user?.uid ?? "").debts.length > 0;
@@ -44,7 +43,7 @@ export const AddSettlementForm = ({ open = false, onOpenChange, initialGroupId, 
           <>
             <SplitGroupField groups={ordered} value={current?.id} onPick={pick} />
             {current && (
-              <GroupSettlement key={current.id} group={current} initialDebt={initialDebt} onClose={() => onOpenChange?.(false)} />
+              <GroupSettlement key={current.id} group={current} initialDebt={initial?.debt} onClose={() => onOpenChange?.(false)} />
             )}
           </>
         ) : (

@@ -17,7 +17,7 @@ export const QuickActionCheck = ({ app, module, onReasonChange }: QuickActionChe
   const [Check] = useState(() => lazyProvider<QuickActionCheckProps>(app, module));
   const report = useCallback((reason: string | undefined) => onReasonChange(module, reason), [module, onReasonChange]);
   return (
-    <QuickActionErrorBoundary actionId={module} fallback={null}>
+    <QuickActionErrorBoundary operation={module} fallback={null}>
       <Suspense fallback={null}>
         <Check onReasonChange={report} />
       </Suspense>
