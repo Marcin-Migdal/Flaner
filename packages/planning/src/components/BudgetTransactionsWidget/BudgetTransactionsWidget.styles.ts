@@ -35,11 +35,7 @@ export const transactionListVariants = cva("divide-y divide-border", {
     {
       layout: "table",
       isLarge: true,
-      className: cn(
-        "grid-cols-[auto_auto_minmax(5rem,1.3fr)_minmax(4rem,1fr)_minmax(4rem,1fr)_minmax(0,auto)]",
-        // Too narrow for the account
-        "@max-[36rem]/widget:grid-cols-[auto_auto_minmax(5rem,1.3fr)_minmax(4rem,1fr)_minmax(0,auto)]",
-      ),
+      className: "grid-cols-[auto_auto_minmax(5rem,1.3fr)_minmax(4rem,1fr)_minmax(4rem,1fr)_minmax(0,auto)]",
     },
   ],
 });
@@ -75,7 +71,6 @@ export const budgetTransactionsWidgetStyles = {
   // Shorter amounts are still too long: the date gives way, down to its day
   narrowDate: "in-data-[level=short]:min-w-0 in-data-[level=short]:shrink in-data-[level=short]:overflow-hidden",
   text: "min-w-0 truncate text-sm text-muted-foreground",
-  accountCell: "@max-[36rem]/widget:hidden",
 
   lines: "flex min-w-0 flex-1 flex-col",
   line: "flex min-w-0 items-baseline gap-2",

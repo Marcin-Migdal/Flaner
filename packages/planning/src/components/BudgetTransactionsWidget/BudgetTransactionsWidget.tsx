@@ -32,8 +32,8 @@ type Layout = "table" | "list" | "narrow";
 const REVIEW_HEIGHT: Record<Layout, number> = { table: 2.5, list: 3, narrow: 3 };
 const ROW_HEIGHT: Record<Layout, number> = { table: 2.25, list: 3, narrow: 2.75 };
 
-/** Width of the content in rem from which the small widget has the icons (a frame of 300 px) and the large one the columns */
-const WIDE_FROM = { small: 16.625, medium: 0, large: 26 };
+/** Width of the content in rem from which the small widget has the icons (a frame of 300 px) and the large one room for all columns */
+const WIDE_FROM = { small: 16.625, medium: 0, large: 34 };
 
 const getLayout = (size: NonNullable<WidgetProps["size"]>, isWide: boolean): Layout => {
   if (size === "small") return isWide ? "list" : "narrow";
@@ -114,7 +114,7 @@ const Row = ({ transaction, accounts, categories, layout, isLarge }: RowProps) =
           <TransactionIcon size="sm" resolved={resolved} confirmed={confirmed} />
           {withTooltip(payee, styles.payee)}
           {isLarge && withTooltip(category, styles.text)}
-          {isLarge && withTooltip(account, cn(styles.text, styles.accountCell))}
+          {isLarge && withTooltip(account, styles.text)}
           {amount}
         </>
       );

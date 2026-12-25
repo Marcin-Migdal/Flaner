@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Component, useState, type ReactNode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -185,6 +185,7 @@ describe("BudgetTransactionsWidget", () => {
     ["small and narrow", "small", 188, ["Dec 22", "-PLN 212.30"]],
     ["medium", "medium", 308, ["Dec 22", "-PLN 212.30"]],
     ["large", "large", 730, ["Dec 22", "Car", "Household", "-PLN 212.30"]],
+    ["large, narrow on a desktop", "large", 429, ["Dec 22 · Car", "Household", "-PLN 212.30"]],
     ["large on a phone", "large", 308, ["Dec 22 · Car", "Household", "-PLN 212.30"]],
   ] as const)("shows in a %s widget what it has room for", async (_name, size, width, parts) => {
     setWidth(width);
@@ -294,7 +295,7 @@ describe("BudgetTransactionsWidget", () => {
     vi.mocked(budgetApi.getBudgetCategories).mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
     renderWidget({ size: "medium", contentHeight: 7 });
     await waitFor(() => expect(budgetApi.getBudgetCategories).toHaveBeenCalled());
-    expect(within(document.body).getByText("Skeleton")).toBeInTheDocument();
+    expect(screen.getByText("Skeleton")).toBeInTheDocument();
 
     fail(new Error("Broken"));
     expect(await screen.findByText("Frame: Broken")).toBeInTheDocument();

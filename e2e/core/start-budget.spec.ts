@@ -98,7 +98,7 @@ test.describe("Budget Transactions on Start", () => {
     await expect(transactions.row("Landlord")).toBeHidden();
 
     await page.goBack();
-    await start.widgetRows("Transactions").filter({ hasText: "Landlord" }).getByRole("link").click();
+    await start.openWidgetRow("Transactions", "Landlord");
     await expect(transactions.row("Landlord")).toBeVisible();
     await expect(transactions.row("Corner shop")).toBeVisible();
   });

@@ -89,6 +89,11 @@ export class StartPage {
     return this.widget(name).getByRole("listitem");
   }
 
+  /** Follows the link of the row of a widget's list with this text. */
+  async openWidgetRow(name: string, text: string) {
+    await this.widgetRows(name).filter({ hasText: text }).getByRole("link").click();
+  }
+
   /** A day marked in the Calendar's small month: a link to its event, or a button when there are several. */
   calendarDay(day: number): Locator {
     const grid = this.widget("Calendar").getByRole("grid");
