@@ -70,7 +70,18 @@
       "addWidget": "Dodaj widżet",
       "allAdded": "Wszystkie widżety są już na dashboardzie",
       "restore": "Przywróć domyślny",
-      "restoreHint": "Zmieni widżety i szybkie akcje, na telefonie i na komputerze."
+      "restoreHint": "Zmieni widżety i szybkie akcje, na telefonie i na komputerze.",
+      "actions": {
+        "action": "Akcja",
+        "add": "Dodaj szybką akcję",
+        "allAdded": "Wszystkie szybkie akcje są już dodane",
+        "empty": "Brak szybkich akcji. Poza edycją paska nie widać.",
+        "move": "Zmień pozycję: {{name}}",
+        "earlier": "Przesuń wcześniej",
+        "later": "Przesuń dalej",
+        "moved": "{{name}}: pozycja {{position}} z {{total}}",
+        "remove": "Usuń: {{name}}"
+      }
     },
     "loadFailed": "Nie udało się wczytać Twojego dashboardu",
     "retry": "Spróbuj ponownie",

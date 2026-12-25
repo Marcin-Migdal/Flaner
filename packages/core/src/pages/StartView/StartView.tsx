@@ -6,6 +6,7 @@ import { CloudAlert, House, LayoutDashboard, Pencil, Plus } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useDashboardQuery, useSaveDashboardMutation } from "../../hooks";
+import { WITHDRAWN_QUICK_ACTIONS } from "../../quickActionRegistry";
 import { makeRoom } from "../../utils/arrangement";
 import { DEFAULT_ARRANGEMENT, findWidget } from "../../widgetRegistry";
 import { AddWidgetDialog } from "./components/AddWidgetDialog";
@@ -13,6 +14,7 @@ import { DashboardEditBar } from "./components/DashboardEditBar";
 import { DashboardGrid, DashboardSkeleton, type DashboardGridEditing } from "./components/DashboardGrid";
 import { useGridMode } from "./components/DashboardGrid/useGridMode";
 import { QuickActions } from "./components/QuickActions";
+import { QuickActionsEdit } from "./components/QuickActionsEdit";
 import { RestoreDefault } from "./components/RestoreDefault";
 import { startViewStyles } from "./StartView.styles";
 import { useAddWidget } from "./useAddWidget";
@@ -47,6 +49,12 @@ export function StartView() {
     if (!isEditing && wasEditing.current) editButtonRef.current?.focus();
     wasEditing.current = isEditing;
   }, [isEditing, canUndo, removedId, ref]);
+
+  const done = () => {
+    if (!editor.hasChanges) return editor.close();
+    const quickActions = arrangement.quickActions.filter((id) => !WITHDRAWN_QUICK_ACTIONS.includes(id));
+    save.mutate({ ...arrangement, quickActions });
+  };
 
   const editing: DashboardGridEditing = {
     onPlace: (grid, id, to) =>
@@ -108,7 +116,7 @@ export function StartView() {
           onUndo={editor.undo}
           addButtonRef={adding.buttonRef}
           onAddWidget={adding.open}
-          onDone={() => (editor.hasChanges ? save.mutate(arrangement) : editor.close())}
+          onDone={done}
         />
       ) : (
         <PageHeader
@@ -127,8 +135,13 @@ export function StartView() {
           }
         />
       )}
-      {/* Choosing the actions while editing is #422; one that leads away would drop the changes */}
       {!isEditing && (isKnown || !dashboard.isError) && <QuickActions ids={arrangement.quickActions} isLoading={!isKnown} />}
+      {isEditing && (
+        <QuickActionsEdit
+          ids={arrangement.quickActions}
+          onChange={(update) => editor.change((current) => ({ ...current, quickActions: update(current.quickActions) }))}
+        />
+      )}
       {renderDashboard()}
       {isEditing && <RestoreDefault onRestore={() => editor.replace(DEFAULT_ARRANGEMENT)} />}
       <AddWidgetDialog

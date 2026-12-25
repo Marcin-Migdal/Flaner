@@ -202,6 +202,8 @@ test.describe("Start dashboard", () => {
   });
 
   test("a widget moved and stretched with the mouse stays there after a reload", async ({ page }) => {
+    // High enough for the corner to stay away from the bottom edge, where the page would scroll
+    await page.setViewportSize({ width: 1280, height: 900 });
     const user = await signInAsNewUser(page);
     await seedDatedEvent(user, "Dinner", 9);
     const libraryRequests: string[] = [];
