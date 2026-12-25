@@ -1,13 +1,11 @@
 import { useToday } from "@flaner/shared/hooks";
-import { useQueryClient, type QueryMeta } from "@tanstack/react-query";
+import type { QueryMeta } from "@tanstack/react-query";
 import { parseISO } from "date-fns";
-import { useEffect, useMemo } from "react";
-import { useUnlockedBudget } from "../../context/BudgetContext";
+import { useMemo } from "react";
 import { buildMonthLedger, monthOfDate } from "../../utils/monthLedger";
 import { useGetBudgetAccountsQuery } from "../api/query/useGetBudgetAccountsQuery";
 import { useGetBudgetProfileQuery } from "../api/query/useGetBudgetProfileQuery";
-import { useGetBudgetTransactionsQuery } from "../api/query/useGetBudgetTransactionsQuery";
-import { budgetKeys } from "../api/queryKeys";
+import { useBudgetMonthTransactions } from "../useBudgetMonthTransactions";
 import { usePlanningTranslations } from "../usePlanningTranslations";
 
 /**
@@ -17,19 +15,11 @@ import { usePlanningTranslations } from "../usePlanningTranslations";
  * Use inside `BudgetWidget`, which passes the queries' `meta`.
  */
 export const useBudgetWidgetMonth = (meta: QueryMeta, isOffline: boolean) => {
-  const queryClient = useQueryClient();
-  const { uid } = useUnlockedBudget();
   const { i18n } = usePlanningTranslations();
   const month = monthOfDate(useToday());
   const profile = useGetBudgetProfileQuery({ meta });
   const accounts = useGetBudgetAccountsQuery({ meta });
-  const transactions = useGetBudgetTransactionsQuery(month, { meta });
-
-  const isInDoubt = isOffline && transactions.data?.length === 0;
-  // A month never goes stale by itself: without this, an empty answer given offline would be believed online as well
-  useEffect(() => {
-    if (isInDoubt) void queryClient.invalidateQueries({ queryKey: budgetKeys.transactions(uid, month), refetchType: "none" });
-  }, [isInDoubt, queryClient, uid, month]);
+  const { query: transactions, isInDoubt } = useBudgetMonthTransactions(month, meta, isOffline);
 
   const data = useMemo(
     () =>

@@ -2188,7 +2188,13 @@
   "budgetSummaryWidget": {
     "balance": "Saldo · {{month}}",
     "income": "Przychody",
-    "expenses": "Wydatki"
+    "expenses": "Wydatki",
+    "changeUp": "Więcej o",
+    "changeDown": "Mniej o",
+    "changeNone": "Bez zmian",
+    "comparedTo": "Porównanie do {{date}}",
+    "comparedToShort": "Wobec {{date}}",
+    "categories": "Największe kategorie"
   },
   "splitsWidget": {
     "youOwe": "Do oddania",

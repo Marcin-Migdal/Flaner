@@ -1,15 +1,17 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Component, useState, type ReactNode } from "react";
+import { useLocation } from "react-router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WidgetHeader, WidgetProps } from "@flaner/shared/types";
 import { createMockUser, createTestI18n, renderWithProviders } from "@flaner/test-utils";
 import en from "../../../public/locales/en/planning.json";
 import pl from "../../../public/locales/pl/planning.json";
 import * as budgetApi from "../../api/budget";
-import type { BudgetAccount, BudgetTransaction, LockedBudget, UnlockedBudget } from "../../api/budget";
+import type { BudgetAccount, BudgetCategory, BudgetCategoryTree, BudgetTransaction, LockedBudget, UnlockedBudget } from "../../api/budget";
 import { lockBudget } from "../../context/BudgetContext";
 import { budgetKeys } from "../../hooks/api/queryKeys";
+import { setAmountsHidden } from "../../hooks/useHiddenAmounts";
 import * as budgetDevice from "../../utils/budgetDevice";
 import { BudgetSummaryWidget } from "./BudgetSummaryWidget";
 
@@ -19,6 +21,7 @@ vi.mock("../../api/budget", () => ({
   openBudget: vi.fn(),
   getBudgetProfile: vi.fn(),
   getBudgetAccounts: vi.fn(),
+  getBudgetCategories: vi.fn(),
   getBudgetTransactions: vi.fn(),
   syncSharedRecurring: vi.fn(),
 }));
@@ -71,6 +74,36 @@ const december = [
   transaction("salary", { type: "income", amount: 924000, amountMain: 924000 }),
   transaction("rent", { amount: 531248, amountMain: 531248 }),
 ];
+
+const category = (id: string, name: string, overrides: Partial<BudgetCategory> = {}): BudgetCategory => ({
+  id,
+  name,
+  icon: "tag",
+  color: 1,
+  subcategories: [],
+  ...overrides,
+});
+const tree: BudgetCategoryTree = {
+  expense: [
+    category("food", "Food", { subcategories: [{ id: "groceries", name: "Groceries" }] }),
+    category("home", "Home"),
+    ...["c3", "c4", "c5", "c6", "c7", "c8", "c9"].map((id) => category(id, `Category ${id}`)),
+  ],
+  income: [category("salary", "Salary")],
+};
+/** Nine categories, from 900 down to 100, and 100 without one */
+const spending = [
+  ...["groceries", "home", "c3", "c4", "c5", "c6", "c7", "c8", "c9"].map((categoryId, index) =>
+    transaction(categoryId, { categoryId, amount: 90000 - index * 10000, amountMain: 90000 - index * 10000 }),
+  ),
+  transaction("unknown", { amount: 10000, amountMain: 10000 }),
+];
+const mockMonths = (months: Record<string, BudgetTransaction[]>) =>
+  vi.mocked(budgetApi.getBudgetTransactions).mockImplementation(async (_budget, { from }) => months[from] ?? []);
+/** jsdom does no layout: the widget is as wide as the test says, and nothing in it is cut */
+const setWidth = (width: number) => vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+// Content heights Start gives for rows of the desktop grid
+const HEIGHT = { 2: 7, 3: 13, 4: 19, 5: 25, 6: 31 };
 
 /** Stands in for the frame Start draws: the header buttons a widget asks for */
 const Frame = (props: WidgetProps) => {
@@ -135,7 +168,8 @@ describe("BudgetSummaryWidget", () => {
       publicKeyPins: {},
     });
     vi.mocked(budgetApi.getBudgetAccounts).mockResolvedValue([account]);
-    vi.mocked(budgetApi.getBudgetTransactions).mockResolvedValue(december);
+    vi.mocked(budgetApi.getBudgetCategories).mockResolvedValue(tree);
+    mockMonths({ "2026-12": december });
     // The session outlives a render: every test starts locked
     await lockBudget();
   });
@@ -143,6 +177,7 @@ describe("BudgetSummaryWidget", () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+    setAmountsHidden(false);
     localStorage.clear();
   });
 
@@ -157,7 +192,7 @@ describe("BudgetSummaryWidget", () => {
     expect(await screen.findByText("Balance · December")).toBeInTheDocument();
     expect(texts()).toEqual(["PLN 3,927.52", "PLN 9,240.00", "-PLN 5,312.48"]);
     expect(budgetApi.unlockWithPassphrase).toHaveBeenCalledWith(locked, PASSPHRASE);
-    expect(budgetApi.getBudgetTransactions).toHaveBeenCalledExactlyOnceWith(unlocked, { from: "2026-12", to: "2026-12" });
+    expect(budgetApi.getBudgetTransactions).toHaveBeenCalledWith(unlocked, { from: "2026-12", to: "2026-12" });
     // Off by default; nothing about the unlock is written down
     expect(budgetDevice.rememberBudget).not.toHaveBeenCalled();
     expect(localStorage).toHaveLength(0);
@@ -221,7 +256,8 @@ describe("BudgetSummaryWidget", () => {
 
     expect(await screen.findAllByText("Balance · December")).toHaveLength(2);
     expect(budgetApi.openBudget).toHaveBeenCalledTimes(1);
-    expect(budgetApi.getBudgetTransactions).toHaveBeenCalledTimes(1);
+    // This month and the previous one
+    expect(budgetApi.getBudgetTransactions).toHaveBeenCalledTimes(2);
   });
 
   it("locks the Budget from its menu and drops the decrypted data", async () => {
@@ -368,5 +404,168 @@ describe("BudgetSummaryWidget", () => {
     );
 
     expect(await screen.findByText("Frame: Broken")).toBeInTheDocument();
+  });
+
+  describe("while unlocked", () => {
+    beforeEach(() => {
+      document.documentElement.style.fontSize = "16px";
+      vi.mocked(budgetDevice.getRememberedBudget).mockResolvedValue(unlocked);
+    });
+    afterEach(() => {
+      document.documentElement.style.fontSize = "";
+    });
+    const categoryLinks = async () => within(await screen.findByRole("region", { name: "Largest categories" })).getAllByRole("link");
+    const names = (links: HTMLElement[]) => links.map((link) => link.textContent.replace(/\s/g, " "));
+
+    const november = [
+      transaction("earlier", { date: "2026-11-24", amount: 490000, amountMain: 490000 }),
+      transaction("later", { date: "2026-11-25", amount: 999999, amountMain: 999999 }),
+      transaction("november-salary", { date: "2026-11-02", type: "income", amount: 924000, amountMain: 924000 }),
+    ];
+
+    it.each([
+      ["en", "Compared to November 24", ["PLN 3,927.52", "Down PLN 412.48", "PLN 9,240.00", "No change", "-PLN 5,312.48", "Up PLN 412.48"]],
+      ["pl", "Porównanie do 24 listopada", ["3927,52 zł", "Mniej o 412,48 zł", "9240,00 zł", "Bez zmian", "-5312,48 zł", "Więcej o 412,48 zł"]],
+    ])("compares each total with the same day of the previous month (%s)", async (lng, note, expected) => {
+      mockMonths({ "2026-12": december, "2026-11": november });
+      renderWidget({}, lng);
+
+      expect(await screen.findByText(note)).toBeInTheDocument();
+      expect(texts()).toEqual(expected);
+    });
+
+    it("hides the change with the other amounts", async () => {
+      mockMonths({ "2026-12": december, "2026-11": november });
+      renderWidget();
+      await screen.findByText("Compared to November 24");
+      await events.click(await button("Hide amounts"));
+
+      expect(texts()).toEqual(["•••", "Down •••", "•••", "No change", "•••", "Up •••"]);
+    });
+
+    it("keeps the month when the previous one cannot be loaded", async () => {
+      vi.mocked(budgetApi.getBudgetTransactions).mockImplementation(async (_budget, { from }) => {
+        if (from === "2026-11") throw new Error("Broken");
+        return december;
+      });
+      renderWidget();
+
+      expect(await screen.findByText("Balance · December")).toBeInTheDocument();
+      expect(screen.queryByText(/^Compared to/)).not.toBeInTheDocument();
+    });
+
+    it("leaves the comparison out of a small widget of two rows", async () => {
+      mockMonths({ "2026-12": december, "2026-11": november });
+      renderWidget({ size: "small", rows: 2, contentHeight: HEIGHT[2] });
+
+      expect(await screen.findByText("Balance · December")).toBeInTheDocument();
+      expect(texts()).toHaveLength(3);
+      expect(screen.queryByText(/November|Nov/)).not.toBeInTheDocument();
+    });
+
+    it("lists the largest categories with their share, as many whole rows as fit", async () => {
+      mockMonths({ "2026-12": spending, "2026-11": november });
+      const { unmount } = renderWidget({ rows: 3, contentHeight: HEIGHT[3] });
+      expect(names(await categoryLinks())).toEqual(["FoodPLN 900.0020%", "HomePLN 800.0017%"]);
+      unmount();
+
+      renderWidget({ rows: 6, contentHeight: HEIGHT[6] });
+      expect(await categoryLinks()).toHaveLength(9);
+      expect(screen.queryByText("Others")).not.toBeInTheDocument();
+    });
+
+    it("opens the month's transactions filtered by a category", async () => {
+      mockMonths({ "2026-12": [transaction("unknown", { amountMain: 5 }), transaction("shop", { categoryId: "groceries", amountMain: 9000 })] });
+      renderWidget({ rows: 4, contentHeight: HEIGHT[4] });
+      const [food, uncategorized] = await categoryLinks();
+
+      expect(food).toHaveAttribute("href", "/planning/budget/transactions?month=2026-12&categories=food&direction=expense");
+      expect(uncategorized).toHaveAttribute("href", "/planning/budget/transactions?month=2026-12&categories=uncategorized&direction=expense");
+      expect(names([uncategorized])).toEqual(["UncategorizedPLN 0.05<1%"]);
+    });
+
+    it("has no list of categories in a month without expenses", async () => {
+      mockMonths({ "2026-12": [december[0]] });
+      renderWidget({ size: "large", rows: 6, contentHeight: HEIGHT[6] });
+
+      expect(await screen.findByText("Balance · December")).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Largest categories" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("graphics-document")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["wide", 700, 9, "PLN 4,600"],
+      // The smaller donut has less room for its total
+      ["narrow", 340, 2, "PLN 4.6K"],
+    ])("adds the donut to a %s large widget from five rows", async (_name, width, rowCount, spent) => {
+      setWidth(width);
+      mockMonths({ "2026-12": spending, "2026-11": november });
+      const { unmount } = renderWidget({ size: "large", rows: 4, contentHeight: HEIGHT[4] });
+      await categoryLinks();
+      expect(screen.queryByRole("graphics-document")).not.toBeInTheDocument();
+      unmount();
+
+      renderWidget({ size: "large", rows: 5, contentHeight: HEIGHT[5] });
+      const donut = await screen.findByRole("graphics-document", { name: "Spending by category, December" });
+      // The top seven and the rest, as in the Budget's Summary
+      expect(within(donut).getAllByRole("button")).toHaveLength(8);
+      expect(within(donut).getByRole("button", { name: /^Others: PLN.* \(9%\)$/ })).toBeInTheDocument();
+      expect(screen.getByText("Spent").nextSibling?.textContent?.replace(/\s/g, " ")).toBe(spent);
+      expect(await categoryLinks()).toHaveLength(rowCount);
+    });
+
+    it("has no donut in a medium widget, however high", async () => {
+      mockMonths({ "2026-12": spending });
+      renderWidget({ size: "medium", rows: 6, contentHeight: HEIGHT[6] });
+      await categoryLinks();
+
+      expect(screen.queryByRole("graphics-document")).not.toBeInTheDocument();
+    });
+
+    it("hides every amount of the categories and the donut, but not names, bars and percentages", async () => {
+      setWidth(700);
+      mockMonths({ "2026-12": spending });
+      renderWidget({ size: "large", rows: 5, contentHeight: HEIGHT[5] });
+      await screen.findByRole("graphics-document");
+      await events.click(await button("Hide amounts"));
+
+      expect(names(await categoryLinks())[0]).toBe("Food•••20%");
+      expect(screen.getByText("Spent").nextSibling).toHaveTextContent("•••");
+      expect(screen.getByRole("button", { name: "Food: ••• (20%)" })).toBeInTheDocument();
+      expect(document.body.innerHTML).not.toMatch(/PLN|4,?600/);
+    });
+
+    it("opens the transactions of a slice, all remaining categories for Others", async () => {
+      setWidth(700);
+      mockMonths({ "2026-12": spending });
+      const Location = () => {
+        const { pathname, search } = useLocation();
+        return <output>{pathname + search}</output>;
+      };
+      renderWithProviders(
+        <>
+          <Frame size="large" rows={5} contentHeight={HEIGHT[5]} />
+          <Location />
+        </>,
+        { i18nInstance: i18nFor("en"), user: createMockUser({ uid: "alice" }) },
+      );
+      await events.click(await screen.findByRole("button", { name: /^Others/ }));
+
+      const [pathname, search] = screen.getByRole("status").textContent.split("?");
+      expect(pathname).toBe("/planning/budget/transactions");
+      expect(Object.fromEntries(new URLSearchParams(search))).toEqual({
+        month: "2026-12",
+        direction: "expense",
+        categories: "c8,c9,uncategorized",
+      });
+    });
+
+    it("asks for the previous month again after an empty answer given offline", async () => {
+      const { queryClient } = renderWidget({ isOffline: true });
+
+      expect(await screen.findByText("Balance · December")).toBeInTheDocument();
+      expect(queryClient.getQueryState(budgetKeys.transactions("alice", "2026-11"))?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(budgetKeys.transactions("alice", "2026-12"))?.isInvalidated).toBe(false);
+    });
   });
 });

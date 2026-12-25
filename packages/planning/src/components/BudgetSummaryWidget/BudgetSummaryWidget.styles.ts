@@ -1,37 +1,16 @@
-import { cn, cva } from "@flaner/shared/utils";
+import { cva } from "@flaner/shared/utils";
 
-// The frame Start draws is the CSS container `widget`; 18.75rem = 300 px at the default font size
-export const totalsVariants = cva("grid", {
+// The frame Start draws is the CSS container `widget`. Heights must match getSummaryLayout.ts
+export const summaryVariants = cva("h-full", {
   variants: {
-    isSmall: {
-      // The balance on its own line, the other two side by side or, in a narrow widget, each in a row with its label
-      true: "grid-cols-2 gap-x-4 gap-y-2 @max-[18.75rem]/widget:grid-cols-1 @max-[18.75rem]/widget:gap-y-0.5",
-      // Narrow: more room for the first label, which holds the month
-      false: cn(
-        "grid-cols-3 gap-x-4",
-        "@max-[28rem]/widget:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] @max-[28rem]/widget:gap-x-2",
-      ),
+    isBeside: {
+      true: "grid grid-cols-[minmax(0,3fr)_minmax(0,4fr)] gap-x-4 @min-[40rem]/widget:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
+      false: "",
     },
   },
 });
 
-export const totalVariants = cva("min-w-0", {
-  variants: {
-    kind: {
-      lead: "col-span-full",
-      column: "",
-      part: "@max-[18.75rem]/widget:flex @max-[18.75rem]/widget:items-baseline @max-[18.75rem]/widget:gap-2",
-    },
-  },
-});
-
-export const labelVariants = cva("min-w-0 truncate text-xs text-muted-foreground", {
-  variants: {
-    kind: {
-      lead: "",
-      column: "",
-      // Gives way to the amount down to a few letters
-      part: "@max-[18.75rem]/widget:shrink-0 @max-[18.75rem]/widget:grow @max-[18.75rem]/widget:basis-6",
-    },
-  },
+/** The donut, and its place while it loads: a square as wide as the column allows */
+export const donutVariants = cva("mx-auto mt-4 aspect-square w-full", {
+  variants: { isBeside: { true: "max-w-48", false: "max-w-40" } },
 });

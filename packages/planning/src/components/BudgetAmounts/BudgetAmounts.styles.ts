@@ -1,13 +1,15 @@
 import { cva } from "@flaner/shared/utils";
 
-export const budgetAmountVariants = cva("block min-w-0 font-semibold whitespace-nowrap tabular-nums", {
+export const budgetAmountVariants = cva("block min-w-0 whitespace-nowrap tabular-nums", {
   variants: {
     size: {
-      lead: "text-2xl leading-8",
-      column: "text-lg leading-6 @max-[28rem]/widget:text-base @max-[28rem]/widget:leading-6",
-      row: "text-sm",
+      lead: "font-semibold text-2xl leading-8",
+      column: "font-semibold text-lg leading-6 @max-[28rem]/widget:text-base @max-[28rem]/widget:leading-6",
+      row: "font-semibold text-sm",
+      // Beside or under another amount: how much it changed
+      change: "text-xs",
     },
-    tone: { default: "text-foreground", income: "text-success-text" },
+    tone: { default: "text-foreground", income: "text-success-text", muted: "text-muted-foreground" },
     // As long as the group allows (LEVELS in BudgetAmounts.tsx)
     level: { full: "", rounded: "", tight: "", short: "" },
   },

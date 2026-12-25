@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
-import { seedBudget, seedTransactions } from "../support/helpers/budget";
+import { expenseCategoryId, seedBudget, seedTransactions } from "../support/helpers/budget";
+import { seedDashboard } from "../support/helpers/emulator";
 import { AppShellPage } from "../support/pages/AppShell.page";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page";
@@ -48,6 +49,33 @@ test.describe("Budget Summary on Start", () => {
     await expect(budget).toContainText("The Budget is locked");
     await page.goForward();
     await expect(new BudgetGatePage(page).unlockHeading).toBeVisible();
+  });
+
+  test("a large widget compares the month with the previous one and opens a category's transactions", async ({ page }) => {
+    const user = await signInAsNewUser(page);
+    const budget = await seedBudget(user, { passphrase: PASSPHRASE, accountName: "Cash" });
+    const day = (date: Date) => date.toLocaleDateString("sv-SE");
+    const now = new Date();
+    await seedTransactions(budget.account, [
+      { date: day(now), payee: "Landlord", amount: 150000, categories: { [user.uid]: expenseCategoryId(budget, "Home & garden") } },
+      { date: day(now), payee: "Cinema", amount: 5000, categories: { [user.uid]: expenseCategoryId(budget, "Entertainment") } },
+      // The first day: counted whatever the day of the test
+      { date: day(new Date(now.getFullYear(), now.getMonth() - 1, 1)), payee: "Landlord", amount: 140000 },
+    ]);
+    const place = { x: 0, y: 0, h: 5 };
+    await seedDashboard(user, [{ id: "budget-summary", phone: { ...place, w: 2 }, desktop: { ...place, w: 4 } }]);
+    const start = new StartPage(page);
+    await start.goto();
+    await start.unlockBudget("Budget", PASSPHRASE);
+
+    await expect(start.budgetTotals).toHaveText([/-.*1,550/, /Down .*150/, /0/, "No change", /-.*1,550/, /Up .*150/]);
+    await expect(start.widget("Budget")).toContainText(/Compared to \w+ \d+/);
+    await expect(start.budgetDonut.getByRole("button")).toHaveCount(2);
+
+    await start.budgetCategory("Entertainment").click();
+    const transactions = new BudgetTransactionsPage(page);
+    await expect(transactions.row("Cinema")).toBeVisible();
+    await expect(transactions.row("Landlord")).toBeHidden();
   });
 
   test("a new user is led to the setup, and to Transactions while the month is empty", async ({ page }) => {
