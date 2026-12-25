@@ -6,7 +6,14 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/
 import { ConfirmationPopup } from "../ConfirmationPopup";
 import { OverflowTooltip } from "../OverflowTooltip";
 import { useUiTranslations } from "../../hooks/useUiTranslations";
-import { invitationListStyles as styles } from "./InvitationList.styles";
+import {
+  invitationActionsVariants,
+  invitationListStyles as styles,
+  invitationRowVariants,
+  invitationTextVariants,
+} from "./InvitationList.styles";
+
+export { INVITATION_ROW_HEIGHT } from "./InvitationList.styles";
 
 export type InvitationListProps = Omit<React.ComponentProps<"section">, "children"> & {
   /** What is waiting and how many, e.g. "Received · 3" or "2 people waiting". */
@@ -85,6 +92,9 @@ function IconAction({
   );
 }
 
+/** `list`: a row of an `InvitationList`. On a dashboard widget `compact` (3rem high) and, where it is narrow, `stacked` (6rem, the actions under the text). */
+export type InvitationLayout = "list" | "compact" | "stacked";
+
 export type InvitationActionsProps = {
   /** Who or what the invitation is about: part of the buttons' accessible names. */
   name: string;
@@ -94,9 +104,13 @@ export type InvitationActionsProps = {
   onDecline?: () => void;
   onAccept?: () => void;
   onReview?: () => void;
+  /** In place of "Check" on a `review` button, e.g. "Vote". */
+  reviewLabel?: string;
   /** The pressed button shows a spinner, the other one is disabled. */
   busy?: "accept" | "decline";
   disabled?: boolean;
+  /** See `InvitationRow`. */
+  layout?: InvitationLayout;
 };
 
 /** The ✕ / ✓ pair of an invitation, also for a single request shown outside a list (a person in a member list). */
@@ -106,16 +120,18 @@ export function InvitationActions({
   onDecline,
   onAccept,
   onReview,
+  reviewLabel,
   busy,
   disabled,
+  layout = "list",
 }: InvitationActionsProps) {
   const { t } = useUiTranslations();
   const declineKey = kind === "sent" ? "cancel" : "decline";
   return (
-    <div className={styles.actions}>
+    <div className={invitationActionsVariants({ layout })}>
       {onDecline && (
         <IconAction
-          variant="ghost"
+          variant={layout === "stacked" ? "outline" : "ghost"}
           label={t(`invitations.${declineKey}Of`, { name })}
           tooltip={t(`invitations.${declineKey}`)}
           isBusy={busy === "decline"}
@@ -140,7 +156,7 @@ export function InvitationActions({
       )}
       {kind === "review" && (
         <Button variant="outline" disabled={disabled || busy !== undefined} onClick={onReview}>
-          {t("invitations.review")}
+          {reviewLabel ?? t("invitations.review")}
         </Button>
       )}
     </div>
@@ -148,28 +164,54 @@ export function InvitationActions({
 }
 
 export type InvitationRowProps = InvitationActionsProps & {
-  /** An `Avatar`, or the tile of a group or an app. */
+  /** An `Avatar`, or the tile of a group or an app. Not shown when `stacked`. */
   leading: React.ReactNode;
+  /** A sum right after the name, never clipped; the buttons name it too. */
+  amount?: string;
   /** One line: who invites, when (or what is happening, e.g. "Accepting…"). */
   meta?: React.ReactNode;
+  /** Makes everything but the actions open the details: a link element, whose children the row replaces, e.g. `<Link to="…" />`. */
+  link?: React.ReactElement<{ className?: string; children?: React.ReactNode }>;
 };
 
-/** One invitation in an `InvitationList`; name and meta are clipped with a tooltip. */
-export function InvitationRow({ leading, meta, ...actions }: InvitationRowProps) {
-  return (
-    <li className={styles.row}>
-      <span className={styles.leading}>{leading}</span>
+/** One invitation in an `InvitationList` or a widget; name and meta are clipped with a tooltip. */
+export function InvitationRow({ leading, amount, meta, link, ...actions }: InvitationRowProps) {
+  const { name, layout = "list" } = actions;
+  // One tooltip for the whole link, which is what gets the keyboard focus
+  const clipped = (content: React.ReactNode, text: React.ReactElement<React.HTMLAttributes<HTMLElement>>) =>
+    link ? text : <OverflowTooltip content={content}>{text}</OverflowTooltip>;
+
+  const text = (
+    <>
+      {layout !== "stacked" && <span className={styles.leading}>{leading}</span>}
       <span className={styles.body}>
-        <OverflowTooltip content={actions.name}>
-          <span className={styles.name}>{actions.name}</span>
-        </OverflowTooltip>
-        {meta ? (
-          <OverflowTooltip content={meta}>
-            <span className={styles.meta}>{meta}</span>
-          </OverflowTooltip>
-        ) : null}
+        <span className={styles.title}>
+          {clipped(name, <span className={styles.name}>{name}</span>)}
+          {amount && <span className={styles.amount}>{amount}</span>}
+        </span>
+        {meta ? clipped(meta, <span className={styles.meta}>{meta}</span>) : null}
       </span>
-      <InvitationActions {...actions} />
+    </>
+  );
+  const className = invitationTextVariants({ layout });
+
+  return (
+    <li className={invitationRowVariants({ layout })}>
+      {link ? (
+        <OverflowTooltip
+          content={
+            <>
+              {name} {amount}
+              {meta ? <> · {meta}</> : null}
+            </>
+          }
+        >
+          {React.cloneElement(link, { className: cn(className, styles.link) }, text)}
+        </OverflowTooltip>
+      ) : (
+        <span className={className}>{text}</span>
+      )}
+      <InvitationActions {...actions} name={amount ? `${name} ${amount}` : name} />
     </li>
   );
 }

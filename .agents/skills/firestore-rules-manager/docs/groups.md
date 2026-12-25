@@ -40,7 +40,7 @@ All endpoints: `packages/community/src/api/groups/endpoints.ts`.
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
 | `groups` where `type == 'public'` + `nameLower` prefix | `searchGlobalGroups`, `searchParticipants` (planning) | read: `type == 'public'` |
-| `get groups/{id}` | `getGroup`, `getUserGroups`, `searchParticipants`, `getParticipantCandidates` (planning) | read |
+| `get groups/{id}` | `getGroup`, `getUserGroups`, `getUserJoinRequests`, `searchParticipants`, `getParticipantCandidates` (planning) | read |
 
 ## Access matrix
 | Actor \ operation | read | create | update fields | update `rolePermissions` / `ownerId` | delete |
@@ -121,7 +121,7 @@ match /groups/{groupId} {
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
 | list `members` of a group | `getGroupMembers`, `getGroupMembersAsParticipants`, `getParticipantCandidates` | read: caller is a member |
-| `collectionGroup('members')` where `userId == me` | `getUserGroups`, `searchParticipants`, `getParticipantCandidates` | `_global.md` collection-group rule |
+| `collectionGroup('members')` where `userId == me` | `getUserGroups`, `getUserJoinRequests`, `searchParticipants`, `getParticipantCandidates` | `_global.md` collection-group rule |
 
 ### Access matrix
 | Actor \ operation | read list | create self `member` | create self `owner`/`admin` | create other (accept join request) | update role | delete self | delete other |
@@ -274,7 +274,7 @@ match /invitations/{userId} {
 ### Queries
 | Query | Endpoint | Allowed by |
 | --- | --- | --- |
-| list `requests` of a group | `getGroupRequests` | read: `manageRequests` |
+| list `requests` of a group | `getGroupRequests`, `getUserJoinRequests` (only groups where the user has `manageRequests`) | read: `manageRequests` |
 | `get requests/{me}` | `getUserGroupRequest` | read: own doc |
 
 ### Access matrix

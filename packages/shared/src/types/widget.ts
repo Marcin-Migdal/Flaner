@@ -7,6 +7,8 @@ export type WidgetSize = "small" | "medium" | "large";
 export type WidgetHeader = {
   /** Set while the widget's list does not fit: the length of the whole list, shown as "All (N)" leading to the app. */
   allCount?: number;
+  /** Things that wait for the user, as a badge next to the title */
+  count?: number;
 };
 
 /**

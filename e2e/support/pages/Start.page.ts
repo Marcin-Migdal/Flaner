@@ -91,6 +91,16 @@ export class StartPage {
     return grid.getByRole("link", { name }).or(grid.getByRole("button", { name }));
   }
 
+  /** Opens the details of an item of Waiting for you by clicking its row. */
+  async openWaiting(title: string) {
+    await this.widgetRows("Waiting for you").getByRole("link", { name: title }).click();
+  }
+
+  /** Accepts or declines an item of Waiting for you in its row; `title` is the group of an invitation, or else the person. */
+  async answerWaiting(title: string, answer: "Accept" | "Decline") {
+    await this.widget("Waiting for you").getByRole("button", { name: `${answer}: ${title}`, exact: true }).click();
+  }
+
   /** The link in a widget's header to the whole list, shown while the list does not fit. */
   allLink(name: string): Locator {
     return this.widget(name).getByRole("link", { name: /^all \(\d+\)$/i });

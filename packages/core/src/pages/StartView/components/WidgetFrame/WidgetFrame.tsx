@@ -1,6 +1,6 @@
 import type { WidgetHeader, WidgetProps } from "@flaner/shared/types";
 import { cn } from "@flaner/shared/utils";
-import { buttonVariants, Card, OverflowTooltip } from "@flaner/ui-components";
+import { Badge, buttonVariants, Card, OverflowTooltip } from "@flaner/ui-components";
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -24,6 +24,7 @@ export const WidgetFrame = ({ widget, size, rows, contentHeight, style, editMenu
   const [header, setHeader] = useState<WidgetHeader>({});
   const { Icon } = widget;
   const name = t(widget.nameKey);
+  const count = isEditing ? undefined : header.count;
 
   return (
     <Card
@@ -37,13 +38,13 @@ export const WidgetFrame = ({ widget, size, rows, contentHeight, style, editMenu
       style={style}
     >
       <header className={styles.header}>
-        <span aria-hidden="true" className={styles.icon}>
+        <span aria-hidden="true" className={cn(styles.icon, count !== undefined && styles.iconWithCount)}>
           <Icon />
         </span>
-        <h2 id={titleId} className={styles.title}>
+        <h2 id={titleId} className={cn(styles.title, count === undefined && styles.titleAlone)}>
           <OverflowTooltip content={name}>
-            {isEditing ? (
-              <span className={styles.titleEditing}>{name}</span>
+            {isEditing || !widget.path ? (
+              <span className={styles.titlePlain}>{name}</span>
             ) : (
               <Link to={widget.path} className={styles.titleLink}>
                 <span className={styles.titleText}>{name}</span>
@@ -51,7 +52,12 @@ export const WidgetFrame = ({ widget, size, rows, contentHeight, style, editMenu
             )}
           </OverflowTooltip>
         </h2>
-        {!isEditing && header.allCount !== undefined && (
+        {count !== undefined && (
+          <Badge shape="count" variant="solid-danger" className={styles.count} aria-label={t("start.waitingCount", { count })}>
+            {count > 99 ? "99+" : count}
+          </Badge>
+        )}
+        {!isEditing && widget.path && header.allCount !== undefined && (
           <Link to={widget.path} className={buttonVariants({ variant: "ghost", size: "sm", className: styles.all })}>
             {t("start.allCount", { count: header.allCount })}
           </Link>

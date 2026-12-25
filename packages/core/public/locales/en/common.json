@@ -75,6 +75,8 @@
     "saveFailed": "Could not save your dashboard",
     "empty": "You have no widgets here",
     "allCount": "All ({{count}})",
+    "waitingCount_one": "{{count}} waiting",
+    "waitingCount_other": "{{count}} waiting",
     "widgetFailed": "Could not load",
     "widgetFailedAgain": "Still could not load",
     "widgetSlow": "This is taking longer than usual",
@@ -82,6 +84,11 @@
     "widgetRetry": "Try again",
     "refreshPage": "Refresh the page",
     "widgets": {
+      "waiting": {
+        "name": "Waiting for you",
+        "description": "Requests and invitations that others are waiting on you for",
+        "empty": "Nothing is waiting for you"
+      },
       "calendar": {
         "name": "Calendar",
         "description": "Your next events and how many days are left"

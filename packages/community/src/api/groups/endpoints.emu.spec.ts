@@ -16,6 +16,7 @@ import {
   getUserGroupInvitations,
   getUserGroupRequest,
   getUserGroups,
+  getUserJoinRequests,
   inviteUserToGroup,
   rejectGroupInvitation,
   rejectJoinRequest,
@@ -25,6 +26,7 @@ import {
   subscribeToGroup,
   subscribeToUserGroupInvitations,
   subscribeToUserGroups,
+  subscribeToUserJoinRequests,
   transferGroupOwnership,
   updateGroup,
   updateGroupMemberRole,
@@ -260,6 +262,62 @@ describe("community groups endpoints", () => {
 
       await removeGroupMember("g-1", MEMBER);
       await vi.waitFor(() => expect(onUpdate).toHaveBeenLastCalledWith([expect.objectContaining({ id: "g-2" })]));
+      unsubscribe();
+    });
+  });
+
+  describe("join requests of every group the user may accept them in", () => {
+    const seedRequest = (groupId: string, userId: string, requestedAt = 1) =>
+      seed({ [`groups/${groupId}/requests/${userId}`]: { userId, requestedAt } });
+
+    it("lists those of managed groups with the group's name, and none of groups the user is only a member of", async () => {
+      await seedGroup("g-owned");
+      await seedGroup("g-admin", { [OWNER]: "admin" });
+      await seedGroup("g-member", { [OWNER]: "member" });
+      await seedGroup("g-admin-off", { [OWNER]: "admin" }, { rolePermissions: { admin: { manageRequests: false } } });
+      await Promise.all(["g-owned", "g-admin", "g-member", "g-admin-off"].map((id) => seedRequest(id, OUTSIDER)));
+      await signInAs(OWNER);
+      const expected = [
+        { groupId: "g-admin", groupName: "Group g-admin", userId: OUTSIDER, requestedAt: 1 },
+        { groupId: "g-owned", groupName: "Group g-owned", userId: OUTSIDER, requestedAt: 1 },
+      ];
+      const onUpdate = vi.fn();
+      const onError = vi.fn();
+
+      expect((await getUserJoinRequests(OWNER)).sort((a, b) => a.groupId.localeCompare(b.groupId))).toEqual(expected);
+
+      const unsubscribe = subscribeToUserJoinRequests(OWNER, onUpdate, onError);
+      await vi.waitFor(() => expect(onUpdate).toHaveBeenCalled());
+      // The first answer is already complete
+      expect(onUpdate.mock.calls[0][0]).toHaveLength(2);
+      expect(onUpdate.mock.calls[0][0]).toEqual(expect.arrayContaining(expected));
+      expect(onError).not.toHaveBeenCalled();
+      unsubscribe();
+    });
+
+    it("follows new and answered requests, and a permission given and taken back", async () => {
+      await seedGroup("g-1", { [MEMBER]: "member" });
+      await seedRequest("g-1", OUTSIDER);
+      await signInAs(MEMBER);
+      const onUpdate = vi.fn();
+      const onError = vi.fn();
+      const shown = () => onUpdate.mock.lastCall?.[0].map((r: { userId: string }) => r.userId).sort();
+
+      const unsubscribe = subscribeToUserJoinRequests(MEMBER, onUpdate, onError);
+      await vi.waitFor(() => expect(shown()).toEqual([]));
+
+      await seed({ [`groups/g-1/members/${MEMBER}`]: member(MEMBER, "admin") });
+      await vi.waitFor(() => expect(shown()).toEqual([OUTSIDER]));
+
+      await seedRequest("g-1", "user-4", 2);
+      await vi.waitFor(() => expect(shown()).toEqual([OUTSIDER, "user-4"]));
+
+      await acceptJoinRequest("g-1", OUTSIDER, MEMBER);
+      await vi.waitFor(() => expect(shown()).toEqual(["user-4"]));
+
+      await seed({ [`groups/g-1/members/${MEMBER}`]: member(MEMBER, "member") });
+      await vi.waitFor(() => expect(shown()).toEqual([]));
+      expect(onError).not.toHaveBeenCalled();
       unsubscribe();
     });
   });
