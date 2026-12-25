@@ -1,10 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
+import { createUser, seedDashboard, seedSplitGroup } from "../support/helpers/emulator";
 import { expectNoHorizontalScroll, expectNothingCutOff } from "../support/helpers/viewport";
 import { BudgetGatePage } from "../support/pages/BudgetGate.page";
 import { BudgetTransactionsPage } from "../support/pages/BudgetTransactions.page";
 import { SchedulerPage } from "../support/pages/Scheduler.page";
 import { StartPage } from "../support/pages/Start.page";
+
+/** High enough to list the people in each split group */
+const SPLITS_WITH_PEOPLE = { id: "splits", phone: { x: 0, y: 0, w: 2, h: 4 }, desktop: { x: 0, y: 0, w: 3, h: 4 } };
 
 const EVENT_FORM_MODULE = /AddEventForm/;
 
@@ -24,6 +28,67 @@ test.describe("Quick actions on Start", () => {
     const scheduler = new SchedulerPage(page);
     await scheduler.goto();
     await expect(scheduler.root).toHaveText("Dinner at Anna's");
+  });
+
+  test("Add an expense waits for a split group, then adds to it on Start, where Splits shows the new balance", async ({ page }) => {
+    const [user, friend] = [await signInAsNewUser(page), await createUser()];
+    await seedDashboard(user, [SPLITS_WITH_PEOPLE], ["addExpense"]);
+    const start = new StartPage(page);
+    await start.goto();
+
+    await expect(start.addExpenseAction).toHaveAttribute("aria-disabled", "true");
+    await start.addExpenseAction.hover();
+    await expect(start.tooltip).toHaveText("Create a split group first");
+
+    // Somebody adds the user to a split group: no reload is needed
+    await seedSplitGroup([friend, user], { name: "Mountain trip", defaultCurrency: "EUR", expenses: [], settlements: [] });
+    await expect(start.addExpenseAction).not.toHaveAttribute("aria-disabled");
+    await start.addExpenseAction.click();
+    await expect(start.expenseForm).toContainText("Mountain trip");
+    await start.createExpense("Hut", "50");
+
+    await expect(start.expenseForm).toBeHidden();
+    await expect(page).toHaveURL(/:\d+\/$/);
+    await expect(start.splitsPerson(friend.username, "Pays you")).toContainText("€25.00");
+  });
+
+  test("Settle up at a debt in Splits opens the payment filled in, and the debt then waits for a confirmation", async ({ page }) => {
+    const [user, friend] = [await signInAsNewUser(page), await createUser()];
+    await seedDashboard(user, [SPLITS_WITH_PEOPLE]);
+    await seedSplitGroup([friend, user], { name: "Nothing to pay", defaultCurrency: "EUR", expenses: [], settlements: [] });
+    await seedSplitGroup([friend, user], {
+      name: "Mountain trip",
+      defaultCurrency: "EUR",
+      expenses: [
+        { amount: 8000, currency: "EUR", date: "2026-06-01", paidBy: friend.uid, splits: [{ userId: user.uid, amount: 8000 }] },
+      ],
+      settlements: [],
+    });
+    const start = new StartPage(page);
+    await start.goto();
+
+    await start.settleUpButton(friend.username).click();
+    await expect(start.settlementForm).toContainText("Mountain trip");
+    await expect(start.settlementAmount).toHaveValue("80");
+    await start.recordPayment();
+
+    await expect(start.settlementForm).toBeHidden();
+    await expect(page).toHaveURL(/:\d+\/$/);
+    await expect(start.splitsPerson(friend.username, "You pay")).toContainText("Waiting for confirmation");
+    await expect(start.settleUpButton(friend.username)).toHaveCount(0);
+  });
+
+  test("without the Splits widget the expense form preselects the most recently changed of several split groups", async ({ page }) => {
+    const [user, friend] = [await signInAsNewUser(page), await createUser()];
+    await seedDashboard(user, [], ["addExpense"]);
+    for (const name of ["Oldest", "Middle", "Latest"]) {
+      await seedSplitGroup([friend, user], { name, defaultCurrency: "EUR", expenses: [], settlements: [] });
+    }
+    const start = new StartPage(page);
+    await start.goto();
+    // The check of the action has already saved one of them, any of the three, on this device
+    await start.addExpenseAction.click();
+    await expect(start.expenseForm).toContainText("Latest");
   });
 
   test("a form that fails to load says so in its dialog and opens after trying again", async ({ page }) => {
@@ -79,7 +144,7 @@ test.describe("Quick actions on Start", () => {
   });
 
   test("the strip stays one row at every width, with the rest under More", async ({ page }) => {
-    await signInAsNewUser(page);
+    await seedDashboard(await signInAsNewUser(page), [], ["addEvent", "addTransaction"]);
     const start = new StartPage(page);
     await start.goto();
     await expect(start.addTransactionAction).toBeVisible();

@@ -104,6 +104,7 @@ describe("StartView: states of a widget", () => {
     vi.useFakeTimers();
     vi.mocked(loadRemote).mockImplementation((id) => {
       if (id === "tools/NeighbourWidget") return Promise.resolve({ default: () => <p>Neighbour works</p> });
+      if (id !== "planning/CalendarWidget") return Promise.resolve({ default: () => null });
       const [load] = calendarLoads.length > 1 ? calendarLoads.splice(0, 1) : calendarLoads;
       return load();
     });

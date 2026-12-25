@@ -16,6 +16,8 @@ vi.mock("../../api/splits/endpoints", () => ({
   subscribeToUserSplitGroups: vi.fn(() => vi.fn()),
   getPendingSettlementsByPayer: vi.fn(),
   subscribeToPendingSettlementsByPayer: vi.fn(() => vi.fn()),
+  getGroupSettlements: vi.fn(),
+  createSettlement: vi.fn(),
 }));
 vi.mock("../../api/participants/endpoints", () => ({ getEventParticipantsProfiles: vi.fn() }));
 
@@ -88,6 +90,7 @@ const renderWidget = (groups: SplitGroup[], props: WidgetProps = {}, lng = "en")
 
 const plain = (element: HTMLElement) => element.textContent?.replaceAll("\u00a0", " ");
 const total = async (name: string) => plain(await screen.findByRole("group", { name }));
+const settleButtons = () => screen.queryAllByRole("button", { name: /^Settle up/ }).map((button) => button.getAttribute("aria-label")?.replaceAll("\u00a0", " "));
 const links = async () => (await screen.findAllByRole("link")).map(plain);
 
 describe("SplitsWidget", () => {
@@ -187,6 +190,51 @@ describe("SplitsWidget", () => {
     const jan = await screen.findByRole("link", { name: /jan\.name/ });
     expect(await within(jan).findByText("Waiting for confirmation")).toBeInTheDocument();
     expect(screen.getAllByText("Waiting for confirmation")).toHaveLength(1);
+  });
+
+  it("offers to settle up at the user's own debts, except the ones that wait for a confirmation", async () => {
+    vi.mocked(splitsApi.getPendingSettlementsByPayer).mockResolvedValue([pending("trip", "jan", 1000)]);
+    renderWidget([trip, flat], { rows: 5, contentHeight: HEIGHT[5] });
+
+    expect(await screen.findByText("Waiting for confirmation")).toBeInTheDocument();
+    expect(settleButtons()).toEqual(["Settle up: ann.name, PLN 80.00"]);
+  });
+
+  it("has no button while it is not known which debts wait", async () => {
+    vi.mocked(splitsApi.getPendingSettlementsByPayer).mockRejectedValue(new Error("unavailable"));
+    renderWidget([trip], { size: "large", rows: 4, contentHeight: HEIGHT[4] });
+    await screen.findByText("ann.name");
+    expect(settleButtons()).toEqual([]);
+  });
+
+  it.each([
+    ["small", { size: "small", rows: 6, contentHeight: HEIGHT[6] }],
+    ["medium below 4 rows", { size: "medium", rows: 3, contentHeight: HEIGHT[3] }],
+  ] satisfies [string, WidgetProps][])("%s: has no buttons", async (_, props) => {
+    renderWidget([trip], props);
+    await total("You owe");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("opens the payment form filled in with the debt, and keeps it when the debt disappears under it", async () => {
+    let onGroups: ((groups: SplitGroup[]) => void) | undefined;
+    vi.mocked(splitsApi.subscribeToUserSplitGroups).mockImplementation((_uid, callback) => {
+      onGroups = callback;
+      return vi.fn();
+    });
+    vi.mocked(splitsApi.getGroupSettlements).mockResolvedValue([]);
+    const user = userEvent.setup();
+    renderWidget([trip, flat], { rows: 5, contentHeight: HEIGHT[5] });
+
+    await user.click(await screen.findByRole("button", { name: /^Settle up: jan\.name/ }));
+    const form = within(await screen.findByRole("dialog", { name: "Record a payment" }));
+    expect(await form.findByRole("spinbutton", { name: "Amount" })).toHaveValue(40);
+    expect(form.getByRole("radio", { name: /jan\.name/ })).toBeChecked();
+    expect(form.getByText("Group trip")).toBeInTheDocument();
+
+    act(() => onGroups?.([settled]));
+    expect(await screen.findByText("All settled")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Record a payment" })).toBeInTheDocument();
   });
 
   it("keeps showing amounts when names or pending settlements could not load", async () => {

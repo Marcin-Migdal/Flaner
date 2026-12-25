@@ -117,6 +117,8 @@
       "more": "More",
       "loadFailed": "The form could not be loaded",
       "tryAgain": "Try again",
+      "addExpense": "Add an expense",
+      "settleUp": "Settle up",
       "addEvent": "Add an event",
       "addTransaction": "Add a transaction"
     }

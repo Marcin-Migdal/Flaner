@@ -2110,7 +2110,16 @@
     "income": "Income",
     "expenses": "Expenses"
   },
+  "quickActions": {
+    "noSplitGroup": "Create a split group first",
+    "splitGroup": "Split group",
+    "pickSplitGroup": "Choose a split group",
+    "goToSplits": "Go to Splits",
+    "offline": "Not available offline"
+  },
   "splitsWidget": {
+    "formFailed": "The form could not be loaded. Try again.",
+    "settleUpDebt": "Settle up: {{name}}, {{amount}}",
     "youOwe": "You owe",
     "youAreOwed": "You are owed",
     "moreCurrencies_one": "{{count}} more currency",

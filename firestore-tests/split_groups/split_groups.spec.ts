@@ -6,6 +6,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
   query,
   runTransaction,
   setDoc,
@@ -158,6 +159,15 @@ describe("split_groups/{groupId}", () => {
       getDocs(query(collection(as(PARTICIPANT), "split_groups"), where("participants", "array-contains", PARTICIPANT))),
     );
     await assertFails(getDoc(doc(as(OUTSIDER), GROUP)));
+  });
+
+  it("allows asking for a single split group of one's own (getHasSplitGroup), not of someone else", async () => {
+    await seed({ [GROUP]: splitGroup() });
+    const anyGroupOf = (uid: string) =>
+      getDocs(query(collection(as(OUTSIDER), "split_groups"), where("participants", "array-contains", uid), limit(1)));
+
+    await assertSucceeds(anyGroupOf(OUTSIDER));
+    await assertFails(anyGroupOf(PARTICIPANT));
   });
 
   it("lets only the owner change name, description and currency (updateSplitGroup)", async () => {

@@ -14,3 +14,17 @@ export type QuickActionFormProps = {
   /** `false` after a save or when the user closes the form */
   onOpenChange?: (open: boolean) => void;
 };
+
+/**
+ * The contract between Start and an app's check of a quick action, the default export of its own exposed module: it
+ * draws nothing and says why the action cannot be used now. It is separate from the form, which loads only on click.
+ * Every prop is optional and is never renamed, removed or given another meaning.
+ *
+ * Mounted only while the action is shown, so it reads as little as it can: data that is already loaded, or a query
+ * limited to one document. A failure is the same as an unknown answer: the action stays active and its form explains
+ * what is missing.
+ */
+export type QuickActionCheckProps = {
+  /** The translated reason, shown on the greyed out action; `undefined` when it can be used or that is not known yet */
+  onReasonChange?: (reason: string | undefined) => void;
+};
