@@ -362,11 +362,19 @@ export const seedEvent = async (
   return event;
 };
 
-/** Seeds the saved arrangement of `owner`'s dashboard: only these widgets, no quick actions. */
-export const seedDashboard = async (owner: E2EUser, widgets: DashboardArrangement["widgets"]) => {
-  const dashboard: DashboardDoc = { arrangement: { widgets, quickActions: [] } };
+/** Seeds the saved arrangement of `owner`'s dashboard: only these widgets, and no quick actions unless given. */
+export const seedDashboard = async (owner: E2EUser, widgets: DashboardArrangement["widgets"], quickActions: string[] = []) => {
+  const dashboard: DashboardDoc = { arrangement: { widgets, quickActions } };
   await seedDocument(`dashboards/${owner.uid}`, dashboard);
 };
+
+/** Seeds a dashboard with the Calendar alone, in its place on the default one, so new default widgets don't change a test. */
+export const seedCalendarOnly = (owner: E2EUser) =>
+  seedDashboard(
+    owner,
+    [{ id: "calendar", phone: { x: 0, y: 3, w: 1, h: 2 }, desktop: { x: 3, y: 0, w: 3, h: 3 } }],
+    ["addEvent", "addTransaction"],
+  );
 
 export type SeedTemplateOptions = Partial<Pick<FilamentTemplate, "material" | "type" | "colorName" | "colorHex" | "defaultWeight">>;
 

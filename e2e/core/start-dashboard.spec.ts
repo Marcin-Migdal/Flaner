@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { addDays, addMonths, differenceInCalendarDays, format, startOfMonth } from "date-fns";
 import { signInAsNewUser } from "../support/helpers/auth";
-import { createUser, readDocument, seedDashboard, seedEvent, seedSplitGroup, seedSpool, type E2EUser } from "../support/helpers/emulator";
+import { createUser, readDocument, seedCalendarOnly, seedDashboard, seedEvent, seedSplitGroup, seedSpool, type E2EUser } from "../support/helpers/emulator";
 import { expectNothingCutOff } from "../support/helpers/viewport";
 import { SchedulerPage } from "../support/pages/Scheduler.page";
 import { SplitGroupPage } from "../support/pages/SplitGroup.page";
@@ -251,6 +251,8 @@ test.describe("Start dashboard", () => {
   test("an emptied dashboard stays empty, and a widget added to it is there after a reload", async ({ page }) => {
     const user = await signInAsNewUser(page);
     await seedDatedEvent(user, "Dinner", 9);
+    await seedCalendarOnly(user);
+    const seeded = await readDocument(`dashboards/${user.uid}`);
     const start = new StartPage(page);
     await start.goto();
 
@@ -262,7 +264,7 @@ test.describe("Start dashboard", () => {
     await start.menuItem("Remove from dashboard").click();
     await start.done();
     // Edit mode closes before the server has the arrangement, and a reload would drop it
-    await expect.poll(() => readDocument(`dashboards/${user.uid}`)).toBeDefined();
+    await expect.poll(() => readDocument(`dashboards/${user.uid}`)).not.toEqual(seeded);
     const emptied = await readDocument(`dashboards/${user.uid}`);
     await page.reload();
     await expect(start.emptyDashboard).toBeVisible();

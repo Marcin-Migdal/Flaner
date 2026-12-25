@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { signInAsNewUser } from "../support/helpers/auth";
+import { seedCalendarOnly } from "../support/helpers/emulator";
 import { useFinger } from "../support/helpers/touch";
 import { StartPage } from "../support/pages/Start.page";
 
 test.describe("Start dashboard with a finger", () => {
   test("holding a widget opens edit mode and moves it in one gesture, a swipe scrolls the page", async ({ page }) => {
-    await signInAsNewUser(page);
+    await seedCalendarOnly(await signInAsNewUser(page));
     const start = new StartPage(page);
     await start.goto();
     const calendar = start.widget("Calendar");
@@ -18,7 +19,7 @@ test.describe("Start dashboard with a finger", () => {
           return Math.max(Math.abs(now.x - before.x - x), Math.abs(now.y - before.y - y));
         })
         .toBeLessThan(2);
-    await expect(calendar).toContainText("No events with a date");
+    await expect(calendar).toContainText("You have no events yet");
     const before = await middle();
     const finger = await useFinger(page);
 
@@ -49,12 +50,12 @@ test.describe("Start dashboard with a finger", () => {
   });
 
   test("a widget held near the bottom edge scrolls the page and stays under the finger", async ({ page }) => {
-    await signInAsNewUser(page);
+    await seedCalendarOnly(await signInAsNewUser(page));
     await page.setViewportSize({ width: 412, height: 600 });
     const start = new StartPage(page);
     await start.goto();
     const calendar = start.widget("Calendar");
-    await expect(calendar).toContainText("No events with a date");
+    await expect(calendar).toContainText("You have no events yet");
     const before = await start.middleOf("Calendar");
     const finger = await useFinger(page);
 
