@@ -22,7 +22,7 @@ test.describe("Choosing the quick actions of Start", () => {
     await start.actionHandle("Add an event").dragTo(start.actionHandle("Add a transaction"));
     await expect(start.editedActions).toHaveText(["Add an event", "Add a transaction"]);
     await start.actionHandle("Add an event").press("Enter");
-    await page.getByRole("menuitem", { name: "Move later" }).press("Enter");
+    await start.menuItem("Move later").press("Enter");
     await start.closeMenu();
     await expect(start.editedActions).toHaveText(["Add a transaction", "Add an event"]);
 

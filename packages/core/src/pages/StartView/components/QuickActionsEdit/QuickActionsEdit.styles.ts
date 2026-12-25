@@ -6,8 +6,8 @@ export const quickActionsEditStyles = {
   // The items wrap together with the text and the button beside them
   list: "contents",
   name: "min-w-0 truncate text-sm font-medium",
-  handle: "cursor-grab touch-none active:cursor-grabbing max-sm:h-10 max-sm:w-9",
-  remove: "max-sm:h-10 max-sm:w-9",
+  handle: "cursor-grab touch-none active:cursor-grabbing max-sm:size-10",
+  remove: "max-sm:size-10",
   add: "max-sm:h-10",
   menuItem: "max-sm:py-2.5",
 };

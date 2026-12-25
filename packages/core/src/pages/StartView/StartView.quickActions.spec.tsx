@@ -204,7 +204,7 @@ describe("StartView, choosing the quick actions", () => {
     };
     const drop = (handle: HTMLElement) => {
       fireEvent.pointerUp(handle, { pointerId: 1 });
-      fireEvent.click(handle);
+      fireEvent.click(handle, { detail: 1 });
     };
 
     it("drops the action where the pointer is, as one step, without opening the menu", async () => {
@@ -221,6 +221,38 @@ describe("StartView, choosing the quick actions", () => {
       await user.click(button("Undo"));
       expect(listed()).toEqual(["Action A", "Action B", "Action C"]);
       expect(button("Undo")).toBeDisabled();
+    });
+
+    it("follows a move that comes together with the release", async () => {
+      await openStart(["Action A", "Action B", "Action C"]);
+      await startEditing();
+      layOut();
+      const handle = handleOf("Action A");
+      // Nothing is rendered in between, as after a quick flick
+      act(() => {
+        drag(handle, 10, 150, 250);
+        fireEvent.pointerUp(handle, { pointerId: 1 });
+      });
+      expect(listed()).toEqual(["Action B", "Action C", "Action A"]);
+    });
+
+    it("is not taken over by a second finger, and ends when the list changes under it", async () => {
+      await openStart(["Action A", "Action B", "Action C"]);
+      await startEditing();
+      layOut();
+      const handle = handleOf("Action A");
+      drag(handle, 10, 150);
+      fireEvent.pointerDown(handleOf("Action C"), { button: 0, clientX: 210, clientY: 20, pointerId: 2 });
+      fireEvent.pointerMove(handleOf("Action C"), { clientX: 10, clientY: 20, pointerId: 2 });
+      fireEvent.pointerUp(handleOf("Action C"), { pointerId: 2 });
+      expect(listed()).toEqual(["Action A", "Action B", "Action C"]);
+
+      fireEvent.click(button("Remove: Action B"));
+      drop(handle);
+      expect(listed()).toEqual(["Action A", "Action C"]);
+      // A click without a pointer (voice control) still opens the menu
+      fireEvent.click(handle);
+      expect(await screen.findByRole("menu")).toBeInTheDocument();
     });
 
     it("changes nothing after Escape", async () => {

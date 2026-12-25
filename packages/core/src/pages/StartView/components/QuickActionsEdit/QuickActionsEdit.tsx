@@ -84,7 +84,7 @@ export const QuickActionsEdit = ({ ids, onChange }: QuickActionsEditProps) => {
                 // The menu would open at once, but this may be a drag
                 event.preventDefault();
               }}
-              onClick={() => !isDragClick() && setMenuId(id)}
+              onClick={(event) => !isDragClick(event) && setMenuId(id)}
             >
               <GripVertical aria-hidden="true" />
             </Button>

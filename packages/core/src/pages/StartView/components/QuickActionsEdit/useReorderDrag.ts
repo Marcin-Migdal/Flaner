@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 
 /** In px: a shorter move is still a click */
 const THRESHOLD = 4;
@@ -8,6 +8,8 @@ type Box = { left: number; top: number; right: number; bottom: number };
 
 type Drag = {
   id: string;
+  /** The ids it started with: a drag ends by itself when the list changes under it */
+  key: string;
   /** The position it would be dropped at, from 0 */
   to: number;
   /** Where its top left corner should be */
@@ -16,10 +18,14 @@ type Drag = {
 
 type Grab = {
   id: string;
+  key: string;
+  pointerId: number;
   start: { x: number; y: number };
   /** The places of the items before the drag: every step is worked out from them, so nothing flickers back and forth */
   boxes: Box[];
   from: number;
+  /** Kept here too, because the release may come before the last move is rendered */
+  to?: number;
 };
 
 const getBox = (element: Element): Box => {
@@ -41,7 +47,9 @@ export const useReorderDrag = (ids: string[], onDrop: (id: string, to: number) =
   const listRef = useRef<HTMLUListElement>(null);
   const grabRef = useRef<Grab | null>(null);
   const wasDragged = useRef(false);
-  const [drag, setDrag] = useState<Drag | null>(null);
+  const [lastDrag, setDrag] = useState<Drag | null>(null);
+  const key = ids.join();
+  const drag = lastDrag?.key === key ? lastDrag : null;
   const isDragging = drag !== null;
 
   const stop = () => {
@@ -76,39 +84,50 @@ export const useReorderDrag = (ids: string[], onDrop: (id: string, to: number) =
   return {
     listRef,
     drag,
-    /** Whether the click that has just come only ends a drag */
-    isDragClick: () => wasDragged.current,
-    getHandleProps: (id: string) => ({
-      onPointerDown: (event: PointerEvent<HTMLElement>) => {
-        wasDragged.current = false;
-        if (event.button !== 0 || !listRef.current) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        grabRef.current = {
-          id,
-          start: { x: event.pageX, y: event.pageY },
-          boxes: [...listRef.current.children].map(getBox),
-          from: ids.indexOf(id),
-        };
-      },
-      onPointerMove: ({ pageX, pageY }: PointerEvent<HTMLElement>) => {
+    /** Whether a click only ends a drag. One from the keyboard or an assistive technology has no `detail`. */
+    isDragClick: ({ detail }: MouseEvent) => detail > 0 && wasDragged.current,
+    getHandleProps: (id: string) => {
+      /** The drag of this pointer: another finger does not take it over */
+      const getGrab = (event: PointerEvent) => {
         const grab = grabRef.current;
-        if (!grab) return;
-        const moved = { x: pageX - grab.start.x, y: pageY - grab.start.y };
-        if (!drag && Math.hypot(moved.x, moved.y) < THRESHOLD) return;
-        wasDragged.current = true;
-        const distances = grab.boxes.map((box) => getDistance(box, pageX, pageY));
-        const { left, top } = grab.boxes[grab.from];
-        setDrag({
-          id: grab.id,
-          to: distances.indexOf(Math.min(...distances)),
-          corner: { x: left + moved.x, y: top + moved.y },
-        });
-      },
-      onPointerUp: () => {
-        if (drag && grabRef.current && drag.to !== grabRef.current.from) onDrop(drag.id, drag.to);
-        stop();
-      },
-      onPointerCancel: stop,
-    }),
+        return grab?.key === key && grab.pointerId === event.pointerId ? grab : null;
+      };
+      return {
+        onPointerDown: (event: PointerEvent<HTMLElement>) => {
+          if (event.button !== 0 || !listRef.current || (drag && !getGrab(event))) return;
+          wasDragged.current = false;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          grabRef.current = {
+            id,
+            key,
+            pointerId: event.pointerId,
+            start: { x: event.pageX, y: event.pageY },
+            boxes: [...listRef.current.children].map(getBox),
+            from: ids.indexOf(id),
+          };
+        },
+        onPointerMove: (event: PointerEvent<HTMLElement>) => {
+          const grab = getGrab(event);
+          if (!grab) return;
+          const { pageX, pageY } = event;
+          const moved = { x: pageX - grab.start.x, y: pageY - grab.start.y };
+          if (grab.to === undefined && Math.hypot(moved.x, moved.y) < THRESHOLD) return;
+          wasDragged.current = true;
+          const distances = grab.boxes.map((box) => getDistance(box, pageX, pageY));
+          const { left, top } = grab.boxes[grab.from];
+          grab.to = distances.indexOf(Math.min(...distances));
+          setDrag({ id: grab.id, key, to: grab.to, corner: { x: left + moved.x, y: top + moved.y } });
+        },
+        onPointerUp: (event: PointerEvent<HTMLElement>) => {
+          const grab = getGrab(event);
+          if (!grab) return;
+          if (grab.to !== undefined && grab.to !== grab.from) onDrop(grab.id, grab.to);
+          stop();
+        },
+        onPointerCancel: (event: PointerEvent<HTMLElement>) => {
+          if (getGrab(event)) stop();
+        },
+      };
+    },
   };
 };
