@@ -86,6 +86,13 @@ The user whose action caused a notification.
 **Source notification**:
 A notification tied to an open request or invitation; it disappears when that request or invitation is accepted or rejected.
 
+**Push**:
+A notification shown by the phone's system, also while Flaner is closed. It is a copy of one from the inbox, never a separate message.
+_Avoid_: push notification (in prose), alert
+
+**Connected**:
+Two users who are friends or belong to a common group. Only connected users' notifications are sent as a push; a pending friend request is the one exception.
+
 ## Start
 
 **Start**:
