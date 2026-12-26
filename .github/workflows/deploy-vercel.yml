@@ -47,7 +47,7 @@ jobs:
         uses: ./.github/actions/setup
       - id: apps
         env:
-          ALL: '["core","community","planning","settings","shopping","tools"]'
+          ALL: '["core"]' # PROTOTYPE (#456): only core
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then

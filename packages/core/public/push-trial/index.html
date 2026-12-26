@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PROTOTYP: próba push (#456)</title>
+    <link rel="manifest" href="/push-trial/manifest.json" />
+    <style>
+      body { font: 16px/1.4 system-ui; margin: 16px; max-width: 480px; }
+      button { display: block; width: 100%; padding: 14px; margin: 10px 0; font: inherit; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #eee; padding: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>Próba push (#456)</h1>
+    <button id="enable">1. Włącz push na tym urządzeniu</button>
+    <button id="send">2. Wyślij do mnie za 15 s (zamknij aplikację)</button>
+    <button id="drop">3. Usuń subskrypcję lokalnie (test wylogowania offline)</button>
+    <pre id="log"></pre>
+    <script type="module" src="/push-trial/app.js"></script>
+  </body>
+</html>
