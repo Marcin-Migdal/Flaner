@@ -2191,6 +2191,7 @@
   "budgetWidget": {
     "locked": "Budżet jest zablokowany",
     "forgotPassphrase": "Nie pamiętam hasła",
+    "formFailed": "Nie udało się wczytać formularza. Spróbuj ponownie.",
     "notSetUp": "Nie masz jeszcze budżetu",
     "setUp": "Skonfiguruj budżet",
     "hideAmounts": "Ukryj kwoty",

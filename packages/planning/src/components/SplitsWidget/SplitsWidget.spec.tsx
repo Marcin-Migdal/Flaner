@@ -9,6 +9,8 @@ import pl from "../../../public/locales/pl/planning.json";
 import * as participantsApi from "../../api/participants/endpoints";
 import * as splitsApi from "../../api/splits/endpoints";
 import type { Settlement, SplitGroup } from "../../api/splits/types";
+// Loaded on click; here at once, or a busy machine is too slow for the tests
+import "../AddSettlementForm";
 import { SplitsWidget } from "./SplitsWidget";
 
 vi.mock("../../api/splits/endpoints", () => ({

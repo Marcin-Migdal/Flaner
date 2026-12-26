@@ -26,6 +26,13 @@ test.describe("Budget Summary on Start", () => {
     await start.goto();
     await expect(budget).toContainText("The Budget is locked");
 
+    // Closing the dialog returns the focus to the button
+    const unlockButton = budget.getByRole("button", { name: "Unlock" });
+    await unlockButton.click();
+    await expect(start.unlockDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(unlockButton).toBeFocused();
+
     await start.unlockBudget("Budget", PASSPHRASE);
     await expect(start.budgetTotals).toHaveText([/3,927\.52/, /9,240\.00/, /-.*5,312\.48/]);
 

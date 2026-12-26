@@ -13,6 +13,8 @@ import { lockBudget } from "../../context/BudgetContext";
 import { budgetKeys } from "../../hooks/api/queryKeys";
 import { setAmountsHidden } from "../../hooks/useHiddenAmounts";
 import * as budgetDevice from "../../utils/budgetDevice";
+// Loaded on click; here at once, or a busy machine is too slow for the tests
+import "../BudgetUnlockDialog";
 import { BudgetSummaryWidget } from "./BudgetSummaryWidget";
 
 vi.mock("../../api/budget", () => ({
@@ -233,6 +235,7 @@ describe("BudgetSummaryWidget", () => {
 
     await unlock();
     await events.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Unlock" })).toHaveFocus());
     await act(async () => finish[0]?.(unlocked));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(await screen.findByText("The Budget is locked")).toBeInTheDocument();
