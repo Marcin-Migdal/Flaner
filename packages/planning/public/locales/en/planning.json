@@ -2098,6 +2098,7 @@
   "budgetWidget": {
     "locked": "The Budget is locked",
     "forgotPassphrase": "I forgot the passphrase",
+    "formFailed": "The form could not be loaded. Try again.",
     "notSetUp": "You have no budget yet",
     "setUp": "Set up the Budget",
     "hideAmounts": "Hide amounts",

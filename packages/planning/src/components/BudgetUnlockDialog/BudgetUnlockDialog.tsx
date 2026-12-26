@@ -19,19 +19,21 @@ export type BudgetUnlockDialogProps = {
   locked: LockedBudget;
   onUnlock: (budget: UnlockedBudget) => void;
   onClose: () => void;
+  /** Puts the focus back where the dialog was opened from */
+  onCloseAutoFocus: () => void;
 };
 
 /**
  * Unlocks the Budget with the passphrase outside its own pages (Start). Open while mounted: closing unmounts it at once,
  * which also cancels a passphrase still being checked. A forgotten passphrase is dealt with on the Budget's unlock screen.
  */
-export const BudgetUnlockDialog = ({ locked, onUnlock, onClose }: BudgetUnlockDialogProps) => {
+export const BudgetUnlockDialog = ({ locked, onUnlock, onClose, onCloseAutoFocus }: BudgetUnlockDialogProps) => {
   const { t } = usePlanningTranslations();
   const { methods, onSubmit } = usePassphraseUnlock(locked, useFinishBudgetUnlock(onUnlock));
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <FormProvider {...methods}>
           <form onSubmit={onSubmit} noValidate className={styles.form}>
             <DialogHeader>

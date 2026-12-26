@@ -1,23 +1,39 @@
 import type { WidgetProps } from "@flaner/shared/types";
-import { cn } from "@flaner/shared/utils";
+import { cn, toast } from "@flaner/shared/utils";
 import { Button, buttonVariants, EmptyState } from "@flaner/ui-components";
 import type { QueryMeta } from "@tanstack/react-query";
 import { Eye, EyeOff, Lock, PiggyBank } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { LockedBudget, UnlockedBudget } from "../../api/budget";
 import { lockBudget, useBudgetSession } from "../../context/BudgetContext";
 import { useBudgetAccess } from "../../hooks/useBudgetAccess";
 import { setAmountsHidden, useHiddenAmounts } from "../../hooks/useHiddenAmounts";
 import { usePlanningTranslations } from "../../hooks/usePlanningTranslations";
-import { BudgetUnlockDialog } from "../BudgetUnlockDialog";
+import type { BudgetUnlockDialogProps } from "../BudgetUnlockDialog";
 import { budgetWidgetStyles as styles } from "./BudgetWidget.styles";
 
 type LockedStateProps = { locked: LockedBudget; onUnlock: (budget: UnlockedBudget) => void };
 
 const LockedState = ({ locked, onUnlock }: LockedStateProps) => {
   const { t } = usePlanningTranslations();
-  const [isUnlocking, setIsUnlocking] = useState(false);
+  // The form and its validation are heavy, so the dialog loads on click, not with every widget
+  const [UnlockDialog, setUnlockDialog] = useState<ComponentType<BudgetUnlockDialogProps> | null>(null);
+  const [isLoadingDialog, setIsLoadingDialog] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  const openDialog = async () => {
+    setIsLoadingDialog(true);
+    try {
+      const { BudgetUnlockDialog } = await import("../BudgetUnlockDialog");
+      setUnlockDialog(() => BudgetUnlockDialog);
+    } catch {
+      toast.failure(t("budgetWidget.formFailed"));
+    } finally {
+      setIsLoadingDialog(false);
+    }
+  };
+
   return (
     <>
       <EmptyState
@@ -25,12 +41,19 @@ const LockedState = ({ locked, onUnlock }: LockedStateProps) => {
         icon={<Lock aria-hidden="true" className={styles.lock} />}
         title={t("budgetWidget.locked")}
         action={
-          <Button variant="outline" onClick={() => setIsUnlocking(true)}>
+          <Button ref={buttonRef} variant="outline" isBusy={isLoadingDialog} onClick={() => void openDialog()}>
             {t("budget.unlock.submit")}
           </Button>
         }
       />
-      {isUnlocking && <BudgetUnlockDialog locked={locked} onUnlock={onUnlock} onClose={() => setIsUnlocking(false)} />}
+      {UnlockDialog && (
+        <UnlockDialog
+          locked={locked}
+          onUnlock={onUnlock}
+          onClose={() => setUnlockDialog(null)}
+          onCloseAutoFocus={() => buttonRef.current?.focus()}
+        />
+      )}
     </>
   );
 };
