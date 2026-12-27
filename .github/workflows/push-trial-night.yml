@@ -1,0 +1,36 @@
+# PROTOTYPE (#456), never merge. Sends test pushes to a sleeping phone overnight; runs once, on push to the prototype branch.
+name: Push trial (night)
+on:
+  push:
+    branches: [prototype/456-push-trial]
+    paths: [.github/workflows/push-trial-night.yml]
+permissions: {}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - env:
+          KEY: ${{ secrets.PUSH_TRIAL_KEY }}
+        run: |
+          cat > night.mjs <<'JS'
+          const api = async (body) => {
+            const res = await fetch("https://flaner-push-trial.vercel.app/api/push-trial", {
+              method: "POST", headers: { "content-type": "application/json" },
+              body: JSON.stringify({ key: process.env.KEY, ...body }),
+            });
+            return { ok: res.ok, status: res.status, json: await res.json() };
+          };
+          const start = Date.now();
+          const { ok, status, json } = await api({ action: "results" });
+          if (!ok || !json.devices.length) throw new Error(`Not ready: ${status}`);
+          const fid = json.devices.sort((a, b) => b.seenAt - a.seenAt)[0].id;
+          console.log("Ready, devices:", json.devices.length);
+          // The phone is in use for the first 2 hours.
+          for (const minutes of [150, 180, 240, 330]) {
+            await new Promise((r) => setTimeout(r, start + minutes * 60000 - Date.now()));
+            const r = await api({ action: "send", fid, scenario: `night +${minutes} min, battery saver`, title: "Test nocny", body: `Po ${minutes} minutach` }).catch((e) => ({ status: e.message }));
+            console.log(new Date().toISOString(), minutes, r.status);
+          }
+          JS
+          node night.mjs
